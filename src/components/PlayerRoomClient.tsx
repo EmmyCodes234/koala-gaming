@@ -1898,7 +1898,9 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                     ? "Void challenge"
                     : game.challengeRule === "five"
                       ? "+5pt challenge"
-                      : "Lose turn challenge"}{" "}
+                      : game.challengeRule === "ten"
+                        ? "+10pt challenge"
+                        : "Lose turn challenge"}{" "}
                   · {game.rated ? "Rated" : "Casual"}
                 </span>
                 {game.status === "live" && (
@@ -2489,8 +2491,10 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 {game.challengeRule === "double"
                   ? "Double challenge: if their play is valid, you lose your next turn."
                   : game.challengeRule === "five"
-                    ? "Five-point challenge: if their play is valid, they gain 5 bonus points."
-                    : "If their play is phony it is removed and you keep your turn. If it is valid, play continues."}
+                    ? "Five-point challenge: if their play is valid, you lose 5 points."
+                    : game.challengeRule === "ten"
+                      ? "Ten-point challenge: if their play is valid, you lose 10 points."
+                      : "If their play is phony it is removed and you keep your turn. If it is valid, play continues."}
               </p>
               <div className="mt-5 grid grid-cols-2 gap-2.5">
                 <button

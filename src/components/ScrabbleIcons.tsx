@@ -912,6 +912,71 @@ export function NavEvents3DIcon({ size = 28, className, style, ...props }: IconP
   );
 }
 
+export function NavSeeks3DIcon({ size = 28, className, style, ...props }: IconProps) {
+  const id = useId();
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 32 32"
+      fill="none"
+      className={className}
+      style={style}
+      aria-hidden="true"
+      {...props}
+    >
+      <defs>
+        <linearGradient id={`${id}-violet`} x1="16" y1="5" x2="16" y2="27" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#C7A6FF" />
+          <stop offset="55%" stopColor="#8B5CF6" />
+          <stop offset="100%" stopColor="#5B34B8" />
+        </linearGradient>
+        <linearGradient id={`${id}-seat`} x1="10" y1="15" x2="22" y2="24" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FFFDF8" />
+          <stop offset="100%" stopColor="#D8CFF2" />
+        </linearGradient>
+      </defs>
+      {/* Table shadow / 3D lip */}
+      <rect x="5" y="8" width="22" height="18.5" rx="6.5" fill="#3A2470" />
+      {/* Table top */}
+      <rect x="5" y="6" width="22" height="18.5" rx="6.5" fill={`url(#${id}-violet)`} />
+      <rect
+        x="5.7"
+        y="6.7"
+        width="20.6"
+        height="17.1"
+        rx="5.8"
+        stroke="white"
+        strokeOpacity="0.38"
+        strokeWidth="1.1"
+      />
+      {/* Two seats around the table */}
+      <circle cx="12" cy="19" r="3.1" fill={`url(#${id}-seat)`} />
+      <circle cx="20" cy="19" r="3.1" fill={`url(#${id}-seat)`} />
+      <path
+        d="M7.4 25.5c0-2.4 2.1-4.2 4.6-4.2s4.6 1.8 4.6 4.2"
+        stroke={`url(#${id}-seat)`}
+        strokeWidth="2.2"
+        strokeLinecap="round"
+      />
+      <path
+        d="M15.4 25.5c0-2.4 2.1-4.2 4.6-4.2s4.6 1.8 4.6 4.2"
+        stroke={`url(#${id}-seat)`}
+        strokeWidth="2.2"
+        strokeLinecap="round"
+      />
+      {/* Open seat beacon */}
+      <circle cx="24.5" cy="8" r="4.2" fill="#229968" stroke="#173D2B" strokeWidth="1.2" />
+      <path
+        d="M24.5 5.8v4.4M22.3 8h4.4"
+        stroke="#FFFDF8"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
 export function SettingsGearIcon({ size = 18, className, style, ...props }: IconProps) {
   return (
     <svg

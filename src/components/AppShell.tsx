@@ -14,6 +14,7 @@ import {
   NavEvents3DIcon,
   NavKoalaLogo3D,
   NavPlay3DIcon,
+  NavSeeks3DIcon,
   NavWatch3DIcon,
   PairArrowsIcon,
   PlusTileIcon,
@@ -22,7 +23,7 @@ import {
   SoundWaveIcon,
 } from "./ScrabbleIcons";
 
-export type NavSection = "play" | "watch" | "bots" | "events" | "profile" | "settings";
+export type NavSection = "play" | "watch" | "bots" | "events" | "seeks" | "profile" | "settings";
 
 export function openAuthModal(tab: "signin" | "signup" = "signup") {
   window.dispatchEvent(new CustomEvent("koala-open-auth", { detail: { tab } }));
@@ -117,6 +118,7 @@ export function AppShell({
     { id: "watch", label: "Watch", href: "/watch", Icon: NavWatch3DIcon },
     { id: "bots", label: "Bots", href: "/bots", Icon: NavBots3DIcon },
     { id: "events", label: "Events", href: "/events", Icon: NavEvents3DIcon },
+    { id: "seeks", label: "Seeks", href: "/seeks", Icon: NavSeeks3DIcon },
   ];
 
   const filteredPlayers = onlinePlayers.filter(
@@ -362,7 +364,7 @@ export function AppShell({
       </div>
 
       {/* Mobile Bottom Dock */}
-      <nav className="fixed right-0 bottom-0 left-0 z-40 grid grid-cols-4 border-t border-white/[0.08] bg-[#21201D]/95 px-1 pt-1.5 pb-[calc(0.4rem+env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden">
+      <nav className="fixed right-0 bottom-0 left-0 z-40 grid grid-cols-5 border-t border-white/[0.08] bg-[#21201D]/95 px-1 pt-1.5 pb-[calc(0.4rem+env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden">
         {navItems.map(({ id, label, href, Icon }) => {
           const isCurrent = active === id;
           return (
@@ -424,7 +426,7 @@ export function AppShell({
             <div className="mt-4 flex-1 space-y-2 overflow-y-auto">
               {filteredPlayers.length === 0 ? (
                 <p className="rounded-[12px] border border-white/[0.06] bg-[#262421] p-4 text-center text-xs text-[#9E998E]">
-                  No other registered players match yet. Share a Play a Friend link to invite someone.
+                  No other registered players match yet. Open a seek from the Seeks board to invite someone.
                 </p>
               ) : (
                 filteredPlayers.map((p) => (

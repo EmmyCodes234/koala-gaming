@@ -87,7 +87,7 @@ export interface StoredGameRecord {
   mode: "bot" | "friend" | "seek" | "arena";
   dictionary: DictionaryName;
   minutesPerSide: number;
-  challengeRule: "void" | "double" | "five";
+  challengeRule: "void" | "double" | "five" | "ten";
   rated: boolean;
   status: "waiting" | "live" | "done";
   winnerIndex?: 0 | 1 | "draw";
@@ -988,7 +988,7 @@ export async function createGameRecord(input: {
   botId?: string;
   dictionary?: DictionaryName;
   minutesPerSide?: number;
-  challengeRule?: "void" | "double" | "five";
+  challengeRule?: "void" | "double" | "five" | "ten";
   rated?: boolean;
   firstSeatIsBot?: boolean;
   seriesId?: string;
@@ -999,7 +999,12 @@ export async function createGameRecord(input: {
   const dict: DictionaryName = input.dictionary ?? "CSW24";
   const minsRaw = input.minutesPerSide ?? 10;
   const mins = Number.isFinite(minsRaw) ? Math.max(1, Math.min(180, Math.round(minsRaw))) : 10;
-  const rule = input.challengeRule === "double" || input.challengeRule === "five" ? input.challengeRule : "void";
+  const rule =
+    input.challengeRule === "double" ||
+    input.challengeRule === "five" ||
+    input.challengeRule === "ten"
+      ? input.challengeRule
+      : "void";
   // Bot games are never rated (prevents rating farming); friend games are unrated.
   const rated = input.mode === "bot" ? false : input.mode === "friend" ? false : (input.rated ?? true);
 
@@ -1383,9 +1388,11 @@ async function commitPlayerActionOnce(
     last.challenged = true;
     last.challengeResult = "denied";
     let msg = `${last.word} is valid in ${g.dictionary}!`;
-    if (g.challengeRule === "five") {
-      challenger.score = challenger.score - 5; // penalties may make score negative
-      msg += " −5 pt penalty.";
+    const challengePenalty =
+      g.challengeRule === "ten" ? 10 : g.challengeRule === "five" ? 5 : 0;
+    if (challengePenalty > 0) {
+      challenger.score = challenger.score - challengePenalty; // penalties may make score negative
+      msg += ` −${challengePenalty} pt penalty.`;
       // Log the penalty in the move history.
       g.moves.push({
         turn: g.turnCount,
@@ -1394,11 +1401,11 @@ async function commitPlayerActionOnce(
         playerHandle: challenger.handle,
         avatarUrl: challenger.avatarUrl,
         coord: "—",
-        word: `Challenge failed −5`,
-        hookedWord: `Challenge failed −5`,
+        word: `Challenge failed −${challengePenalty}`,
+        hookedWord: `Challenge failed −${challengePenalty}`,
         rackStr: challenger.rack.map((t) => t.letter).join(""),
-        prevScore: challenger.score + 5,
-        points: -5,
+        prevScore: challenger.score + challengePenalty,
+        points: -challengePenalty,
         totalScore: challenger.score,
         clockSecAfter: challenger.clockSec,
         kind: "challenge",
@@ -2149,4 +2156,79 @@ export async function computeUserStats(userId: string) {
     bestPlay: number;
     averageGame: number;
   }>(api.games.userStats, { userId });
+}
+
+export interface UserGameHistoryItem {
+  id: string;
+  mode: StoredGameRecord["mode"];
+  dictionary: DictionaryName;
+  minutesPerSide: number;
+  challengeRule: StoredGameRecord["challengeRule"];
+  rated: boolean;
+  result: "win" | "loss" | "draw";
+  myScore: number;
+  opponentScore: number;
+  opponent: {
+    name: string;
+    handle: string;
+    avatarUrl: string;
+    countryCode: string;
+    rating: number;
+  };
+  moveCount: number;
+  endReason?: string;
+  endedAt: number;
+}
+
+/** Finished (non-arena) games for a player, newest first, for profile review. */
+export async function listUserGameHistory(
+  userId: string,
+  limit = 40,
+): Promise<UserGameHistoryItem[]> {
+  const games = await listUserGames(userId);
+  const capped = Math.max(1, Math.min(80, limit));
+
+  return games
+    .filter((g) => g.status === "done" && g.mode !== "arena")
+    .filter((g) => g.playerOne.userId === userId || g.playerTwo.userId === userId)
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .slice(0, capped)
+    .map((g) => {
+      const isP1 = g.playerOne.userId === userId;
+      const me = isP1 ? g.playerOne : g.playerTwo;
+      const opponent = isP1 ? g.playerTwo : g.playerOne;
+      const mySeat = isP1 ? 0 : 1;
+
+      let result: UserGameHistoryItem["result"];
+      if (g.winnerIndex === "draw") {
+        result = "draw";
+      } else if (typeof g.winnerIndex === "number") {
+        result = g.winnerIndex === mySeat ? "win" : "loss";
+      } else {
+        result =
+          me.score === opponent.score ? "draw" : me.score > opponent.score ? "win" : "loss";
+      }
+
+      return {
+        id: g.id,
+        mode: g.mode,
+        dictionary: g.dictionary,
+        minutesPerSide: g.minutesPerSide,
+        challengeRule: g.challengeRule,
+        rated: g.rated,
+        result,
+        myScore: me.score,
+        opponentScore: opponent.score,
+        opponent: {
+          name: opponent.name,
+          handle: opponent.handle,
+          avatarUrl: opponent.avatarUrl,
+          countryCode: opponent.countryCode,
+          rating: opponent.rating,
+        },
+        moveCount: g.moves.length,
+        endReason: g.endReason,
+        endedAt: g.updatedAt,
+      };
+    });
 }

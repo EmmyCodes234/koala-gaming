@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { DictionaryName } from "@/server/ackeePool";
+import { getUserByHandle } from "@/server/authStore";
 import { getCurrentUser, isSameOriginRequest } from "@/server/httpAuth";
 import {
   cancelOpenSeek,
@@ -12,7 +13,7 @@ import { getClientIp, rateLimit } from "@/server/rateLimit";
 
 export async function GET() {
   const user = await getCurrentUser();
-  const seeks = await listActiveSeeks();
+  const seeks = await listActiveSeeks(user?.id);
   const matched = user ? await findMatchedSeekForUser(user.id) : null;
   return NextResponse.json(
     { seeks, matchedGameId: matched?.matchedGameId ?? null },
@@ -40,6 +41,7 @@ export async function POST(req: NextRequest) {
     minutesPerSide?: unknown;
     challengeRule?: unknown;
     rated?: unknown;
+    targetHandle?: unknown;
   };
   try {
     body = (await readJsonBody(req, 2_048)) ?? {};
@@ -49,13 +51,31 @@ export async function POST(req: NextRequest) {
 
   const dictionary: DictionaryName = body.dictionary === "NWL23" ? "NWL23" : "CSW24";
   const challengeRule =
-    body.challengeRule === "double" || body.challengeRule === "five" ? body.challengeRule : "void";
+    body.challengeRule === "double" ||
+    body.challengeRule === "five" ||
+    body.challengeRule === "ten"
+      ? body.challengeRule
+      : "void";
+
+  const targetHandle =
+    typeof body.targetHandle === "string" ? body.targetHandle.trim() : "";
+  let targetUser = null;
+  if (targetHandle) {
+    targetUser = await getUserByHandle(targetHandle);
+    if (!targetUser) {
+      return NextResponse.json({ error: "No player found with that handle." }, { status: 404 });
+    }
+    if (targetUser.id === user.id) {
+      return NextResponse.json({ error: "You cannot challenge yourself." }, { status: 400 });
+    }
+  }
 
   const seek = await createOpenSeek(user, {
     dictionary,
     minutesPerSide: safeInteger(body.minutesPerSide, 1, 180, 10),
     challengeRule,
     rated: body.rated !== false,
+    targetUser,
   });
   return NextResponse.json({ seek });
 }

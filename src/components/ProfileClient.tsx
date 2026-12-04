@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { COUNTRIES, getDefaultAvatarUrl } from "@/lib/countries";
 import type { PublicUser } from "@/server/authStore";
+import type { UserGameHistoryItem } from "@/server/gameStore";
 import { AppShell, openAuthModal } from "./AppShell";
 import { CountryFlag } from "./CountryFlag";
 import { PlayerAvatar } from "./PlayerAvatar";
@@ -30,6 +31,8 @@ const DICEBEAR_STYLES = [
 export function ProfileClient() {
   const [user, setUser] = useState<PublicUser | null>(null);
   const [stats, setStats] = useState<UserCareerStats | null>(null);
+  const [history, setHistory] = useState<UserGameHistoryItem[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(true);
   const [loading, setLoading] = useState(true);
 
   const [editing, setEditing] = useState(false);
@@ -61,12 +64,33 @@ export function ProfileClient() {
     }
   }, []);
 
+  const loadHistory = useCallback(async () => {
+    setHistoryLoading(true);
+    try {
+      const res = await fetch("/api/profile/history", { cache: "no-store" });
+      if (!res.ok) {
+        setHistory([]);
+        return;
+      }
+      const data = (await res.json()) as { games?: UserGameHistoryItem[] };
+      setHistory(data.games ?? []);
+    } catch {
+      setHistory([]);
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     void loadProfile();
-    const onAuthChanged = () => void loadProfile();
+    void loadHistory();
+    const onAuthChanged = () => {
+      void loadProfile();
+      void loadHistory();
+    };
     window.addEventListener("koala-auth-changed", onAuthChanged);
     return () => window.removeEventListener("koala-auth-changed", onAuthChanged);
-  }, [loadProfile]);
+  }, [loadProfile, loadHistory]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -165,6 +189,7 @@ export function ProfileClient() {
     await fetch("/api/auth/logout", { method: "POST" });
     setUser(null);
     setStats(null);
+    setHistory([]);
     window.dispatchEvent(new CustomEvent("koala-auth-changed", { detail: null }));
   };
 
@@ -485,10 +510,115 @@ export function ProfileClient() {
           </div>
         </section>
 
+        <section className="mt-8">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-xs font-bold uppercase tracking-[0.08em] text-[#9E998E]">
+              Game history
+            </h2>
+            <span className="text-xs text-[#9E998E]">
+              <strong className="tabular-nums text-white">{history.length}</strong> finished games
+            </span>
+          </div>
+
+          <div className="overflow-hidden rounded-[16px] border border-white/[0.08] bg-[#262421]">
+            {historyLoading ? (
+              <div className="divide-y divide-white/[0.05]">
+                {[0, 1, 2, 3].map((i) => (
+                  <div key={i} className="flex animate-pulse items-center gap-3 px-4 py-3.5">
+                    <div className="h-9 w-9 rounded-full bg-white/[0.07]" />
+                    <div className="flex-1 space-y-1.5">
+                      <div className="h-3 w-32 rounded bg-white/[0.07]" />
+                      <div className="h-2.5 w-24 rounded bg-white/[0.05]" />
+                    </div>
+                    <div className="h-6 w-14 rounded bg-white/[0.07]" />
+                  </div>
+                ))}
+              </div>
+            ) : history.length === 0 ? (
+              <div className="flex flex-col items-center justify-center gap-3 px-5 py-10 text-center">
+                <p className="max-w-sm text-xs leading-relaxed text-[#9E998E]">
+                  No finished games yet. Once a game ends it will appear here so you can reopen the
+                  board and review it move by move.
+                </p>
+                <Link
+                  href="/play"
+                  className="koala-btn-amber inline-flex min-h-[38px] items-center rounded-[9px] px-3.5 py-1.5 text-xs font-extrabold"
+                >
+                  Play a game
+                </Link>
+              </div>
+            ) : (
+              <div className="divide-y divide-white/[0.05]">
+                {history.map((game) => {
+                  const resultStyles =
+                    game.result === "win"
+                      ? "bg-[#229968]/18 text-[#8BE3BD] border-[#229968]/35"
+                      : game.result === "loss"
+                        ? "bg-[#E03E52]/15 text-[#FF8A98] border-[#E03E52]/30"
+                        : "bg-white/[0.06] text-[#C8C3B8] border-white/[0.1]";
+                  return (
+                    <Link
+                      key={game.id}
+                      href={`/game/${game.id}`}
+                      className="flex items-center justify-between gap-3 px-4 py-3.5 transition duration-150 hover:bg-[#33312D]"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <PlayerAvatar
+                          src={game.opponent.avatarUrl}
+                          name={game.opponent.name}
+                          size={36}
+                        />
+                        <div className="min-w-0">
+                          <div className="flex min-w-0 items-center gap-1.5 text-sm font-bold text-white">
+                            <span className="truncate">vs {game.opponent.name}</span>
+                            <CountryFlag code={game.opponent.countryCode} size={12} />
+                          </div>
+                          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10.5px] font-semibold text-[#9E998E]">
+                            <span className="tabular-nums">
+                              {game.dictionary} · {game.minutesPerSide}m
+                            </span>
+                            <span className="text-white/25">·</span>
+                            <span>{game.rated ? "Rated" : "Casual"}</span>
+                            <span className="text-white/25">·</span>
+                            <span>
+                              {new Date(game.endedAt).toLocaleDateString("en-GB", {
+                                day: "numeric",
+                                month: "short",
+                                year: "numeric",
+                              })}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-2.5">
+                        <div className="text-right">
+                          <div className="text-sm font-extrabold tabular-nums text-white">
+                            {game.myScore}–{game.opponentScore}
+                          </div>
+                          <div className="text-[10px] font-semibold uppercase tracking-wide text-[#8C877D]">
+                            {game.moveCount} moves
+                          </div>
+                        </div>
+                        <span
+                          className={`inline-flex min-w-[46px] items-center justify-center rounded-[7px] border px-2 py-1 text-[10.5px] font-extrabold uppercase ${resultStyles}`}
+                        >
+                          {game.result}
+                        </span>
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </section>
+
         <AccountSecurityPanel
           onSignedOut={() => {
             setUser(null);
             setStats(null);
+            setHistory([]);
             window.dispatchEvent(new CustomEvent("koala-auth-changed", { detail: null }));
           }}
         />

@@ -3,16 +3,18 @@
 import { ReactNode, useEffect, useState } from "react";
 import type { KoalaBot } from "@/lib/scrabbleData";
 import { playTactileCue } from "@/lib/soundEffects";
+import type { PublicUser } from "@/server/authStore";
 import { CountryFlag } from "../CountryFlag";
 import { PlayerAvatar } from "../PlayerAvatar";
-import {
-  ArrowTileIcon,
-  CheckTileIcon,
-  KoalaIcon,
-  PlusTileIcon,
-} from "../ScrabbleIcons";
+import { ArrowTileIcon, KoalaIcon, PlusTileIcon } from "../ScrabbleIcons";
 import type { GameSetupState } from "./useGameSetup";
-import type { ChallengeRule, DictionaryChoice } from "./lobbyApi";
+import {
+  searchPlayers,
+  type ChallengeRule,
+  type DictionaryChoice,
+} from "./lobbyApi";
+
+export type SeekAudience = "anyone" | "direct";
 
 function ModalShell({
   label,
@@ -247,8 +249,8 @@ export function BotPickerModal({
           columns="grid-cols-3"
           options={[
             { value: "void", label: "Void" },
-            { value: "double", label: "Lose turn" },
-            { value: "five", label: "+5 pts" },
+            { value: "five", label: "5 pts" },
+            { value: "ten", label: "10 pts" },
           ]}
           onChange={setup.setChallengeRule}
         />
@@ -274,8 +276,9 @@ export function BotPickerModal({
   );
 }
 
-export function CreateTableModal({
+export function SeekModal({
   open,
+  initialAudience = "anyone",
   setup,
   busy,
   user,
@@ -284,26 +287,213 @@ export function CreateTableModal({
   onCreate,
 }: {
   open: boolean;
+  initialAudience?: SeekAudience;
   setup: GameSetupState;
   busy: boolean;
   user: unknown;
   error: string | null;
   onClose: () => void;
-  onCreate: () => void;
+  onCreate: (targetHandle?: string) => void;
 }) {
+  const [audience, setAudience] = useState<SeekAudience>(initialAudience);
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<PublicUser[]>([]);
+  const [selected, setSelected] = useState<PublicUser | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setAudience(initialAudience);
+    setQuery("");
+    setResults([]);
+    setSelected(null);
+    setSearchError(null);
+  }, [open, initialAudience]);
+
+  useEffect(() => {
+    if (!open || audience !== "direct") return;
+    const term = query.trim().replace(/^@/, "");
+    if (term.length < 2) {
+      setResults([]);
+      setSearching(false);
+      return;
+    }
+
+    let cancelled = false;
+    setSearching(true);
+    const timer = setTimeout(async () => {
+      const res = await searchPlayers(term);
+      if (cancelled) return;
+      setSearching(false);
+      if (!res.ok) {
+        setResults([]);
+        setSearchError(res.error);
+        return;
+      }
+      setSearchError(null);
+      setResults(res.players);
+    }, 250);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [open, audience, query]);
+
   if (!open) return null;
 
+  const isDirect = audience === "direct";
+
+  const handleSubmit = () => {
+    if (isDirect) {
+      if (!selected) {
+        setSearchError("Search for a handle and pick a player first.");
+        return;
+      }
+      onCreate(selected.handle);
+      return;
+    }
+    onCreate();
+  };
+
   return (
-    <ModalShell label="Open table" onClose={onClose} maxWidth="sm:max-w-[430px]">
+    <ModalShell label="Create a seek" onClose={onClose} maxWidth="sm:max-w-[520px]">
       <ModalHeader
-        title="Open a table"
-        subtitle="Publish a seek and let any club member take the other seat."
+        title={isDirect ? "Challenge a player" : "Open a table"}
+        subtitle={
+          isDirect
+            ? "Find a player by handle and send them a private seek."
+            : "Publish your settings and let anyone online take the other seat."
+        }
         onClose={onClose}
       />
 
       {error ? (
         <div className="mt-3 rounded-[10px] border border-[#E03E52]/35 bg-[#E03E52]/15 px-3 py-2 text-[11px] font-semibold text-[#FF8A98]">
           {error}
+        </div>
+      ) : null}
+
+      <div className="mt-4 grid grid-cols-2 gap-1 rounded-[10px] bg-[#21201D] p-1 text-xs font-bold">
+        {[
+          { id: "anyone" as const, label: "Anyone online" },
+          { id: "direct" as const, label: "Specific player" },
+        ].map((option) => (
+          <button
+            key={option.id}
+            type="button"
+            onClick={() => {
+              playTactileCue("tick");
+              setAudience(option.id);
+              setSearchError(null);
+            }}
+            className={`min-h-[36px] cursor-pointer rounded-[8px] px-2 py-1.5 transition ${
+              audience === option.id
+                ? "bg-[#383531] text-white"
+                : "text-[#8C877D] hover:text-white"
+            }`}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+
+      {isDirect ? (
+        <div className="mt-3">
+          {selected ? (
+            <div className="flex items-center justify-between gap-2 rounded-[11px] border border-[#F5B800]/35 bg-[#F5B800]/10 px-3 py-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <PlayerAvatar src={selected.avatarUrl} name={selected.fullName} size={32} />
+                <div className="min-w-0">
+                  <div className="flex min-w-0 items-center gap-1.5 text-sm font-bold text-white">
+                    <span className="truncate">{selected.fullName}</span>
+                    <CountryFlag code={selected.countryCode} size={12} />
+                  </div>
+                  <div className="truncate text-[10.5px] font-semibold text-[#F5C642]">
+                    @{selected.handle}
+                    {selected.online ? " · Online" : ""}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelected(null);
+                  setQuery("");
+                  setResults([]);
+                }}
+                className="min-h-[32px] shrink-0 cursor-pointer rounded-[8px] px-2 text-[11px] font-bold text-[#9E998E] hover:text-white"
+              >
+                Change
+              </button>
+            </div>
+          ) : (
+            <>
+              <label htmlFor="seek-player" className="text-xs font-semibold text-[#9E998E]">
+                Player handle
+              </label>
+              <input
+                id="seek-player"
+                type="text"
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setSearchError(null);
+                }}
+                placeholder="@handle or name"
+                autoComplete="off"
+                className="mt-1.5 min-h-[40px] w-full rounded-[10px] border border-white/[0.1] bg-[#21201D] px-3 py-2 text-sm text-white placeholder:text-[#6E6A61] focus:border-[#F5B800] focus:outline-none"
+              />
+              <div className="mt-2 max-h-44 space-y-1 overflow-y-auto">
+                {searching ? (
+                  <p className="px-1 py-2 text-[11px] font-semibold text-[#8C877D]">Searching…</p>
+                ) : results.length > 0 ? (
+                  results.map((player) => (
+                    <button
+                      key={player.id}
+                      type="button"
+                      onClick={() => {
+                        playTactileCue("tile");
+                        setSelected(player);
+                        setSearchError(null);
+                      }}
+                      className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] border border-transparent px-2.5 py-2 text-left transition hover:border-white/[0.1] hover:bg-[#2E2C28]"
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        <PlayerAvatar
+                          src={player.avatarUrl}
+                          name={player.fullName}
+                          size={28}
+                          statusDot={player.online ? "online" : null}
+                        />
+                        <span className="min-w-0">
+                          <span className="flex min-w-0 items-center gap-1.5 text-xs font-bold text-white">
+                            <span className="truncate">{player.fullName}</span>
+                            <CountryFlag code={player.countryCode} size={11} />
+                          </span>
+                          <span className="block truncate text-[10.5px] font-semibold text-[#9E998E]">
+                            @{player.handle}
+                          </span>
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-[11px] font-bold tabular-nums text-[#F5B800]">
+                        {player.ratings.cswRapid}
+                      </span>
+                    </button>
+                  ))
+                ) : query.trim().length >= 2 ? (
+                  <p className="px-1 py-2 text-[11px] font-semibold text-[#8C877D]">
+                    No players found. Check the handle and try again.
+                  </p>
+                ) : (
+                  <p className="px-1 py-2 text-[11px] font-semibold text-[#8C877D]">
+                    Type at least two characters to search.
+                  </p>
+                )}
+              </div>
+            </>
+          )}
         </div>
       ) : null}
 
@@ -319,13 +509,14 @@ export function CreateTableModal({
           onChange={setup.setDictionary}
         />
         <OptionGrid<number>
-          label="Speed"
+          label="Time control"
           value={setup.minutes}
-          columns="grid-cols-3"
+          columns="grid-cols-4"
           options={[
-            { value: 3, label: "Blitz 3m" },
-            { value: 10, label: "Rapid 10m" },
-            { value: 20, label: "Classic 20m" },
+            { value: 3, label: "3m" },
+            { value: 5, label: "5m" },
+            { value: 10, label: "10m" },
+            { value: 20, label: "20m" },
           ]}
           onChange={setup.setMinutes}
         />
@@ -335,98 +526,37 @@ export function CreateTableModal({
           columns="grid-cols-3"
           options={[
             { value: "void", label: "Void" },
-            { value: "double", label: "Lose turn" },
-            { value: "five", label: "+5 pts" },
+            { value: "five", label: "5 pts" },
+            { value: "ten", label: "10 pts" },
           ]}
           onChange={setup.setChallengeRule}
         />
         <RatedToggle rated={setup.rated} onChange={setup.setRated} />
       </div>
 
+      {isDirect && searchError ? (
+        <p className="mt-2 text-[11px] font-semibold text-[#FF8A98]">{searchError}</p>
+      ) : null}
+
       <button
         type="button"
         disabled={busy}
-        onClick={onCreate}
+        onClick={handleSubmit}
         className="koala-btn-emerald mt-5 inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-[12px] py-3 text-sm font-extrabold disabled:opacity-60"
       >
         <span>
-          {busy ? "Publishing…" : user ? "Publish open table" : "Sign up & open table"}
+          {busy
+            ? "Publishing…"
+            : !user
+              ? "Sign up to create a seek"
+              : isDirect
+                ? selected
+                  ? `Challenge @${selected.handle}`
+                  : "Choose a player"
+                : "Publish open seek"}
         </span>
         <ArrowTileIcon size={15} direction="right" />
       </button>
-    </ModalShell>
-  );
-}
-
-export function FriendInviteModal({
-  invite,
-  onClose,
-  onEnter,
-}: {
-  invite: { gameId: string; inviteToken?: string } | null;
-  onClose: () => void;
-  onEnter: () => void;
-}) {
-  const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    setCopied(false);
-  }, [invite?.gameId, invite?.inviteToken]);
-
-  if (!invite) return null;
-
-  const path = `/game/${invite.gameId}?join=1${
-    invite.inviteToken ? `&invite=${invite.inviteToken}` : ""
-  }`;
-
-  return (
-    <ModalShell label="Invite a friend" onClose={onClose} maxWidth="sm:max-w-[430px]">
-      <div className="text-center">
-        <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-[12px] bg-[#229968]/20 text-[#3AD093]">
-          <CheckTileIcon size={22} />
-        </div>
-        <h2 className="mt-4 text-xl font-bold text-white">Board ready</h2>
-        <p className="mt-1 text-xs leading-relaxed text-[#A8A39A]">
-          Share this invite link with your friend so they join seat 2 automatically.
-        </p>
-        <div className="mt-4 overflow-x-auto rounded-[10px] border border-white/[0.1] bg-[#21201D] px-3 py-2.5 text-left text-[11px] font-bold whitespace-nowrap text-[#F5B800] select-all">
-          {path}
-        </div>
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={async () => {
-              const url = typeof window !== "undefined" ? `${window.location.origin}${path}` : path;
-              try {
-                await navigator.clipboard.writeText(url);
-                setCopied(true);
-              } catch {
-                // Clipboard can be blocked; the link stays selectable.
-              }
-            }}
-            className="koala-btn-slate min-h-[44px] cursor-pointer rounded-[12px] py-3 text-xs font-extrabold"
-          >
-            {copied ? "Copied!" : "Copy link"}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              playTactileCue("start");
-              onEnter();
-            }}
-            className="koala-btn-emerald min-h-[44px] cursor-pointer rounded-[12px] py-3 text-xs font-extrabold"
-          >
-            Enter board
-          </button>
-        </div>
-        <button
-          type="button"
-          onClick={onClose}
-          className="mt-3 min-h-[38px] cursor-pointer text-xs font-bold text-[#9E998E] transition hover:text-white"
-        >
-          Back to lobby
-        </button>
-      </div>
     </ModalShell>
   );
 }

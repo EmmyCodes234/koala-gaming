@@ -460,6 +460,15 @@ export async function getUserById(userId: string): Promise<PublicUser | null> {
   return user ? toPublicUser(user) : null;
 }
 
+export async function getUserByHandle(handle: string): Promise<PublicUser | null> {
+  const clean = handle.trim().replace(/^@/, "").toLowerCase();
+  if (!clean) return null;
+  const user = await convexQuery<StoredUser | null>(api.users.getByHandle, {
+    handleLower: clean,
+  });
+  return user ? toPublicUser(user) : null;
+}
+
 export async function updateUserProfile(
   userId: string,
   patch: Partial<Pick<PublicUser, "fullName" | "countryCode" | "avatarUrl" | "bio">> & {

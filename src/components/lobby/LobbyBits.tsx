@@ -26,8 +26,22 @@ export function LexiconBadge({ dictionary }: { dictionary: DictionaryChoice }) {
   );
 }
 
-export function RuleLabel({ rule }: { rule: ChallengeRule }) {
-  return <>{rule === "void" ? "Void" : rule === "five" ? "+5pt" : "Lose turn"}</>;
+export function RuleLabel({
+  rule,
+}: {
+  rule: ChallengeRule | "double";
+}) {
+  return (
+    <>
+      {rule === "void"
+        ? "Void"
+        : rule === "five"
+          ? "+5pt"
+          : rule === "ten"
+            ? "+10pt"
+            : "Lose turn"}
+    </>
+  );
 }
 
 export function AccountStrip({

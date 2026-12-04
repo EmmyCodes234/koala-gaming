@@ -61,16 +61,21 @@ export async function POST(req: NextRequest) {
   const dict: DictionaryName = body.dictionary === "NWL23" ? "NWL23" : "CSW24";
   const mins = safeInteger(body.minutesPerSide, 1, 180, 10);
   const rule =
-    body.challengeRule === "double" || body.challengeRule === "five" ? body.challengeRule : "void";
+    body.challengeRule === "double" ||
+    body.challengeRule === "five" ||
+    body.challengeRule === "ten"
+      ? body.challengeRule
+      : "void";
   const mode = body.mode === "friend" ? "friend" : body.mode === "quick" ? "quick" : "bot";
   const botId = typeof body.botId === "string" ? body.botId : "bramble";
   const wantRated = body.rated !== false;
 
   // Quick Start: join a matching open human seek if available, otherwise pair with a calibrated bot.
   if (mode === "quick") {
-    const openMatch = (await listActiveSeeks()).find(
+    const openMatch = (await listActiveSeeks(user.id)).find(
       (s) =>
         s.creatorUserId !== user.id &&
+        !s.targetUserId &&
         s.dictionary === dict &&
         s.minutesPerSide === mins &&
         s.challengeRule === rule &&

@@ -1,7 +1,9 @@
 "use client";
 
+import type { PublicUser } from "@/server/authStore";
+
 export type DictionaryChoice = "CSW24" | "NWL23";
-export type ChallengeRule = "void" | "double" | "five";
+export type ChallengeRule = "void" | "five" | "ten";
 
 export interface GameSetup {
   dictionary: DictionaryChoice;
@@ -60,22 +62,27 @@ export function startBotGame(botId: string, setup: GameSetup) {
   });
 }
 
-export function startFriendGame(setup: GameSetup) {
-  return send<{ gameId?: string; inviteToken?: string; error?: string }>("/api/games", "POST", {
-    mode: "friend",
-    dictionary: setup.dictionary,
-    minutesPerSide: setup.minutes,
-    challengeRule: setup.challengeRule,
-  });
-}
-
-export function publishOpenTable(setup: GameSetup) {
+export function publishOpenTable(setup: GameSetup, targetHandle?: string) {
   return send<{ error?: string }>("/api/seeks", "POST", {
     dictionary: setup.dictionary,
     minutesPerSide: setup.minutes,
     challengeRule: setup.challengeRule,
     rated: setup.rated,
+    ...(targetHandle ? { targetHandle } : {}),
   });
+}
+
+export async function searchPlayers(query: string) {
+  try {
+    const res = await fetch(`/api/players?q=${encodeURIComponent(query)}`, {
+      cache: "no-store",
+    });
+    if (!res.ok) return { ok: false as const, error: "Could not search players." };
+    const data = (await res.json()) as { players?: PublicUser[] };
+    return { ok: true as const, players: data.players ?? [] };
+  } catch {
+    return { ok: false as const, error: "Network error searching players." };
+  }
 }
 
 export function joinOpenTable(seekId: string) {

@@ -136,8 +136,8 @@ export function BotsClient() {
                   {(
                     [
                       { id: "void", label: "Void" },
-                      { id: "double", label: "Lose turn" },
                       { id: "five", label: "+5 pts" },
+                      { id: "ten", label: "+10 pts" },
                     ] as const
                   ).map((rule) => (
                     <button

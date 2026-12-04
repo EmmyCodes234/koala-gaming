@@ -1006,8 +1006,14 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                 {game.minutesPerSide}m · Live Watch · {game.dictionary}
               </div>
               <div className="mt-0.5 text-[11px] text-[#9E998E]">
-                {game.challengeRule === "void" ? "Void challenge" : game.challengeRule} ·{" "}
-                {game.viewerCount} watching
+                {game.challengeRule === "void"
+                  ? "Void challenge"
+                  : game.challengeRule === "five"
+                    ? "+5pt challenge"
+                    : game.challengeRule === "ten"
+                      ? "+10pt challenge"
+                      : "Lose turn challenge"}{" "}
+                · {game.viewerCount} watching
               </div>
               {seriesStats &&
                 (seriesStats.totalGames > 0 ||

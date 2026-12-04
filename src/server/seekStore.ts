@@ -14,15 +14,30 @@ export interface OpenSeekRecord {
   rating: number;
   dictionary: DictionaryName;
   minutesPerSide: number;
-  challengeRule: "void" | "double" | "five";
+  challengeRule: "void" | "double" | "five" | "ten";
   rated: boolean;
   status: "open" | "matched" | "cancelled";
   matchedGameId?: string;
+  /** When set, only this player may see and accept the seek. */
+  targetUserId?: string;
+  targetHandle?: string;
   createdAt: number;
 }
 
-export async function listActiveSeeks(): Promise<OpenSeekRecord[]> {
-  return await convexPublicQuery<OpenSeekRecord[]>(api.seeks.listActive, { now: Date.now() });
+export async function listActiveSeeks(
+  viewerUserId?: string | null,
+): Promise<OpenSeekRecord[]> {
+  const seeks = await convexPublicQuery<OpenSeekRecord[]>(api.seeks.listActive, {
+    now: Date.now(),
+  });
+  // Public seeks are visible to everyone. Direct seeks stay private to the
+  // creator and the player they challenged.
+  return seeks.filter(
+    (seek) =>
+      !seek.targetUserId ||
+      seek.targetUserId === viewerUserId ||
+      seek.creatorUserId === viewerUserId,
+  );
 }
 
 export async function findMatchedSeekForUser(userId: string): Promise<OpenSeekRecord | null> {
@@ -41,8 +56,9 @@ export async function createOpenSeek(
   options: {
     dictionary: DictionaryName;
     minutesPerSide: number;
-    challengeRule: "void" | "double" | "five";
+    challengeRule: "void" | "double" | "five" | "ten";
     rated: boolean;
+    targetUser?: PublicUser | null;
   },
 ): Promise<OpenSeekRecord> {
   const seek: OpenSeekRecord = {
@@ -58,6 +74,9 @@ export async function createOpenSeek(
     challengeRule: options.challengeRule,
     rated: options.rated,
     status: "open",
+    ...(options.targetUser
+      ? { targetUserId: options.targetUser.id, targetHandle: options.targetUser.handle }
+      : {}),
     createdAt: Date.now(),
   };
 
@@ -80,6 +99,15 @@ export async function acceptOpenSeek(
   if (!claimed.ok) return claimed;
 
   const seek = claimed.seek;
+
+  if (seek.targetUserId && seek.targetUserId !== acceptor.id) {
+    // Put the seek back so the intended player can still accept it.
+    await convexMutation(api.seeks.release, { id: seek.id }).catch(() => null);
+    return {
+      ok: false,
+      error: `This direct challenge is for @${seek.targetHandle ?? "another player"}.`,
+    };
+  }
 
   const creatorUser: PublicUser = (await getUserById(seek.creatorUserId)) ?? {
     id: seek.creatorUserId,

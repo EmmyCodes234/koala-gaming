@@ -24,7 +24,7 @@ import {
   RatingPill,
   SetupPills,
 } from "./lobby/LobbyBits";
-import { BotPickerModal, CreateTableModal, FriendInviteModal } from "./lobby/LobbyModals";
+import { BotPickerModal, SeekModal, type SeekAudience } from "./lobby/LobbyModals";
 import { LobbySocialCard } from "./lobby/LobbySocialCard";
 import { useGameSetup } from "./lobby/useGameSetup";
 import { useLobbyData } from "./lobby/useLobbyData";
@@ -35,7 +35,6 @@ import {
   quickStart,
   sendLobbyChatMessage,
   startBotGame,
-  startFriendGame,
 } from "./lobby/lobbyApi";
 
 function getEloDelta(myRating: number, opponentRating: number) {
@@ -80,27 +79,36 @@ export function LobbyClient() {
   const setup = useGameSetup(overrideMinutes ? { minutes: overrideMinutes } : undefined);
 
   const [botModalOpen, setBotModalOpen] = useState(false);
-  const [createModalOpen, setCreateModalOpen] = useState(false);
-  const [friendInvite, setFriendInvite] = useState<{ gameId: string; inviteToken?: string } | null>(
-    null,
-  );
+  const [seekModalOpen, setSeekModalOpen] = useState(false);
+  const [seekAudience, setSeekAudience] = useState<SeekAudience>("anyone");
+  const [seekNotice, setSeekNotice] = useState<string | null>(null);
   const [selectedBot, setSelectedBot] = useState<KoalaBot>(KOALA_BOTS[1]);
   const [busyAction, setBusyAction] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [chatInput, setChatInput] = useState("");
 
   useEffect(() => {
-    if (!botModalOpen && !createModalOpen && !friendInvite) return;
+    if (!botModalOpen && !seekModalOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setBotModalOpen(false);
-        setCreateModalOpen(false);
-        setFriendInvite(null);
+        setSeekModalOpen(false);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [botModalOpen, createModalOpen, friendInvite]);
+  }, [botModalOpen, seekModalOpen]);
+
+  const openSeekSetup = (audience: SeekAudience) => {
+    playTactileCue("tick");
+    if (!user) {
+      openAuthModal("signup");
+      return;
+    }
+    setActionError(null);
+    setSeekAudience(audience);
+    setSeekModalOpen(true);
+  };
 
   const handleQuickStart = async () => {
     if (!user) {
@@ -149,53 +157,33 @@ export function LobbyClient() {
     else setActionError(result.data.error ?? "Could not start bot game.");
   };
 
-  const handleOpenTable = async () => {
+  const handleCreateSeek = async (targetHandle?: string) => {
     if (!user) {
-      setCreateModalOpen(false);
+      setSeekModalOpen(false);
       openAuthModal("signup");
       return;
     }
     playTactileCue("start");
     setBusyAction(true);
     setActionError(null);
-    const result = await publishOpenTable(setup);
+    const result = await publishOpenTable(setup, targetHandle);
     setBusyAction(false);
     if (!result.ok) {
       if (result.unauthorized) {
-        setCreateModalOpen(false);
+        setSeekModalOpen(false);
         openAuthModal("signup");
         return;
       }
       setActionError(result.error);
       return;
     }
-    setCreateModalOpen(false);
+    setSeekModalOpen(false);
+    setSeekNotice(
+      targetHandle
+        ? `Direct challenge sent to @${targetHandle.replace(/^@/, "")}.`
+        : "Your seek is live — anyone online can join.",
+    );
     await refresh();
-  };
-
-  const handleFriendMatch = async () => {
-    if (!user) {
-      openAuthModal("signup");
-      return;
-    }
-    playTactileCue("tick");
-    setBusyAction(true);
-    setActionError(null);
-    const result = await startFriendGame(setup);
-    setBusyAction(false);
-    if (!result.ok) {
-      if (result.unauthorized) {
-        openAuthModal("signup");
-        return;
-      }
-      setActionError(result.error);
-      return;
-    }
-    if (result.data.gameId) {
-      setFriendInvite({ gameId: result.data.gameId, inviteToken: result.data.inviteToken });
-    } else {
-      setActionError(result.data.error ?? "Could not create friend board.");
-    }
   };
 
   const handleJoinSeek = async (seekId: string) => {
@@ -277,7 +265,7 @@ export function LobbyClient() {
                   setup.challengeRule === "void"
                     ? "five"
                     : setup.challengeRule === "five"
-                      ? "double"
+                      ? "ten"
                       : "void",
                 )
               }
@@ -287,6 +275,19 @@ export function LobbyClient() {
         </div>
 
         <ErrorBanner message={actionError} onDismiss={() => setActionError(null)} />
+
+        {seekNotice ? (
+          <div className="mb-4 flex items-start justify-between gap-3 rounded-[10px] border border-[#229968]/40 bg-[#229968]/15 px-3.5 py-2.5 text-[11.5px] font-semibold text-[#9BE7C4]">
+            <span>{seekNotice}</span>
+            <button
+              type="button"
+              onClick={() => setSeekNotice(null)}
+              className="cursor-pointer text-[10.5px] font-bold text-[#9BE7C4]/80 hover:text-white"
+            >
+              Dismiss
+            </button>
+          </div>
+        ) : null}
 
         {!ready ? (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
@@ -366,14 +367,7 @@ export function LobbyClient() {
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
-                    onClick={() => {
-                      playTactileCue("tick");
-                      if (!user) {
-                        openAuthModal("signup");
-                        return;
-                      }
-                      setCreateModalOpen(true);
-                    }}
+                    onClick={() => openSeekSetup("anyone")}
                     className="koala-btn-slate flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-[10px] px-2 py-2 text-xs font-bold transition duration-100"
                   >
                     <PlusTileIcon size={14} className="shrink-0 text-[#87B3D1]" />
@@ -392,7 +386,7 @@ export function LobbyClient() {
                   <button
                     type="button"
                     disabled={busyAction}
-                    onClick={handleFriendMatch}
+                    onClick={() => openSeekSetup("direct")}
                     className="koala-btn-slate flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-[10px] px-2 py-2 text-xs font-bold transition duration-100 disabled:opacity-60"
                   >
                     <PairArrowsIcon size={14} className="shrink-0 text-[#D99B93]" />
@@ -511,14 +505,7 @@ export function LobbyClient() {
                   </div>
                   <button
                     type="button"
-                    onClick={() => {
-                      playTactileCue("tick");
-                      if (!user) {
-                        openAuthModal("signup");
-                        return;
-                      }
-                      setCreateModalOpen(true);
-                    }}
+                    onClick={() => openSeekSetup("anyone")}
                     className="koala-btn-slate min-h-[34px] cursor-pointer rounded-[8px] px-3 py-1 text-[11px] font-bold"
                   >
                     + Open Table
@@ -535,13 +522,7 @@ export function LobbyClient() {
                       <div className="flex flex-wrap justify-center gap-2">
                         <button
                           type="button"
-                          onClick={() => {
-                            if (!user) {
-                              openAuthModal("signup");
-                              return;
-                            }
-                            setCreateModalOpen(true);
-                          }}
+                          onClick={() => openSeekSetup("anyone")}
                           className="koala-btn-emerald min-h-[38px] cursor-pointer rounded-[9px] px-3.5 py-1.5 text-xs font-extrabold"
                         >
                           + Open Table
@@ -590,8 +571,15 @@ export function LobbyClient() {
                                     ? "Void"
                                     : seek.challengeRule === "five"
                                       ? "+5pt"
-                                      : "Lose turn"}
+                                      : seek.challengeRule === "ten"
+                                        ? "+10pt"
+                                        : "Lose turn"}
                                 </span>
+                                {seek.targetHandle ? (
+                                  <span className="rounded-[5px] bg-[#E03E52]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#FF8A98]">
+                                    Direct
+                                  </span>
+                                ) : null}
                               </div>
                             </div>
                           </div>
@@ -627,13 +615,7 @@ export function LobbyClient() {
                 chatInput={chatInput}
                 onChatInputChange={setChatInput}
                 onSendChat={handleSendChat}
-                onInvite={() => {
-                  if (!user) {
-                    openAuthModal("signup");
-                    return;
-                  }
-                  setCreateModalOpen(true);
-                }}
+                onInvite={() => openSeekSetup("anyone")}
                 onPlayBot={handleSocialBot}
                 onSignIn={() => openAuthModal("signin")}
                 onSignUp={() => openAuthModal("signup")}
@@ -655,22 +637,18 @@ export function LobbyClient() {
         onStart={() => void handleStartBot(selectedBot)}
       />
 
-      <CreateTableModal
-        open={createModalOpen}
+      <SeekModal
+        open={seekModalOpen}
+        initialAudience={seekAudience}
         setup={setup}
         busy={busyAction}
         user={user}
         error={actionError}
-        onClose={() => setCreateModalOpen(false)}
-        onCreate={() => void handleOpenTable()}
-      />
-
-      <FriendInviteModal
-        invite={friendInvite}
-        onClose={() => setFriendInvite(null)}
-        onEnter={() => {
-          if (friendInvite) router.push(`/game/${friendInvite.gameId}`);
+        onClose={() => {
+          setSeekModalOpen(false);
+          setActionError(null);
         }}
+        onCreate={(targetHandle) => void handleCreateSeek(targetHandle)}
       />
     </AppShell>
   );
