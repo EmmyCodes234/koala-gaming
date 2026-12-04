@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { DictionaryName } from "@/server/ackeePool";
-import { createGameRecord, listLobbyGamesSummary, pickRating } from "@/server/gameStore";
+import {
+  createGameRecord,
+  createOrJoinRematch,
+  listLobbyGamesSummary,
+  pickRating,
+} from "@/server/gameStore";
 import { getCurrentUser, isSameOriginRequest } from "@/server/httpAuth";
 import { acceptOpenSeek, listActiveSeeks } from "@/server/seekStore";
 import { readJsonBody, safeInteger } from "@/server/httpBody";
@@ -37,11 +42,20 @@ export async function POST(req: NextRequest) {
     minutesPerSide?: unknown;
     challengeRule?: unknown;
     rated?: unknown;
+    rematchFromGameId?: unknown;
   };
   try {
     body = (await readJsonBody(req, 4_096)) ?? {};
   } catch {
     return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+  }
+
+  if (typeof body.rematchFromGameId === "string" && body.rematchFromGameId.trim()) {
+    const rematch = await createOrJoinRematch(body.rematchFromGameId.trim(), user);
+    if (!rematch.ok) {
+      return NextResponse.json({ error: rematch.error }, { status: rematch.status });
+    }
+    return NextResponse.json({ gameId: rematch.gameId, inviteToken: rematch.inviteToken });
   }
 
   const dict: DictionaryName = body.dictionary === "NWL23" ? "NWL23" : "CSW24";

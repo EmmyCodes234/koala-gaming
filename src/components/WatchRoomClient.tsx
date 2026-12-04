@@ -10,7 +10,7 @@ import { tileStyleClassName } from "@/lib/preferences";
 import { playTactileCue } from "@/lib/soundEffects";
 import { useKoalaPreferences } from "@/lib/useKoalaPreferences";
 import type { PublicUser } from "@/server/authStore";
-import type { BoardMap, ClientGameView, RackTile } from "@/server/gameStore";
+import type { BoardMap, ClientGameView, HeadToHeadSummary, RackTile } from "@/server/gameStore";
 import { AnalyzerCard } from "./AnalyzerCard";
 import { AppShell, openAuthModal } from "./AppShell";
 import { GameRevisionWatcher, convexRealtimeEnabled } from "./ConvexRealtime";
@@ -49,6 +49,8 @@ function rackStrToTiles(rackStr: string | undefined, prefix: string): RackTile[]
 export function WatchRoomClient({ gameId }: { gameId: string }) {
   const [prefs, updatePrefs] = useKoalaPreferences();
   const autoAnalyzerRef = useRef<string>("");
+  const [seriesStats, setSeriesStats] = useState<HeadToHeadSummary | null>(null);
+  const seriesFetchKeyRef = useRef<string>("");
   const searchParams = useSearchParams();
   const initialAnalyze = searchParams.get("analyze") === "1";
 
@@ -342,6 +344,26 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
       activeSeat: mvNext ? mvNext.playerIndex : game.turnIndex,
     };
   }, [game, viewPly]);
+
+  useEffect(() => {
+    if (!game || game.mode === "arena") {
+      setSeriesStats(null);
+      return;
+    }
+    const key = `${game.id}:${game.status}`;
+    if (seriesFetchKeyRef.current === key) return;
+    seriesFetchKeyRef.current = key;
+    let active = true;
+    void fetch(`/api/games/${encodeURIComponent(game.id)}/series`, { cache: "no-store" })
+      .then(async (r) => (r.ok ? ((await r.json()) as { series?: HeadToHeadSummary | null }) : null))
+      .then((d) => {
+        if (active && d?.series !== undefined) setSeriesStats(d.series);
+      })
+      .catch(() => null);
+    return () => {
+      active = false;
+    };
+  }, [game?.id, game?.status, game?.mode]);
 
   useEffect(() => {
     if (!game || game.status !== "done" || !prefs.autoOpenAnalyzer) return;
@@ -951,6 +973,27 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                 {game.challengeRule === "void" ? "Void challenge" : game.challengeRule} ·{" "}
                 {game.viewerCount} watching
               </div>
+              {seriesStats &&
+                (seriesStats.totalGames > 0 ||
+                  Boolean(game.seriesId) ||
+                  (game.seriesGameNumber ?? 1) > 1) && (
+                  <div className="mt-2 border-t border-white/[0.07] pt-1.5 text-[11px] tabular-nums">
+                    <span className="font-bold text-[#9E998E]">
+                      {game.seriesId || (game.seriesGameNumber ?? 1) > 1
+                        ? `Series #${game.seriesGameNumber ?? 1}: `
+                        : "H2H: "}
+                    </span>
+                    <span className="font-extrabold text-white">
+                      {seriesStats.leftName}{" "}
+                      <span className="text-[#F5B800]">
+                        {game.seriesId || (game.seriesGameNumber ?? 1) > 1
+                          ? `${seriesStats.seriesLeftWins}–${seriesStats.seriesRightWins}`
+                          : `${seriesStats.leftWins}–${seriesStats.rightWins}`}
+                      </span>{" "}
+                      {seriesStats.rightName}
+                    </span>
+                  </div>
+                )}
             </div>
 
             {analyzing && (

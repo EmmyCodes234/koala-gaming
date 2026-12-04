@@ -196,6 +196,97 @@ export const userStats = query({
   },
 });
 
+export const headToHead = query({
+  args: {
+    serverKey: v.string(),
+    userId: v.string(),
+    opponentKey: v.string(),
+    seriesId: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    assertServerKey(args.serverKey);
+    const asP1 = await ctx.db
+      .query("games")
+      .withIndex("by_playerOneUserId", (q) => q.eq("playerOneUserId", args.userId))
+      .order("desc")
+      .take(200);
+    const asP2 = await ctx.db
+      .query("games")
+      .withIndex("by_playerTwoUserId", (q) => q.eq("playerTwoUserId", args.userId))
+      .order("desc")
+      .take(200);
+
+    const seen = new Set<string>();
+    let totalGames = 0;
+    let userWins = 0;
+    let oppWins = 0;
+    let draws = 0;
+    let userTotalPts = 0;
+    let oppTotalPts = 0;
+
+    let seriesGames = 0;
+    let seriesUserWins = 0;
+    let seriesOppWins = 0;
+    let seriesDraws = 0;
+
+    for (const row of [...asP1, ...asP2]) {
+      if (row.mode === "arena" || row.status !== "done" || seen.has(row.id)) continue;
+      seen.add(row.id);
+
+      const g = row.data as AnyGame;
+      const p1 = g.playerOne as Record<string, unknown> | undefined;
+      const p2 = g.playerTwo as Record<string, unknown> | undefined;
+      const isP1 = p1?.userId === args.userId;
+      const isP2 = p2?.userId === args.userId;
+      if (!isP1 && !isP2) continue;
+
+      const oppSeat = isP1 ? p2 : p1;
+      const seatKey =
+        typeof oppSeat?.botId === "string"
+          ? `b:${oppSeat.botId}`
+          : typeof oppSeat?.userId === "string"
+            ? `u:${oppSeat.userId}`
+            : "";
+      if (seatKey !== args.opponentKey) continue;
+
+      const mySeat = isP1 ? p1 : p2;
+      const myIdx = isP1 ? 0 : 1;
+      const oppIdx = isP1 ? 1 : 0;
+
+      totalGames += 1;
+      userTotalPts += typeof mySeat?.score === "number" ? mySeat.score : 0;
+      oppTotalPts += typeof oppSeat?.score === "number" ? oppSeat.score : 0;
+
+      if (g.winnerIndex === myIdx) userWins += 1;
+      else if (g.winnerIndex === oppIdx) oppWins += 1;
+      else if (g.winnerIndex === "draw") draws += 1;
+
+      if (args.seriesId && (g.seriesId === args.seriesId || row.id === args.seriesId)) {
+        seriesGames += 1;
+        if (g.winnerIndex === myIdx) seriesUserWins += 1;
+        else if (g.winnerIndex === oppIdx) seriesOppWins += 1;
+        else if (g.winnerIndex === "draw") seriesDraws += 1;
+      }
+    }
+
+    return {
+      totalGames,
+      userWins,
+      oppWins,
+      draws,
+      userAvgScore: totalGames > 0 ? Math.round(userTotalPts / totalGames) : 0,
+      oppAvgScore: totalGames > 0 ? Math.round(oppTotalPts / totalGames) : 0,
+      series: {
+        seriesId: args.seriesId ?? null,
+        gamesPlayed: seriesGames,
+        userWins: seriesUserWins,
+        oppWins: seriesOppWins,
+        draws: seriesDraws,
+      },
+    };
+  },
+});
+
 export const listUserGames = query({
   args: { serverKey: v.string(), userId: v.string() },
   handler: async (ctx, args) => {

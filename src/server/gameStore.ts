@@ -121,6 +121,15 @@ export interface StoredGameRecord {
   inviteToken?: string;
   /** Final outplay awaiting the opponent's challenge window. */
   pendingOutplay?: boolean;
+  /** Shared series identifier across rematches between two sides. */
+  seriesId?: string;
+  seriesGameNumber?: number;
+  /** Linked rematch game ID created from this finished match. */
+  rematchGameId?: string;
+  /** Swap creator/joiner seating on friend rematch join to alternate starts. */
+  swapSeatsOnJoin?: boolean;
+  /** Intended rematch opponent userId (authorizes one-click rematch join). */
+  rematchTargetUserId?: string;
   /** Tiles drawn on a move, for exact challenge undo. */
   // (tracked on individual move entries)
 }
@@ -156,6 +165,9 @@ export interface ClientGameView {
   viewerCount: number;
   nextArenaMatchId?: string | null;
   inviteToken?: string;
+  seriesId?: string;
+  seriesGameNumber?: number;
+  rematchGameId?: string;
   createdAt: number;
   updatedAt: number;
 }
@@ -976,6 +988,11 @@ export async function createGameRecord(input: {
   minutesPerSide?: number;
   challengeRule?: "void" | "double" | "five";
   rated?: boolean;
+  firstSeatIsBot?: boolean;
+  seriesId?: string;
+  seriesGameNumber?: number;
+  swapSeatsOnJoin?: boolean;
+  rematchTargetUserId?: string;
 }): Promise<StoredGameRecord> {
   const dict: DictionaryName = input.dictionary ?? "CSW24";
   const minsRaw = input.minutesPerSide ?? 10;
@@ -989,33 +1006,30 @@ export async function createGameRecord(input: {
   const d2 = drawTiles(d1.remaining, 7, "p2");
   const now = Date.now();
 
-  const p1Seat: SeatPlayer = {
-    ...makePlayerSeatFromUser(input.creator, mins, dict),
-    rack: d1.drawn,
-  };
-
+  let p1Seat: SeatPlayer;
   let p2Seat: SeatPlayer;
   let status: StoredGameRecord["status"] = "live";
 
   if (input.mode === "bot") {
-    p2Seat = {
-      ...makeBotSeat(input.botId ?? "bramble", mins),
-      rack: d2.drawn,
-    };
+    const botSeatBase = makeBotSeat(input.botId ?? "bramble", mins);
+    const humanSeatBase = makePlayerSeatFromUser(input.creator, mins, dict);
+    if (input.firstSeatIsBot) {
+      p1Seat = { ...botSeatBase, rack: d1.drawn };
+      p2Seat = { ...humanSeatBase, rack: d2.drawn };
+    } else {
+      p1Seat = { ...humanSeatBase, rack: d1.drawn };
+      p2Seat = { ...botSeatBase, rack: d2.drawn };
+    }
   } else if (input.opponentUser) {
-    p2Seat = {
-      ...makePlayerSeatFromUser(input.opponentUser, mins, dict),
-      rack: d2.drawn,
-    };
+    p1Seat = { ...makePlayerSeatFromUser(input.creator, mins, dict), rack: d1.drawn };
+    p2Seat = { ...makePlayerSeatFromUser(input.opponentUser, mins, dict), rack: d2.drawn };
   } else {
     status = "waiting";
-    p2Seat = {
-      ...makeOpenSeatPlaceholder(mins),
-      rack: d2.drawn,
-    };
+    p1Seat = { ...makePlayerSeatFromUser(input.creator, mins, dict), rack: d1.drawn };
+    p2Seat = { ...makeOpenSeatPlaceholder(mins), rack: d2.drawn };
   }
 
-  const record: StoredGameRecord = {
+  let record: StoredGameRecord = {
     id: `${input.mode}_${now}_${Math.random().toString(36).slice(2, 6)}`,
     mode: input.mode,
     dictionary: dict,
@@ -1045,7 +1059,15 @@ export async function createGameRecord(input: {
     lastAutoTickAt: now,
     turnStartedAt: now,
     inviteToken: crypto.randomBytes(16).toString("hex"),
+    ...(input.seriesId ? { seriesId: input.seriesId } : {}),
+    ...(input.seriesGameNumber ? { seriesGameNumber: input.seriesGameNumber } : {}),
+    ...(input.swapSeatsOnJoin ? { swapSeatsOnJoin: true } : {}),
+    ...(input.rematchTargetUserId ? { rematchTargetUserId: input.rematchTargetUserId } : {}),
   };
+
+  if (input.mode === "bot" && record.playerOne.botId) {
+    record = scheduleBotThink(record);
+  }
 
   await putGame(record);
 
@@ -1135,9 +1157,10 @@ export async function getStoredGameById(id: string): Promise<StoredGameRecord | 
   }
 
   const now = Date.now();
+  const activeSeatForBot = g.turnIndex === 0 ? g.playerOne : g.playerTwo;
   const isDueBot =
     g.status === "live" &&
-    ((g.mode === "bot" && g.turnIndex === 1 && g.botThinkUntil && now >= g.botThinkUntil) ||
+    ((g.mode === "bot" && Boolean(activeSeatForBot.botId) && g.botThinkUntil && now >= g.botThinkUntil) ||
       (g.mode === "arena" && (g.botThinkUntil ? now >= g.botThinkUntil : now - g.lastAutoTickAt >= 5000)));
   if (isDueBot) {
     const prevUpdated = g.updatedAt;
@@ -1202,20 +1225,29 @@ export async function joinWaitingGame(
     if (g.status !== "waiting") {
       return { ok: false, error: "This board already has two players.", status: 409 };
     }
-    if (g.inviteToken && g.inviteToken !== inviteToken) {
+    const isInvitedRematchTarget = g.rematchTargetUserId === joiner.id;
+    if (g.inviteToken && !isInvitedRematchTarget && g.inviteToken !== inviteToken) {
       return { ok: false, error: "Invalid or missing friend invite token.", status: 403 };
     }
 
     const now = Date.now();
+    const joinedSeat: SeatPlayer = {
+      ...makePlayerSeatFromUser(joiner, g.minutesPerSide, g.dictionary),
+      rack: g.playerTwo.rack,
+    };
+    const swapped = Boolean(g.swapSeatsOnJoin);
+    const nextP1 = swapped ? joinedSeat : g.playerOne;
+    const nextP2 = swapped ? g.playerOne : joinedSeat;
     const updated: StoredGameRecord = {
       ...g,
       status: "live",
       updatedAt: now,
       turnStartedAt: now,
-      playerTwo: {
-        ...makePlayerSeatFromUser(joiner, g.minutesPerSide, g.dictionary),
-        rack: g.playerTwo.rack,
-      },
+      playerOne: nextP1,
+      playerTwo: nextP2,
+      initialP1Rack: nextP1.rack.map((t) => t.letter).join(""),
+      initialP2Rack: nextP2.rack.map((t) => t.letter).join(""),
+      swapSeatsOnJoin: undefined,
     };
     try {
       await putGame(updated, g.updatedAt);
@@ -1379,7 +1411,8 @@ async function commitPlayerActionOnce(
       g.turnStartedAt = Date.now();
       g.turnCount += 1; // a denied challenge still advances turn number
       msg += " Challenger loses turn.";
-      if (!g.pendingOutplay && g.mode === "bot" && g.turnIndex === 1) {
+      const nextActiveSeat = g.turnIndex === 0 ? g.playerOne : g.playerTwo;
+      if (!g.pendingOutplay && g.mode === "bot" && nextActiveSeat.botId) {
         g = scheduleBotThink(g);
       }
     }
@@ -1556,7 +1589,8 @@ async function commitPlayerActionOnce(
       g.updatedAt = Date.now();
       g.turnStartedAt = Date.now();
       notice = `${opp.name} challenged "${val.invalidWords[0]}"! Turn lost.`;
-      if (g.mode === "bot" && g.turnIndex === 1) {
+      const nextChallenger = g.turnIndex === 0 ? g.playerOne : g.playerTwo;
+      if (g.mode === "bot" && nextChallenger.botId) {
         g = scheduleBotThink(g);
       }
       await putGame(g, expectedUpdatedAt);
@@ -1634,7 +1668,8 @@ async function commitPlayerActionOnce(
       g.turnCount += 1;
       g.turnStartedAt = Date.now();
       g.updatedAt = Date.now();
-      if (g.mode === "bot" && g.turnIndex === 1) {
+      const nextChallenger = g.turnIndex === 0 ? g.playerOne : g.playerTwo;
+      if (g.mode === "bot" && nextChallenger.botId) {
         g = scheduleBotThink(g);
       }
       await putGame(g, expectedUpdatedAt);
@@ -1653,7 +1688,8 @@ async function commitPlayerActionOnce(
   g.updatedAt = Date.now();
   g.turnStartedAt = Date.now();
 
-  if (g.mode === "bot" && g.turnIndex === 1 && g.status === "live") {
+  const nextBotSeat = g.turnIndex === 0 ? g.playerOne : g.playerTwo;
+  if (g.mode === "bot" && nextBotSeat.botId && g.status === "live") {
     g = scheduleBotThink(g);
   }
 
@@ -1811,8 +1847,188 @@ export async function sanitizeGameForViewer(
       viewerSeat === 0 && game.mode === "friend" && game.status === "waiting"
         ? game.inviteToken
         : undefined,
+    seriesId: game.seriesId,
+    seriesGameNumber: game.seriesGameNumber,
+    rematchGameId: game.rematchGameId,
     createdAt: game.createdAt,
     updatedAt: game.updatedAt,
+  };
+}
+
+export async function createOrJoinRematch(
+  prevGameId: string,
+  actor: PublicUser,
+): Promise<{ ok: true; gameId: string; inviteToken?: string } | { ok: false; error: string; status: number }> {
+  const prev = await getGameById(prevGameId);
+  if (!prev) return { ok: false, error: "Previous game not found.", status: 404 };
+  if (prev.mode === "arena") {
+    return { ok: false, error: "Exhibition games cannot be rematched.", status: 400 };
+  }
+  const isP1 = prev.playerOne.userId === actor.id;
+  const isP2 = prev.playerTwo.userId === actor.id;
+  if (!isP1 && !isP2) {
+    return { ok: false, error: "Only players from this match can start a rematch.", status: 403 };
+  }
+  if (prev.status !== "done") {
+    return { ok: false, error: "Finish the current game before starting a rematch.", status: 409 };
+  }
+
+  const seriesId = prev.seriesId ?? prev.id;
+  const nextNum = (prev.seriesGameNumber ?? 1) + 1;
+
+  if (prev.mode === "bot") {
+    const botId = prev.playerOne.botId ?? prev.playerTwo.botId ?? "bramble";
+    const rec = await createGameRecord({
+      mode: "bot",
+      creator: actor,
+      botId,
+      dictionary: prev.dictionary,
+      minutesPerSide: prev.minutesPerSide,
+      challengeRule: prev.challengeRule,
+      rated: false,
+      firstSeatIsBot: !prev.playerOne.botId,
+      seriesId,
+      seriesGameNumber: nextNum,
+    });
+    return { ok: true, gameId: rec.id };
+  }
+
+  if (prev.rematchGameId) {
+    const existingRematch = await getGameById(prev.rematchGameId);
+    if (existingRematch && existingRematch.status !== "done") {
+      if (existingRematch.status === "waiting" && existingRematch.playerOne.userId !== actor.id) {
+        const joined = await joinWaitingGame(
+          existingRematch.id,
+          actor,
+          existingRematch.inviteToken,
+        );
+        if (joined.ok) {
+          return { ok: true, gameId: joined.game.id };
+        }
+      }
+      return {
+        ok: true,
+        gameId: existingRematch.id,
+        inviteToken: existingRematch.inviteToken,
+      };
+    }
+  }
+
+  const opponentSeat = isP1 ? prev.playerTwo : prev.playerOne;
+  const rec = await createGameRecord({
+    mode: "friend",
+    creator: actor,
+    dictionary: prev.dictionary,
+    minutesPerSide: prev.minutesPerSide,
+    challengeRule: prev.challengeRule,
+    rated: false,
+    seriesId,
+    seriesGameNumber: nextNum,
+    swapSeatsOnJoin: isP1,
+    ...(opponentSeat.userId ? { rematchTargetUserId: opponentSeat.userId } : {}),
+  });
+
+  await putGame({
+    ...prev,
+    seriesId,
+    seriesGameNumber: prev.seriesGameNumber ?? 1,
+    rematchGameId: rec.id,
+    updatedAt: Date.now(),
+  }).catch(() => null);
+
+  return { ok: true, gameId: rec.id, inviteToken: rec.inviteToken };
+}
+
+export interface HeadToHeadSummary {
+  leftName: string;
+  rightName: string;
+  leftWins: number;
+  rightWins: number;
+  draws: number;
+  totalGames: number;
+  leftAvgScore: number;
+  rightAvgScore: number;
+  seriesId: string | null;
+  seriesGameNumber: number;
+  seriesLeftWins: number;
+  seriesRightWins: number;
+  seriesDraws: number;
+  seriesCompletedGames: number;
+}
+
+export async function getGameSeriesStats(
+  gameId: string,
+  viewerUserId: string | null,
+): Promise<HeadToHeadSummary | null> {
+  const g = await getGameById(gameId);
+  if (!g || g.mode === "arena") return null;
+
+  const p1UserId = g.playerOne.userId;
+  const p2UserId = g.playerTwo.userId;
+
+  // Determine anchor human userId (required to query indexed user games).
+  let anchorSeat: 0 | 1 | null = null;
+  if (viewerUserId && p1UserId === viewerUserId) anchorSeat = 0;
+  else if (viewerUserId && p2UserId === viewerUserId) anchorSeat = 1;
+  else if (p1UserId) anchorSeat = 0;
+  else if (p2UserId) anchorSeat = 1;
+  if (anchorSeat === null) return null;
+
+  const anchorPlayer = anchorSeat === 0 ? g.playerOne : g.playerTwo;
+  const oppPlayer = anchorSeat === 0 ? g.playerTwo : g.playerOne;
+  const anchorUserId = anchorPlayer.userId;
+  if (!anchorUserId) return null;
+
+  const oppKey = oppPlayer.botId
+    ? `b:${oppPlayer.botId}`
+    : oppPlayer.userId
+      ? `u:${oppPlayer.userId}`
+      : "";
+  if (!oppKey) return null;
+
+  const seriesId = g.seriesId ?? (g.seriesGameNumber && g.seriesGameNumber > 1 ? g.id : undefined);
+  let raw: {
+    totalGames: number;
+    userWins: number;
+    oppWins: number;
+    draws: number;
+    userAvgScore: number;
+    oppAvgScore: number;
+    series: {
+      seriesId: string | null;
+      gamesPlayed: number;
+      userWins: number;
+      oppWins: number;
+      draws: number;
+    };
+  };
+  try {
+    raw = await convexQuery<typeof raw>(api.games.headToHead, {
+      userId: anchorUserId,
+      opponentKey: oppKey,
+      ...(seriesId ? { seriesId } : {}),
+    });
+  } catch {
+    return null;
+  }
+
+  // Always present current Seat 0 (left) vs Seat 1 (right) consistently with the HUD order!
+  const anchorIsLeft = anchorSeat === 0;
+  return {
+    leftName: g.playerOne.name,
+    rightName: g.playerTwo.name,
+    leftWins: anchorIsLeft ? raw.userWins : raw.oppWins,
+    rightWins: anchorIsLeft ? raw.oppWins : raw.userWins,
+    draws: raw.draws,
+    totalGames: raw.totalGames,
+    leftAvgScore: anchorIsLeft ? raw.userAvgScore : raw.oppAvgScore,
+    rightAvgScore: anchorIsLeft ? raw.oppAvgScore : raw.userAvgScore,
+    seriesId: g.seriesId ?? null,
+    seriesGameNumber: g.seriesGameNumber ?? 1,
+    seriesLeftWins: anchorIsLeft ? raw.series.userWins : raw.series.oppWins,
+    seriesRightWins: anchorIsLeft ? raw.series.oppWins : raw.series.userWins,
+    seriesDraws: raw.series.draws,
+    seriesCompletedGames: raw.series.gamesPlayed,
   };
 }
 

@@ -9,7 +9,7 @@ import { LETTER_POINTS, VOWELS } from "@/lib/scrabbleData";
 import { tileStyleClassName } from "@/lib/preferences";
 import { playTactileCue } from "@/lib/soundEffects";
 import { useKoalaPreferences } from "@/lib/useKoalaPreferences";
-import type { BoardMap, ClientGameView, RackTile } from "@/server/gameStore";
+import type { BoardMap, ClientGameView, HeadToHeadSummary, RackTile } from "@/server/gameStore";
 import { AnalyzerCard } from "./AnalyzerCard";
 import { AppShell, openAuthModal } from "./AppShell";
 import { GameRevisionWatcher, convexRealtimeEnabled } from "./ConvexRealtime";
@@ -85,6 +85,8 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   const [notes, setNotes] = useState("");
 
   const [prefs] = useKoalaPreferences();
+  const [seriesStats, setSeriesStats] = useState<HeadToHeadSummary | null>(null);
+  const seriesFetchKeyRef = useRef<string>("");
   const [armedConfirm, setArmedConfirm] = useState(false);
   const autoAnalyzerRef = useRef<string>("");
   const [optionsOpen, setOptionsOpen] = useState(false);
@@ -468,7 +470,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
       };
     }
     return b;
-  }, [game, drafted]);
+  }, [game, drafted, replayState]);
 
   // Validate drafted placements against Ackee server endpoint
   useEffect(() => {
@@ -500,6 +502,23 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     }, 120);
     return () => clearTimeout(timer);
   }, [drafted, gameId, prefs.showLiveWordCheck]);
+
+  useEffect(() => {
+    if (!game) return;
+    const key = `${game.id}:${game.status}`;
+    if (seriesFetchKeyRef.current === key) return;
+    seriesFetchKeyRef.current = key;
+    let active = true;
+    void fetch(`/api/games/${encodeURIComponent(game.id)}/series`, { cache: "no-store" })
+      .then(async (r) => (r.ok ? ((await r.json()) as { series?: HeadToHeadSummary | null }) : null))
+      .then((d) => {
+        if (active && d?.series !== undefined) setSeriesStats(d.series);
+      })
+      .catch(() => null);
+    return () => {
+      active = false;
+    };
+  }, [game?.id, game?.status]);
 
   useEffect(() => {
     if (!game || game.status !== "done" || !prefs.autoOpenAnalyzer) return;
@@ -765,6 +784,19 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
         }
         return;
       }
+      if (game?.status === "done" && analyzing && game.moves.length > 0 && !exchangeOpen && !shortcutsOpen) {
+        const cur = viewPly === null ? game.moves.length : viewPly;
+        if (e.key === "ArrowLeft") {
+          e.preventDefault();
+          setViewPly(Math.max(0, cur - 1));
+          return;
+        }
+        if (e.key === "ArrowRight") {
+          e.preventDefault();
+          setViewPly(Math.min(game.moves.length, cur + 1));
+          return;
+        }
+      }
       if (!isMyTurn || exchangeOpen || shortcutsOpen) return;
 
       if (e.key === "Backspace") {
@@ -830,6 +862,10 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [
     isMyTurn,
+    analyzing,
+    game?.status,
+    game?.moves.length,
+    viewPly,
     blankPromptCell,
     confirmCheckMode,
     exchangeOpen,
@@ -1012,16 +1048,12 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          mode: game.mode === "bot" ? "bot" : "friend",
-          botId: game.playerTwo.botId ?? "bramble",
-          dictionary: game.dictionary,
-          minutesPerSide: game.minutesPerSide,
-          challengeRule: game.challengeRule,
-          rated: game.rated,
+          rematchFromGameId: game.id,
         }),
       });
-      const data = (await res.json()) as { gameId?: string };
+      const data = (await res.json()) as { gameId?: string; error?: string };
       if (data.gameId) router.push(`/game/${data.gameId}`);
+      else if (data.error) setNotice(data.error);
     } catch {
       setNotice("Could not create rematch.");
     }
@@ -1343,6 +1375,28 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               })}
             </div>
 
+            {seriesStats &&
+              (seriesStats.totalGames > 0 ||
+                Boolean(game.seriesId) ||
+                (game.seriesGameNumber ?? 1) > 1) && (
+                <div className="mb-2 flex w-full max-w-[540px] flex-wrap items-center justify-between gap-2 rounded-[10px] border border-white/[0.07] bg-[#21201D] px-3 py-1.5 text-[11px] tabular-nums lg:hidden">
+                  <span className="font-bold text-[#9E998E]">
+                    {game.seriesId || (game.seriesGameNumber ?? 1) > 1
+                      ? `Series · Game ${game.seriesGameNumber ?? 1}`
+                      : `H2H · ${seriesStats.totalGames} ${seriesStats.totalGames === 1 ? "game" : "games"}`}
+                  </span>
+                  <span className="font-extrabold text-white">
+                    {seriesStats.leftName}{" "}
+                    <span className="text-[#F5B800]">
+                      {game.seriesId || (game.seriesGameNumber ?? 1) > 1
+                        ? `${seriesStats.seriesLeftWins}–${seriesStats.seriesRightWins}`
+                        : `${seriesStats.leftWins}–${seriesStats.rightWins}`}
+                    </span>{" "}
+                    {seriesStats.rightName}
+                  </span>
+                </div>
+              )}
+
             {game.status === "waiting" && (
               <div className="mb-2 flex w-full max-w-[540px] items-center justify-between gap-2 rounded-[12px] border border-[#F5B800]/35 bg-[#383121] px-3.5 py-2 text-xs">
                 <span className="min-w-0 truncate font-bold text-[#F5B800]">
@@ -1549,7 +1603,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                     onClick={handleRematch}
                     className="koala-btn-emerald cursor-pointer rounded-[11px] px-5 py-2 text-xs font-extrabold"
                   >
-                    Rematch
+                    {game.mode !== "bot" && game.rematchGameId ? "Accept Rematch →" : "Rematch"}
                   </button>
                   <Link
                     href="/play"
@@ -1802,10 +1856,23 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                     {game.moves.length === 0 ? (
                       <p className="text-xs text-[#8C877D]">Waiting for first move.</p>
                     ) : (
-                      game.moves.map((m) => (
-                        <div
+                      game.moves.map((m, idx) => (
+                        <button
                           key={m.turn}
-                          className="flex items-center justify-between rounded-[10px] bg-[#2E2C28] px-2.5 py-2 text-xs text-white"
+                          type="button"
+                          disabled={game.status !== "done"}
+                          onClick={() => {
+                            if (game.status !== "done") return;
+                            setAnalyzing(true);
+                            setViewPly(idx + 1);
+                          }}
+                          className={`flex w-full items-center justify-between rounded-[10px] bg-[#2E2C28] px-2.5 py-2 text-left text-xs text-white transition ${
+                            analyzing && curPly === idx + 1
+                              ? "ring-1 ring-[#F5B800]/75"
+                              : game.status === "done"
+                                ? "cursor-pointer hover:bg-[#383531]"
+                                : "cursor-default"
+                          }`}
                         >
                           <div className="flex items-center gap-2">
                             <PlayerAvatar src={m.avatarUrl} name={m.playerName} size={24} />
@@ -1823,7 +1890,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                             <div className="text-[11px] font-bold text-[#4EE2A4]">+{m.points}</div>
                             <div className="font-extrabold">{m.totalScore}</div>
                           </div>
-                        </div>
+                        </button>
                       ))
                     )}
                   </div>
@@ -2024,7 +2091,46 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               </div>
             </div>
 
-            {/* Desktop: Stacked Symmetrical Player Score + Clock HUD (Turn-order: 1st player Top, 2nd player Bottom) */}
+            {/* Desktop: Series / Head-to-Head Scoreboard + Symmetrical HUD (Turn-order: 1st Top, 2nd Bottom) */}
+            {seriesStats &&
+              (seriesStats.totalGames > 0 ||
+                Boolean(game.seriesId) ||
+                (game.seriesGameNumber ?? 1) > 1) && (
+                <div className="hidden shrink-0 rounded-[14px] border border-white/[0.08] bg-[#21201D] px-3.5 py-2.5 text-xs tabular-nums lg:block">
+                  <div className="flex items-center justify-between text-[10.5px] font-bold uppercase tracking-wider text-[#9E998E]">
+                    <span>
+                      {game.seriesId || (game.seriesGameNumber ?? 1) > 1
+                        ? `Rematch Series · Game ${game.seriesGameNumber ?? 1}`
+                        : "Head-to-Head"}
+                    </span>
+                    <span>
+                      {seriesStats.totalGames} {seriesStats.totalGames === 1 ? "game" : "games"}
+                    </span>
+                  </div>
+                  <div className="mt-1 flex items-center justify-between font-extrabold text-white">
+                    <span className="truncate">{seriesStats.leftName}</span>
+                    <span className="mx-2 shrink-0 rounded-[7px] bg-[#2F2C27] px-2 py-0.5 text-[#F5B800]">
+                      {game.seriesId || (game.seriesGameNumber ?? 1) > 1
+                        ? `${seriesStats.seriesLeftWins} – ${seriesStats.seriesRightWins}`
+                        : `${seriesStats.leftWins} – ${seriesStats.rightWins}`}
+                    </span>
+                    <span className="truncate text-right">{seriesStats.rightName}</span>
+                  </div>
+                  {seriesStats.totalGames > 0 && (
+                    <div className="mt-1 flex items-center justify-between text-[10px] text-[#8C877D]">
+                      <span>Avg {seriesStats.leftAvgScore}</span>
+                      {(game.seriesId || (game.seriesGameNumber ?? 1) > 1) && (
+                        <span>
+                          All-time {seriesStats.leftWins}–{seriesStats.rightWins}
+                          {seriesStats.draws > 0 ? `–${seriesStats.draws}` : ""}
+                        </span>
+                      )}
+                      <span>Avg {seriesStats.rightAvgScore}</span>
+                    </div>
+                  )}
+                </div>
+              )}
+
             <div className="hidden shrink-0 space-y-2 tabular-nums lg:block">
               {orderedHudSeats.map(({ seat, player: pl, score, isSelf, turnOrderLabel }) => {
                 const isTurn = game.status === "live" && game.turnIndex === seat;
