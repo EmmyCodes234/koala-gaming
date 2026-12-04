@@ -1218,6 +1218,16 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     }
   };
 
+  const totalMovesPre = game?.moves.length ?? 0;
+  const curPlyPre = viewPly === null ? totalMovesPre : viewPly;
+  // Move actually made at this ply (for comparing against analyzer suggestions); fall back to last move at game end.
+  // NOTE: must run before any early return so the hook count stays stable (React error #310).
+  const playedMove = useMemo<AnalyzedTurnMove | null>(() => {
+    if (totalMovesPre === 0 || !game) return null;
+    const mv = game.moves[curPlyPre] ?? game.moves[curPlyPre - 1] ?? null;
+    return mv ? toAnalyzedTurnMove(mv) : null;
+  }, [game, curPlyPre, totalMovesPre]);
+
   const realtimeWatcher = (
     <GameRevisionWatcher gameId={gameId} onChange={() => void fetchGame(false)} />
   );
@@ -1287,12 +1297,6 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
       : "Play";
   const totalMoves = game.moves.length;
   const curPly = viewPly === null ? totalMoves : viewPly;
-  // Move actually made at this ply (for comparing against analyzer suggestions); fall back to last move at game end.
-  const playedMove = useMemo<AnalyzedTurnMove | null>(() => {
-    if (totalMoves === 0) return null;
-    const mv = game.moves[curPly] ?? game.moves[curPly - 1] ?? null;
-    return mv ? toAnalyzedTurnMove(mv) : null;
-  }, [game.moves, curPly, totalMoves]);
   const displayedRack = replayState ? replayState.rackTiles : localRack;
   const displayedP1Score = replayState ? replayState.p1Score : game.playerOne.score;
   const displayedP2Score = replayState ? replayState.p2Score : game.playerTwo.score;
