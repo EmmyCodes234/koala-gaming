@@ -7,7 +7,7 @@ import type { AnalysisCandidate, PositionAnalysisResult } from "@/lib/ackee/anal
 import { LETTER_SCORES, TilePlacement } from "@/lib/ackee/constants";
 import { LETTER_POINTS, VOWELS } from "@/lib/scrabbleData";
 import { tileStyleClassName } from "@/lib/preferences";
-import { playTactileCue } from "@/lib/soundEffects";
+import { playGameSound, playTactileCue } from "@/lib/soundEffects";
 import { useKoalaPreferences } from "@/lib/useKoalaPreferences";
 import type { BoardMap, ClientGameView, HeadToHeadSummary, RackTile } from "@/server/gameStore";
 import { AnalyzerCard } from "./AnalyzerCard";
@@ -43,6 +43,16 @@ function groupAlphabetical(letters: string[]): string[] {
   return groups;
 }
 
+type LiveWordEval = {
+  ok: boolean;
+  score?: number;
+  word?: string;
+  isPhony?: boolean;
+  reason?: string;
+  /** How many tiles this preview was computed for (guards stale scores). */
+  tiles?: number;
+};
+
 export function PlayerRoomClient({ gameId }: { gameId: string }) {
   const router = useRouter();
   const params = useSearchParams();
@@ -59,13 +69,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   const [selectedRackId, setSelectedRackId] = useState<string | null>(null);
   const [aimCell, setAimCell] = useState<{ r: number; c: number; dir: "H" | "V" } | null>(null);
 
-  const [liveEval, setLiveEval] = useState<{
-    ok: boolean;
-    score?: number;
-    word?: string;
-    isPhony?: boolean;
-    reason?: string;
-  } | null>(null);
+  const [liveEval, setLiveEval] = useState<LiveWordEval | null>(null);
 
   const [notice, setNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -75,7 +79,8 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     tileId: string;
     advanceAim?: boolean;
   } | null>(null);
-  const [confirmCheckMode, setConfirmCheckMode] = useState<"check" | "challenge" | null>(null);
+  const [confirmChallenge, setConfirmChallenge] = useState(false);
+  const [rackDrag, setRackDrag] = useState<{ id: string; from: number; over: number } | null>(null);
 
   const [leftTab, setLeftTab] = useState<"players" | "chat" | "notes">("chat");
   const [mobileTab, setMobileTab] = useState<"moves" | "bag" | "chat" | "notes">("moves");
@@ -105,6 +110,19 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   const mobileChatRef = useRef<HTMLDivElement>(null);
   const prevMovesLenRef = useRef<number>(-1);
   const prevChatLenRef = useRef<number>(-1);
+  const evalSeqRef = useRef(0);
+  const gameStartSoundIdRef = useRef<string>("");
+  const lastMoveSoundKeyRef = useRef<string | null>(null);
+  const rackDragRef = useRef<{
+    pointerId: number;
+    id: string;
+    from: number;
+    startX: number;
+    startY: number;
+    over: number;
+    active: boolean;
+  } | null>(null);
+  const suppressRackClickRef = useRef(false);
   const lastAnalyzedKeyRef = useRef<string>("");
   const analysisReqSeqRef = useRef<number>(0);
 
@@ -272,6 +290,59 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     }
     prevMovesLenRef.current = curLen;
   }, [game?.moves.length, mobileTab, viewPly]);
+
+  // Gameplay audio: match start fanfare.
+  useEffect(() => {
+    if (!game || game.status !== "live") return;
+    if (gameStartSoundIdRef.current === game.id) return;
+    gameStartSoundIdRef.current = game.id;
+    // Only celebrate an actual start, not opening a match that is already deep.
+    if (game.moves.length <= 1) playGameSound("gameStart");
+  }, [game?.id, game?.status, game?.moves.length]);
+
+  // Gameplay audio: challenge outcomes and bingos, for both seats.
+  const lastMove = game && game.moves.length > 0 ? game.moves[game.moves.length - 1] : null;
+  const lastMoveSoundKey = lastMove
+    ? [
+        game?.id ?? "",
+        game?.moves.length ?? 0,
+        lastMove.turn,
+        lastMove.kind,
+        lastMove.challengeResult ?? "",
+        lastMove.challenged ? "1" : "0",
+      ].join(":")
+    : null;
+  const canChallenge =
+    !!game &&
+    game.status === "live" &&
+    isMyTurn &&
+    !!lastMove &&
+    lastMove.kind === "play" &&
+    !lastMove.challenged &&
+    lastMove.playerIndex !== mySeat;
+
+  useEffect(() => {
+    if (!lastMove || !lastMoveSoundKey) return;
+    // Seed on mount so opening an old match does not replay its history.
+    if (lastMoveSoundKeyRef.current === null) {
+      lastMoveSoundKeyRef.current = lastMoveSoundKey;
+      return;
+    }
+    if (lastMoveSoundKeyRef.current === lastMoveSoundKey) return;
+    lastMoveSoundKeyRef.current = lastMoveSoundKey;
+
+    if (lastMove.challengeResult === "upheld") {
+      playGameSound("challengeUpheld");
+    } else if (lastMove.challengeResult === "denied") {
+      playGameSound("challengeDenied");
+    } else if (
+      lastMove.kind === "play" &&
+      (lastMove.tilesPlaced?.length ?? 0) === 7 &&
+      !(lastMove.challenged && lastMove.challengeResult === "upheld")
+    ) {
+      playGameSound("bingo");
+    }
+  }, [lastMove, lastMoveSoundKey]);
 
   // Auto-scroll mobile chat & show unread indicator if viewing another tab
   useEffect(() => {
@@ -472,13 +543,19 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     return b;
   }, [game, drafted, replayState]);
 
-  // Validate drafted placements against Ackee server endpoint
+  // Validate drafted placements against Ackee server endpoint.
+  // Responses can return out of order on mobile networks: a 6-tile preview
+  // (base score, no bingo bonus) must never overwrite the final 7-tile preview
+  // (base + 50). Sequence + AbortController guarantees the newest request wins.
   useEffect(() => {
     setArmedConfirm(false);
     if (drafted.length === 0 || !prefs.showLiveWordCheck) {
+      evalSeqRef.current += 1;
       setLiveEval(null);
       return;
     }
+    const seq = ++evalSeqRef.current;
+    const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
         const placements: TilePlacement[] = drafted.map((d) => ({
@@ -491,16 +568,21 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ placements }),
+          signal: controller.signal,
         });
-        if (res.ok) {
-          const data = await res.json();
-          setLiveEval(data);
+        if (!res.ok) return;
+        const data = (await res.json()) as LiveWordEval;
+        if (seq === evalSeqRef.current) {
+          setLiveEval({ ...data, tiles: placements.length });
         }
       } catch {
-        // ignore
+        // aborted or transient network error
       }
     }, 120);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [drafted, gameId, prefs.showLiveWordCheck]);
 
   useEffect(() => {
@@ -569,7 +651,15 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
 
   const handleShuffle = useCallback(() => {
     playTactileCue("tile");
-    setLocalRack((prev) => [...prev].sort(() => Math.random() - 0.5));
+    setLocalRack((prev) => {
+      // Fisher-Yates keeps the shuffle fair for short racks.
+      const next = [...prev];
+      for (let i = next.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [next[i], next[j]] = [next[j], next[i]];
+      }
+      return next;
+    });
   }, []);
 
   const advanceAimFrom = useCallback(
@@ -694,6 +784,65 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     playTactileCue("tile");
   }, []);
 
+  // Thumb reordering: HTML5 drag-and-drop does not fire on touch devices, so
+  // rack tiles use pointer events (touch/pen) with a small movement threshold.
+  const handleRackPointerDown = useCallback(
+    (e: React.PointerEvent<HTMLButtonElement>, tile: RackTile, idx: number) => {
+      if (e.pointerType === "mouse" || analyzing || replayState) return;
+      rackDragRef.current = {
+        pointerId: e.pointerId,
+        id: tile.id,
+        from: idx,
+        startX: e.clientX,
+        startY: e.clientY,
+        over: idx,
+        active: false,
+      };
+    },
+    [analyzing, replayState],
+  );
+
+  const handleRackPointerMove = useCallback((e: React.PointerEvent<HTMLButtonElement>) => {
+    const drag = rackDragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    if (!drag.active) {
+      if (Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < 8) return;
+      drag.active = true;
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // pointer capture is best-effort
+      }
+    }
+    e.preventDefault();
+    const target = document
+      .elementFromPoint(e.clientX, e.clientY)
+      ?.closest<HTMLElement>("[data-rack-index]");
+    if (!target) return;
+    const over = Number(target.dataset.rackIndex);
+    if (Number.isNaN(over) || over === drag.over) return;
+    drag.over = over;
+    setRackDrag({ id: drag.id, from: drag.from, over });
+  }, []);
+
+  const finishRackPointerDrag = useCallback(
+    (e: React.PointerEvent<HTMLButtonElement>) => {
+      const drag = rackDragRef.current;
+      if (!drag || drag.pointerId !== e.pointerId) return;
+      rackDragRef.current = null;
+      setRackDrag(null);
+      if (!drag.active) return;
+      // The browser still emits a click after pointerup; swallow it so the tile
+      // is reordered, not placed or selected.
+      suppressRackClickRef.current = true;
+      window.setTimeout(() => {
+        suppressRackClickRef.current = false;
+      }, 80);
+      if (drag.over !== drag.from) handleReorderRack(drag.from, drag.over);
+    },
+    [handleReorderRack],
+  );
+
   const submitPlayMove = useCallback(async () => {
     if (!game || !isMyTurn || drafted.length === 0 || submitting) return;
     if (prefs.confirmMoves && !armedConfirm) {
@@ -729,7 +878,8 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
         setNotice(data.error ?? "Invalid move.");
         return;
       }
-      playTactileCue("start");
+      // Bingo fanfare is fired by the move watcher; avoid stacking a second cue.
+      if (drafted.length !== 7) playTactileCue("start");
       const nextMy = data.game.viewerSeat === 1 ? data.game.playerTwo : data.game.playerOne;
       setGame(data.game);
       setLocalRack(nextMy.rack);
@@ -753,10 +903,10 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
       ) {
         return;
       }
-      if (confirmCheckMode) {
+      if (confirmChallenge) {
         if (e.key === "Escape") {
           e.preventDefault();
-          setConfirmCheckMode(null);
+          setConfirmChallenge(false);
         }
         return;
       }
@@ -867,7 +1017,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     game?.moves.length,
     viewPly,
     blankPromptCell,
-    confirmCheckMode,
+    confirmChallenge,
     exchangeOpen,
     shortcutsOpen,
     drafted,
@@ -937,71 +1087,34 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     }
   };
 
-  const handleCheckOrChallenge = () => {
+  const handleChallenge = () => {
     if (!game) return;
-    if (game.challengeRule === "void") {
-      if (drafted.length === 0) {
-        setNotice("Place tiles on the board first to check words against the dictionary.");
-        return;
-      }
-      setConfirmCheckMode("check");
+    if (game.status !== "live") {
+      setNotice("This match has ended.");
       return;
     }
-    if (game.moves.length === 0) {
-      setNotice("No plays to challenge yet.");
+    if (!isMyTurn) {
+      setNotice("Wait for your turn to challenge.");
       return;
     }
-    setConfirmCheckMode("challenge");
+    if (!lastMove || lastMove.kind !== "play") {
+      setNotice("No play to challenge yet.");
+      return;
+    }
+    if (lastMove.playerIndex === mySeat) {
+      setNotice("You cannot challenge your own play.");
+      return;
+    }
+    if (lastMove.challenged) {
+      setNotice("That play has already been challenged.");
+      return;
+    }
+    setConfirmChallenge(true);
   };
 
-  const executeConfirmedCheckOrChallenge = async () => {
-    const mode = confirmCheckMode;
-    setConfirmCheckMode(null);
-    if (!game || !mode) return;
-
-    if (mode === "check") {
-      if (drafted.length === 0) {
-        setNotice("Place tiles on the board first to check words against the dictionary.");
-        return;
-      }
-      try {
-        const placements: TilePlacement[] = drafted.map((d) => ({
-          r: d.r,
-          c: d.c,
-          letter: d.letter,
-          isBlank: d.isBlank,
-        }));
-        const res = await fetch(`/api/games/${encodeURIComponent(gameId)}/validate`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ placements }),
-        });
-        const evalResult = (await res.json()) as {
-          ok?: boolean;
-          score?: number;
-          word?: string;
-          isPhony?: boolean;
-          reason?: string;
-        };
-        setLiveEval({
-          ok: Boolean(evalResult.ok),
-          score: evalResult.score,
-          word: evalResult.word,
-          isPhony: evalResult.isPhony,
-          reason: evalResult.reason,
-        });
-        setNotice(
-          evalResult.ok
-            ? evalResult.isPhony
-              ? `Phony alert: not valid in ${game.dictionary}`
-              : `Valid in ${game.dictionary}: ${evalResult.word} (+${evalResult.score})`
-            : evalResult.reason ?? "Placement invalid.",
-        );
-      } catch {
-        setNotice("Network error checking word.");
-      }
-      return;
-    }
+  const executeChallenge = async () => {
+    setConfirmChallenge(false);
+    if (!game) return;
 
     try {
       const res = await fetch(`/api/games/${encodeURIComponent(gameId)}`, {
@@ -1144,7 +1257,10 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
 
   const playLabel = armedConfirm
     ? "Confirm?"
-    : prefs.showLiveWordCheck && liveEval?.ok && drafted.length > 0
+    : prefs.showLiveWordCheck &&
+        liveEval?.ok &&
+        drafted.length > 0 &&
+        liveEval.tiles === drafted.length
       ? `Play (+${liveEval.score})`
       : "Play";
   const totalMoves = game.moves.length;
@@ -1475,11 +1591,18 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               <div className="flex min-w-0 flex-1 items-center justify-center gap-1 sm:gap-1.5">
                 {displayedRack.map((tile, idx) => {
                   const selected = tile.id === selectedRackId;
+                  const dragging = rackDrag?.id === tile.id;
+                  const dropTarget = !!rackDrag && rackDrag.id !== tile.id && rackDrag.over === idx;
                   return (
                     <button
                       key={tile.id}
                       type="button"
+                      data-rack-index={idx}
                       draggable={isMyTurn}
+                      onPointerDown={(e) => handleRackPointerDown(e, tile, idx)}
+                      onPointerMove={handleRackPointerMove}
+                      onPointerUp={finishRackPointerDrag}
+                      onPointerCancel={finishRackPointerDrag}
                       onDragStart={(e) => {
                         e.dataTransfer.setData("koala-rack-id", tile.id);
                         e.dataTransfer.setData("koala-rack-idx", String(idx));
@@ -1495,6 +1618,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                         }
                       }}
                       onClick={() => {
+                        if (suppressRackClickRef.current) return;
                         if (isMyTurn && aimCell) {
                           placeRackTileAt(
                             tile,
@@ -1509,12 +1633,17 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                         playTactileCue("tile");
                         setSelectedRackId((prev) => (prev === tile.id ? null : tile.id));
                       }}
+                      style={{ touchAction: "pan-y" }}
                       className={`${tileStyleClassName(
                         prefs.tileStyle,
-                      )} relative flex aspect-square flex-1 max-w-[44px] cursor-pointer items-center justify-center rounded-[10px] transition duration-150 ${
-                        selected
-                          ? "-translate-y-1.5 ring-2 ring-[#F5B800]"
-                          : "hover:-translate-y-0.5"
+                      )} relative flex aspect-square flex-1 max-w-[44px] select-none cursor-pointer items-center justify-center rounded-[10px] transition duration-150 ${
+                        dragging
+                          ? "z-10 scale-105 opacity-90 ring-2 ring-[#F5B800]"
+                          : dropTarget
+                            ? "z-10 -translate-y-1 ring-2 ring-white/60"
+                            : selected
+                              ? "-translate-y-1.5 ring-2 ring-[#F5B800]"
+                              : "hover:-translate-y-0.5"
                       }`}
                     >
                       <span className="text-sm font-extrabold leading-none sm:text-base">
@@ -1615,7 +1744,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               )
             ) : (
               <>
-                {/* Desktop 5-Button Action Strip: Options | Pass | Check | Exchange | Play */}
+                {/* Desktop 5-Button Action Strip: Options | Pass | Challenge | Exchange | Play */}
                 <div className="relative mt-2 hidden w-full max-w-[540px] grid-cols-5 gap-2 lg:grid lg:w-[min(100%,calc(100dvh-180px))]">
               <div className="relative" ref={optionsRef}>
                 <button
@@ -1668,10 +1797,16 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
 
               <button
                 type="button"
-                onClick={handleCheckOrChallenge}
-                className="koala-btn-slate cursor-pointer rounded-[11px] py-2 text-xs font-bold"
+                onClick={handleChallenge}
+                disabled={!canChallenge}
+                title={
+                  canChallenge
+                    ? "Challenge the opponent's last play"
+                    : "No play available to challenge"
+                }
+                className="koala-btn-slate cursor-pointer rounded-[11px] py-2 text-xs font-bold disabled:opacity-40"
               >
-                {game.challengeRule !== "void" ? "Challenge" : "Check"}
+                Challenge
               </button>
 
               <button
@@ -1696,7 +1831,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               </button>
             </div>
 
-            {/* Mobile 3-Column Woogles Action Grid: [Options/Pass] | [Tall Play] | [Check/Exchange] */}
+            {/* Mobile 3-Column Woogles Action Grid: [Options/Pass] | [Tall Play] | [Challenge/Exchange] */}
             <div className="mt-2.5 grid w-full max-w-[540px] grid-cols-3 gap-2 lg:hidden">
               <button
                 type="button"
@@ -1715,10 +1850,16 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               </button>
               <button
                 type="button"
-                onClick={handleCheckOrChallenge}
-                className="koala-btn-slate cursor-pointer rounded-[10px] py-2 text-xs font-bold"
+                onClick={handleChallenge}
+                disabled={!canChallenge}
+                title={
+                  canChallenge
+                    ? "Challenge the opponent's last play"
+                    : "No play available to challenge"
+                }
+                className="koala-btn-slate cursor-pointer rounded-[10px] py-2 text-xs font-bold disabled:opacity-40"
               >
-                {game.challengeRule !== "void" ? "Challenge" : "Check"}
+                Challenge
               </button>
 
               <button
@@ -2328,45 +2469,43 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
           </div>
         )}
 
-        {/* Check / Challenge Confirmation Modal */}
-        {confirmCheckMode && (
+        {/* Challenge Confirmation Modal */}
+        {confirmChallenge && (
           <div
             className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-4 backdrop-blur-[2px] sm:items-center"
-            onClick={() => setConfirmCheckMode(null)}
+            onClick={() => setConfirmChallenge(false)}
           >
             <div
               role="dialog"
               aria-modal="true"
-              aria-label={confirmCheckMode === "check" ? "Confirm dictionary check" : "Confirm challenge"}
+              aria-label="Confirm challenge"
               className="w-full max-w-[360px] rounded-[20px] border border-white/[0.1] bg-[#262421] p-5 text-white shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
               <h3 className="text-base font-bold text-white">
-                {confirmCheckMode === "check"
-                  ? `Check word in ${game.dictionary}?`
-                  : `Challenge ${oppPlayer.name}'s last play?`}
+                Challenge {oppPlayer.name}&apos;s last play?
               </h3>
               <p className="mt-1.5 text-xs leading-relaxed text-[#C8C3B8]">
-                {confirmCheckMode === "check"
-                  ? "This verifies your currently placed tiles against the game dictionary before you submit."
-                  : game.challengeRule === "double"
-                    ? "Double challenge: if their play is valid, you lose your next turn."
-                    : "Five-point challenge: if their play is valid, they gain 5 bonus points."}
+                {game.challengeRule === "double"
+                  ? "Double challenge: if their play is valid, you lose your next turn."
+                  : game.challengeRule === "five"
+                    ? "Five-point challenge: if their play is valid, they gain 5 bonus points."
+                    : "If their play is phony it is removed and you keep your turn. If it is valid, play continues."}
               </p>
               <div className="mt-5 grid grid-cols-2 gap-2.5">
                 <button
                   type="button"
-                  onClick={() => setConfirmCheckMode(null)}
+                  onClick={() => setConfirmChallenge(false)}
                   className="koala-btn-slate cursor-pointer rounded-[11px] py-2.5 text-xs font-bold"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
-                  onClick={() => void executeConfirmedCheckOrChallenge()}
+                  onClick={() => void executeChallenge()}
                   className="koala-btn-amber cursor-pointer rounded-[11px] py-2.5 text-xs font-extrabold"
                 >
-                  {confirmCheckMode === "check" ? "Yes, check" : "Yes, challenge"}
+                  Yes, challenge
                 </button>
               </div>
             </div>

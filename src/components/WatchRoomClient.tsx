@@ -7,7 +7,7 @@ import type { AnalysisCandidate, PositionAnalysisResult } from "@/lib/ackee/anal
 import { LETTER_SCORES } from "@/lib/ackee/constants";
 import { VOWELS } from "@/lib/scrabbleData";
 import { tileStyleClassName } from "@/lib/preferences";
-import { playTactileCue } from "@/lib/soundEffects";
+import { playGameSound, playTactileCue } from "@/lib/soundEffects";
 import { useKoalaPreferences } from "@/lib/useKoalaPreferences";
 import type { PublicUser } from "@/server/authStore";
 import type { BoardMap, ClientGameView, HeadToHeadSummary, RackTile } from "@/server/gameStore";
@@ -82,6 +82,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
   const prevChatLenRef = useRef<number>(-1);
   const lastAnalyzedKeyRef = useRef<string>("");
   const analysisReqSeqRef = useRef<number>(0);
+  const lastMoveSoundKeyRef = useRef<string | null>(null);
 
   // Sync auth state so crowd chat accurately enforces signed-in membership
   useEffect(() => {
@@ -239,6 +240,41 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
     }
     prevMovesLenRef.current = curLen;
   }, [game?.moves.length, viewPly, mobileTab]);
+
+  // Spectator audio for bingos and challenge outcomes.
+  const lastMove = game && game.moves.length > 0 ? game.moves[game.moves.length - 1] : null;
+  const lastMoveSoundKey = lastMove
+    ? [
+        game?.id ?? "",
+        game?.moves.length ?? 0,
+        lastMove.turn,
+        lastMove.kind,
+        lastMove.challengeResult ?? "",
+        lastMove.challenged ? "1" : "0",
+      ].join(":")
+    : null;
+
+  useEffect(() => {
+    if (!lastMove || !lastMoveSoundKey) return;
+    if (lastMoveSoundKeyRef.current === null) {
+      lastMoveSoundKeyRef.current = lastMoveSoundKey;
+      return;
+    }
+    if (lastMoveSoundKeyRef.current === lastMoveSoundKey) return;
+    lastMoveSoundKeyRef.current = lastMoveSoundKey;
+
+    if (lastMove.challengeResult === "upheld") {
+      playGameSound("challengeUpheld");
+    } else if (lastMove.challengeResult === "denied") {
+      playGameSound("challengeDenied");
+    } else if (
+      lastMove.kind === "play" &&
+      (lastMove.tilesPlaced?.length ?? 0) === 7 &&
+      !(lastMove.challenged && lastMove.challengeResult === "upheld")
+    ) {
+      playGameSound("bingo");
+    }
+  }, [lastMove, lastMoveSoundKey]);
 
   // Keyboard Left/Right arrows for quick move stepping while Analyzer is active
   useEffect(() => {
