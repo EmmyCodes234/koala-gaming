@@ -43,7 +43,7 @@ const SECTIONS = [
     bullets: [
       "Visible publicly: your handle, display name, country flag, avatar, public bio, current online presence indicator, format ratings, completed match logs, and public clubroom or crowd chat messages.",
       "Kept private: your email address, salted password hash, active session identifiers, and private table chat between seated players.",
-      "Live rack confidentiality: in active human-vs-human games, each player's rack is redacted server-side for opponents and spectators until the game finishes. Live bot exhibitions may display bot racks according to table and spectator preference settings.",
+      "Live rack visibility: in active match rooms, each seated player only sees their own rack and never their opponent's rack on the game board. Spectator watch pages may show live racks according to viewer preferences.",
     ],
   },
   {

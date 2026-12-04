@@ -555,8 +555,8 @@ export function SettingsClient() {
                   id="pref-arena-racks"
                   checked={prefs.showArenaRacks}
                   onChange={(next) => void applyPatch({ showArenaRacks: next })}
-                  label="Show live racks when watching bot matches"
-                  description="Turn on to see live 7-tile racks while watching bot exhibitions and human-vs-bot games; turn off to keep racks hidden until the match ends."
+                  label="Show live racks when watching matches"
+                  description="Turn on to see live 7-tile racks while watching games; turn off to keep racks hidden until the match ends."
                 />
                 <ToggleSwitch
                   id="pref-auto-analyzer"
@@ -568,9 +568,9 @@ export function SettingsClient() {
               </div>
 
               <div className="mt-4 rounded-[12px] border border-[#3B78A8]/30 bg-[#3B78A8]/10 px-4 py-3 text-[11.5px] leading-relaxed text-[#C7DDF0]">
-                <strong className="font-bold text-white">Fair-play rule for human matches:</strong>{" "}
-                Live human-vs-human matches (rated and friend tables) always keep spectator racks
-                hidden until the match finishes so players cannot peak at an opponent&apos;s rack.
+                <strong className="font-bold text-white">Active match privacy:</strong>{" "}
+                While playing at an active board, each player can only see their own rack — opponent
+                racks are never shown on your game screen.
               </div>
             </section>
           )}

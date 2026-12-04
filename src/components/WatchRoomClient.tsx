@@ -387,13 +387,12 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
 
   const bagDisplay = useMemo(() => {
     const baseLetters = viewState?.bagLetters ?? [];
-    const isBotWatch = game?.mode === "arena" || game?.mode === "bot";
-    const hideArenaSpoiler =
-      isBotWatch &&
+    const hideRackSpoiler =
+      game !== null &&
       game.status !== "done" &&
       !prefs.showArenaRacks &&
       !viewState?.isHistorical;
-    const letters = hideArenaSpoiler
+    const letters = hideRackSpoiler
       ? [
           ...baseLetters,
           ...game.playerOne.rack.map((t) => t.letter),
@@ -843,9 +842,8 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
               const seatIdx = viewState.activeSeat;
               const activePlayer = seatIdx === 0 ? game.playerOne : game.playerTwo;
               const rawActiveRack = seatIdx === 0 ? viewState.p1Rack : viewState.p2Rack;
-              const isBotWatch = game.mode === "arena" || game.mode === "bot";
-              const canShowBotRacks = isBotWatch && prefs.showArenaRacks;
-              const activeRack = game.status === "done" || canShowBotRacks ? rawActiveRack : [];
+              const canShowLiveRacks = prefs.showArenaRacks;
+              const activeRack = game.status === "done" || canShowLiveRacks ? rawActiveRack : [];
               const isThinking = !viewState.isHistorical && game.status === "live" && game.isBotThinking;
               const tileClass = tileStyleClassName(prefs.tileStyle);
               return (
@@ -856,7 +854,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                     {isThinking && (
                       <span className="font-bold text-[#F5B800]">Thinking…</span>
                     )}
-                    {isBotWatch && game.status !== "done" && (
+                    {game.status !== "done" && (
                       <button
                         type="button"
                         onClick={() =>
@@ -873,16 +871,9 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                       <span className="py-1.5 text-xs text-[#8C877D]">
                         {game.status === "done" ? (
                           "Empty rack"
-                        ) : isBotWatch ? (
-                          <>
-                            Racks hidden by preference ·{" "}
-                            <Link href="/settings" className="font-bold text-[#F5B800] hover:underline">
-                              Settings
-                            </Link>
-                          </>
                         ) : (
                           <>
-                            Racks hidden until match ends ·{" "}
+                            Racks hidden by preference ·{" "}
                             <Link href="/settings" className="font-bold text-[#F5B800] hover:underline">
                               Settings
                             </Link>

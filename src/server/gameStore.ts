@@ -1005,8 +1005,13 @@ export async function createGameRecord(input: {
     input.challengeRule === "ten"
       ? input.challengeRule
       : "void";
-  // Bot games are never rated (prevents rating farming); friend games are unrated.
-  const rated = input.mode === "bot" ? false : input.mode === "friend" ? false : (input.rated ?? true);
+  // Bot games are never rated (prevents rating farming); direct friend games default unrated unless explicitly rated (e.g. rated rematch).
+  const rated =
+    input.mode === "bot"
+      ? false
+      : input.mode === "friend"
+        ? (input.rated ?? false)
+        : (input.rated ?? true);
 
   const fullBag = createShuffledBag();
   const d1 = drawTiles(fullBag, 7, "p1");
@@ -1746,14 +1751,14 @@ export async function sanitizeGameForViewer(
     else if (game.playerTwo.userId === viewerUserId) viewerSeat = 1;
   }
 
-  // Hidden information: live human-vs-human matches always hide spectator racks until game end
-  // to prevent cheating. Arena exhibitions and unrated human-vs-bot watch rooms expose racks
-  // to spectators (which the Watch UI toggles via the viewer's preference).
+  // Hidden information: seated players in /game/[id] ("play" mode) only see their own rack.
+  // Spectators in /watch/[id] ("watch" mode) can see both racks across all match types
+  // (toggled client-side by the viewer's rack preference).
   const done = game.status === "done";
   const isArena = game.mode === "arena";
-  const showWatchBotMatch = mode === "watch" && game.mode === "bot";
-  const showP1Rack = done || isArena || showWatchBotMatch || viewerSeat === 0;
-  const showP2Rack = done || isArena || showWatchBotMatch || viewerSeat === 1;
+  const isWatchView = mode === "watch";
+  const showP1Rack = done || isArena || isWatchView || viewerSeat === 0;
+  const showP2Rack = done || isArena || isWatchView || viewerSeat === 1;
 
   // Player view unseen = bag + hidden opponent rack. Spectator view unseen = strictly tiles in bag.
   const unseenPool = [...game.bag];
@@ -1762,7 +1767,7 @@ export async function sanitizeGameForViewer(
   unseenPool.sort();
 
   const sanitizedMoves = game.moves.map((m) => {
-    const canSeeAll = done || isArena || showWatchBotMatch;
+    const canSeeAll = done || isArena || isWatchView;
     const canSeeRack = canSeeAll || viewerSeat === m.playerIndex;
     return {
       ...m,
@@ -1931,7 +1936,7 @@ export async function createOrJoinRematch(
     dictionary: prev.dictionary,
     minutesPerSide: prev.minutesPerSide,
     challengeRule: prev.challengeRule,
-    rated: false,
+    rated: prev.rated,
     seriesId,
     seriesGameNumber: nextNum,
     swapSeatsOnJoin: isP1,
