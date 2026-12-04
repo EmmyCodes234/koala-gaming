@@ -278,7 +278,7 @@ export function SeeksClient() {
     <AppShell active="seeks">
       <div className="mx-auto w-full max-w-[1160px] px-4 pt-4 pb-5 sm:px-6 sm:pt-5 lg:pb-10">
         <div className="mb-4 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-          {ready ? <AccountStrip user={user} eyebrow="Seeks" /> : <div className="h-10 w-48 rounded-[10px] bg-white/[0.04]" />}
+          {ready ? <AccountStrip user={user} /> : <div className="h-10 w-48 rounded-[10px] bg-white/[0.04]" />}
 
           <div className="flex flex-wrap items-center gap-2">
             <button

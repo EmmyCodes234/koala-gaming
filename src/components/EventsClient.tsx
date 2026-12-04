@@ -185,7 +185,6 @@ export function EventsClient() {
       <LobbyRevisionWatcher onChange={() => void refresh()} />
       <div className="mx-auto w-full max-w-[1160px] px-4 pt-4 pb-5 sm:px-6 sm:pt-5 lg:pb-10">
         <PageHeader
-          eyebrow="Competition"
           title="Arena & events"
           description="Three bot boards run around the clock, an open ladder to climb, and pre-set clocks for your next match."
           action={

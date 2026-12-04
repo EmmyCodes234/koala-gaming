@@ -54,7 +54,6 @@ export function BotsClient() {
     <AppShell active="bots">
       <div className="mx-auto w-full max-w-[1100px] px-4 pt-4 pb-5 sm:px-6 sm:pt-5 lg:pb-10">
         <PageHeader
-          eyebrow="Solo practice"
           title="Play a Koala"
           description="Four house bots, from friendly club play to a genuine endgame test. Pick a level and jump straight onto a board — bot games never touch your rating."
           action={

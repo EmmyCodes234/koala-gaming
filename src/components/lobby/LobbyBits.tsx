@@ -46,18 +46,13 @@ export function RuleLabel({
 
 export function AccountStrip({
   user,
-  eyebrow = "Clubroom",
 }: {
   user: PublicUser | null;
-  eyebrow?: string;
 }) {
   if (!user) {
     return (
       <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
         <div className="min-w-0">
-          <div className="text-[10.5px] font-extrabold tracking-[0.14em] text-[#F5B800] uppercase">
-            {eyebrow}
-          </div>
           <div className="text-sm font-bold text-white">Ready for a game?</div>
         </div>
         <div className="flex items-center gap-2">
@@ -176,12 +171,10 @@ export function ErrorBanner({
 }
 
 export function PageHeader({
-  eyebrow,
   title,
   description,
   action,
 }: {
-  eyebrow: string;
   title: string;
   description: string;
   action?: ReactNode;
@@ -189,11 +182,8 @@ export function PageHeader({
   return (
     <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
-        <div className="text-[10.5px] font-extrabold tracking-[0.16em] text-[#F5B800] uppercase">
-          {eyebrow}
-        </div>
         <h1
-          className="mt-1 text-[26px] leading-none font-bold tracking-[-0.02em] text-white sm:text-[32px]"
+          className="text-[26px] leading-none font-bold tracking-[-0.02em] text-white sm:text-[32px]"
           style={{ fontVariationSettings: '"wght" 780, "ROND" 100' }}
         >
           {title}

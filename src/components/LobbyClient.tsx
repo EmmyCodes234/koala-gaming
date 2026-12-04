@@ -305,10 +305,7 @@ export function LobbyClient() {
                 <div>
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <div className="text-[10.5px] font-extrabold tracking-[0.14em] text-[#F5B800] uppercase">
-                        Quick match
-                      </div>
-                      <h2 className="mt-1 text-xl font-bold tracking-tight text-white">
+                      <h2 className="text-xl font-bold tracking-tight text-white">
                         Play online
                       </h2>
                     </div>
