@@ -22,6 +22,7 @@ import {
   ShuffleTileIcon,
   StarSquareIcon,
 } from "./ScrabbleIcons";
+import { SkeletonRoomInner } from "./skeleton/Skeleton";
 
 function formatClock(sec: number) {
   const s = Math.max(0, sec);
@@ -1248,9 +1249,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     return (
       <AppShell active="play" compact lockDesktopHeight>
         {realtimeWatcher}
-        <div className="flex h-full items-center justify-center text-xs font-bold text-[#9E998E]">
-          Loading board...
-        </div>
+        <SkeletonRoomInner />
       </AppShell>
     );
   }

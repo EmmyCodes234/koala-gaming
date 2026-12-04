@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { SkeletonRoomShell } from "@/components/skeleton/Skeleton";
 import { WatchRoomClient } from "@/components/WatchRoomClient";
 
 export const metadata: Metadata = {
@@ -14,7 +15,7 @@ export default async function WatchPage({
 }) {
   const { id } = await params;
   return (
-    <Suspense fallback={<div className="p-8 text-center">Loading…</div>}>
+    <Suspense fallback={<SkeletonRoomShell />}>
       <WatchRoomClient gameId={id} />
     </Suspense>
   );

@@ -129,7 +129,7 @@ export function AppShell({
 
   return (
     <div
-      className={`min-h-dvh bg-[#2B2926] text-[#F5F3EE] antialiased ${
+      className={`koala-skeleton-dark min-h-dvh bg-[#2B2926] text-[#F5F3EE] antialiased ${
         lockDesktopHeight ? "lg:h-dvh lg:overflow-hidden" : ""
       }`}
     >

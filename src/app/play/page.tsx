@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { LobbyClient } from "@/components/LobbyClient";
+import { SkeletonAppShell } from "@/components/skeleton/Skeleton";
 
 export const metadata: Metadata = {
   title: "Play",
@@ -9,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function PlayPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#2B2926]" />}>
+    <Suspense fallback={<SkeletonAppShell />}>
       <LobbyClient />
     </Suspense>
   );

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PlayerRoomClient } from "@/components/PlayerRoomClient";
+import { SkeletonRoomShell } from "@/components/skeleton/Skeleton";
 
 export const metadata: Metadata = {
   title: "Match Board",
@@ -14,7 +15,7 @@ export default async function GamePage({
 }) {
   const { id } = await params;
   return (
-    <Suspense fallback={<div className="p-8 text-center">Loading…</div>}>
+    <Suspense fallback={<SkeletonRoomShell />}>
       <PlayerRoomClient gameId={id} />
     </Suspense>
   );

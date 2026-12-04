@@ -1,4 +1,4 @@
-import { mutation, query } from "./_generated/server";
+import { internalMutation, mutation, query } from "./_generated/server";
 import { v } from "convex/values";
 import { assertServerKey, clean } from "./lib/guards";
 
@@ -184,5 +184,129 @@ export const listRegistered = query({
       .filter((r) => r.id !== args.excludeId)
       .slice(0, take)
       .map((r) => publicUser(r.data as AnyUser, args.now ?? 0));
+  },
+});
+
+/**
+ * Admin-only cleanup utility runnable strictly via `npx convex run` (internalMutation).
+ * Removes specified QA/test user IDs (plus their sessions, seeks, games, and lobby chat),
+ * explicit game IDs, open seeks, and legacy waiting play-a-friend tables.
+ */
+export const cleanupQaData = internalMutation({
+  args: {
+    userIds: v.array(v.string()),
+    gameIds: v.optional(v.array(v.string())),
+    clearOpenSeeks: v.optional(v.boolean()),
+    clearWaitingFriendGames: v.optional(v.boolean()),
+  },
+  handler: async (ctx, args) => {
+    const userSet = new Set(args.userIds);
+    const deleted = {
+      users: 0,
+      sessions: 0,
+      seeks: 0,
+      games: 0,
+      lobbyChat: 0,
+    };
+
+    for (const userId of args.userIds) {
+      const userRow = await ctx.db
+        .query("users")
+        .withIndex("by_public_id", (q) => q.eq("id", userId))
+        .unique();
+      if (userRow) {
+        await ctx.db.delete(userRow._id);
+        deleted.users += 1;
+      }
+
+      const sessions = await ctx.db
+        .query("sessions")
+        .withIndex("by_userId", (q) => q.eq("userId", userId))
+        .take(100);
+      for (const s of sessions) {
+        await ctx.db.delete(s._id);
+        deleted.sessions += 1;
+      }
+
+      const seeks = await ctx.db
+        .query("seeks")
+        .withIndex("by_creatorUserId", (q) => q.eq("creatorUserId", userId))
+        .take(100);
+      for (const sk of seeks) {
+        await ctx.db.delete(sk._id);
+        deleted.seeks += 1;
+      }
+
+      const asP1 = await ctx.db
+        .query("games")
+        .withIndex("by_playerOneUserId", (q) => q.eq("playerOneUserId", userId))
+        .take(200);
+      for (const g of asP1) {
+        await ctx.db.delete(g._id);
+        deleted.games += 1;
+      }
+
+      const asP2 = await ctx.db
+        .query("games")
+        .withIndex("by_playerTwoUserId", (q) => q.eq("playerTwoUserId", userId))
+        .take(200);
+      for (const g of asP2) {
+        await ctx.db.delete(g._id);
+        deleted.games += 1;
+      }
+    }
+
+    for (const gameId of args.gameIds ?? []) {
+      const g = await ctx.db
+        .query("games")
+        .withIndex("by_public_id", (q) => q.eq("id", gameId))
+        .unique();
+      if (g) {
+        await ctx.db.delete(g._id);
+        deleted.games += 1;
+      }
+    }
+
+    if (args.clearOpenSeeks) {
+      const openSeeks = await ctx.db
+        .query("seeks")
+        .withIndex("by_status", (q) => q.eq("status", "open"))
+        .take(200);
+      for (const sk of openSeeks) {
+        await ctx.db.delete(sk._id);
+        deleted.seeks += 1;
+      }
+    }
+
+    if (args.clearWaitingFriendGames) {
+      const waiting = await ctx.db
+        .query("games")
+        .withIndex("by_status", (q) => q.eq("status", "waiting"))
+        .take(200);
+      for (const g of waiting) {
+        if (g.mode === "friend" || g.id.startsWith("friend_")) {
+          await ctx.db.delete(g._id);
+          deleted.games += 1;
+        }
+      }
+    }
+
+    if (userSet.size > 0) {
+      const chatRows = await ctx.db
+        .query("lobbyChat")
+        .withIndex("by_createdAt")
+        .order("desc")
+        .take(200);
+      for (const c of chatRows) {
+        const msg = c.data as Record<string, unknown>;
+        const uid = typeof msg.userId === "string" ? msg.userId : typeof msg.authorId === "string" ? msg.authorId : "";
+        if (uid && userSet.has(uid)) {
+          await ctx.db.delete(c._id);
+          deleted.lobbyChat += 1;
+        }
+      }
+    }
+
+    return deleted;
   },
 });

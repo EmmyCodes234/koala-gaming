@@ -219,7 +219,8 @@
 }
 
 /* ========================= Koala skeleton system ========================= */
-.koala-skeleton{position:relative;display:inline-block;overflow:hidden;border-radius:8px;background:linear-gradient(90deg,#2a2825 0%,#34312d 50%,#2a2825 100%);background-size:200% 100%;animation:koala-skeleton-shimmer 1.25s ease-in-out infinite;vertical-align:middle;line-height:1;min-width:1px;min-height:1em;width:100%;color:transparent;}
+.koala-skeleton{position:relative;display:inline-block;overflow:hidden;border-radius:8px;background:linear-gradient(90deg,#efece6 0%,#f8f7f4 50%,#efece6 100%);background-size:200% 100%;animation:koala-skeleton-shimmer 1.35s ease-in-out infinite;vertical-align:middle;line-height:1;min-width:1px;min-height:1em;width:100%;color:transparent;}
+.koala-skeleton-dark .koala-skeleton{background:linear-gradient(90deg,rgba(255,255,255,.055) 0%,rgba(255,255,255,.105) 50%,rgba(255,255,255,.055) 100%);background-size:200% 100%;}
 .koala-skeleton--circle{border-radius:50%;width:36px;height:36px;min-height:0;}
 .koala-skeleton--square{border-radius:3px;aspect-ratio:1;width:100%;min-height:0;}
 .koala-skeleton--line{height:.8em;border-radius:6px;}
@@ -230,12 +231,13 @@
 .koala-skeleton__content{visibility:hidden;}
 .koala-skeleton-text{display:block;}
 .koala-skeleton-text>.koala-skeleton{display:block;margin:.35em 0;}
-.koala-skeleton-card{display:flex;align-items:center;gap:.85rem;padding:.85rem;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);}
+.koala-skeleton-card{display:flex;align-items:center;gap:.85rem;padding:.85rem;border-radius:12px;background:rgba(20,20,19,.025);border:1px solid rgba(20,20,19,.07);}
+.koala-skeleton-dark .koala-skeleton-card{background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.06);}
 .koala-skeleton-card__body{flex:1;min-width:0;}
 .koala-skeleton-table{display:grid;gap:.5rem;}
 .koala-skeleton-table__row{display:grid;grid-template-columns:repeat(4,1fr);gap:.5rem;}
 .koala-skeleton-list{display:grid;gap:.75rem;}
 .koala-skeleton-board{display:grid;grid-template-columns:repeat(15,1fr);grid-template-rows:repeat(15,1fr);gap:2px;aspect-ratio:1;padding:4px;border-radius:8px;background:#1c1b18;}
-.koala-skeleton-page{padding:1.5rem;max-width:60rem;margin:0 auto;}
+.koala-skeleton-page{padding:2rem 1.25rem;max-width:72rem;margin:0 auto;}
 @keyframes koala-skeleton-shimmer{0%{background-position:200% 0;}100%{background-position:-200% 0;}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto;}.koala-skeleton{animation:none;}*,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important;}}
