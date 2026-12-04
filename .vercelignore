@@ -1,0 +1,11 @@
+woogles-screenshots-reference
+.koala-data
+data/.koala-data
+.agents
+.claude
+AUDIT.md
+CLAUDE.md
+AGENTS.md
+Dockerfile
+scripts
+tests

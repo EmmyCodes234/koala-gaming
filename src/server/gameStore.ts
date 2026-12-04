@@ -1,0 +1,1931 @@
+import crypto from "crypto";
+import { api } from "../../convex/_generated/api";
+import { Board } from "@/lib/ackee/board";
+import { LETTER_SCORES, TilePlacement, TILE_BAG_DISTRIBUTION } from "@/lib/ackee/constants";
+import { chooseAckeeBotMove, estimateBotThinkMs } from "@/lib/ackee/search";
+import { validateHumanPlacement } from "@/lib/ackee/validator";
+import { getDefaultAvatarUrl } from "@/lib/countries";
+import { getBotById, KOALA_BOTS } from "@/lib/scrabbleData";
+import { DictionaryName, getAckeeEvaluator, getKwgLexicon } from "./ackeePool";
+import { adjustUserRating, PublicUser } from "./authStore";
+import { convexMutation, convexQuery } from "./convex";
+
+export interface RackTile {
+  id: string;
+  letter: string;
+  points: number;
+}
+
+export interface BoardTile {
+  letter: string;
+  points: number;
+  isBlank?: boolean;
+  locked: boolean;
+  turnPlayed?: number;
+}
+
+export type BoardMap = Record<string, BoardTile>;
+
+export interface MoveLogItem {
+  turn: number;
+  playerIndex: 0 | 1;
+  playerName: string;
+  playerHandle: string;
+  avatarUrl: string;
+  coord: string;
+  word: string;
+  hookedWord: string;
+  rackStr: string;
+  prevScore: number;
+  points: number;
+  totalScore: number;
+  clockSecAfter: number;
+  kind: "play" | "swap" | "pass" | "challenge";
+  tilesPlaced?: TilePlacement[];
+  wordsFormed?: string[];
+  invalidWords?: string[];
+  challenged?: boolean;
+  challengeResult?: "upheld" | "denied";
+  p1ScoreAfter?: number;
+  p2ScoreAfter?: number;
+  p1RackAfter?: string;
+  p2RackAfter?: string;
+  bagCountAfter?: number;
+  bagLettersAfter?: string[];
+  /** Letters drawn from the bag on this play, for exact challenge undo. */
+  drawnLetters?: string[];
+  time: string;
+}
+
+export interface ChatItem {
+  id: string;
+  sender: string;
+  handle: string;
+  avatarUrl: string;
+  countryCode: string;
+  badge?: string;
+  text: string;
+  time: string;
+  createdAt: number;
+}
+
+export interface SeatPlayer {
+  userId?: string;
+  botId?: string;
+  name: string;
+  handle: string;
+  avatarUrl: string;
+  countryCode: string;
+  rating: number;
+  score: number;
+  clockSec: number;
+  rack: RackTile[];
+}
+
+export interface StoredGameRecord {
+  id: string;
+  mode: "bot" | "friend" | "seek" | "arena";
+  dictionary: DictionaryName;
+  minutesPerSide: number;
+  challengeRule: "void" | "double" | "five";
+  rated: boolean;
+  status: "waiting" | "live" | "done";
+  winnerIndex?: 0 | 1 | "draw";
+  endReason?: string;
+  turnIndex: 0 | 1;
+  turnCount: number;
+  consecutivePasses: number;
+  playerOne: SeatPlayer;
+  playerTwo: SeatPlayer;
+  bag: string[];
+  board: BoardMap;
+  lastWordKeys: string[];
+  moves: MoveLogItem[];
+  playerChat: ChatItem[];
+  crowdComments: ChatItem[];
+  viewerCount: number;
+  activeViewers?: Record<string, number>;
+  arenaSlot?: number;
+  initialP1Rack?: string;
+  initialP2Rack?: string;
+  botThinkStartedAt?: number | null;
+  botThinkUntil?: number | null;
+  createdAt: number;
+  updatedAt: number;
+  lastAutoTickAt: number;
+  /** When the current player's clock started; server-authoritative timing. */
+  turnStartedAt?: number;
+  /** Ratings have already been applied for this finished game; prevents double Elo. */
+  ratedFinalized?: boolean;
+  /** High-entropy invite token for friend/waiting games. */
+  inviteToken?: string;
+  /** Final outplay awaiting the opponent's challenge window. */
+  pendingOutplay?: boolean;
+  /** Tiles drawn on a move, for exact challenge undo. */
+  // (tracked on individual move entries)
+}
+
+export interface ClientGameView {
+  id: string;
+  mode: StoredGameRecord["mode"];
+  dictionary: DictionaryName;
+  minutesPerSide: number;
+  challengeRule: StoredGameRecord["challengeRule"];
+  rated: boolean;
+  status: StoredGameRecord["status"];
+  winnerIndex?: 0 | 1 | "draw";
+  endReason?: string;
+  turnIndex: 0 | 1;
+  turnCount: number;
+  consecutivePasses: number;
+  viewerSeat: 0 | 1 | "spectator";
+  playerOne: Omit<SeatPlayer, "rack"> & { rack: RackTile[]; rackCount: number };
+  playerTwo: Omit<SeatPlayer, "rack"> & { rack: RackTile[]; rackCount: number };
+  bagCount: number;
+  unseenCount: number;
+  unseenLetters: string[];
+  initialP1Rack?: string;
+  initialP2Rack?: string;
+  isBotThinking: boolean;
+  botThinkUntil: number | null;
+  board: BoardMap;
+  lastWordKeys: string[];
+  moves: MoveLogItem[];
+  playerChat: ChatItem[];
+  crowdComments: ChatItem[];
+  viewerCount: number;
+  nextArenaMatchId?: string | null;
+  inviteToken?: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface LobbyWatchCard {
+  id: string;
+  dictionary: DictionaryName;
+  minutesPerSide: number;
+  status: StoredGameRecord["status"];
+  playerOne: {
+    name: string;
+    handle: string;
+    avatarUrl: string;
+    countryCode: string;
+    rating: number;
+    score: number;
+  };
+  playerTwo: {
+    name: string;
+    handle: string;
+    avatarUrl: string;
+    countryCode: string;
+    rating: number;
+    score: number;
+  };
+  lastMoveWord?: string;
+  lastMovePoints?: number;
+  viewerCount: number;
+  board: BoardMap;
+  lastWordKeys: string[];
+  updatedAt: number;
+}
+
+function createShuffledBag(): string[] {
+  const bag: string[] = [];
+  for (const [ch, count] of Object.entries(TILE_BAG_DISTRIBUTION)) {
+    for (let i = 0; i < count; i++) bag.push(ch);
+  }
+  for (let i = bag.length - 1; i > 0; i--) {
+    const j = crypto.randomInt(i + 1);
+    [bag[i], bag[j]] = [bag[j], bag[i]];
+  }
+  return bag;
+}
+
+function drawTiles(bag: string[], count: number, prefix: string): { drawn: RackTile[]; remaining: string[] } {
+  const take = Math.min(count, bag.length);
+  const drawn = bag.slice(0, take).map((ch, idx) => ({
+    id: `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}_${idx}`,
+    letter: ch,
+    points: LETTER_SCORES[ch] ?? 0,
+  }));
+  return { drawn, remaining: bag.slice(take) };
+}
+
+function nowHHMM(): string {
+  const d = new Date();
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+function rackPointSum(rack: RackTile[]): number {
+  return rack.reduce((sum, t) => sum + (t.letter === "?" ? 0 : (LETTER_SCORES[t.letter] ?? 0)), 0);
+}
+
+const VIEWER_TTL_MS = 25_000;
+
+function pruneViewersMap(
+  activeViewers: Record<string, number> | undefined,
+  now = Date.now(),
+): { map: Record<string, number>; count: number } {
+  const next: Record<string, number> = {};
+  if (activeViewers) {
+    for (const [k, ts] of Object.entries(activeViewers)) {
+      if (typeof ts === "number" && now - ts < VIEWER_TTL_MS) {
+        next[k] = ts;
+      }
+    }
+  }
+  return { map: next, count: Object.keys(next).length };
+}
+
+export function pickRating(user: PublicUser, dictionary: DictionaryName, minutes: number): number {
+  if (dictionary === "NWL23") return user.ratings.nwlRapid;
+  if (minutes <= 4) return user.ratings.cswBlitz;
+  if (minutes <= 12) return user.ratings.cswRapid;
+  return user.ratings.cswRegular;
+}
+
+function makePlayerSeatFromUser(
+  user: PublicUser,
+  minutes: number,
+  dictionary: DictionaryName = "CSW24",
+): Omit<SeatPlayer, "rack"> {
+  return {
+    userId: user.id,
+    name: user.fullName,
+    handle: user.handle,
+    avatarUrl: user.avatarUrl,
+    countryCode: user.countryCode,
+    rating: pickRating(user, dictionary, minutes),
+    score: 0,
+    clockSec: minutes * 60,
+  };
+}
+
+function makeOpenSeatPlaceholder(minutes: number): Omit<SeatPlayer, "rack"> {
+  return {
+    name: "Waiting for opponent...",
+    handle: "open-seat",
+    avatarUrl: getDefaultAvatarUrl("open-seat"),
+    countryCode: "NG",
+    rating: 1500,
+    score: 0,
+    clockSec: minutes * 60,
+  };
+}
+
+function makeBotSeat(botId: string, minutes: number): Omit<SeatPlayer, "rack"> {
+  const bot = getBotById(botId);
+  return {
+    botId: bot.id,
+    name: bot.name,
+    handle: bot.handle,
+    avatarUrl: bot.avatarUrl,
+    countryCode: bot.countryCode,
+    rating: bot.rating,
+    score: 0,
+    clockSec: minutes * 60,
+  };
+}
+
+export interface GameMeta {
+  id: string;
+  status: StoredGameRecord["status"];
+  mode: StoredGameRecord["mode"];
+  arenaSlot: number | null;
+  playerOneUserId: string | null;
+  playerTwoUserId: string | null;
+  updatedAt: number;
+  createdAt: number;
+}
+
+// ---------------------------------------------------------------------------
+// Convex persistence. Convex is the system of record; the rules engine runs
+// here in Node because it needs the KWG/KLV lexicons and CPU-heavy bot search.
+// ---------------------------------------------------------------------------
+
+async function listAllGames(): Promise<StoredGameRecord[]> {
+  return await convexQuery<StoredGameRecord[]>(api.games.listAll, {});
+}
+
+async function getGameById(id: string): Promise<StoredGameRecord | null> {
+  return await convexQuery<StoredGameRecord | null>(api.games.getRaw, { id });
+}
+
+async function listArenaGames(): Promise<StoredGameRecord[]> {
+  return await convexQuery<StoredGameRecord[]>(api.games.listArena, {});
+}
+
+async function listLiveGames(): Promise<StoredGameRecord[]> {
+  return await convexQuery<StoredGameRecord[]>(api.games.listLive, {});
+}
+
+async function listUserGames(userId: string): Promise<StoredGameRecord[]> {
+  return await convexQuery<StoredGameRecord[]>(api.games.listUserGames, { userId });
+}
+
+async function listUserActiveGames(userId: string): Promise<StoredGameRecord[]> {
+  return await convexQuery<StoredGameRecord[]>(api.games.listUserActive, { userId });
+}
+
+async function listGameMeta(): Promise<GameMeta[]> {
+  return await convexQuery<GameMeta[]>(api.games.listMeta, {});
+}
+
+async function putGame(game: StoredGameRecord, expectedUpdatedAt?: number): Promise<void> {
+  await convexMutation(api.games.put, { game, expectedUpdatedAt });
+}
+
+function isOccConflict(err: unknown): boolean {
+  return /OCC_CONFLICT/.test(String((err as Error)?.message ?? err));
+}
+
+async function putGames(games: StoredGameRecord[]): Promise<void> {
+  if (games.length === 0) return;
+  if (games.length === 1) {
+    await putGame(games[0]);
+    return;
+  }
+  await convexMutation(api.games.putMany, { games });
+}
+
+async function deleteGames(ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  await convexMutation(api.games.remove, { ids });
+}
+
+const ARENA_MATCHUPS: {
+  slot: number;
+  aliasId: string;
+  bot1: string;
+  bot2: string;
+  dict: DictionaryName;
+  minutes: number;
+}[] = [
+  { slot: 1, aliasId: "arena-1", bot1: "gumleaf", bot2: "dropbear", dict: "CSW24", minutes: 10 },
+  { slot: 2, aliasId: "arena-2", bot1: "bramble", bot2: "gumleaf", dict: "NWL23", minutes: 15 },
+  { slot: 3, aliasId: "arena-3", bot1: "dozey", bot2: "bramble", dict: "CSW24", minutes: 5 },
+];
+
+const ARENA_SLOTS = ARENA_MATCHUPS.map((s) => s.slot);
+const ARENA_LEGACY_IDS = ARENA_MATCHUPS.map((s) => s.aliasId);
+const ARENA_LOBBY_MIN_INTERVAL_MS = 20_000;
+let arenaInFlight: Promise<StoredGameRecord[]> | null = null;
+let lastArenaSyncAt = 0;
+
+async function listLiveArenaGames(
+  slots: number[] = ARENA_SLOTS,
+  legacyIds: string[] = ARENA_LEGACY_IDS,
+): Promise<StoredGameRecord[]> {
+  return await convexQuery<StoredGameRecord[]>(api.games.listLiveArena, { slots, legacyIds });
+}
+
+function buildSnapshotMeta(g: StoredGameRecord) {
+  return {
+    p1ScoreAfter: g.playerOne.score,
+    p2ScoreAfter: g.playerTwo.score,
+    p1RackAfter: g.playerOne.rack.map((t) => t.letter).join(""),
+    p2RackAfter: g.playerTwo.rack.map((t) => t.letter).join(""),
+    bagCountAfter: g.bag.length,
+    bagLettersAfter: [...g.bag].sort(),
+  };
+}
+
+function scheduleBotThink(g: StoredGameRecord): StoredGameRecord {
+  if (g.status !== "live") {
+    return { ...g, botThinkStartedAt: null, botThinkUntil: null };
+  }
+  const active = g.turnIndex === 0 ? g.playerOne : g.playerTwo;
+  if (!active.botId) {
+    return { ...g, botThinkStartedAt: null, botThinkUntil: null };
+  }
+  const now = Date.now();
+  const thinkMs = estimateBotThinkMs({
+    botId: active.botId,
+    mode: g.mode,
+    bagCount: g.bag.length,
+    moveCount: g.moves.length,
+    clockSec: active.clockSec,
+  });
+  return {
+    ...g,
+    botThinkStartedAt: now,
+    botThinkUntil: now + thinkMs,
+  };
+}
+
+function createFreshArenaGame(spec: (typeof ARENA_MATCHUPS)[number]): StoredGameRecord {
+  const full = createShuffledBag();
+  const d1 = drawTiles(full, 7, "a1");
+  const d2 = drawTiles(d1.remaining, 7, "a2");
+  const now = Date.now();
+  const uid = Math.random().toString(36).slice(2, 6);
+
+  return {
+    id: `arena${spec.slot}_${now}_${uid}`,
+    arenaSlot: spec.slot,
+    mode: "arena",
+    dictionary: spec.dict,
+    minutesPerSide: spec.minutes,
+    challengeRule: "void",
+    rated: false,
+    status: "live",
+    turnIndex: 0,
+    turnCount: 1,
+    consecutivePasses: 0,
+    playerOne: { ...makeBotSeat(spec.bot1, spec.minutes), rack: d1.drawn },
+    playerTwo: { ...makeBotSeat(spec.bot2, spec.minutes), rack: d2.drawn },
+    bag: d2.remaining,
+    initialP1Rack: d1.drawn.map((t) => t.letter).join(""),
+    initialP2Rack: d2.drawn.map((t) => t.letter).join(""),
+    board: {},
+    lastWordKeys: [],
+    moves: [],
+    playerChat: [],
+    crowdComments: [],
+    viewerCount: 0,
+    activeViewers: {},
+    botThinkStartedAt: null,
+    botThinkUntil: null,
+    createdAt: now,
+    updatedAt: now,
+    lastAutoTickAt: now - 3500,
+  };
+}
+
+async function applyBotMoveInternal(game: StoredGameRecord): Promise<StoredGameRecord> {
+  if (game.status !== "live") return game;
+  const activeSeatIdx = game.turnIndex;
+  const mover = activeSeatIdx === 0 ? game.playerOne : game.playerTwo;
+  const opp = activeSeatIdx === 0 ? game.playerTwo : game.playerOne;
+  if (!mover.botId) return game;
+
+  // Handle pending outplay challenge window when opponent played out under double/five rules.
+  if (game.pendingOutplay) {
+    const nextOutplay: StoredGameRecord = {
+      ...game,
+      board: { ...game.board },
+      playerOne: { ...game.playerOne, rack: [...game.playerOne.rack] },
+      playerTwo: { ...game.playerTwo, rack: [...game.playerTwo.rack] },
+      moves: [...game.moves],
+    };
+    const last = [...nextOutplay.moves].reverse().find((m) => m.kind === "play");
+    const lastMover = last?.playerIndex === 0 ? nextOutplay.playerOne : nextOutplay.playerTwo;
+    if (last && !last.challenged && (last.invalidWords?.length ?? 0) > 0) {
+      restoreChallengedPlay(nextOutplay, last, lastMover);
+      last.challenged = true;
+      last.challengeResult = "upheld";
+      last.points = 0;
+      last.totalScore = lastMover.score;
+      last.word = `${last.word} (Challenged!)`;
+      nextOutplay.turnIndex = activeSeatIdx;
+      nextOutplay.turnCount += 1;
+      nextOutplay.turnStartedAt = Date.now();
+      nextOutplay.updatedAt = Date.now();
+      nextOutplay.lastWordKeys = [];
+      nextOutplay.pendingOutplay = false;
+      Object.assign(last, buildSnapshotMeta(nextOutplay));
+      return nextOutplay.mode === "arena" ? scheduleBotThink(nextOutplay) : nextOutplay;
+    }
+    return await finalizeOutplay(nextOutplay);
+  }
+
+  const kwg = getKwgLexicon(game.dictionary);
+  const withKlv = mover.botId !== "dozey";
+  const evaluator = getAckeeEvaluator(game.dictionary, withKlv);
+  const ackeeBoard = Board.fromRecord(game.board);
+
+  const botRackChars = mover.rack.map((t) => t.letter);
+  const oppRackChars = opp.rack.map((t) => t.letter);
+  const prevScore = mover.score;
+  const now = Date.now();
+  const elapsedSec = game.botThinkStartedAt
+    ? Math.max(1, Math.round((now - game.botThinkStartedAt) / 1000))
+    : mover.botId === "dozey"
+      ? 2
+      : 4;
+  const clockAfter = Math.max(5, mover.clockSec - elapsedSec);
+  const preRackStr = botRackChars.join("");
+
+  const decision = chooseAckeeBotMove({
+    botId: mover.botId,
+    board: ackeeBoard,
+    kwg,
+    evaluator,
+    botRack: botRackChars,
+    oppRack: oppRackChars,
+    bag: game.bag,
+    scoreSpread: mover.score - opp.score,
+  });
+
+  const next = {
+    ...game,
+    board: { ...game.board },
+    playerOne: { ...game.playerOne, rack: [...game.playerOne.rack] },
+    playerTwo: { ...game.playerTwo, rack: [...game.playerTwo.rack] },
+    moves: [...game.moves],
+    botThinkStartedAt: null,
+    botThinkUntil: null,
+    updatedAt: now,
+    lastAutoTickAt: now,
+  };
+
+  const nextMover = activeSeatIdx === 0 ? next.playerOne : next.playerTwo;
+  const nextOpp = activeSeatIdx === 0 ? next.playerTwo : next.playerOne;
+  nextMover.clockSec = clockAfter;
+
+  if (decision.kind === "pass") {
+    next.consecutivePasses += 1;
+    next.moves.push({
+      turn: next.turnCount,
+      playerIndex: activeSeatIdx,
+      playerName: nextMover.name,
+      playerHandle: nextMover.handle,
+      avatarUrl: nextMover.avatarUrl,
+      coord: "—",
+      word: "Pass",
+      hookedWord: "Pass",
+      rackStr: preRackStr,
+      prevScore,
+      points: 0,
+      totalScore: prevScore,
+      clockSecAfter: clockAfter,
+      kind: "pass",
+      ...buildSnapshotMeta(next),
+      time: nowHHMM(),
+    });
+  } else if (decision.kind === "swap") {
+    const swapLetters = [...decision.tiles];
+    const remainingRack: RackTile[] = [];
+    const returnedToBag: string[] = [];
+
+    for (const tile of nextMover.rack) {
+      const idx = swapLetters.indexOf(tile.letter);
+      if (idx !== -1) {
+        swapLetters.splice(idx, 1);
+        returnedToBag.push(tile.letter);
+      } else {
+        remainingRack.push(tile);
+      }
+    }
+
+    const drawn = drawTiles(next.bag, returnedToBag.length, "swp");
+    const newBag = [...drawn.remaining, ...returnedToBag];
+    for (let i = newBag.length - 1; i > 0; i--) {
+      const j = crypto.randomInt(i + 1);
+      [newBag[i], newBag[j]] = [newBag[j], newBag[i]];
+    }
+    next.bag = newBag;
+    nextMover.rack = [...remainingRack, ...drawn.drawn];
+    next.consecutivePasses += 1;
+
+    next.moves.push({
+      turn: next.turnCount,
+      playerIndex: activeSeatIdx,
+      playerName: nextMover.name,
+      playerHandle: nextMover.handle,
+      avatarUrl: nextMover.avatarUrl,
+      coord: "—",
+      word: `Exch ${returnedToBag.length}`,
+      hookedWord: `Exch ${returnedToBag.join("")}`,
+      rackStr: preRackStr,
+      prevScore,
+      points: 0,
+      totalScore: prevScore,
+      clockSecAfter: clockAfter,
+      kind: "swap",
+      ...buildSnapshotMeta(next),
+      time: nowHHMM(),
+    });
+  } else {
+    const move = decision.move;
+    const playedKeys: string[] = [];
+    const remainingRack = [...nextMover.rack];
+
+    for (const tp of move.tilesPlaced) {
+      const k = `${tp.r},${tp.c}`;
+      next.board[k] = {
+        letter: tp.letter,
+        points: tp.isBlank ? 0 : (LETTER_SCORES[tp.letter] ?? 0),
+        isBlank: tp.isBlank,
+        locked: true,
+        turnPlayed: next.turnCount,
+      };
+      playedKeys.push(k);
+
+      const target = tp.isBlank ? "?" : tp.letter;
+      const rIdx = remainingRack.findIndex((rt) => rt.letter === target);
+      if (rIdx !== -1) remainingRack.splice(rIdx, 1);
+    }
+
+    const refill = drawTiles(next.bag, Math.max(0, 7 - remainingRack.length), "bot");
+    next.bag = refill.remaining;
+    nextMover.rack = [...remainingRack, ...refill.drawn];
+    nextMover.score = prevScore + move.score;
+    next.lastWordKeys = playedKeys;
+    next.consecutivePasses = 0;
+
+    next.moves.push({
+      turn: next.turnCount,
+      playerIndex: activeSeatIdx,
+      playerName: nextMover.name,
+      playerHandle: nextMover.handle,
+      avatarUrl: nextMover.avatarUrl,
+      coord: move.coord,
+      word: move.word,
+      hookedWord: move.hookedWord,
+      rackStr: preRackStr,
+      prevScore,
+      points: move.score,
+      totalScore: nextMover.score,
+      clockSecAfter: clockAfter,
+      kind: "play",
+      tilesPlaced: move.tilesPlaced,
+      ...buildSnapshotMeta(next),
+      time: nowHHMM(),
+    });
+
+    if (next.bag.length === 0 && nextMover.rack.length === 0) {
+      const oppLeft = rackPointSum(nextOpp.rack);
+      nextMover.score += oppLeft * 2;
+      next.status = "done";
+      next.endReason = `${nextMover.name} played out (+${oppLeft * 2} rack bonus)`;
+      next.winnerIndex =
+        next.playerOne.score === next.playerTwo.score
+          ? "draw"
+          : next.playerOne.score > next.playerTwo.score
+            ? 0
+            : 1;
+      return await finalizeRatings(next);
+    }
+  }
+
+  if (next.consecutivePasses >= 6) {
+    return await finishByPasses(next);
+  }
+
+  next.turnIndex = activeSeatIdx === 0 ? 1 : 0;
+  next.turnCount += 1;
+  next.turnStartedAt = now;
+  return next.mode === "arena" ? scheduleBotThink(next) : next;
+}
+
+async function finishByPasses(game: StoredGameRecord): Promise<StoredGameRecord> {
+  const p1Ded = rackPointSum(game.playerOne.rack);
+  const p2Ded = rackPointSum(game.playerTwo.rack);
+  // No clamping at 0; scores may go negative. Removing clamps avoids flipping a winner.
+  game.playerOne.score = game.playerOne.score - p1Ded;
+  game.playerTwo.score = game.playerTwo.score - p2Ded;
+  game.status = "done";
+  game.endReason = "Six consecutive scoreless turns";
+  game.winnerIndex =
+    game.playerOne.score === game.playerTwo.score
+      ? "draw"
+      : game.playerOne.score > game.playerTwo.score
+        ? 0
+        : 1;
+  game.updatedAt = Date.now();
+  return await finalizeRatings(game);
+}
+
+async function finalizeRatings(game: StoredGameRecord): Promise<StoredGameRecord> {
+  if (!game.rated || game.mode === "arena") return game;
+  if (game.ratedFinalized) return game;
+  // Never adjust Elo if zero tile plays occurred (e.g. instant resign/abort).
+  if (!game.moves.some((m) => m.kind === "play")) {
+    game.ratedFinalized = true;
+    return game;
+  }
+  game.ratedFinalized = true;
+  if (game.playerOne.userId) {
+    const delta = computeEloChange(
+      game.playerOne.rating,
+      game.playerTwo.rating,
+      game.winnerIndex === 0 ? 1 : game.winnerIndex === "draw" ? 0.5 : 0,
+    );
+    await adjustUserRating(
+      game.playerOne.userId,
+      game.dictionary,
+      game.minutesPerSide,
+      game.playerOne.rating + delta,
+    );
+  }
+  if (game.playerTwo.userId) {
+    const delta = computeEloChange(
+      game.playerTwo.rating,
+      game.playerOne.rating,
+      game.winnerIndex === 1 ? 1 : game.winnerIndex === "draw" ? 0.5 : 0,
+    );
+    await adjustUserRating(
+      game.playerTwo.userId,
+      game.dictionary,
+      game.minutesPerSide,
+      game.playerTwo.rating + delta,
+    );
+  }
+  return game;
+}
+
+async function endGameOnTimeout(
+  g: StoredGameRecord,
+  timedOutSeat: 0 | 1,
+): Promise<{ ok: true; game: StoredGameRecord; notice: string }> {
+  const now = Date.now();
+  const winnerIndex: 0 | 1 = timedOutSeat === 0 ? 1 : 0;
+  const timedOutName = timedOutSeat === 0 ? g.playerOne.name : g.playerTwo.name;
+  const next: StoredGameRecord = {
+    ...g,
+    playerOne: { ...g.playerOne, rack: [...g.playerOne.rack] },
+    playerTwo: { ...g.playerTwo, rack: [...g.playerTwo.rack] },
+    status: "done",
+    winnerIndex,
+    endReason: `${timedOutName} lost on time.`,
+    updatedAt: now,
+    turnStartedAt: undefined,
+    botThinkUntil: null,
+    botThinkStartedAt: null,
+    lastAutoTickAt: now,
+  };
+  const rated = await finalizeRatings(next);
+  return { ok: true, game: rated, notice: rated.endReason ?? "Time." };
+}
+
+/** Read-time check: a player whose clock has expired loses on time. */
+export async function settleTimeouts(
+  games: StoredGameRecord[],
+  now: number,
+): Promise<{ games: StoredGameRecord[]; mutated: boolean }> {
+  let mutated = false;
+  const out: StoredGameRecord[] = [];
+  for (const g of games) {
+    if (g.status !== "live") {
+      out.push(g);
+      continue;
+    }
+    const seat = g.turnIndex === 0 ? g.playerOne : g.playerTwo;
+    if (seat.botId) {
+      out.push(g); // bot clocks are managed separately
+      continue;
+    }
+    const started = g.turnStartedAt ?? g.updatedAt ?? now;
+    const elapsed = Math.max(0, Math.floor((now - started) / 1000));
+    if (seat.clockSec - elapsed <= 0) {
+      mutated = true;
+      const winnerIndex: 0 | 1 = g.turnIndex === 0 ? 1 : 0;
+      const timedOutName = seat.name;
+      out.push(
+        await finalizeRatings({
+          ...g,
+          playerOne: { ...g.playerOne, rack: [...g.playerOne.rack] },
+          playerTwo: { ...g.playerTwo, rack: [...g.playerTwo.rack] },
+          status: "done" as const,
+          winnerIndex,
+          endReason: `${timedOutName} lost on time.`,
+          updatedAt: now,
+          turnStartedAt: undefined,
+          botThinkUntil: null,
+          botThinkStartedAt: null,
+          lastAutoTickAt: now,
+        }),
+      );
+    } else {
+      out.push(g);
+    }
+  }
+  return { games: out, mutated };
+}
+
+function multisetSubtract(all: string[], remove: string[]): string[] {
+  const pool = [...all];
+  for (const r of remove) {
+    const i = pool.indexOf(r);
+    if (i !== -1) pool.splice(i, 1);
+  }
+  return pool;
+}
+
+function sanitizePlacements(raw: unknown): TilePlacement[] | null {
+  if (!Array.isArray(raw)) return null;
+  if (raw.length === 0) return [];
+  if (raw.length > 7) return null;
+  const out: TilePlacement[] = [];
+  for (const p of raw) {
+    if (!p || typeof p !== "object") return null;
+    const o = p as Record<string, unknown>;
+    if (!Number.isInteger(o.r) || !Number.isInteger(o.c)) return null;
+    if (typeof o.letter !== "string" || o.letter.length !== 1) return null;
+    if (typeof o.isBlank !== "boolean" && o.isBlank !== undefined) return null;
+    out.push({ r: o.r as number, c: o.c as number, letter: o.letter, isBlank: !!o.isBlank });
+  }
+  return out;
+}
+
+function restoreChallengedPlay(
+  g: StoredGameRecord,
+  last: MoveLogItem,
+  mover: SeatPlayer,
+): void {
+  const preRackLetters = (last.rackStr || "").split("").filter((c) => c.length === 1);
+  const playedLetters = (last.tilesPlaced ?? []).map((t) => (t.isBlank ? "?" : t.letter.toUpperCase()));
+
+  // remove played tiles from the board
+  for (const tp of last.tilesPlaced ?? []) {
+    delete g.board[`${tp.r},${tp.c}`];
+  }
+
+  // compute the drawn tiles to return to the bag
+  const remaining = multisetSubtract(preRackLetters, playedLetters);
+  const currentRackLetters = mover.rack.map((t) => t.letter);
+  let drawn: string[];
+  if (Array.isArray(last.drawnLetters)) {
+    drawn = last.drawnLetters.map((d) => d.toUpperCase());
+  } else {
+    drawn = multisetSubtract(currentRackLetters, remaining);
+  }
+
+  // restore pre-move rack
+  const restoredRack = preRackLetters.map((ch, i) => ({
+    id: `rest_${Date.now()}_${i}`,
+    letter: ch,
+    points: LETTER_SCORES[ch] ?? 0,
+  }));
+
+  mover.rack = restoredRack;
+  mover.score = mover.score - (last.points ?? 0);
+
+  // return drawn tiles to the bag (conserve total tile count)
+  for (const d of drawn) g.bag.push(d);
+}
+
+async function finalizeOutplay(g: StoredGameRecord): Promise<StoredGameRecord> {
+  const last = [...g.moves].reverse().find((m) => m.kind === "play") ?? g.moves[g.moves.length - 1];
+  const moverIdx: 0 | 1 = last?.playerIndex ?? 0;
+  const mover = moverIdx === 0 ? g.playerOne : g.playerTwo;
+  const opp = moverIdx === 0 ? g.playerTwo : g.playerOne;
+  const oppLeft = rackPointSum(opp.rack);
+  mover.score += oppLeft * 2;
+  g.status = "done";
+  g.pendingOutplay = false;
+  g.endReason = `${mover.name} played out (+${oppLeft * 2} rack bonus)`;
+  g.winnerIndex =
+    g.playerOne.score === g.playerTwo.score
+      ? "draw"
+      : g.playerOne.score > g.playerTwo.score
+        ? 0
+        : 1;
+  g.updatedAt = Date.now();
+  return await finalizeRatings(g);
+}
+
+function computeEloChange(myRating: number, oppRating: number, score: 0 | 0.5 | 1): number {
+  const expected = 1 / (1 + Math.pow(10, (oppRating - myRating) / 400));
+  return Math.round(24 * (score - expected));
+}
+
+function pruneGames(games: StoredGameRecord[]): StoredGameRecord[] {
+  const active = games.filter((g) => g.status !== "done");
+  const done = games
+    .filter((g) => g.status === "done")
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .slice(0, 36);
+  return [...active, ...done];
+}
+
+export async function ensureAndAdvanceArenaGames(minIntervalMs = 0): Promise<StoredGameRecord[]> {
+  const now = Date.now();
+  if (minIntervalMs > 0 && now - lastArenaSyncAt < minIntervalMs) {
+    return [];
+  }
+  if (arenaInFlight) {
+    return arenaInFlight;
+  }
+
+  arenaInFlight = (async () => {
+    const games = await listLiveArenaGames();
+    const changed: StoredGameRecord[] = [];
+    let mutated = false;
+    const tickNow = Date.now();
+
+    for (const spec of ARENA_MATCHUPS) {
+      // Migrate legacy static id ("arena-1" etc.) to include arenaSlot if needed
+      const legacyIdx = games.findIndex((g) => g.id === spec.aliasId && !g.arenaSlot);
+      if (legacyIdx !== -1) {
+        games[legacyIdx] = { ...games[legacyIdx], arenaSlot: spec.slot };
+        changed.push(games[legacyIdx]);
+        mutated = true;
+      }
+
+      const liveIdx = games.findIndex(
+        (g) => g.mode === "arena" && g.arenaSlot === spec.slot && g.status === "live",
+      );
+
+      if (liveIdx === -1) {
+        let seeded = createFreshArenaGame(spec);
+        for (let t = 0; t < 3; t++) {
+          seeded = await applyBotMoveInternal(seeded);
+        }
+        const scheduled = scheduleBotThink(seeded);
+        games.unshift(scheduled);
+        changed.push(scheduled);
+        mutated = true;
+      } else {
+        const existing = games[liveIdx];
+        const due = existing.botThinkUntil
+          ? tickNow >= existing.botThinkUntil
+          : tickNow - existing.lastAutoTickAt >= 5000;
+        if (due) {
+          const updated = await applyBotMoveInternal(existing);
+          games[liveIdx] = updated;
+          changed.push(updated);
+          mutated = true;
+          if (updated.status === "done") {
+            let nextMatch = createFreshArenaGame(spec);
+            for (let t = 0; t < 2; t++) {
+              nextMatch = await applyBotMoveInternal(nextMatch);
+            }
+            const scheduled = scheduleBotThink(nextMatch);
+            games.unshift(scheduled);
+            changed.push(scheduled);
+          }
+        } else if (!existing.botThinkUntil) {
+          const scheduled = scheduleBotThink(existing);
+          games[liveIdx] = scheduled;
+          changed.push(scheduled);
+          mutated = true;
+        }
+      }
+    }
+
+    if (mutated) {
+      await putGames(changed);
+    }
+    lastArenaSyncAt = Date.now();
+    return games;
+  })().finally(() => {
+    arenaInFlight = null;
+  });
+
+  return arenaInFlight;
+}
+
+export async function createGameRecord(input: {
+  mode: "bot" | "friend" | "seek";
+  creator: PublicUser;
+  opponentUser?: PublicUser | null;
+  botId?: string;
+  dictionary?: DictionaryName;
+  minutesPerSide?: number;
+  challengeRule?: "void" | "double" | "five";
+  rated?: boolean;
+}): Promise<StoredGameRecord> {
+  const dict: DictionaryName = input.dictionary ?? "CSW24";
+  const minsRaw = input.minutesPerSide ?? 10;
+  const mins = Number.isFinite(minsRaw) ? Math.max(1, Math.min(180, Math.round(minsRaw))) : 10;
+  const rule = input.challengeRule === "double" || input.challengeRule === "five" ? input.challengeRule : "void";
+  // Bot games are never rated (prevents rating farming); friend games are unrated.
+  const rated = input.mode === "bot" ? false : input.mode === "friend" ? false : (input.rated ?? true);
+
+  const fullBag = createShuffledBag();
+  const d1 = drawTiles(fullBag, 7, "p1");
+  const d2 = drawTiles(d1.remaining, 7, "p2");
+  const now = Date.now();
+
+  const p1Seat: SeatPlayer = {
+    ...makePlayerSeatFromUser(input.creator, mins, dict),
+    rack: d1.drawn,
+  };
+
+  let p2Seat: SeatPlayer;
+  let status: StoredGameRecord["status"] = "live";
+
+  if (input.mode === "bot") {
+    p2Seat = {
+      ...makeBotSeat(input.botId ?? "bramble", mins),
+      rack: d2.drawn,
+    };
+  } else if (input.opponentUser) {
+    p2Seat = {
+      ...makePlayerSeatFromUser(input.opponentUser, mins, dict),
+      rack: d2.drawn,
+    };
+  } else {
+    status = "waiting";
+    p2Seat = {
+      ...makeOpenSeatPlaceholder(mins),
+      rack: d2.drawn,
+    };
+  }
+
+  const record: StoredGameRecord = {
+    id: `${input.mode}_${now}_${Math.random().toString(36).slice(2, 6)}`,
+    mode: input.mode,
+    dictionary: dict,
+    minutesPerSide: mins,
+    challengeRule: rule,
+    rated,
+    status,
+    turnIndex: 0,
+    turnCount: 1,
+    consecutivePasses: 0,
+    playerOne: p1Seat,
+    playerTwo: p2Seat,
+    bag: d2.remaining,
+    initialP1Rack: p1Seat.rack.map((t) => t.letter).join(""),
+    initialP2Rack: p2Seat.rack.map((t) => t.letter).join(""),
+    board: {},
+    lastWordKeys: [],
+    moves: [],
+    playerChat: [],
+    crowdComments: [],
+    viewerCount: 0,
+    activeViewers: {},
+    botThinkStartedAt: null,
+    botThinkUntil: null,
+    createdAt: now,
+    updatedAt: now,
+    lastAutoTickAt: now,
+    turnStartedAt: now,
+    inviteToken: crypto.randomBytes(16).toString("hex"),
+  };
+
+  await putGame(record);
+
+  // Cap active unfinished games per creator; periodic waiting/arena cleanup runs via Convex cron.
+  const creatorActive = await listUserActiveGames(input.creator.id);
+  const MAX_ACTIVE_PER_USER = 10;
+  const WAITING_TTL_MS = 1000 * 60 * 30;
+  const drop = new Set<string>();
+  const remainingActive: StoredGameRecord[] = [];
+  for (const g of creatorActive) {
+    if (g.id === record.id) continue;
+    if (g.status === "waiting" && g.playerOne.userId === input.creator.id && now - g.createdAt > WAITING_TTL_MS) {
+      drop.add(g.id);
+    } else if (g.playerOne.userId === input.creator.id) {
+      remainingActive.push(g);
+    }
+  }
+  remainingActive.sort((a, b) => a.createdAt - b.createdAt);
+  if (remainingActive.length + 1 > MAX_ACTIVE_PER_USER) {
+    for (const g of remainingActive.slice(0, remainingActive.length + 1 - MAX_ACTIVE_PER_USER)) {
+      drop.add(g.id);
+    }
+  }
+  await deleteGames([...drop]);
+  return record;
+}
+
+function resolveArenaGame(games: StoredGameRecord[], id: string): StoredGameRecord | null {
+  const alias = ARENA_MATCHUPS.find((s) => s.aliasId === id);
+  if (alias) {
+    const live = games.find(
+      (g) => g.mode === "arena" && g.arenaSlot === alias.slot && g.status === "live",
+    );
+    if (live) return live;
+  }
+  return games.find((g) => g.id === id) ?? null;
+}
+
+export async function recordGameViewer(
+  gameId: string,
+  viewerKey: string,
+): Promise<StoredGameRecord | null> {
+  const alias = ARENA_MATCHUPS.find((s) => s.aliasId === gameId);
+  let resolvedId = gameId;
+  if (alias) {
+    const slotGames = await listLiveArenaGames([alias.slot], [alias.aliasId]);
+    const resolved =
+      resolveArenaGame(slotGames, gameId) ?? resolveArenaGame(await ensureAndAdvanceArenaGames(0), gameId);
+    if (!resolved) return null;
+    resolvedId = resolved.id;
+  }
+
+  return await convexMutation<StoredGameRecord | null>(api.games.updateViewers, {
+    id: resolvedId,
+    viewerKey,
+    now: Date.now(),
+    ttlMs: VIEWER_TTL_MS,
+  });
+}
+
+export async function getStoredGameById(id: string): Promise<StoredGameRecord | null> {
+  const alias = ARENA_MATCHUPS.find((s) => s.aliasId === id);
+  let g: StoredGameRecord | null = null;
+  if (alias) {
+    const slotGames = await listLiveArenaGames([alias.slot], [alias.aliasId]);
+    g = resolveArenaGame(slotGames, id);
+    if (!g) {
+      const seeded = await ensureAndAdvanceArenaGames(0);
+      g = resolveArenaGame(seeded, id);
+    }
+  } else {
+    g = await getGameById(id);
+  }
+  if (!g) return null;
+
+  // Read-time timeout settlement (no background job required in a single process).
+  const expectedUpdatedAt = g.updatedAt;
+  const settled = await settleTimeouts([g], Date.now());
+  if (settled.mutated) {
+    g = settled.games[0];
+    try {
+      await putGame(g, expectedUpdatedAt);
+    } catch (err) {
+      if (isOccConflict(err)) return (await getGameById(g.id)) ?? g;
+      throw err;
+    }
+  }
+
+  const now = Date.now();
+  const isDueBot =
+    g.status === "live" &&
+    ((g.mode === "bot" && g.turnIndex === 1 && g.botThinkUntil && now >= g.botThinkUntil) ||
+      (g.mode === "arena" && (g.botThinkUntil ? now >= g.botThinkUntil : now - g.lastAutoTickAt >= 5000)));
+  if (isDueBot) {
+    const prevUpdated = g.updatedAt;
+    const prevSlot = g.arenaSlot;
+    g = await applyBotMoveInternal(g);
+    try {
+      await putGame(g, prevUpdated);
+    } catch (err) {
+      if (isOccConflict(err)) return (await getGameById(g.id)) ?? g;
+      throw err;
+    }
+    if (g.mode === "arena" && g.status === "done" && prevSlot) {
+      const spec = ARENA_MATCHUPS.find((s) => s.slot === prevSlot);
+      if (spec) {
+        let nextMatch = createFreshArenaGame(spec);
+        for (let t = 0; t < 2; t++) {
+          nextMatch = await applyBotMoveInternal(nextMatch);
+        }
+        await putGame(scheduleBotThink(nextMatch)).catch(() => null);
+      }
+    }
+  }
+  return g;
+}
+
+export async function advanceDueBotTurn(gameId: string): Promise<StoredGameRecord | null> {
+  const g = await getGameById(gameId);
+  if (!g) return null;
+  if (g.status !== "live") return g;
+
+  const active = g.turnIndex === 0 ? g.playerOne : g.playerTwo;
+  if (!active.botId) return g;
+
+  const due = !g.botThinkUntil || Date.now() >= g.botThinkUntil - 80;
+  if (!due) return g;
+
+  const prevUpdated = g.updatedAt;
+  const updated = await applyBotMoveInternal(g);
+  try {
+    await putGame(updated, prevUpdated);
+  } catch (err) {
+    if (isOccConflict(err)) return (await getGameById(gameId)) ?? updated;
+    throw err;
+  }
+  return updated;
+}
+
+export async function joinWaitingGame(
+  gameId: string,
+  joiner: PublicUser,
+  inviteToken?: string | null,
+): Promise<{ ok: true; game: StoredGameRecord } | { ok: false; error: string; status: number }> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const g = await getGameById(gameId);
+    if (!g) return { ok: false, error: "Game not found.", status: 404 };
+    if (g.mode !== "friend") {
+      return { ok: false, error: "This board does not accept invite joins.", status: 403 };
+    }
+    if (g.playerOne.userId === joiner.id || g.playerTwo.userId === joiner.id) {
+      return { ok: true, game: g };
+    }
+    if (g.status !== "waiting") {
+      return { ok: false, error: "This board already has two players.", status: 409 };
+    }
+    if (g.inviteToken && g.inviteToken !== inviteToken) {
+      return { ok: false, error: "Invalid or missing friend invite token.", status: 403 };
+    }
+
+    const now = Date.now();
+    const updated: StoredGameRecord = {
+      ...g,
+      status: "live",
+      updatedAt: now,
+      turnStartedAt: now,
+      playerTwo: {
+        ...makePlayerSeatFromUser(joiner, g.minutesPerSide, g.dictionary),
+        rack: g.playerTwo.rack,
+      },
+    };
+    try {
+      await putGame(updated, g.updatedAt);
+      return { ok: true, game: updated };
+    } catch (err) {
+      if (isOccConflict(err) && attempt < 2) continue;
+      throw err;
+    }
+  }
+  return { ok: false, error: "Could not join table; please retry.", status: 409 };
+}
+
+export async function commitPlayerAction(
+  gameId: string,
+  actorUser: PublicUser | null,
+  body:
+    | { action: "play"; placements: TilePlacement[]; clockSec?: number }
+    | { action: "pass"; clockSec?: number }
+    | { action: "swap"; tileIds: string[]; clockSec?: number }
+    | { action: "challenge" }
+    | { action: "resign" },
+): Promise<
+  | { ok: true; game: StoredGameRecord; notice: string }
+  | { ok: false; error: string }
+> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await commitPlayerActionOnce(gameId, actorUser, body);
+    } catch (err) {
+      if (isOccConflict(err) && attempt < 2) continue;
+      if (isOccConflict(err)) {
+        return { ok: false, error: "Game state changed concurrently; please try again." };
+      }
+      throw err;
+    }
+  }
+  return { ok: false, error: "Game state changed concurrently; please try again." };
+}
+
+async function commitPlayerActionOnce(
+  gameId: string,
+  actorUser: PublicUser | null,
+  body:
+    | { action: "play"; placements: TilePlacement[]; clockSec?: number }
+    | { action: "pass"; clockSec?: number }
+    | { action: "swap"; tileIds: string[]; clockSec?: number }
+    | { action: "challenge" }
+    | { action: "resign" },
+): Promise<
+  | { ok: true; game: StoredGameRecord; notice: string }
+  | { ok: false; error: string }
+> {
+  const stored = await getGameById(gameId);
+  if (!stored) return { ok: false, error: "Game not found." };
+  const expectedUpdatedAt = stored.updatedAt;
+
+  let g: StoredGameRecord = {
+    ...stored,
+    board: { ...stored.board },
+    playerOne: { ...stored.playerOne, rack: [...stored.playerOne.rack] },
+    playerTwo: { ...stored.playerTwo, rack: [...stored.playerTwo.rack] },
+    moves: [...stored.moves],
+  };
+
+  if (g.status === "waiting") {
+    return { ok: false, error: "Waiting for opponent to join." };
+  }
+  if (g.status === "done") {
+    return { ok: false, error: "Game has already ended." };
+  }
+
+  // Determine actor seat strictly from authenticated user
+  if (!actorUser) {
+    return { ok: false, error: "Sign in required to play." };
+  }
+  let actorSeat: 0 | 1 | null = null;
+  if (g.playerOne.userId === actorUser.id) actorSeat = 0;
+  else if (g.playerTwo.userId === actorUser.id) actorSeat = 1;
+  if (actorSeat === null) {
+    return { ok: false, error: "You are not seated in this game." };
+  }
+
+  if (body.action === "resign") {
+    g.status = "done";
+    g.winnerIndex = actorSeat === 0 ? 1 : 0;
+    g.endReason = `${actorSeat === 0 ? g.playerOne.name : g.playerTwo.name} resigned`;
+    g.updatedAt = Date.now();
+    g = await finalizeRatings(g);
+    await putGame(g, expectedUpdatedAt);
+    return { ok: true, game: g, notice: g.endReason ?? "Player resigned." };
+  }
+
+  if (body.action === "challenge") {
+    if (g.moves.length === 0) return { ok: false, error: "No move to challenge." };
+    const last = g.moves[g.moves.length - 1];
+    if (last.kind !== "play" || last.challenged) {
+      return { ok: false, error: "That play cannot be challenged." };
+    }
+    // Only the player to move may challenge, and only the opponent's last play.
+    if (actorSeat !== g.turnIndex) return { ok: false, error: "Only the player to move can challenge." };
+    if (last.playerIndex === actorSeat) return { ok: false, error: "You cannot challenge your own move." };
+
+    const challenger = actorSeat === 0 ? g.playerOne : g.playerTwo;
+    const mover = last.playerIndex === 0 ? g.playerOne : g.playerTwo;
+    const kwg = getKwgLexicon(g.dictionary);
+    const badWords = (last.wordsFormed ?? [last.word]).filter((w) => w.length >= 2 && !kwg.contains(w));
+
+    if (badWords.length > 0) {
+      restoreChallengedPlay(g, last, mover);
+      last.challenged = true;
+      last.challengeResult = "upheld";
+      last.points = 0;
+      last.totalScore = mover.score;
+      last.word = `${last.word} (Challenged!)`;
+      last.invalidWords = badWords;
+      g.turnIndex = actorSeat;
+      g.turnCount += 1; // advance turn number to avoid duplicate move keys
+      g.turnStartedAt = Date.now();
+      g.updatedAt = Date.now();
+      g.lastWordKeys = [];
+      g.pendingOutplay = false;
+      Object.assign(last, buildSnapshotMeta(g));
+      await putGame(g, expectedUpdatedAt);
+      return {
+        ok: true,
+        game: g,
+        notice: `Challenge upheld! ${badWords.join(", ")} is not in ${g.dictionary}.`,
+      };
+    }
+
+    last.challenged = true;
+    last.challengeResult = "denied";
+    let msg = `${last.word} is valid in ${g.dictionary}!`;
+    if (g.challengeRule === "five") {
+      challenger.score = challenger.score - 5; // penalties may make score negative
+      msg += " −5 pt penalty.";
+      // Log the penalty in the move history.
+      g.moves.push({
+        turn: g.turnCount,
+        playerIndex: actorSeat,
+        playerName: challenger.name,
+        playerHandle: challenger.handle,
+        avatarUrl: challenger.avatarUrl,
+        coord: "—",
+        word: `Challenge failed −5`,
+        hookedWord: `Challenge failed −5`,
+        rackStr: challenger.rack.map((t) => t.letter).join(""),
+        prevScore: challenger.score + 5,
+        points: -5,
+        totalScore: challenger.score,
+        clockSecAfter: challenger.clockSec,
+        kind: "challenge",
+        challenged: true,
+        challengeResult: "denied",
+        ...buildSnapshotMeta(g),
+        time: nowHHMM(),
+      });
+      g.turnCount += 1;
+    } else if (g.challengeRule === "double") {
+      g.turnIndex = last.playerIndex;
+      g.turnStartedAt = Date.now();
+      g.turnCount += 1; // a denied challenge still advances turn number
+      msg += " Challenger loses turn.";
+      if (!g.pendingOutplay && g.mode === "bot" && g.turnIndex === 1) {
+        g = scheduleBotThink(g);
+      }
+    }
+    g.updatedAt = Date.now();
+    // If this was a challenge on a final outplay, the play stands -> finish.
+    if (g.pendingOutplay) {
+      const rated = await finalizeOutplay(g);
+      await putGame(rated, expectedUpdatedAt);
+      return { ok: true, game: rated, notice: msg };
+    }
+    await putGame(g, expectedUpdatedAt);
+    return { ok: true, game: g, notice: msg };
+  }
+
+  if (g.turnIndex !== actorSeat) {
+    return { ok: false, error: "Not your turn." };
+  }
+
+  const mover = actorSeat === 0 ? g.playerOne : g.playerTwo;
+  const opp = actorSeat === 0 ? g.playerTwo : g.playerOne;
+
+  // Server-authoritative clock. Client-supplied clockSec is ignored.
+  const turnStartedAt = g.turnStartedAt ?? g.updatedAt ?? Date.now();
+  const elapsedSec = Math.max(0, Math.floor((Date.now() - turnStartedAt) / 1000));
+
+  // Reject a move that arrives after the mover's clock has expired.
+  if (g.status === "live" && !mover.botId && mover.clockSec - elapsedSec <= 0) {
+    const ended = await endGameOnTimeout(g, actorSeat);
+    await putGame(ended.game, expectedUpdatedAt);
+    return ended;
+  }
+
+  mover.clockSec = Math.max(0, mover.clockSec - elapsedSec);
+  const prevScore = mover.score;
+  const preRackStr = mover.rack.map((t) => t.letter).join("");
+
+  // Final-move challenge window.
+  if (g.pendingOutplay) {
+    if (body.action === "pass") {
+      const rated = await finalizeOutplay(g);
+      await putGame(rated, expectedUpdatedAt);
+      return { ok: true, game: rated, notice: rated.endReason ?? "Played out." };
+    }
+    if (body.action === "play" || body.action === "swap") {
+      return { ok: false, error: "Play-out pending; challenge or pass." };
+    }
+    // challenge falls through to the challenge branch
+  }
+
+  let notice = "";
+
+  if (body.action === "pass") {
+    g.consecutivePasses += 1;
+    g.moves.push({
+      turn: g.turnCount,
+      playerIndex: actorSeat,
+      playerName: mover.name,
+      playerHandle: mover.handle,
+      avatarUrl: mover.avatarUrl,
+      coord: "—",
+      word: "Pass",
+      hookedWord: "Pass",
+      rackStr: preRackStr,
+      prevScore,
+      points: 0,
+      totalScore: prevScore,
+      clockSecAfter: mover.clockSec,
+      kind: "pass",
+      ...buildSnapshotMeta(g),
+      time: nowHHMM(),
+    });
+    notice = `${mover.name} passed.`;
+  } else if (body.action === "swap") {
+    if (g.bag.length < 7) {
+      return { ok: false, error: "Need at least 7 tiles in the bag to exchange." };
+    }
+    if (!Array.isArray(body.tileIds) || body.tileIds.length === 0) {
+      return { ok: false, error: "Select at least 1 tile to exchange." };
+    }
+    if (!body.tileIds.every((id) => typeof id === "string")) {
+      return { ok: false, error: "Invalid tile selection." };
+    }
+    const idSet = new Set(body.tileIds);
+    const toReturn: string[] = [];
+    const kept: RackTile[] = [];
+    for (const rt of mover.rack) {
+      if (idSet.has(rt.id)) toReturn.push(rt.letter);
+      else kept.push(rt);
+    }
+    if (toReturn.length === 0) {
+      return { ok: false, error: "Selected tiles were not found on your rack." };
+    }
+
+    const drawn = drawTiles(g.bag, toReturn.length, "swp");
+    const newBag = [...drawn.remaining, ...toReturn];
+    for (let i = newBag.length - 1; i > 0; i--) {
+      const j = crypto.randomInt(i + 1);
+      [newBag[i], newBag[j]] = [newBag[j], newBag[i]];
+    }
+    g.bag = newBag;
+    mover.rack = [...kept, ...drawn.drawn];
+    g.consecutivePasses += 1;
+
+    g.moves.push({
+      turn: g.turnCount,
+      playerIndex: actorSeat,
+      playerName: mover.name,
+      playerHandle: mover.handle,
+      avatarUrl: mover.avatarUrl,
+      coord: "—",
+      word: `Exch ${toReturn.length}`,
+      hookedWord: `Exch ${toReturn.length}`,
+      rackStr: preRackStr,
+      prevScore,
+      points: 0,
+      totalScore: prevScore,
+      clockSecAfter: mover.clockSec,
+      kind: "swap",
+      ...buildSnapshotMeta(g),
+      time: nowHHMM(),
+    });
+    notice = `${mover.name} exchanged ${toReturn.length} tile${toReturn.length > 1 ? "s" : ""}.`;
+  } else {
+    const kwg = getKwgLexicon(g.dictionary);
+    const ackeeBoard = Board.fromRecord(g.board);
+    const safePlacements = sanitizePlacements(body.placements);
+    if (safePlacements === null) {
+      return { ok: false, error: "Invalid tile placements." };
+    }
+    const val = validateHumanPlacement(
+      ackeeBoard,
+      kwg,
+      safePlacements,
+      mover.rack.map((t) => t.letter),
+    );
+    if (!val.ok) {
+      return { ok: false, error: val.reason };
+    }
+
+    if (val.isPhony && g.challengeRule === "void") {
+      return {
+        ok: false,
+        error: `${val.invalidWords.join(", ")} is not in ${g.dictionary}.`,
+      };
+    }
+
+    // Bot automatically challenges phonies under Lose Turn / +5pt
+    if (val.isPhony && opp.botId) {
+      g.consecutivePasses = 0;
+      g.moves.push({
+        turn: g.turnCount,
+        playerIndex: actorSeat,
+        playerName: mover.name,
+        playerHandle: mover.handle,
+        avatarUrl: mover.avatarUrl,
+        coord: val.coord,
+        word: `${val.word} (Challenged!)`,
+        hookedWord: `${val.hookedWord} (Challenged!)`,
+        rackStr: preRackStr,
+        prevScore,
+        points: 0,
+        totalScore: prevScore,
+        clockSecAfter: mover.clockSec,
+        kind: "challenge",
+        invalidWords: val.invalidWords,
+        challenged: true,
+        challengeResult: "upheld",
+        ...buildSnapshotMeta(g),
+        time: nowHHMM(),
+      });
+      // Successful challenge: turn passes to the challenger (the bot).
+      g.turnIndex = actorSeat === 0 ? 1 : 0;
+      g.turnCount += 1;
+      g.updatedAt = Date.now();
+      g.turnStartedAt = Date.now();
+      notice = `${opp.name} challenged "${val.invalidWords[0]}"! Turn lost.`;
+      if (g.mode === "bot" && g.turnIndex === 1) {
+        g = scheduleBotThink(g);
+      }
+      await putGame(g, expectedUpdatedAt);
+      return { ok: true, game: g, notice };
+    }
+
+    const playedKeys: string[] = [];
+    const remainingRack = [...mover.rack];
+    for (const tp of val.tilesPlaced) {
+      const k = `${tp.r},${tp.c}`;
+      g.board[k] = {
+        letter: tp.letter,
+        points: tp.isBlank ? 0 : (LETTER_SCORES[tp.letter] ?? 0),
+        isBlank: tp.isBlank,
+        locked: true,
+        turnPlayed: g.turnCount,
+      };
+      playedKeys.push(k);
+
+      const target = tp.isBlank ? "?" : tp.letter;
+      const rIdx = remainingRack.findIndex((rt) => rt.letter === target);
+      if (rIdx !== -1) remainingRack.splice(rIdx, 1);
+    }
+
+    const refill = drawTiles(g.bag, Math.max(0, 7 - remainingRack.length), "p");
+    g.bag = refill.remaining;
+    mover.rack = [...remainingRack, ...refill.drawn];
+    mover.score = prevScore + val.score;
+    g.lastWordKeys = playedKeys;
+    g.consecutivePasses = 0;
+
+    g.moves.push({
+      turn: g.turnCount,
+      playerIndex: actorSeat,
+      playerName: mover.name,
+      playerHandle: mover.handle,
+      avatarUrl: mover.avatarUrl,
+      coord: val.coord,
+      word: val.word,
+      hookedWord: val.hookedWord,
+      rackStr: preRackStr,
+      prevScore,
+      points: val.score,
+      totalScore: mover.score,
+      clockSecAfter: mover.clockSec,
+      kind: "play",
+      tilesPlaced: val.tilesPlaced,
+      wordsFormed: val.wordsFormed.map((w) => w.word),
+      invalidWords: val.invalidWords,
+      drawnLetters: refill.drawn.map((t) => t.letter),
+      ...buildSnapshotMeta(g),
+      time: nowHHMM(),
+    });
+    notice = "";
+
+    if (g.bag.length === 0 && mover.rack.length === 0) {
+      const oppLeft = rackPointSum(opp.rack);
+      if (g.challengeRule === "void") {
+        mover.score += oppLeft * 2;
+        g.status = "done";
+        g.endReason = `${mover.name} played out (+${oppLeft * 2} rack bonus)`;
+        g.winnerIndex =
+          g.playerOne.score === g.playerTwo.score
+            ? "draw"
+            : g.playerOne.score > g.playerTwo.score
+              ? 0
+              : 1;
+        g = await finalizeRatings(g);
+        await putGame(g, expectedUpdatedAt);
+        return { ok: true, game: g, notice: g.endReason ?? "Played out." };
+      }
+      // Challenge window for the final move under "double"/"five".
+      g.pendingOutplay = true;
+      g.turnIndex = actorSeat === 0 ? 1 : 0;
+      g.turnCount += 1;
+      g.turnStartedAt = Date.now();
+      g.updatedAt = Date.now();
+      if (g.mode === "bot" && g.turnIndex === 1) {
+        g = scheduleBotThink(g);
+      }
+      await putGame(g, expectedUpdatedAt);
+      return { ok: true, game: g, notice: `${mover.name} played out; ${opp.name} may challenge.` };
+    }
+  }
+
+  if (g.consecutivePasses >= 6) {
+    g = await finishByPasses(g);
+    await putGame(g, expectedUpdatedAt);
+    return { ok: true, game: g, notice: g.endReason ?? "Game over." };
+  }
+
+  g.turnIndex = actorSeat === 0 ? 1 : 0;
+  g.turnCount += 1;
+  g.updatedAt = Date.now();
+  g.turnStartedAt = Date.now();
+
+  if (g.mode === "bot" && g.turnIndex === 1 && g.status === "live") {
+    g = scheduleBotThink(g);
+  }
+
+  await putGame(g, expectedUpdatedAt);
+  return { ok: true, game: g, notice };
+}
+
+export async function postGameChat(
+  gameId: string,
+  channel: "player" | "crowd",
+  sender: { name: string; handle: string; avatarUrl: string; countryCode: string },
+  text: string,
+  badge?: string,
+): Promise<StoredGameRecord | null> {
+  const clean = text.trim().slice(0, 240);
+  if (!clean) return await getGameById(gameId);
+
+  const msg: ChatItem = {
+    id: `${channel}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    sender: sender.name,
+    handle: sender.handle,
+    avatarUrl: sender.avatarUrl,
+    countryCode: sender.countryCode,
+    badge,
+    text: clean,
+    time: nowHHMM(),
+    createdAt: Date.now(),
+  };
+
+  return await convexMutation<StoredGameRecord | null>(api.games.appendChat, {
+    id: gameId,
+    channel,
+    message: msg,
+  });
+}
+
+export async function sanitizeGameForViewer(
+  game: StoredGameRecord,
+  viewerUserId: string | null,
+  mode: "play" | "watch",
+): Promise<ClientGameView> {
+  let viewerSeat: 0 | 1 | "spectator" = "spectator";
+  if (mode === "play" && viewerUserId) {
+    if (game.playerOne.userId === viewerUserId) viewerSeat = 0;
+    else if (game.playerTwo.userId === viewerUserId) viewerSeat = 1;
+  }
+
+  // Hidden information: a seated player sees only their own rack; spectators see neither.
+  // Racks become public only once the game is finished.
+  const isWatch = mode === "watch";
+  const done = game.status === "done";
+  const showP1Rack = done || viewerSeat === 0;
+  const showP2Rack = done || viewerSeat === 1;
+
+  // Player view unseen = bag + hidden opponent rack. Spectator view unseen = strictly tiles in bag.
+  const unseenPool = [...game.bag];
+  if (!showP1Rack) unseenPool.push(...game.playerOne.rack.map((t) => t.letter));
+  if (!showP2Rack) unseenPool.push(...game.playerTwo.rack.map((t) => t.letter));
+  unseenPool.sort();
+
+  const sanitizedMoves = game.moves.map((m) => {
+    const canSeeAll = done;
+    const canSeeRack = canSeeAll || viewerSeat === m.playerIndex;
+    return {
+      ...m,
+      rackStr: canSeeRack ? m.rackStr : "",
+      p1RackAfter: canSeeAll ? m.p1RackAfter : viewerSeat === 0 ? m.p1RackAfter : undefined,
+      p2RackAfter: canSeeAll ? m.p2RackAfter : viewerSeat === 1 ? m.p2RackAfter : undefined,
+      bagLettersAfter: canSeeAll ? m.bagLettersAfter : undefined,
+    };
+  });
+
+  const now = Date.now();
+  const activeThinking =
+    game.status === "live" &&
+    !!game.botThinkUntil &&
+    !!(game.turnIndex === 0 ? game.playerOne : game.playerTwo).botId;
+
+  const elapsedThinkSec =
+    activeThinking && game.botThinkStartedAt
+      ? Math.max(0, Math.floor((now - game.botThinkStartedAt) / 1000))
+      : 0;
+
+  // Server-authoritative clock: the active seat's clock is reduced by elapsed turn time.
+  const activeSeat = game.turnIndex === 0 ? game.playerOne : game.playerTwo;
+  const activeIsBot = !!activeSeat.botId;
+  const humanTurnElapsed =
+    game.status === "live" && !activeIsBot && game.turnStartedAt
+      ? Math.max(0, Math.floor((now - game.turnStartedAt) / 1000))
+      : 0;
+
+  let p1Clock = game.playerOne.clockSec;
+  let p2Clock = game.playerTwo.clockSec;
+
+  if (game.status === "live") {
+    if (activeIsBot && activeThinking) {
+      if (game.turnIndex === 0) p1Clock = Math.max(5, game.playerOne.clockSec - elapsedThinkSec);
+      else p2Clock = Math.max(5, game.playerTwo.clockSec - elapsedThinkSec);
+    } else if (!activeIsBot) {
+      if (game.turnIndex === 0) p1Clock = Math.max(0, game.playerOne.clockSec - humanTurnElapsed);
+      else p2Clock = Math.max(0, game.playerTwo.clockSec - humanTurnElapsed);
+    }
+  }
+
+  let nextArenaMatchId: string | null = null;
+  if (game.mode === "arena" && game.status === "done" && game.arenaSlot) {
+    const arena = await listArenaGames();
+    nextArenaMatchId =
+      arena.find((g) => g.mode === "arena" && g.arenaSlot === game.arenaSlot && g.status === "live")
+        ?.id ?? null;
+  }
+
+  return {
+    id: game.id,
+    mode: game.mode,
+    dictionary: game.dictionary,
+    minutesPerSide: game.minutesPerSide,
+    challengeRule: game.challengeRule,
+    rated: game.rated,
+    status: game.status,
+    winnerIndex: game.winnerIndex,
+    endReason: game.endReason,
+    turnIndex: game.turnIndex,
+    turnCount: game.turnCount,
+    consecutivePasses: game.consecutivePasses,
+    viewerSeat,
+    playerOne: {
+      ...game.playerOne,
+      clockSec: p1Clock,
+      rackCount: game.playerOne.rack.length,
+      rack: showP1Rack ? game.playerOne.rack : [],
+    },
+    playerTwo: {
+      ...game.playerTwo,
+      clockSec: p2Clock,
+      rackCount: game.playerTwo.rack.length,
+      rack: showP2Rack ? game.playerTwo.rack : [],
+    },
+    bagCount: game.bag.length,
+    unseenCount: unseenPool.length,
+    unseenLetters: unseenPool,
+    initialP1Rack: done ? game.initialP1Rack : undefined,
+    initialP2Rack: done ? game.initialP2Rack : undefined,
+    isBotThinking: activeThinking,
+    botThinkUntil: activeThinking ? (game.botThinkUntil ?? null) : null,
+    board: game.board,
+    lastWordKeys: game.lastWordKeys,
+    moves: sanitizedMoves,
+    playerChat: mode === "play" ? game.playerChat : [],
+    crowdComments: mode === "watch" ? game.crowdComments : [],
+    viewerCount: pruneViewersMap(game.activeViewers, now).count,
+    nextArenaMatchId,
+    inviteToken:
+      viewerSeat === 0 && game.mode === "friend" && game.status === "waiting"
+        ? game.inviteToken
+        : undefined,
+    createdAt: game.createdAt,
+    updatedAt: game.updatedAt,
+  };
+}
+
+export async function listLobbyGamesSummary(viewerUserId?: string | null) {
+  await ensureAndAdvanceArenaGames(ARENA_LOBBY_MIN_INTERVAL_MS);
+  let games = await listLiveGames();
+  const before = games.map((g) => g.status);
+  const settled = await settleTimeouts(games, Date.now());
+  if (settled.mutated) {
+    const changed = settled.games.filter((g, i) => g.status !== before[i]);
+    await putGames(changed);
+    games = settled.games;
+  }
+  const now = Date.now();
+
+  const liveWatchGames: LobbyWatchCard[] = games
+    .filter((g) => g.status === "live")
+    .sort((a, b) => {
+      // Showcase in-progress games with real tiles ahead of 0-0 unstarted tables
+      const aStarted = a.moves.length > 0 ? 1 : 0;
+      const bStarted = b.moves.length > 0 ? 1 : 0;
+      if (aStarted !== bStarted) return bStarted - aStarted;
+
+      const aHuman = a.mode !== "arena" ? 1 : 0;
+      const bHuman = b.mode !== "arena" ? 1 : 0;
+      if (aHuman !== bHuman) return bHuman - aHuman;
+
+      return (
+        pruneViewersMap(b.activeViewers, now).count -
+        pruneViewersMap(a.activeViewers, now).count
+      );
+    })
+    .slice(0, 6)
+    .map((g) => {
+      const last = g.moves[g.moves.length - 1];
+      return {
+        id: g.id,
+        dictionary: g.dictionary,
+        minutesPerSide: g.minutesPerSide,
+        status: g.status,
+        playerOne: {
+          name: g.playerOne.name,
+          handle: g.playerOne.handle,
+          avatarUrl: g.playerOne.avatarUrl,
+          countryCode: g.playerOne.countryCode,
+          rating: g.playerOne.rating,
+          score: g.playerOne.score,
+        },
+        playerTwo: {
+          name: g.playerTwo.name,
+          handle: g.playerTwo.handle,
+          avatarUrl: g.playerTwo.avatarUrl,
+          countryCode: g.playerTwo.countryCode,
+          rating: g.playerTwo.rating,
+          score: g.playerTwo.score,
+        },
+        lastMoveWord: last?.word,
+        lastMovePoints: last?.points,
+        viewerCount: pruneViewersMap(g.activeViewers, now).count,
+        board: g.board,
+        lastWordKeys: g.lastWordKeys,
+        updatedAt: g.updatedAt,
+      };
+    });
+
+  const userActiveGames = viewerUserId
+    ? (await listUserActiveGames(viewerUserId))
+        .filter(
+          (g) =>
+            g.mode !== "arena" &&
+            g.status !== "done" &&
+            (g.playerOne.userId === viewerUserId || g.playerTwo.userId === viewerUserId),
+        )
+        .slice(0, 10)
+        .map((g) => ({
+          id: g.id,
+          dictionary: g.dictionary,
+          minutesPerSide: g.minutesPerSide,
+          playerOne: {
+            name: g.playerOne.name,
+            handle: g.playerOne.handle,
+            score: g.playerOne.score,
+            rating: g.playerOne.rating,
+          },
+          playerTwo: {
+            name: g.playerTwo.name,
+            handle: g.playerTwo.handle,
+            avatarUrl: g.playerTwo.avatarUrl,
+            countryCode: g.playerTwo.countryCode,
+            score: g.playerTwo.score,
+            rating: g.playerTwo.rating,
+          },
+          turnIndex: g.turnIndex,
+          status: g.status,
+          updatedAt: g.updatedAt,
+        }))
+    : [];
+
+  return {
+    liveWatchGames,
+    userActiveGames,
+    botRoster: KOALA_BOTS,
+  };
+}
+
+export async function computeUserStats(userId: string) {
+  return await convexQuery<{
+    gamesPlayed: number;
+    activeGames: number;
+    gamesWon: number;
+    pointsScored: number;
+    bingosPlayed: number;
+    highGame: number;
+    bestPlay: number;
+    averageGame: number;
+  }>(api.games.userStats, { userId });
+}

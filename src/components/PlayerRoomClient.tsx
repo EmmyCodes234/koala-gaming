@@ -1,0 +1,2140 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { AnalysisCandidate, PositionAnalysisResult } from "@/lib/ackee/analyzer";
+import { LETTER_SCORES, TilePlacement } from "@/lib/ackee/constants";
+import { LETTER_POINTS, VOWELS } from "@/lib/scrabbleData";
+import { playTactileCue } from "@/lib/soundEffects";
+import type { BoardMap, ClientGameView, RackTile } from "@/server/gameStore";
+import { AnalyzerCard } from "./AnalyzerCard";
+import { AppShell, openAuthModal } from "./AppShell";
+import { GameRevisionWatcher, convexRealtimeEnabled } from "./ConvexRealtime";
+import { CountryFlag } from "./CountryFlag";
+import { GhostBoardTile, LiveGameBoard } from "./LiveGameBoard";
+import { PlayerAvatar } from "./PlayerAvatar";
+import {
+  ArrowTileIcon,
+  PlusTileIcon,
+  ShuffleTileIcon,
+  StarSquareIcon,
+} from "./ScrabbleIcons";
+
+function formatClock(sec: number) {
+  const s = Math.max(0, sec);
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+}
+
+function groupAlphabetical(letters: string[]): string[] {
+  const counts: Record<string, number> = {};
+  for (const ch of letters) {
+    counts[ch] = (counts[ch] ?? 0) + 1;
+  }
+  const order = "?ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  const groups: string[] = [];
+  for (const ch of order) {
+    if (counts[ch]) groups.push(ch.repeat(counts[ch]));
+  }
+  return groups;
+}
+
+export function PlayerRoomClient({ gameId }: { gameId: string }) {
+  const router = useRouter();
+  const params = useSearchParams();
+  const isInviteJoin = params.get("join") === "1";
+  const inviteToken = params.get("invite");
+
+  const [game, setGame] = useState<ClientGameView | null>(null);
+  const [inviteCopied, setInviteCopied] = useState(false);
+  const [authGateMsg, setAuthGateMsg] = useState<string | null>(null);
+  const [localRack, setLocalRack] = useState<RackTile[]>([]);
+  const [drafted, setDrafted] = useState<
+    { r: number; c: number; letter: string; points: number; isBlank: boolean; tileId: string }[]
+  >([]);
+  const [selectedRackId, setSelectedRackId] = useState<string | null>(null);
+  const [aimCell, setAimCell] = useState<{ r: number; c: number; dir: "H" | "V" } | null>({
+    r: 7,
+    c: 7,
+    dir: "H",
+  });
+
+  const [liveEval, setLiveEval] = useState<{
+    ok: boolean;
+    score?: number;
+    word?: string;
+    isPhony?: boolean;
+    reason?: string;
+  } | null>(null);
+
+  const [notice, setNotice] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [blankPromptCell, setBlankPromptCell] = useState<{ r: number; c: number; tileId: string } | null>(
+    null,
+  );
+
+  const [leftTab, setLeftTab] = useState<"players" | "chat" | "notes">("chat");
+  const [mobileTab, setMobileTab] = useState<"moves" | "bag" | "chat" | "notes">("moves");
+  const [detailedLog, setDetailedLog] = useState(true);
+  const [chatText, setChatText] = useState("");
+  const [unreadChat, setUnreadChat] = useState(false);
+  const [notes, setNotes] = useState("");
+
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [exchangeOpen, setExchangeOpen] = useState(false);
+  const [exchangeSelectedIds, setExchangeSelectedIds] = useState<string[]>([]);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [viewPly, setViewPly] = useState<number | null>(null);
+  const [analysisCandidates, setAnalysisCandidates] = useState<AnalysisCandidate[]>([]);
+  const [analysisLoading, setAnalysisLoading] = useState(false);
+  const [hoveredCandIdx, setHoveredCandIdx] = useState<number | null>(null);
+  const [pinnedCandIdx, setPinnedCandIdx] = useState<number | null>(null);
+  const optionsRef = useRef<HTMLDivElement>(null);
+  const desktopMovesRef = useRef<HTMLDivElement>(null);
+  const mobileMovesRef = useRef<HTMLDivElement>(null);
+  const mobileChatRef = useRef<HTMLDivElement>(null);
+  const prevMovesLenRef = useRef<number>(-1);
+  const prevChatLenRef = useRef<number>(-1);
+  const lastAnalyzedKeyRef = useRef<string>("");
+  const analysisReqSeqRef = useRef<number>(0);
+
+  const mySeat: 0 | 1 = game?.viewerSeat === 1 ? 1 : 0;
+  const myPlayer = game ? (mySeat === 0 ? game.playerOne : game.playerTwo) : null;
+  const oppPlayer = game ? (mySeat === 0 ? game.playerTwo : game.playerOne) : null;
+  const isMyTurn = !!game && game.status === "live" && game.turnIndex === mySeat;
+
+  // Load saved local notes per match
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(`koala-notes-${gameId}`);
+      if (saved) setNotes(saved);
+    } catch {
+      // ignore
+    }
+  }, [gameId]);
+
+  // Fetch initial game + poll for friend joins, opponent moves, or chat
+  const fetchGame = useCallback(
+    async (withJoin = false) => {
+      try {
+        const res = await fetch(
+          `/api/games/${encodeURIComponent(gameId)}?view=play`,
+          { cache: "no-store" },
+        );
+        let next: ClientGameView | null = null;
+        if (res.status === 403 && withJoin) {
+          const errData = (await res.json().catch(() => ({}))) as { error?: string; canJoin?: boolean };
+          if (errData.canJoin) {
+            const joinRes = await fetch(`/api/games/${encodeURIComponent(gameId)}`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ action: "join", inviteToken }),
+            });
+            if (joinRes.ok) {
+              const joined = (await joinRes.json()) as { game: ClientGameView };
+              next = joined.game;
+            } else {
+              const joinErr = (await joinRes.json().catch(() => ({}))) as { error?: string };
+              setAuthGateMsg(joinErr.error ?? "Invalid or expired friend invite link.");
+              return;
+            }
+          } else {
+            setAuthGateMsg(errData.error ?? "You are not a player in this match.");
+            return;
+          }
+        } else if (res.status === 401 || res.status === 403 || res.status === 404) {
+          const errData = (await res.json().catch(() => ({}))) as { error?: string };
+          setAuthGateMsg(errData.error ?? "Sign in or create an account to play.");
+          return;
+        } else if (!res.ok) {
+          return;
+        } else {
+          const data = (await res.json()) as { game: ClientGameView };
+          next = data.game;
+        }
+
+        if (!next) return;
+        setAuthGateMsg(null);
+        setGame((prev) => {
+          if (prev) {
+            const unchanged =
+              prev.updatedAt === next.updatedAt &&
+              prev.status === next.status &&
+              prev.turnCount === next.turnCount &&
+              prev.moves.length === next.moves.length &&
+              prev.playerChat.length === next.playerChat.length &&
+              prev.isBotThinking === next.isBotThinking;
+            if (unchanged) return prev;
+          }
+          const nextMy = next.viewerSeat === 1 ? next.playerTwo : next.playerOne;
+          // Sync rack only when server rack changes (turn commit/swap/reload)
+          const prevMy = prev ? (prev.viewerSeat === 1 ? prev.playerTwo : prev.playerOne) : null;
+          const rackChanged =
+            !prevMy ||
+            prevMy.rack.map((t) => t.id).join(",") !== nextMy.rack.map((t) => t.id).join(",");
+          if (rackChanged) {
+            setLocalRack(nextMy.rack);
+            setDrafted([]);
+          }
+          if (
+            prev &&
+            prev.turnCount === next.turnCount &&
+            prev.moves.length === next.moves.length &&
+            prev.status === next.status
+          ) {
+            return {
+              ...next,
+              playerOne: { ...next.playerOne, clockSec: prev.playerOne.clockSec },
+              playerTwo: { ...next.playerTwo, clockSec: prev.playerTwo.clockSec },
+            };
+          }
+          return next;
+        });
+      } catch {
+        // ignore transient errors
+      }
+    },
+    [gameId, inviteToken],
+  );
+
+  useEffect(() => {
+    void fetchGame(isInviteJoin);
+    // Convex realtime pushes the change instantly; this slower poll is a
+    // fallback for dropped sockets and for the bot-think scheduler.
+    const timer = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      void fetchGame(false);
+    }, convexRealtimeEnabled ? 20000 : 2500);
+    const onVisibilityChange = () => {
+      if (typeof document !== "undefined" && !document.hidden) {
+        void fetchGame(false);
+      }
+    };
+    const onAuthChanged = () => {
+      void fetchGame(isInviteJoin);
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("koala-auth-changed", onAuthChanged);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("koala-auth-changed", onAuthChanged);
+    };
+  }, [fetchGame, isInviteJoin]);
+
+  // Auto-trigger Phase 2 deep Ackee bot turn after realistic human-like think duration
+  useEffect(() => {
+    if (!game || game.status !== "live" || !game.isBotThinking || !game.botThinkUntil) return;
+    const waitMs = Math.max(80, game.botThinkUntil - Date.now() + 90);
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/games/${encodeURIComponent(gameId)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "bot_tick" }),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as { game?: ClientGameView };
+          if (data.game) {
+            playTactileCue("tile");
+            setGame(data.game);
+          }
+        }
+      } catch {
+        // polling recovers cleanly if transient
+      }
+    }, waitMs);
+    return () => clearTimeout(timer);
+  }, [game?.status, game?.isBotThinking, game?.botThinkUntil, gameId]);
+
+  // Auto-scroll Turn Log ONLY when new moves arrive while not scrubbing history
+  useEffect(() => {
+    if (!game) return;
+    const prevLen = prevMovesLenRef.current;
+    const curLen = game.moves.length;
+    if (curLen > prevLen && viewPly === null) {
+      if (desktopMovesRef.current) {
+        desktopMovesRef.current.scrollTop = desktopMovesRef.current.scrollHeight;
+      }
+      if (mobileMovesRef.current) {
+        mobileMovesRef.current.scrollTop = mobileMovesRef.current.scrollHeight;
+      }
+    }
+    prevMovesLenRef.current = curLen;
+  }, [game?.moves.length, mobileTab, viewPly]);
+
+  // Auto-scroll mobile chat & show unread indicator if viewing another tab
+  useEffect(() => {
+    if (!game) return;
+    const prevLen = prevChatLenRef.current;
+    const curLen = game.playerChat.length;
+    if (curLen > prevLen) {
+      if (mobileChatRef.current) {
+        mobileChatRef.current.scrollTop = mobileChatRef.current.scrollHeight;
+      }
+      if (prevLen >= 0 && mobileTab !== "chat") {
+        setUnreadChat(true);
+      }
+    }
+    prevChatLenRef.current = curLen;
+  }, [game?.playerChat.length, mobileTab]);
+
+  const postGameActivePly =
+    game && analyzing ? (viewPly === null ? game.moves.length : viewPly) : null;
+  const isGameDone = game?.status === "done";
+
+  // Automatically run Woogles-style post-game Ackee analysis ONLY when position changes
+  useEffect(() => {
+    if (!analyzing || !isGameDone || postGameActivePly === null) return;
+    const key = `${gameId}:${postGameActivePly}`;
+    if (lastAnalyzedKeyRef.current === key) return;
+    lastAnalyzedKeyRef.current = key;
+
+    setHoveredCandIdx(null);
+    setPinnedCandIdx(null);
+    setAnalysisLoading(true);
+    const seq = ++analysisReqSeqRef.current;
+
+    void fetch(`/api/games/${encodeURIComponent(gameId)}/analyze`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ view: "play", ply: postGameActivePly }),
+    })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const data = (await res.json()) as { analysis: PositionAnalysisResult };
+        if (analysisReqSeqRef.current === seq) {
+          setAnalysisCandidates(data.analysis.candidates);
+        }
+      })
+      .catch(() => {
+        // ignore transient error
+      })
+      .finally(() => {
+        if (analysisReqSeqRef.current === seq) {
+          setAnalysisLoading(false);
+        }
+      });
+  }, [analyzing, isGameDone, postGameActivePly, gameId]);
+
+  const handleSelectCandidate = useCallback((idx: number) => {
+    setPinnedCandIdx((prev) => (prev === idx ? null : idx));
+  }, []);
+
+  // Local 1-second active clock display countdown
+  useEffect(() => {
+    if (!game || game.status !== "live") return;
+    const t = setInterval(() => {
+      setGame((prev) => {
+        if (!prev || prev.status !== "live") return prev;
+        if (prev.turnIndex === 0) {
+          return {
+            ...prev,
+            playerOne: { ...prev.playerOne, clockSec: Math.max(0, prev.playerOne.clockSec - 1) },
+          };
+        }
+        return {
+          ...prev,
+          playerTwo: { ...prev.playerTwo, clockSec: Math.max(0, prev.playerTwo.clockSec - 1) },
+        };
+      });
+    }, 1000);
+    return () => clearInterval(t);
+  }, [game?.status, game?.turnIndex]);
+
+  // Close Options menu on outside click + Escape closes open modals
+  useEffect(() => {
+    const onDown = (e: MouseEvent) => {
+      if (optionsRef.current && !optionsRef.current.contains(e.target as Node)) {
+        setOptionsOpen(false);
+      }
+    };
+    if (optionsOpen) document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [optionsOpen]);
+
+  useEffect(() => {
+    if (!exchangeOpen && !shortcutsOpen && !blankPromptCell && !optionsOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setExchangeOpen(false);
+        setShortcutsOpen(false);
+        setBlankPromptCell(null);
+        setOptionsOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [exchangeOpen, shortcutsOpen, blankPromptCell, optionsOpen]);
+
+  // Post-game history reconstruction when scrubbing << < > >>
+  const replayState = useMemo(() => {
+    if (!game || !analyzing || viewPly === null || viewPly >= game.moves.length) {
+      return null;
+    }
+    const board: BoardMap = {};
+    let lastWordKeys: string[] = [];
+    let p1Score = 0;
+    let p2Score = 0;
+
+    for (let i = 0; i < viewPly; i++) {
+      const mv = game.moves[i];
+      if (mv.kind === "play" && !(mv.challenged && mv.challengeResult === "upheld")) {
+        const keys: string[] = [];
+        for (const tp of mv.tilesPlaced ?? []) {
+          const k = `${tp.r},${tp.c}`;
+          board[k] = {
+            letter: tp.letter,
+            points: tp.isBlank ? 0 : (LETTER_SCORES[tp.letter] ?? 0),
+            isBlank: tp.isBlank,
+            locked: true,
+            turnPlayed: mv.turn,
+          };
+          keys.push(k);
+        }
+        if (i === viewPly - 1) lastWordKeys = keys;
+      }
+      if (typeof mv.p1ScoreAfter === "number") p1Score = mv.p1ScoreAfter;
+      else if (mv.playerIndex === 0) p1Score = mv.totalScore;
+      if (typeof mv.p2ScoreAfter === "number") p2Score = mv.p2ScoreAfter;
+      else if (mv.playerIndex === 1) p2Score = mv.totalScore;
+    }
+
+    const mvAtPrev = viewPly > 0 ? game.moves[viewPly - 1] : null;
+    const mvNext = game.moves[viewPly];
+    const activeSeat = mvNext ? mvNext.playerIndex : game.turnIndex;
+    const firstP1Rack = game.initialP1Rack || game.moves.find((m) => m.playerIndex === 0)?.rackStr || "";
+    const firstP2Rack = game.initialP2Rack || game.moves.find((m) => m.playerIndex === 1)?.rackStr || "";
+    const rawRack =
+      mvNext?.rackStr ||
+      (viewPly === 0
+        ? activeSeat === 0
+          ? firstP1Rack
+          : firstP2Rack
+        : activeSeat === 0
+          ? mvAtPrev?.p1RackAfter
+          : mvAtPrev?.p2RackAfter) ||
+      "";
+    const rackTiles: RackTile[] = rawRack.split("").map((ch, idx) => ({
+      id: `replay_${viewPly}_${idx}_${ch}`,
+      letter: ch,
+      points: ch === "?" ? 0 : (LETTER_SCORES[ch] ?? 0),
+    }));
+
+    return {
+      ply: viewPly,
+      board,
+      lastWordKeys,
+      p1Score,
+      p2Score,
+      rackTiles,
+      bagLetters: mvAtPrev?.bagLettersAfter ?? game.unseenLetters,
+    };
+  }, [game, analyzing, viewPly]);
+
+  const activeGhostBoard = useMemo(() => {
+    const idx = hoveredCandIdx ?? pinnedCandIdx;
+    if (!analyzing || idx === null || !analysisCandidates[idx]) return {};
+    const ghost: Record<string, GhostBoardTile> = {};
+    for (const tp of analysisCandidates[idx].tilesPlaced) {
+      ghost[`${tp.r},${tp.c}`] = {
+        letter: tp.letter,
+        points: tp.isBlank ? 0 : (LETTER_SCORES[tp.letter] ?? 0),
+        isBlank: tp.isBlank,
+      };
+    }
+    return ghost;
+  }, [analyzing, hoveredCandIdx, pinnedCandIdx, analysisCandidates]);
+
+  // Merged display board combining locked server tiles + uncommitted local drafted tiles
+  const mergedBoard = useMemo(() => {
+    if (!game) return {};
+    if (replayState) return replayState.board;
+    const b = { ...game.board };
+    for (const d of drafted) {
+      b[`${d.r},${d.c}`] = {
+        letter: d.letter,
+        points: d.isBlank ? 0 : d.points,
+        isBlank: d.isBlank,
+        locked: false,
+      };
+    }
+    return b;
+  }, [game, drafted]);
+
+  // Validate drafted placements against Ackee server endpoint
+  useEffect(() => {
+    if (drafted.length === 0) {
+      setLiveEval(null);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      try {
+        const placements: TilePlacement[] = drafted.map((d) => ({
+          r: d.r,
+          c: d.c,
+          letter: d.letter,
+          isBlank: d.isBlank,
+        }));
+        const res = await fetch(`/api/games/${encodeURIComponent(gameId)}/validate`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ placements }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setLiveEval(data);
+        }
+      } catch {
+        // ignore
+      }
+    }, 120);
+    return () => clearTimeout(timer);
+  }, [drafted, gameId]);
+
+  const bagDisplay = useMemo(() => {
+    const sourceLetters = replayState ? replayState.bagLetters : (game?.unseenLetters ?? []);
+    let vowels = 0;
+    let consonants = 0;
+    let blanks = 0;
+    for (const ch of sourceLetters) {
+      if (ch === "?") blanks++;
+      else if (VOWELS.has(ch)) vowels++;
+      else consonants++;
+    }
+    return {
+      count: sourceLetters.length,
+      groups: groupAlphabetical(sourceLetters),
+      vowels,
+      consonants,
+      blanks,
+    };
+  }, [game, replayState]);
+
+  const isCellOccupied = useCallback(
+    (r: number, c: number) => Boolean(mergedBoard[`${r},${c}`]),
+    [mergedBoard],
+  );
+
+  const handleRecall = useCallback(() => {
+    if (drafted.length === 0) return;
+    playTactileCue("tick");
+    const restored: RackTile[] = drafted.map((d) => ({
+      id: d.tileId,
+      letter: d.isBlank ? "?" : d.letter,
+      points: d.isBlank ? 0 : d.points,
+    }));
+    setLocalRack((prev) => [...prev, ...restored]);
+    setDrafted([]);
+    setNotice(null);
+  }, [drafted]);
+
+  const handleShuffle = useCallback(() => {
+    playTactileCue("tile");
+    setLocalRack((prev) => [...prev].sort(() => Math.random() - 0.5));
+  }, []);
+
+  const placeRackTileAt = useCallback(
+    (tile: RackTile, r: number, c: number, chosenLetter?: string) => {
+      if (!isMyTurn || isCellOccupied(r, c)) return;
+      if (tile.letter === "?" && !chosenLetter) {
+        setBlankPromptCell({ r, c, tileId: tile.id });
+        return;
+      }
+      playTactileCue("tile");
+      const isBlank = tile.letter === "?";
+      const letter = (chosenLetter ?? tile.letter).toUpperCase();
+      setLocalRack((prev) => prev.filter((t) => t.id !== tile.id));
+      setDrafted((prev) => [
+        ...prev,
+        { r, c, letter, points: isBlank ? 0 : tile.points, isBlank, tileId: tile.id },
+      ]);
+      setSelectedRackId(null);
+    },
+    [isMyTurn, isCellOccupied],
+  );
+
+  const handleCellClick = useCallback(
+    (r: number, c: number) => {
+      if (!game || !isMyTurn) return;
+      setNotice(null);
+      const existingDraftIdx = drafted.findIndex((d) => d.r === r && d.c === c);
+      if (existingDraftIdx !== -1) {
+        // Click a drafted tile to return it cleanly to rack
+        const removed = drafted[existingDraftIdx];
+        playTactileCue("tick");
+        setDrafted((prev) => prev.filter((_, i) => i !== existingDraftIdx));
+        setLocalRack((prev) => [
+          ...prev,
+          {
+            id: removed.tileId,
+            letter: removed.isBlank ? "?" : removed.letter,
+            points: removed.isBlank ? 0 : removed.points,
+          },
+        ]);
+        setAimCell((prev) => ({ r, c, dir: prev?.dir ?? "H" }));
+        return;
+      }
+
+      if (game.board[`${r},${c}`]) return;
+
+      // If a rack tile was explicitly clicked/selected, drop it here
+      if (selectedRackId) {
+        const tile = localRack.find((t) => t.id === selectedRackId);
+        if (tile) {
+          placeRackTileAt(tile, r, c);
+          return;
+        }
+      }
+
+      // Woogles click-to-aim: click square sets cursor; clicking same square flips H <-> V
+      playTactileCue("tick");
+      setAimCell((prev) => {
+        if (prev && prev.r === r && prev.c === c) {
+          return { r, c, dir: prev.dir === "H" ? "V" : "H" };
+        }
+        return { r, c, dir: prev?.dir ?? "H" };
+      });
+    },
+    [game, isMyTurn, drafted, selectedRackId, localRack, placeRackTileAt],
+  );
+
+  const handleBoardDrop = useCallback(
+    (r: number, c: number, e: React.DragEvent<HTMLButtonElement>) => {
+      e.preventDefault();
+      if (!isMyTurn || isCellOccupied(r, c)) return;
+      const rackTileId = e.dataTransfer.getData("koala-rack-id");
+      const draftFromKey = e.dataTransfer.getData("koala-draft-key");
+
+      if (rackTileId) {
+        const tile = localRack.find((t) => t.id === rackTileId);
+        if (tile) placeRackTileAt(tile, r, c);
+        return;
+      }
+
+      if (draftFromKey) {
+        const [sr, sc] = draftFromKey.split(",").map(Number);
+        setDrafted((prev) =>
+          prev.map((d) => (d.r === sr && d.c === sc ? { ...d, r, c } : d)),
+        );
+        playTactileCue("tile");
+      }
+    },
+    [isMyTurn, isCellOccupied, localRack, placeRackTileAt],
+  );
+
+  const handleReorderRack = useCallback((sourceIdx: number, targetIdx: number) => {
+    setLocalRack((prev) => {
+      const next = [...prev];
+      const [moved] = next.splice(sourceIdx, 1);
+      next.splice(targetIdx, 0, moved);
+      return next;
+    });
+    playTactileCue("tile");
+  }, []);
+
+  const submitPlayMove = useCallback(async () => {
+    if (!game || !isMyTurn || drafted.length === 0 || submitting) return;
+    setSubmitting(true);
+    setNotice(null);
+    try {
+      const placements: TilePlacement[] = drafted.map((d) => ({
+        r: d.r,
+        c: d.c,
+        letter: d.letter,
+        isBlank: d.isBlank,
+      }));
+      const res = await fetch(`/api/games/${encodeURIComponent(gameId)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "play",
+          placements,
+          
+        }),
+      });
+      const data = (await res.json()) as {
+        game?: ClientGameView;
+        notice?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.game) {
+        setNotice(data.error ?? "Invalid move.");
+        return;
+      }
+      playTactileCue("start");
+      const nextMy = data.game.viewerSeat === 1 ? data.game.playerTwo : data.game.playerOne;
+      setGame(data.game);
+      setLocalRack(nextMy.rack);
+      setDrafted([]);
+      setNotice(null);
+    } catch {
+      setNotice("Network error submitting move. Please retry.");
+    } finally {
+      setSubmitting(false);
+    }
+  }, [game, isMyTurn, drafted, submitting, gameId]);
+
+  // Woogles / Ackee Keyboard Controller (typing A-Z, Backspace, Esc, Space, Enter)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)
+      ) {
+        return;
+      }
+      if (!isMyTurn || blankPromptCell || exchangeOpen || shortcutsOpen) return;
+
+      if (e.key === "Backspace") {
+        e.preventDefault();
+        if (drafted.length === 0) return;
+        const last = drafted[drafted.length - 1];
+        playTactileCue("tick");
+        setDrafted((prev) => prev.slice(0, -1));
+        setLocalRack((prev) => [
+          ...prev,
+          {
+            id: last.tileId,
+            letter: last.isBlank ? "?" : last.letter,
+            points: last.isBlank ? 0 : last.points,
+          },
+        ]);
+        setAimCell((prev) => ({ r: last.r, c: last.c, dir: prev?.dir ?? "H" }));
+        return;
+      }
+
+      if (e.key === "Escape" || e.key === "ArrowDown") {
+        e.preventDefault();
+        handleRecall();
+        return;
+      }
+
+      if (e.key === " " || e.key === "ArrowUp") {
+        e.preventDefault();
+        handleShuffle();
+        return;
+      }
+
+      if (e.key === "Enter") {
+        e.preventDefault();
+        void submitPlayMove();
+        return;
+      }
+
+      const upper = e.key.toUpperCase();
+      if (/^[A-Z]$/.test(upper) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        let r = aimCell ? aimCell.r : 7;
+        let c = aimCell ? aimCell.c : 7;
+        const dir = aimCell ? aimCell.dir : "H";
+
+        while (r < 15 && c < 15 && isCellOccupied(r, c)) {
+          if (dir === "H") c++;
+          else r++;
+        }
+        if (r >= 15 || c >= 15) return;
+
+        // If Shift held, prefer blank '?' tile; otherwise match letter first, fallback to blank
+        const exactTile = !e.shiftKey ? localRack.find((t) => t.letter === upper) : undefined;
+        const blankTile = localRack.find((t) => t.letter === "?");
+        const chosenTile = exactTile ?? blankTile;
+        if (!chosenTile) return;
+
+        placeRackTileAt(chosenTile, r, c, upper);
+
+        // Advance cursor to next open square along axis
+        let nr = dir === "H" ? r : r + 1;
+        let nc = dir === "H" ? c + 1 : c;
+        while (nr < 15 && nc < 15 && (isCellOccupied(nr, nc) || (nr === r && nc === c))) {
+          if (dir === "H") nc++;
+          else nr++;
+        }
+        if (nr < 15 && nc < 15) {
+          setAimCell({ r: nr, c: nc, dir });
+        }
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    isMyTurn,
+    blankPromptCell,
+    exchangeOpen,
+    shortcutsOpen,
+    drafted,
+    aimCell,
+    localRack,
+    isCellOccupied,
+    handleRecall,
+    handleShuffle,
+    placeRackTileAt,
+    submitPlayMove,
+  ]);
+
+  const handlePass = async () => {
+    if (!isMyTurn || submitting) return;
+    handleRecall();
+    setSubmitting(true);
+    try {
+      const res = await fetch(`/api/games/${encodeURIComponent(gameId)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "pass",  }),
+      });
+      const data = (await res.json()) as { game?: ClientGameView; notice?: string; error?: string };
+      if (data.game) {
+        const nextMy = data.game.viewerSeat === 1 ? data.game.playerTwo : data.game.playerOne;
+        setGame(data.game);
+        setLocalRack(nextMy.rack);
+        setNotice(data.notice ?? null);
+      } else if (data.error) {
+        setNotice(data.error);
+      }
+    } catch {
+      setNotice("Network error passing turn.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleConfirmExchange = async () => {
+    if (!isMyTurn || exchangeSelectedIds.length === 0 || submitting) return;
+    handleRecall();
+    setSubmitting(true);
+    try {
+      const res = await fetch(`/api/games/${encodeURIComponent(gameId)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "swap",
+          tileIds: exchangeSelectedIds,
+        }),
+      });
+      const data = (await res.json()) as { game?: ClientGameView; notice?: string; error?: string };
+      if (data.game) {
+        const nextMy = data.game.viewerSeat === 1 ? data.game.playerTwo : data.game.playerOne;
+        setGame(data.game);
+        setLocalRack(nextMy.rack);
+        setExchangeOpen(false);
+        setExchangeSelectedIds([]);
+        setNotice(data.notice ?? null);
+      } else if (data.error) {
+        setNotice(data.error);
+      }
+    } catch {
+      setNotice("Network error exchanging tiles.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleCheckOrChallenge = async () => {
+    if (!game) return;
+    if (game.challengeRule === "void" && drafted.length > 0 && liveEval) {
+      setNotice(
+        liveEval.ok
+          ? liveEval.isPhony
+            ? `Phony alert: not valid in ${game.dictionary}`
+            : `Valid in ${game.dictionary}: ${liveEval.word} (+${liveEval.score})`
+          : liveEval.reason ?? "Placement invalid.",
+      );
+      return;
+    }
+    if (game.challengeRule !== "void" && game.moves.length > 0) {
+      try {
+        const res = await fetch(`/api/games/${encodeURIComponent(gameId)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "challenge" }),
+        });
+        const data = (await res.json()) as { game?: ClientGameView; notice?: string; error?: string };
+        if (data.game) {
+          const nextMy = data.game.viewerSeat === 1 ? data.game.playerTwo : data.game.playerOne;
+          setGame(data.game);
+          setLocalRack(nextMy.rack);
+          setNotice(data.notice ?? null);
+        } else if (data.error) {
+          setNotice(data.error);
+        }
+      } catch {
+        setNotice("Network error sending challenge.");
+      }
+      return;
+    }
+    setNotice("Place tiles on the board to check words against the dictionary.");
+  };
+
+  const handleResign = async () => {
+    setOptionsOpen(false);
+    try {
+      const res = await fetch(`/api/games/${encodeURIComponent(gameId)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "resign" }),
+      });
+      const data = (await res.json()) as { game?: ClientGameView; notice?: string };
+      if (data.game) {
+        setGame(data.game);
+        setNotice(data.notice ?? null);
+      }
+    } catch {
+      setNotice("Network error resigning match.");
+    }
+  };
+
+  const handleRematch = async () => {
+    if (!game) return;
+    try {
+      const res = await fetch("/api/games", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: game.mode === "bot" ? "bot" : "friend",
+          botId: game.playerTwo.botId ?? "bramble",
+          dictionary: game.dictionary,
+          minutesPerSide: game.minutesPerSide,
+          challengeRule: game.challengeRule,
+          rated: game.rated,
+        }),
+      });
+      const data = (await res.json()) as { gameId?: string };
+      if (data.gameId) router.push(`/game/${data.gameId}`);
+    } catch {
+      setNotice("Could not create rematch.");
+    }
+  };
+
+  const handleSendPlayerChat = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!chatText.trim()) return;
+    const text = chatText.trim();
+    setChatText("");
+    try {
+      const res = await fetch(`/api/games/${encodeURIComponent(gameId)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "player_chat", text }),
+      });
+      if (!res.ok) {
+        setChatText(text);
+        return;
+      }
+      const data = (await res.json()) as { game?: ClientGameView };
+      if (data.game) setGame(data.game);
+    } catch {
+      setChatText(text);
+    }
+  };
+
+  const realtimeWatcher = (
+    <GameRevisionWatcher gameId={gameId} onChange={() => void fetchGame(false)} />
+  );
+
+  if (!game || !myPlayer || !oppPlayer) {
+    if (authGateMsg) {
+      return (
+        <AppShell active="play" compact lockDesktopHeight>
+          {realtimeWatcher}
+          <div className="flex h-full items-center justify-center px-4">
+            <div className="w-full max-w-[440px] rounded-[20px] border border-white/[0.1] bg-[#262421] p-6 text-center shadow-[0_24px_60px_rgba(0,0,0,0.45)]">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-[14px] bg-[#F5B800]/15 text-[#F5B800]">
+                <StarSquareIcon size={24} />
+              </div>
+              <h2
+                className="mt-4 text-lg font-bold text-white"
+                style={{ fontVariationSettings: '"wght" 760, "ROND" 100' }}
+              >
+                Account required to play
+              </h2>
+              <p className="mt-1.5 text-xs leading-relaxed text-[#9E998E]">
+                {authGateMsg} Guests can watch any live game and use the position Analyzer, while playing requires a Koala account.
+              </p>
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => openAuthModal("signup")}
+                  className="koala-btn-amber cursor-pointer rounded-[10px] px-4 py-2 text-xs font-extrabold"
+                >
+                  Create account
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openAuthModal("signin")}
+                  className="koala-btn-slate cursor-pointer rounded-[10px] px-4 py-2 text-xs font-bold"
+                >
+                  Sign in
+                </button>
+              </div>
+              <Link
+                href={`/watch/${encodeURIComponent(gameId)}`}
+                className="mt-3 inline-block text-xs font-bold text-[#4EE2A4] hover:underline"
+              >
+                Watch this table instead
+              </Link>
+            </div>
+          </div>
+        </AppShell>
+      );
+    }
+
+    return (
+      <AppShell active="play" compact lockDesktopHeight>
+        {realtimeWatcher}
+        <div className="flex h-full items-center justify-center text-xs font-bold text-[#9E998E]">
+          Loading board...
+        </div>
+      </AppShell>
+    );
+  }
+
+  const playLabel = liveEval?.ok && drafted.length > 0 ? `Play (+${liveEval.score})` : "Play";
+  const totalMoves = game.moves.length;
+  const curPly = viewPly === null ? totalMoves : viewPly;
+  const displayedRack = replayState ? replayState.rackTiles : localRack;
+  const displayedMyScore = replayState
+    ? mySeat === 0
+      ? replayState.p1Score
+      : replayState.p2Score
+    : myPlayer.score;
+  const displayedOppScore = replayState
+    ? mySeat === 0
+      ? replayState.p2Score
+      : replayState.p1Score
+    : oppPlayer.score;
+
+  const startAnalyzeMode = () => {
+    setAnalyzing(true);
+    setViewPly(totalMoves > 0 && myPlayer.rack.length === 0 ? totalMoves - 1 : totalMoves);
+  };
+  const exitAnalyzeMode = () => {
+    setAnalyzing(false);
+    setViewPly(null);
+    lastAnalyzedKeyRef.current = "";
+    setHoveredCandIdx(null);
+    setPinnedCandIdx(null);
+  };
+
+  return (
+    <AppShell active="play" compact lockDesktopHeight>
+      {realtimeWatcher}
+      <div className="h-full overflow-y-auto lg:overflow-hidden">
+        <main className="mx-auto grid w-full max-w-[1320px] grid-cols-1 gap-3 p-3 lg:h-full lg:grid-cols-12 lg:gap-4 lg:p-4">
+          {/* ================= LEFT COLUMN (Desktop): Back + Players/Chat/Notes ================= */}
+          <aside className="hidden flex-col gap-3 lg:col-span-3 lg:flex lg:min-h-0">
+            <Link
+              href="/play"
+              className="flex shrink-0 items-center justify-between rounded-[14px] border border-white/[0.08] bg-[#262421] px-4 py-3 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-[#33312D]"
+            >
+              <span className="inline-flex items-center gap-2">
+                <ArrowTileIcon size={15} direction="left" />
+                <span>Back to lobby</span>
+              </span>
+              <span className="rounded-[6px] bg-[#F5B800] px-1.5 py-0.5 text-[10px] font-extrabold text-[#181715]">
+                {game.dictionary}
+              </span>
+            </Link>
+
+            <div className="flex min-h-0 flex-1 flex-col rounded-[14px] border border-white/[0.08] bg-[#262421]">
+              <div className="grid shrink-0 grid-cols-3 border-b border-white/[0.07] text-[11px] font-bold">
+                {(["players", "chat", "notes"] as const).map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setLeftTab(t)}
+                    className={`cursor-pointer border-b-2 py-3 uppercase tracking-wider transition ${
+                      leftTab === t
+                        ? "border-[#F5B800] text-white"
+                        : "border-transparent text-[#8C877D] hover:text-white"
+                    }`}
+                  >
+                    {t}
+                  </button>
+                ))}
+              </div>
+
+              {leftTab === "players" && (
+                <div className="flex-1 space-y-2.5 overflow-y-auto p-4 text-xs">
+                  {[myPlayer, oppPlayer].map((pl, i) => (
+                    <div
+                      key={`${pl.handle}-${i}`}
+                      className="flex items-center justify-between rounded-[11px] bg-[#2E2C28] p-3"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <PlayerAvatar src={pl.avatarUrl} name={pl.name} size={32} />
+                        <div>
+                          <div className="flex items-center gap-1.5 font-bold text-white">
+                            <span>{pl.name}</span>
+                            <CountryFlag code={pl.countryCode} size={13} />
+                          </div>
+                          <div className="text-[11px] tabular-nums text-[#9E998E]">
+                            @{pl.handle} · {pl.rating}
+                          </div>
+                        </div>
+                      </div>
+                      <span className="h-2 w-2 rounded-full bg-[#229968]" />
+                    </div>
+                  ))}
+                  <p className="pt-1 text-[11px] text-[#8C877D]">
+                    Crowd comments are strictly isolated from active players.
+                  </p>
+                </div>
+              )}
+
+              {leftTab === "chat" && (
+                <div className="flex min-h-0 flex-1 flex-col justify-between p-4">
+                  <div className="min-h-0 flex-1 space-y-2 overflow-y-auto">
+                    <div className="text-xs font-bold text-white">
+                      {myPlayer.name} vs {oppPlayer.name}
+                    </div>
+                    <p className="text-[11px] text-[#8C877D]">
+                      Private table chat. Spectators cannot see this feed.
+                    </p>
+                    {game.playerChat.map((c) => (
+                      <div key={c.id} className="rounded-[10px] bg-[#2E2C28] px-3 py-2 text-xs">
+                        <span className="font-bold text-[#F5B800]">{c.sender}: </span>
+                        <span className="text-[#E6E2D8]">{c.text}</span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <form onSubmit={handleSendPlayerChat} className="mt-3 flex gap-1.5 pt-2">
+                    <input
+                      type="text"
+                      value={chatText}
+                      onChange={(e) => setChatText(e.target.value)}
+                      placeholder="Message opponent..."
+                      className="min-w-0 flex-1 rounded-[10px] border border-white/[0.1] bg-[#21201D] px-3 py-2 text-xs text-white focus:border-[#F5B800] focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      className="koala-btn-amber cursor-pointer rounded-[10px] px-3 py-2 text-xs font-extrabold"
+                    >
+                      Send
+                    </button>
+                  </form>
+                </div>
+              )}
+
+              {leftTab === "notes" && (
+                <div className="flex min-h-0 flex-1 flex-col p-3.5">
+                  <div className="mb-2 flex items-center justify-between text-[11px] text-[#9E998E]">
+                    <span>Private notepad</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNotes("");
+                        window.localStorage.removeItem(`koala-notes-${gameId}`);
+                      }}
+                      className="cursor-pointer font-bold hover:text-white"
+                    >
+                      Clear
+                    </button>
+                  </div>
+                  <textarea
+                    value={notes}
+                    onChange={(e) => {
+                      setNotes(e.target.value);
+                      window.localStorage.setItem(`koala-notes-${gameId}`, e.target.value);
+                    }}
+                    placeholder="Track anagrams, racks, or setups..."
+                    className="flex-1 resize-none rounded-[10px] border border-white/[0.08] bg-[#21201D] p-3 text-xs text-white placeholder:text-[#6E6A61] focus:border-[#F5B800] focus:outline-none"
+                  />
+                </div>
+              )}
+            </div>
+
+            {game.status === "done" && analyzing && (
+              <AnalyzerCard
+                candidates={analysisCandidates}
+                loading={analysisLoading}
+                hoveredIdx={hoveredCandIdx}
+                pinnedIdx={pinnedCandIdx}
+                onHover={setHoveredCandIdx}
+                onSelect={handleSelectCandidate}
+              />
+            )}
+          </aside>
+
+          {/* ================= CENTER COLUMN: Mobile Top HUD -> Board -> Rack -> Action Bar ================= */}
+          <section className="flex flex-col items-center justify-start lg:col-span-6 lg:min-h-0 lg:justify-center">
+            {/* MOBILE TOP HUD (Above the Board, matching Woogles mobile capture) */}
+            <div className="mb-2 grid w-full max-w-[540px] grid-cols-2 gap-2 tabular-nums lg:hidden">
+              {/* Opponent Card (Left) */}
+              <div
+                className={`rounded-[12px] border p-2 ${
+                  game.turnIndex !== mySeat && game.status === "live"
+                    ? "border-[#3B78A8] bg-[#232D36]"
+                    : "border-white/[0.08] bg-[#262421]"
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <PlayerAvatar src={oppPlayer.avatarUrl} name={oppPlayer.name} size={28} />
+                  <div className="min-w-0 leading-tight">
+                    <div className="flex items-center gap-1 text-[11.5px] font-bold text-white">
+                      <span className="truncate">{oppPlayer.name}</span>
+                      <CountryFlag code={oppPlayer.countryCode} size={12} />
+                    </div>
+                    <div className="text-[10px] text-[#9E998E]">
+                      {game.isBotThinking && game.turnIndex !== mySeat
+                        ? "Thinking…"
+                        : oppPlayer.rating}
+                    </div>
+                  </div>
+                </div>
+                <div className="mt-1.5 grid grid-cols-2 gap-1.5 text-center">
+                  <div className="rounded-[7px] bg-[#3B78A8] py-0.5 text-sm font-extrabold text-white">
+                    {oppPlayer.score}
+                  </div>
+                  <div className="rounded-[7px] border border-white/[0.08] bg-[#21201D] py-0.5 text-xs font-bold leading-5 text-white">
+                    {formatClock(oppPlayer.clockSec)}
+                  </div>
+                </div>
+              </div>
+
+              {/* You Card (Right) */}
+              <div
+                className={`rounded-[12px] border p-2 ${
+                  isMyTurn
+                    ? "border-[#229968] bg-[#22342C]"
+                    : "border-white/[0.08] bg-[#262421]"
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <PlayerAvatar src={myPlayer.avatarUrl} name={myPlayer.name} size={28} />
+                  <div className="min-w-0 leading-tight">
+                    <div className="flex items-center gap-1 text-[11.5px] font-bold text-white">
+                      <span className="truncate">{myPlayer.name}</span>
+                      <CountryFlag code={myPlayer.countryCode} size={12} />
+                    </div>
+                    <div className="truncate text-[10px] text-[#9E998E]">
+                      {myPlayer.rating} · @{myPlayer.handle}
+                    </div>
+                  </div>
+                </div>
+                <div className="mt-1.5 grid grid-cols-2 gap-1.5 text-center">
+                  <div className="rounded-[7px] bg-[#229968] py-0.5 text-sm font-extrabold text-white">
+                    {myPlayer.score}
+                  </div>
+                  <div className="rounded-[7px] border border-white/[0.08] bg-[#21201D] py-0.5 text-xs font-bold leading-5 text-white">
+                    {formatClock(myPlayer.clockSec)}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {game.status === "waiting" && (
+              <div className="mb-2 flex w-full max-w-[540px] items-center justify-between gap-2 rounded-[12px] border border-[#F5B800]/35 bg-[#383121] px-3.5 py-2 text-xs">
+                <span className="min-w-0 truncate font-bold text-[#F5B800]">
+                  Waiting for opponent… /game/{game.id}?join=1
+                  {game.inviteToken ? `&invite=${game.inviteToken}` : ""}
+                </span>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const path = `/game/${game.id}?join=1${game.inviteToken ? `&invite=${game.inviteToken}` : ""}`;
+                    const url = typeof window !== "undefined" ? `${window.location.origin}${path}` : path;
+                    try {
+                      await navigator.clipboard.writeText(url);
+                      setInviteCopied(true);
+                      setTimeout(() => setInviteCopied(false), 2000);
+                    } catch {
+                      // ignore clipboard denial
+                    }
+                  }}
+                  className="koala-btn-amber shrink-0 cursor-pointer rounded-[8px] px-2.5 py-1 text-[11px] font-extrabold"
+                >
+                  {inviteCopied ? "Copied!" : "Copy invite"}
+                </button>
+              </div>
+            )}
+
+            {game.status === "done" && (
+              <div className="mb-2 flex w-full max-w-[540px] items-center justify-between gap-2 rounded-[12px] border border-[#F5B800]/30 bg-[#2D2921] px-3.5 py-2 text-xs tabular-nums lg:w-[min(100%,calc(100dvh-180px))]">
+                <span className="font-extrabold text-[#F5B800]">
+                  {game.winnerIndex === "draw"
+                    ? "Draw!"
+                    : game.winnerIndex === mySeat
+                      ? "You won!"
+                      : `${oppPlayer.name} won`}{" "}
+                  · {myPlayer.score}–{oppPlayer.score}
+                </span>
+                {game.endReason && (
+                  <span className="truncate text-[11px] text-[#C8C3B8]">{game.endReason}</span>
+                )}
+              </div>
+            )}
+
+            <div className="relative w-full max-w-[540px] lg:w-[min(100%,calc(100dvh-180px))]">
+              <LiveGameBoard
+                board={mergedBoard}
+                ghostBoard={activeGhostBoard}
+                lastWordKeys={replayState ? replayState.lastWordKeys : game.lastWordKeys}
+                aimCell={isMyTurn ? aimCell : null}
+                interactive={isMyTurn}
+                onCellClick={handleCellClick}
+                onTileDrop={handleBoardDrop}
+                onDraftDragStart={(key, e) => {
+                  e.dataTransfer.setData("koala-draft-key", key);
+                }}
+              />
+            </div>
+
+            {notice && (
+              <div className="mt-1.5 rounded-full bg-[#21201D] px-3 py-1 text-[11px] font-bold text-[#F5B800] ring-1 ring-white/[0.08]">
+                {notice}
+              </div>
+            )}
+
+            {/* Woogles Rack Row: Recall (↓) + 7 Draggable Tiles + Shuffle (↻) */}
+            <div className="mt-2.5 flex w-full max-w-[540px] items-center justify-between gap-2 lg:w-[min(100%,calc(100dvh-180px))]">
+              <button
+                type="button"
+                onClick={handleRecall}
+                disabled={analyzing}
+                aria-label="Recall tiles"
+                title="Recall drafted tiles (Esc / Down Arrow)"
+                className="koala-btn-slate flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[10px] disabled:opacity-40 sm:h-10 sm:w-10"
+              >
+                <ArrowTileIcon size={16} direction="down" />
+              </button>
+
+              <div className="flex min-w-0 flex-1 items-center justify-center gap-1 sm:gap-1.5">
+                {displayedRack.map((tile, idx) => {
+                  const selected = tile.id === selectedRackId;
+                  return (
+                    <button
+                      key={tile.id}
+                      type="button"
+                      draggable={isMyTurn}
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData("koala-rack-id", tile.id);
+                        e.dataTransfer.setData("koala-rack-idx", String(idx));
+                      }}
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={(e) => {
+                        const srcStr = e.dataTransfer.getData("koala-rack-idx");
+                        if (srcStr !== "") {
+                          const srcIdx = Number(srcStr);
+                          if (!Number.isNaN(srcIdx) && srcIdx !== idx) {
+                            handleReorderRack(srcIdx, idx);
+                          }
+                        }
+                      }}
+                      onClick={() => {
+                        playTactileCue("tile");
+                        setSelectedRackId((prev) => (prev === tile.id ? null : tile.id));
+                      }}
+                      className={`koala-tile-ivory relative flex aspect-square flex-1 max-w-[44px] cursor-pointer items-center justify-center rounded-[10px] transition duration-150 ${
+                        selected
+                          ? "-translate-y-1.5 ring-2 ring-[#F5B800]"
+                          : "hover:-translate-y-0.5"
+                      }`}
+                    >
+                      <span className="text-sm font-extrabold leading-none sm:text-base">
+                        {tile.letter === "?" ? "" : tile.letter}
+                      </span>
+                      {tile.letter !== "?" && (
+                        <span className="absolute right-[3px] bottom-[2px] text-[7px] font-bold leading-none tabular-nums text-[#5E584D] sm:text-[8px]">
+                          {tile.points}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                onClick={handleShuffle}
+                aria-label="Shuffle rack"
+                title="Shuffle rack (Space / Up Arrow)"
+                className="koala-btn-slate flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[10px] sm:h-10 sm:w-10"
+              >
+                <ShuffleTileIcon size={16} />
+              </button>
+            </div>
+
+            {/* Action Bar: Live Play controls OR Woogles Post-Game [Analyze|Rematch|Exit] -> [<< < > >> Done] */}
+            {game.status === "done" ? (
+              analyzing ? (
+                <div className="mt-2.5 flex w-full max-w-[540px] items-center justify-center gap-2 lg:w-[min(100%,calc(100dvh-180px))]">
+                  <button
+                    type="button"
+                    onClick={() => setViewPly(0)}
+                    disabled={curPly <= 0}
+                    aria-label="First turn"
+                    className="koala-btn-slate cursor-pointer rounded-[10px] px-3.5 py-2 text-xs font-extrabold disabled:opacity-35"
+                  >
+                    &laquo;
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewPly(Math.max(0, curPly - 1))}
+                    disabled={curPly <= 0}
+                    aria-label="Previous turn"
+                    className="koala-btn-slate cursor-pointer rounded-[10px] px-4 py-2 text-xs font-extrabold disabled:opacity-35"
+                  >
+                    &lsaquo;
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewPly(Math.min(totalMoves, curPly + 1))}
+                    disabled={curPly >= totalMoves}
+                    aria-label="Next turn"
+                    className="koala-btn-slate cursor-pointer rounded-[10px] px-4 py-2 text-xs font-extrabold disabled:opacity-35"
+                  >
+                    &rsaquo;
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewPly(totalMoves)}
+                    disabled={curPly >= totalMoves}
+                    aria-label="Final turn"
+                    className="koala-btn-slate cursor-pointer rounded-[10px] px-3.5 py-2 text-xs font-extrabold disabled:opacity-35"
+                  >
+                    &raquo;
+                  </button>
+                  <button
+                    type="button"
+                    onClick={exitAnalyzeMode}
+                    className="koala-btn-amber ml-2 cursor-pointer rounded-[10px] px-5 py-2 text-xs font-extrabold"
+                  >
+                    Done
+                  </button>
+                </div>
+              ) : (
+                <div className="mt-2.5 flex w-full max-w-[540px] items-center justify-center gap-2.5 lg:w-[min(100%,calc(100dvh-180px))]">
+                  <button
+                    type="button"
+                    onClick={startAnalyzeMode}
+                    className="koala-btn-amber cursor-pointer rounded-[11px] px-6 py-2 text-xs font-extrabold"
+                  >
+                    Analyze
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleRematch}
+                    className="koala-btn-emerald cursor-pointer rounded-[11px] px-5 py-2 text-xs font-extrabold"
+                  >
+                    Rematch
+                  </button>
+                  <Link
+                    href="/play"
+                    className="koala-btn-slate rounded-[11px] px-5 py-2 text-xs font-bold"
+                  >
+                    Exit
+                  </Link>
+                </div>
+              )
+            ) : (
+              <>
+                {/* Desktop 5-Button Action Strip: Options | Pass | Check | Exchange | Play */}
+                <div className="relative mt-2 hidden w-full max-w-[540px] grid-cols-5 gap-2 lg:grid lg:w-[min(100%,calc(100dvh-180px))]">
+              <div className="relative" ref={optionsRef}>
+                <button
+                  type="button"
+                  onClick={() => setOptionsOpen((v) => !v)}
+                  className="koala-btn-slate w-full cursor-pointer rounded-[11px] py-2 text-xs font-bold"
+                >
+                  Options
+                </button>
+                {optionsOpen && (
+                  <div className="absolute bottom-full left-0 z-30 mb-2 w-48 overflow-hidden rounded-[12px] border border-white/[0.1] bg-[#21201D] p-1 text-xs shadow-2xl">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOptionsOpen(false);
+                        setShortcutsOpen(true);
+                      }}
+                      className="w-full cursor-pointer rounded-[8px] px-3 py-2 text-left font-semibold text-white hover:bg-[#33312D]"
+                    >
+                      Keyboard shortcuts
+                    </button>
+                    {game.status === "live" && (
+                      <button
+                        type="button"
+                        onClick={handleResign}
+                        className="w-full cursor-pointer rounded-[8px] px-3 py-2 text-left font-bold text-[#FF7B8B] hover:bg-[#33312D]"
+                      >
+                        Resign match
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <button
+                type="button"
+                disabled={!isMyTurn || submitting}
+                onClick={handlePass}
+                className="koala-btn-slate cursor-pointer rounded-[11px] py-2 text-xs font-bold disabled:opacity-40"
+              >
+                Pass
+              </button>
+
+              <button
+                type="button"
+                onClick={handleCheckOrChallenge}
+                className="koala-btn-slate cursor-pointer rounded-[11px] py-2 text-xs font-bold"
+              >
+                {game.challengeRule !== "void" ? "Challenge" : "Check"}
+              </button>
+
+              <button
+                type="button"
+                disabled={!isMyTurn || game.bagCount < 7 || submitting}
+                onClick={() => {
+                  setExchangeSelectedIds([]);
+                  setExchangeOpen(true);
+                }}
+                className="koala-btn-slate cursor-pointer rounded-[11px] py-2 text-xs font-bold disabled:opacity-40"
+              >
+                Exchange
+              </button>
+
+              <button
+                type="button"
+                disabled={!isMyTurn || drafted.length === 0 || submitting}
+                onClick={() => void submitPlayMove()}
+                className="koala-btn-amber cursor-pointer rounded-[11px] py-2 text-xs font-extrabold disabled:opacity-40"
+              >
+                {playLabel}
+              </button>
+            </div>
+
+            {/* Mobile 3-Column Woogles Action Grid: [Options/Pass] | [Tall Play] | [Check/Exchange] */}
+            <div className="mt-2.5 grid w-full max-w-[540px] grid-cols-3 gap-2 lg:hidden">
+              <button
+                type="button"
+                onClick={() => setShortcutsOpen(true)}
+                className="koala-btn-slate cursor-pointer rounded-[10px] py-2 text-xs font-bold"
+              >
+                Options
+              </button>
+              <button
+                type="button"
+                disabled={!isMyTurn || drafted.length === 0 || submitting}
+                onClick={() => void submitPlayMove()}
+                className="koala-btn-amber row-span-2 cursor-pointer rounded-[12px] py-2 text-sm font-extrabold disabled:opacity-40"
+              >
+                {playLabel}
+              </button>
+              <button
+                type="button"
+                onClick={handleCheckOrChallenge}
+                className="koala-btn-slate cursor-pointer rounded-[10px] py-2 text-xs font-bold"
+              >
+                {game.challengeRule !== "void" ? "Challenge" : "Check"}
+              </button>
+
+              <button
+                type="button"
+                disabled={!isMyTurn || submitting}
+                onClick={handlePass}
+                className="koala-btn-slate cursor-pointer rounded-[10px] py-2 text-xs font-bold disabled:opacity-40"
+              >
+                Pass
+              </button>
+              <button
+                type="button"
+                disabled={!isMyTurn || game.bagCount < 7 || submitting}
+                onClick={() => {
+                  setExchangeSelectedIds([]);
+                  setExchangeOpen(true);
+                }}
+                className="koala-btn-slate cursor-pointer rounded-[10px] py-2 text-xs font-bold disabled:opacity-40"
+              >
+                Exchange
+              </button>
+            </div>
+              </>
+            )}
+          </section>
+
+          {/* ================= RIGHT COLUMN (Desktop) + MOBILE BELOW-BOARD DECK ================= */}
+          <aside className="flex flex-col gap-2.5 lg:col-span-3 lg:min-h-0">
+            <div className="hidden shrink-0 rounded-[14px] border border-white/[0.08] bg-[#262421] px-4 py-3 lg:block">
+              <div className="text-xs font-bold text-white">
+                {game.minutesPerSide}m · Classic · {game.dictionary}
+              </div>
+              <div className="mt-0.5 flex items-center justify-between text-[11px] text-[#9E998E]">
+                <span>
+                  {game.challengeRule === "void"
+                    ? "Void challenge"
+                    : game.challengeRule === "five"
+                      ? "+5pt challenge"
+                      : "Lose turn challenge"}{" "}
+                  · {game.rated ? "Rated" : "Casual"}
+                </span>
+                {game.status === "live" && (
+                  <button
+                    type="button"
+                    onClick={handleResign}
+                    className="cursor-pointer font-semibold text-[#9E998E] hover:text-white"
+                  >
+                    Resign
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Mobile Bag + Back + Tabs */}
+            <div className="rounded-[14px] border border-white/[0.08] bg-[#262421] p-3.5 lg:hidden">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold tabular-nums text-white">
+                  {game.status === "done"
+                    ? `${game.bagCount} tiles in bag`
+                    : `${game.unseenCount} unseen (${game.bagCount} in bag)`}
+                </span>
+                <span className="text-[11px] text-[#9E998E]">Alphabetical</span>
+              </div>
+              <div className="mt-2 flex flex-wrap gap-1.5 font-mono text-[11px] font-bold tracking-wider text-[#E6E2D8]">
+                {bagDisplay.groups.map((grp, idx) => (
+                  <span key={idx}>{grp}</span>
+                ))}
+              </div>
+              <div className="mt-2.5 overflow-hidden rounded-full bg-[#21201D]">
+                <div className="flex h-5 text-[10px] font-bold uppercase tabular-nums">
+                  <div
+                    className="flex items-center justify-center bg-[#3B78A8]/35 text-[#9AC6EA]"
+                    style={{
+                      width: `${Math.max(
+                        24,
+                        Math.round(
+                          (bagDisplay.vowels / Math.max(1, game.unseenLetters.length)) * 100,
+                        ),
+                      )}%`,
+                    }}
+                  >
+                    {bagDisplay.vowels}V
+                  </div>
+                  <div className="flex flex-1 items-center justify-center bg-[#383531] text-white">
+                    {bagDisplay.consonants}C
+                  </div>
+                  {bagDisplay.blanks > 0 && (
+                    <div className="flex items-center justify-center bg-[#2C2925] px-2.5 text-[#D5D0C5]">
+                      {bagDisplay.blanks}?
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <Link
+              href="/play"
+              className="flex items-center justify-center gap-2 rounded-[12px] border border-white/[0.08] bg-[#262421] py-2.5 text-xs font-bold uppercase tracking-wider text-white lg:hidden"
+            >
+              <ArrowTileIcon size={14} direction="left" />
+              <span>Back to lobby</span>
+            </Link>
+
+            <div className="rounded-[14px] border border-white/[0.08] bg-[#262421] p-3 lg:hidden">
+              <div className="grid grid-cols-3 gap-1 rounded-[10px] bg-[#21201D] p-1 text-[11px] font-bold">
+                {(
+                  [
+                    { id: "moves", label: `Turn ${game.turnCount}` },
+                    { id: "chat", label: `Chat (${game.playerChat.length})` },
+                    { id: "notes", label: "Notes" },
+                  ] as const
+                ).map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => {
+                      setMobileTab(t.id);
+                      if (t.id === "chat") setUnreadChat(false);
+                    }}
+                    className={`cursor-pointer rounded-[8px] py-1.5 ${
+                      mobileTab === t.id ? "bg-[#383531] text-white" : "text-[#8C877D]"
+                    }`}
+                  >
+                    <span>{t.label}</span>
+                    {t.id === "chat" && unreadChat && (
+                      <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-[#F5B800]" />
+                    )}
+                  </button>
+                ))}
+              </div>
+
+              <div className="mt-3">
+                {mobileTab === "moves" && (
+                  <div ref={mobileMovesRef} className="max-h-48 space-y-1.5 overflow-y-auto tabular-nums">
+                    {game.moves.length === 0 ? (
+                      <p className="text-xs text-[#8C877D]">Waiting for first move.</p>
+                    ) : (
+                      game.moves.map((m) => (
+                        <div
+                          key={m.turn}
+                          className="flex items-center justify-between rounded-[10px] bg-[#2E2C28] px-2.5 py-2 text-xs text-white"
+                        >
+                          <div className="flex items-center gap-2">
+                            <PlayerAvatar src={m.avatarUrl} name={m.playerName} size={24} />
+                            <div>
+                              <div className="font-bold">
+                                <span className="mr-1.5 text-[#9E998E]">{m.coord}</span>
+                                <span>{m.hookedWord}</span>
+                              </div>
+                              <div className="text-[10px] text-[#8C877D]">
+                                {m.rackStr || m.playerName}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <div className="text-[11px] font-bold text-[#4EE2A4]">+{m.points}</div>
+                            <div className="font-extrabold">{m.totalScore}</div>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                )}
+                {mobileTab === "chat" && (
+                  <div className="flex flex-col gap-2.5">
+                    <div ref={mobileChatRef} className="max-h-52 space-y-2 overflow-y-auto pr-0.5">
+                      {game.playerChat.length === 0 ? (
+                        <p className="rounded-[10px] bg-[#2E2C28] p-3 text-center text-xs text-[#9E998E]">
+                          No messages yet — say hi to {oppPlayer.name}.
+                        </p>
+                      ) : (
+                        game.playerChat.map((c) => (
+                          <div
+                            key={c.id}
+                            className="rounded-[11px] border border-white/[0.05] bg-[#2E2C28] px-3 py-2 text-xs text-white"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-1.5">
+                                <PlayerAvatar src={c.avatarUrl} name={c.sender} size={18} />
+                                <span className="font-bold text-[#F5B800]">{c.sender}</span>
+                              </div>
+                              <span className="text-[10px] text-[#8C877D]">{c.time}</span>
+                            </div>
+                            <p className="mt-1 text-[#E6E2D8]">{c.text}</p>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                    <form
+                      onSubmit={handleSendPlayerChat}
+                      className="flex items-center gap-2 border-t border-white/[0.07] pt-2"
+                    >
+                      <input
+                        type="text"
+                        value={chatText}
+                        onChange={(e) => setChatText(e.target.value)}
+                        placeholder={`Message ${oppPlayer.name}...`}
+                        className="min-w-0 flex-1 rounded-[10px] border border-white/[0.1] bg-[#21201D] px-3.5 py-2 text-xs text-white placeholder:text-[#8C877D] focus:border-[#F5B800] focus:outline-none"
+                      />
+                      <button
+                        type="submit"
+                        className="koala-btn-amber shrink-0 cursor-pointer rounded-[10px] px-4 py-2 text-xs font-extrabold"
+                      >
+                        Send
+                      </button>
+                    </form>
+                  </div>
+                )}
+                {mobileTab === "notes" && (
+                  <textarea
+                    value={notes}
+                    onChange={(e) => {
+                      setNotes(e.target.value);
+                      window.localStorage.setItem(`koala-notes-${gameId}`, e.target.value);
+                    }}
+                    placeholder="Track words or racks..."
+                    className="h-28 w-full resize-none rounded-[10px] border border-white/[0.08] bg-[#21201D] p-2.5 text-xs text-white"
+                  />
+                )}
+              </div>
+            </div>
+
+            {game.status === "done" && analyzing && (
+              <div className="lg:hidden">
+                <AnalyzerCard
+                  candidates={analysisCandidates}
+                  loading={analysisLoading}
+                  hoveredIdx={hoveredCandIdx}
+                  pinnedIdx={pinnedCandIdx}
+                  onHover={setHoveredCandIdx}
+                  onSelect={handleSelectCandidate}
+                />
+              </div>
+            )}
+
+            {/* Desktop: Detailed Turn Log (Woogles Hooked Notation + Rack + Clock) */}
+            <div className="hidden min-h-0 flex-1 flex-col rounded-[14px] border border-white/[0.08] bg-[#262421] lg:flex">
+              <div className="flex shrink-0 items-center justify-between border-b border-white/[0.06] px-4 py-2.5">
+                <span className="text-xs font-bold text-white">
+                  {analyzing && replayState ? `Turn ${replayState.ply} of ${totalMoves}` : `Turn ${game.turnCount}`}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setDetailedLog((v) => !v)}
+                  className="cursor-pointer text-[11px] font-bold text-[#87B3D1] hover:underline"
+                >
+                  {detailedLog ? "Detailed" : "Compact"}
+                </button>
+              </div>
+
+              <div
+                ref={desktopMovesRef}
+                className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-3 tabular-nums"
+                style={{ scrollbarGutter: "stable" }}
+              >
+                {game.moves.length === 0 ? (
+                  <p className="p-2 text-xs text-[#8C877D]">Waiting for first word.</p>
+                ) : (
+                  game.moves.map((m, idx) => (
+                    <button
+                      key={m.turn}
+                      type="button"
+                      disabled={game.status !== "done"}
+                      onClick={() => {
+                        if (game.status !== "done") return;
+                        setAnalyzing(true);
+                        setViewPly(idx + 1);
+                      }}
+                      className={`flex w-full items-center justify-between rounded-[10px] px-2 py-2 text-left text-xs transition ${
+                        analyzing && curPly === idx + 1
+                          ? "bg-[#383531] ring-1 ring-[#F5B800]/70"
+                          : game.status === "done"
+                            ? "cursor-pointer hover:bg-[#33312D]"
+                            : "cursor-default hover:bg-[#33312D]"
+                      }`}
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <PlayerAvatar src={m.avatarUrl} name={m.playerName} size={28} />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-mono text-[11px] font-bold text-[#9E998E]">
+                              {m.coord}
+                            </span>
+                            <span className="truncate font-extrabold text-white">
+                              {m.hookedWord}
+                            </span>
+                            {m.points >= 50 && (
+                              <StarSquareIcon size={11} className="shrink-0 text-[#F5B800]" />
+                            )}
+                          </div>
+                          {detailedLog && (
+                            <div className="flex items-center gap-2 text-[10px] text-[#8C877D]">
+                              <span>{formatClock(m.clockSecAfter)}</span>
+                              {m.rackStr && <span className="font-mono">{m.rackStr}</span>}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="shrink-0 text-right">
+                        <div className="text-[10.5px] font-bold text-[#4EE2A4]">
+                          <span className="mr-1 text-[#8C877D]">{m.prevScore}</span>+{m.points}
+                        </div>
+                        <div className="text-xs font-extrabold text-white">{m.totalScore}</div>
+                      </div>
+                    </button>
+                  ))
+                )}
+              </div>
+            </div>
+
+            {/* Desktop: Unseen Tile Bag Tracker */}
+            <div className="hidden shrink-0 rounded-[14px] border border-white/[0.08] bg-[#262421] p-3.5 lg:block">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold tabular-nums text-white">
+                  {game.status === "done"
+                    ? `${game.bagCount} tiles in bag`
+                    : `${game.unseenCount} unseen`}
+                </span>
+                <span className="text-[11px] font-medium tabular-nums text-[#9E998E]">
+                  {game.status === "done"
+                    ? "Alphabetical"
+                    : `${game.bagCount} in bag · ${oppPlayer.rackCount} opp`}
+                </span>
+              </div>
+
+              <div className="mt-2 flex max-h-16 flex-wrap gap-x-2 gap-y-0.5 overflow-y-auto font-mono text-[11px] font-bold leading-relaxed tracking-wider text-[#E6E2D8]">
+                {bagDisplay.groups.map((grp, idx) => (
+                  <span key={idx}>{grp}</span>
+                ))}
+              </div>
+
+              <div className="mt-2.5 overflow-hidden rounded-full bg-[#21201D]">
+                <div className="flex h-5 text-[10px] font-bold uppercase tabular-nums">
+                  <div
+                    className="flex items-center justify-center bg-[#3B78A8]/35 text-[#9AC6EA]"
+                    style={{
+                      width: `${Math.max(
+                        24,
+                        Math.round(
+                          (bagDisplay.vowels / Math.max(1, game.unseenLetters.length)) * 100,
+                        ),
+                      )}%`,
+                    }}
+                  >
+                    {bagDisplay.vowels} vowels
+                  </div>
+                  <div className="flex flex-1 items-center justify-center bg-[#383531] text-white">
+                    {bagDisplay.consonants} consonants
+                  </div>
+                  {bagDisplay.blanks > 0 && (
+                    <div className="flex items-center justify-center bg-[#2C2925] px-2 text-[#D5D0C5]">
+                      {bagDisplay.blanks}?
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Desktop: Stacked Symmetrical Player Score + Clock HUD */}
+            <div className="hidden shrink-0 space-y-2 tabular-nums lg:block">
+              <div
+                className={`rounded-[14px] border p-3 transition ${
+                  game.turnIndex !== mySeat && game.status === "live"
+                    ? "border-[#3B78A8] bg-[#232D36]"
+                    : "border-white/[0.08] bg-[#262421]"
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <PlayerAvatar src={oppPlayer.avatarUrl} name={oppPlayer.name} size={28} />
+                    <div className="leading-tight">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-white">
+                        <span>{oppPlayer.name}</span>
+                        <CountryFlag code={oppPlayer.countryCode} size={13} />
+                      </div>
+                      <div className="text-[10px] text-[#9E998E]">
+                        {oppPlayer.rating} · @{oppPlayer.handle}
+                      </div>
+                    </div>
+                  </div>
+                  {game.turnIndex !== mySeat && game.status === "live" && (
+                    <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-[#87B3D1]">
+                      <span className="animate-live-breath h-2 w-2 rounded-full bg-[#87B3D1]" />
+                      {game.isBotThinking && <span>Thinking…</span>}
+                    </span>
+                  )}
+                </div>
+
+                <div className="mt-2 grid grid-cols-2 gap-2 text-center">
+                  <div className="rounded-[9px] bg-[#3B78A8] py-1.5 text-base font-extrabold text-white">
+                    {displayedOppScore}
+                  </div>
+                  <div className="rounded-[9px] border border-white/[0.08] bg-[#21201D] py-1.5 text-sm font-bold text-white">
+                    {formatClock(oppPlayer.clockSec)}
+                  </div>
+                </div>
+              </div>
+
+              <div
+                className={`rounded-[14px] border p-3 transition ${
+                  isMyTurn
+                    ? "border-[#229968] bg-[#22342C]"
+                    : "border-white/[0.08] bg-[#262421]"
+                }`}
+              >
+                <div className="grid grid-cols-2 gap-2 text-center">
+                  <div className="rounded-[9px] bg-[#229968] py-1.5 text-base font-extrabold text-white">
+                    {displayedMyScore}
+                  </div>
+                  <div className="rounded-[9px] border border-white/[0.08] bg-[#21201D] py-1.5 text-sm font-bold text-white">
+                    {formatClock(myPlayer.clockSec)}
+                  </div>
+                </div>
+
+                <div className="mt-2 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <PlayerAvatar src={myPlayer.avatarUrl} name={myPlayer.name} size={28} />
+                    <div className="leading-tight">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-white">
+                        <span>{myPlayer.name}</span>
+                        <CountryFlag code={myPlayer.countryCode} size={13} />
+                      </div>
+                      <div className="text-[10px] text-[#9E998E]">
+                        {myPlayer.rating} · @{myPlayer.handle}
+                      </div>
+                    </div>
+                  </div>
+                  {isMyTurn && (
+                    <span className="animate-live-breath h-2 w-2 rounded-full bg-[#229968]" />
+                  )}
+                </div>
+              </div>
+            </div>
+          </aside>
+        </main>
+
+        {/* Selective 1-7 Tile Exchange Modal */}
+        {exchangeOpen && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-[2px]"
+            onClick={() => setExchangeOpen(false)}
+          >
+            <div
+              className="w-full max-w-[380px] rounded-[20px] border border-white/[0.1] bg-[#262421] p-6 text-white shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="text-lg font-bold text-white">Exchange tiles</h3>
+                <button
+                  type="button"
+                  onClick={() => setExchangeOpen(false)}
+                  aria-label="Close"
+                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-[9px] bg-[#33312D]"
+                >
+                  <PlusTileIcon size={14} className="rotate-45" />
+                </button>
+              </div>
+              <p className="mt-1 text-xs text-[#9E998E]">
+                Select 1–7 tiles to swap back into the bag ({game.bagCount} left).
+              </p>
+
+              <div className="mt-4 flex justify-center gap-1.5">
+                {localRack.map((tile) => {
+                  const active = exchangeSelectedIds.includes(tile.id);
+                  return (
+                    <button
+                      key={tile.id}
+                      type="button"
+                      onClick={() =>
+                        setExchangeSelectedIds((prev) =>
+                          prev.includes(tile.id)
+                            ? prev.filter((id) => id !== tile.id)
+                            : [...prev, tile.id],
+                        )
+                      }
+                      className={`koala-tile-ivory relative flex h-11 w-10 cursor-pointer items-center justify-center rounded-[9px] transition ${
+                        active ? "-translate-y-1.5 ring-2 ring-[#F5B800]" : "opacity-65"
+                      }`}
+                    >
+                      <span className="text-base font-extrabold">
+                        {tile.letter === "?" ? "" : tile.letter}
+                      </span>
+                      {tile.letter !== "?" && (
+                        <span className="absolute right-1 bottom-0.5 text-[7px] font-bold">
+                          {tile.points}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                disabled={exchangeSelectedIds.length === 0 || submitting}
+                onClick={handleConfirmExchange}
+                className="koala-btn-amber mt-5 w-full cursor-pointer rounded-[12px] py-2.5 text-xs font-extrabold disabled:opacity-40"
+              >
+                Swap {exchangeSelectedIds.length} tile
+                {exchangeSelectedIds.length === 1 ? "" : "s"}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Keyboard Shortcuts Modal */}
+        {shortcutsOpen && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-[2px]"
+            onClick={() => setShortcutsOpen(false)}
+          >
+            <div
+              className="w-full max-w-[360px] rounded-[20px] border border-white/[0.1] bg-[#262421] p-6 text-white shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-bold text-white">Keyboard & Mouse</h3>
+                <button
+                  type="button"
+                  onClick={() => setShortcutsOpen(false)}
+                  aria-label="Close"
+                  className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-[8px] bg-[#33312D]"
+                >
+                  <PlusTileIcon size={13} className="rotate-45" />
+                </button>
+              </div>
+              <div className="mt-4 space-y-2 text-xs text-[#D8D3C8]">
+                <div className="flex justify-between">
+                  <span>Click square</span>
+                  <span className="font-bold text-[#F5B800]">Aim → / Flip ↓</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Type A–Z</span>
+                  <span className="font-bold text-[#F5B800]">Place tile</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Shift + A–Z</span>
+                  <span className="font-bold text-[#F5B800]">Place Blank</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Backspace</span>
+                  <span className="font-bold text-[#F5B800]">Step back</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Esc / ↓</span>
+                  <span className="font-bold text-[#F5B800]">Recall rack</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Space / ↑</span>
+                  <span className="font-bold text-[#F5B800]">Shuffle rack</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Enter</span>
+                  <span className="font-bold text-[#F5B800]">Play word</span>
+                </div>
+              </div>
+              {game.status === "live" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShortcutsOpen(false);
+                    void handleResign();
+                  }}
+                  className="koala-btn-crimson mt-5 w-full cursor-pointer rounded-[10px] py-2 text-xs font-bold"
+                >
+                  Resign match
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Blank Tile Picker */}
+        {blankPromptCell && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-[2px]"
+            onClick={() => setBlankPromptCell(null)}
+          >
+            <div
+              className="w-full max-w-[340px] rounded-[20px] border border-white/[0.1] bg-[#262421] p-5 text-white"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h3 className="text-center text-base font-bold text-white">Pick blank letter</h3>
+              <div className="mt-3 grid grid-cols-6 gap-1.5">
+                {"ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map((ch) => (
+                  <button
+                    key={ch}
+                    type="button"
+                    onClick={() => {
+                      const tile = localRack.find((t) => t.id === blankPromptCell.tileId);
+                      if (tile) placeRackTileAt(tile, blankPromptCell.r, blankPromptCell.c, ch);
+                      setBlankPromptCell(null);
+                    }}
+                    className="koala-tile-ivory cursor-pointer rounded-[9px] py-2 text-sm font-extrabold transition hover:bg-[#F5B800]"
+                  >
+                    {ch}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </AppShell>
+  );
+}

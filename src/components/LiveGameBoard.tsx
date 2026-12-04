@@ -1,0 +1,203 @@
+"use client";
+
+import { memo } from "react";
+import { BONUS_MAP } from "@/lib/scrabbleData";
+import type { BoardMap } from "@/server/gameStore";
+import { StarSquareIcon } from "./ScrabbleIcons";
+
+export interface GhostBoardTile {
+  letter: string;
+  points: number;
+  isBlank?: boolean;
+}
+
+export const LiveGameBoard = memo(function LiveGameBoard({
+  board,
+  ghostBoard = {},
+  lastWordKeys = [],
+  aimCell = null,
+  interactive = false,
+  onCellClick,
+  onTileDrop,
+  onDraftDragStart,
+}: {
+  board: BoardMap;
+  ghostBoard?: Record<string, GhostBoardTile>;
+  lastWordKeys?: string[];
+  aimCell?: { r: number; c: number; dir: "H" | "V" } | null;
+  interactive?: boolean;
+  onCellClick?: (row: number, col: number) => void;
+  onTileDrop?: (row: number, col: number, e: React.DragEvent<HTMLButtonElement>) => void;
+  onDraftDragStart?: (key: string, e: React.DragEvent<HTMLButtonElement>) => void;
+}) {
+  const lastSet = new Set(lastWordKeys);
+  const cols = Array.from({ length: 15 }, (_, i) => String.fromCharCode(65 + i));
+
+  return (
+    <div className="w-full rounded-[14px] border border-white/[0.08] bg-[#21201D] p-1.5 shadow-[0_18px_42px_rgba(0,0,0,0.4)] sm:p-2">
+      {/* Column labels A-O */}
+      <div
+        className="mb-0.5 grid pl-[13px] text-center text-[8px] font-bold tracking-wide text-white/45 sm:pl-[17px] sm:text-[9.5px]"
+        style={{ gridTemplateColumns: "repeat(15, minmax(0, 1fr))" }}
+      >
+        {cols.map((col) => (
+          <span key={col}>{col}</span>
+        ))}
+      </div>
+
+      <div className="flex items-stretch gap-0.5 sm:gap-1">
+        {/* Row numbers 1-15 */}
+        <div
+          className="grid w-[12px] shrink-0 items-center text-right text-[7.5px] font-bold tabular-nums text-white/45 sm:w-[15px] sm:text-[9.5px]"
+          style={{ gridTemplateRows: "repeat(15, minmax(0, 1fr))" }}
+        >
+          {Array.from({ length: 15 }, (_, r) => (
+            <span key={r}>{r + 1}</span>
+          ))}
+        </div>
+
+        {/* 15x15 Board Squares */}
+        <div
+          className="relative grid aspect-square flex-1 overflow-visible rounded-[8px] border border-black/30 bg-[#B8AF9C]"
+          style={{
+            gridTemplateColumns: "repeat(15, minmax(0, 1fr))",
+            gridTemplateRows: "repeat(15, minmax(0, 1fr))",
+          }}
+        >
+          {Array.from({ length: 15 * 15 }, (_, idx) => {
+            const r = Math.floor(idx / 15);
+            const c = idx % 15;
+            const key = `${r},${c}`;
+            const bonus = BONUS_MAP[key] ?? null;
+            const tile = board[key];
+            const ghost = !tile ? ghostBoard[key] : undefined;
+            const isLastMove = lastSet.has(key);
+            const isAim = aimCell && aimCell.r === r && aimCell.c === c;
+            const seamClasses = `${c < 14 ? "border-r border-black/[0.15]" : ""} ${
+              r < 14 ? "border-b border-black/[0.15]" : ""
+            }`;
+
+            let bg = "#E4DDD0";
+            let textColor = "#5E584D";
+            let bonusLabel = "";
+
+            if (bonus === "TW") {
+              bg = "#BD4B4B";
+              textColor = "#FFF8F7";
+              bonusLabel = "3W";
+            } else if (bonus === "DW" || bonus === "STAR") {
+              bg = "#DC9993";
+              textColor = "#5C1B1B";
+              bonusLabel = "2W";
+            } else if (bonus === "TL") {
+              bg = "#326F9E";
+              textColor = "#F4F9FD";
+              bonusLabel = "3L";
+            } else if (bonus === "DL") {
+              bg = "#86B6D4";
+              textColor = "#143752";
+              bonusLabel = "2L";
+            }
+
+            if (tile) {
+              const isDraft = !tile.locked;
+              const shapeClass = tile.isBlank
+                ? "rounded-full"
+                : "rounded-[3px] sm:rounded-[4px]";
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  disabled={!interactive}
+                  draggable={interactive && isDraft}
+                  onDragStart={(e) => interactive && isDraft && onDraftDragStart?.(key, e)}
+                  onDragOver={(e) => interactive && e.preventDefault()}
+                  onDrop={(e) => interactive && onTileDrop?.(r, c, e)}
+                  onClick={() => interactive && onCellClick?.(r, c)}
+                  aria-label={`${tile.letter}${tile.isBlank ? " blank" : ""} tile`}
+                  className={`relative flex min-h-0 min-w-0 items-center justify-center p-[1px] ${seamClasses}`}
+                  style={{ backgroundColor: "#B8AF9C" }}
+                >
+                  <span
+                    className={`relative flex h-full w-full items-center justify-center ${shapeClass} ${
+                      isDraft
+                        ? "koala-tile-draft cursor-pointer"
+                        : isLastMove
+                          ? "koala-tile-gold"
+                          : "koala-tile-ivory"
+                    }`}
+                  >
+                    <span className="text-[9.5px] font-extrabold leading-none sm:text-[12.5px]">
+                      {tile.letter}
+                    </span>
+                    {!tile.isBlank && (
+                      <span className="absolute right-[1.5px] bottom-[1px] text-[5px] font-bold leading-none tabular-nums opacity-65 sm:text-[6px]">
+                        {tile.points}
+                      </span>
+                    )}
+                  </span>
+                </button>
+              );
+            }
+
+            if (ghost) {
+              return (
+                <div
+                  key={key}
+                  className={`relative flex min-h-0 min-w-0 items-center justify-center p-[1px] ${seamClasses}`}
+                  style={{ backgroundColor: bg }}
+                >
+                  <span
+                    className={`relative flex h-full w-full items-center justify-center ${
+                      ghost.isBlank ? "rounded-full" : "rounded-[3px] sm:rounded-[4px]"
+                    } koala-tile-ghost`}
+                  >
+                    <span className="text-[9.5px] font-extrabold leading-none sm:text-[12.5px]">
+                      {ghost.letter}
+                    </span>
+                    {!ghost.isBlank && (
+                      <span className="absolute right-[1.5px] bottom-[1px] text-[5px] font-bold leading-none tabular-nums opacity-80 sm:text-[6px]">
+                        {ghost.points}
+                      </span>
+                    )}
+                  </span>
+                </div>
+              );
+            }
+
+            return (
+              <button
+                key={key}
+                type="button"
+                disabled={!interactive}
+                onDragOver={(e) => interactive && e.preventDefault()}
+                onDrop={(e) => interactive && onTileDrop?.(r, c, e)}
+                onClick={() => interactive && onCellClick?.(r, c)}
+                aria-label={`Row ${r + 1} Column ${c + 1}`}
+                className={`relative flex min-h-0 min-w-0 items-center justify-center ${seamClasses} ${
+                  interactive ? "cursor-pointer hover:brightness-95" : "cursor-default"
+                } ${isAim ? "ring-2 ring-[#F5B800] ring-inset" : ""}`}
+                style={{ backgroundColor: bg, color: textColor }}
+              >
+                {isAim ? (
+                  <span
+                    className="flex h-[74%] w-[74%] items-center justify-center rounded-[3px] bg-[#181715]/85 text-[11px] font-extrabold text-[#F5B800] sm:text-xs"
+                    aria-hidden="true"
+                  >
+                    {aimCell.dir === "H" ? "→" : "↓"}
+                  </span>
+                ) : bonus === "STAR" ? (
+                  <StarSquareIcon className="h-[62%] w-[62%] text-[#5C1B1B]" />
+                ) : bonusLabel ? (
+                  <span className="text-[5.5px] font-extrabold leading-none tracking-tight sm:text-[7px]">
+                    {bonusLabel}
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+});

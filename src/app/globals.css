@@ -1,0 +1,223 @@
+@import "tailwindcss";
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scrollbar-gutter: stable;
+  }
+
+  html,
+  body {
+    font-family: "Allo", -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: #ffffff;
+    color: #141413;
+    font-variation-settings: "ROND" 50;
+    overflow-x: clip;
+  }
+
+  button,
+  input,
+  textarea,
+  select {
+    font-family: "Allo", -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 3D Tactile Board & Rack Tiles */
+.koala-tile-ivory {
+  background: linear-gradient(180deg, #fffdf8 0%, #f5ebd4 100%);
+  border: 1px solid #d5c7aa;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 2px 0 #c8bca4;
+  color: #181715;
+}
+
+.koala-tile-gold {
+  background: linear-gradient(180deg, #ffce38 0%, #f5b800 100%);
+  border: 1px solid #c99600;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    0 2px 0 #b88600;
+  color: #181715;
+}
+
+.koala-tile-draft {
+  background: linear-gradient(180deg, #2fb880 0%, #229968 100%);
+  border: 1px solid #166a47;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 2px 0 #156644;
+  color: #ffffff;
+}
+
+.koala-tile-ghost {
+  background: linear-gradient(180deg, rgba(135, 179, 209, 0.92) 0%, rgba(50, 111, 158, 0.95) 100%);
+  border: 1px dashed rgba(255, 255, 255, 0.85);
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+/* Chess.com-style Tactile 3D Action Buttons */
+.koala-btn-amber {
+  background-color: #f5b800;
+  color: #181715;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 4px 0 #b88600;
+}
+.koala-btn-amber:hover {
+  background-color: #ffbf0a;
+}
+.koala-btn-amber:active {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 2px 0 #b88600;
+}
+
+.koala-btn-crimson {
+  background-color: #e03e52;
+  color: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 3px 0 #9e2434;
+}
+.koala-btn-crimson:hover {
+  background-color: #ea485c;
+}
+.koala-btn-crimson:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #9e2434;
+}
+
+.koala-btn-emerald {
+  background-color: #229968;
+  color: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    0 3px 0 #156644;
+}
+.koala-btn-emerald:hover {
+  background-color: #27a873;
+}
+.koala-btn-emerald:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #156644;
+}
+
+.koala-btn-slate {
+  background-color: #3d3a35;
+  color: #f5f3ee;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 3px 0 #23211e;
+}
+.koala-btn-slate:hover {
+  background-color: #47443e;
+}
+.koala-btn-slate:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #23211e;
+}
+
+@keyframes heroRowIn {
+  from {
+    opacity: 0;
+    transform: translateY(22px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes popBadgeUp {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.7) rotate(-6deg);
+  }
+  25% {
+    opacity: 1;
+    transform: translate(-50%, -14px) scale(1.08) rotate(3deg);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(-50%, -22px) scale(1) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -32px) scale(0.92);
+  }
+}
+
+@keyframes floatGentle {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes liveBreath {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.animate-hero-row {
+  animation: heroRowIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-pop-badge {
+  animation: popBadgeUp 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-float-gentle {
+  animation: floatGentle 4.5s ease-in-out infinite;
+}
+
+.animate-live-breath {
+  animation: liveBreath 3.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-hero-row,
+  .animate-pop-badge,
+  .animate-float-gentle,
+  .animate-live-breath {
+    animation: none !important;
+  }
+}
+
+/* ========================= Koala skeleton system ========================= */
+.koala-skeleton{position:relative;display:inline-block;overflow:hidden;border-radius:8px;background:linear-gradient(90deg,#2a2825 0%,#34312d 50%,#2a2825 100%);background-size:200% 100%;animation:koala-skeleton-shimmer 1.25s ease-in-out infinite;vertical-align:middle;line-height:1;min-width:1px;min-height:1em;width:100%;color:transparent;}
+.koala-skeleton--circle{border-radius:50%;width:36px;height:36px;min-height:0;}
+.koala-skeleton--square{border-radius:3px;aspect-ratio:1;width:100%;min-height:0;}
+.koala-skeleton--line{height:.8em;border-radius:6px;}
+.koala-skeleton--title{height:1em;width:55%;border-radius:6px;margin-bottom:.4em;}
+.koala-skeleton--pill{height:1.4em;width:3.5em;border-radius:999px;align-self:center;}
+.koala-skeleton--cell{height:1.1em;border-radius:5px;}
+.koala-skeleton--hero{height:2em;width:45%;margin-bottom:1em;}
+.koala-skeleton__content{visibility:hidden;}
+.koala-skeleton-text{display:block;}
+.koala-skeleton-text>.koala-skeleton{display:block;margin:.35em 0;}
+.koala-skeleton-card{display:flex;align-items:center;gap:.85rem;padding:.85rem;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);}
+.koala-skeleton-card__body{flex:1;min-width:0;}
+.koala-skeleton-table{display:grid;gap:.5rem;}
+.koala-skeleton-table__row{display:grid;grid-template-columns:repeat(4,1fr);gap:.5rem;}
+.koala-skeleton-list{display:grid;gap:.75rem;}
+.koala-skeleton-board{display:grid;grid-template-columns:repeat(15,1fr);grid-template-rows:repeat(15,1fr);gap:2px;aspect-ratio:1;padding:4px;border-radius:8px;background:#1c1b18;}
+.koala-skeleton-page{padding:1.5rem;max-width:60rem;margin:0 auto;}
+@keyframes koala-skeleton-shimmer{0%{background-position:200% 0;}100%{background-position:-200% 0;}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto;}.koala-skeleton{animation:none;}*,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important;}}

@@ -1,0 +1,1206 @@
+"use client";
+
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { AnalysisCandidate, PositionAnalysisResult } from "@/lib/ackee/analyzer";
+import { LETTER_SCORES } from "@/lib/ackee/constants";
+import { VOWELS } from "@/lib/scrabbleData";
+import { playTactileCue } from "@/lib/soundEffects";
+import type { PublicUser } from "@/server/authStore";
+import type { BoardMap, ClientGameView, RackTile } from "@/server/gameStore";
+import { AnalyzerCard } from "./AnalyzerCard";
+import { AppShell, openAuthModal } from "./AppShell";
+import { GameRevisionWatcher, convexRealtimeEnabled } from "./ConvexRealtime";
+import { CountryFlag } from "./CountryFlag";
+import { GhostBoardTile, LiveGameBoard } from "./LiveGameBoard";
+import { PlayerAvatar } from "./PlayerAvatar";
+import { ArrowTileIcon, KoalaIcon, StarSquareIcon } from "./ScrabbleIcons";
+
+function formatClock(sec: number) {
+  const s = Math.max(0, sec);
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+}
+
+function groupAlphabetical(letters: string[]): string[] {
+  const counts: Record<string, number> = {};
+  for (const ch of letters) counts[ch] = (counts[ch] ?? 0) + 1;
+  const order = "?ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  const groups: string[] = [];
+  for (const ch of order) {
+    if (counts[ch]) groups.push(ch.repeat(counts[ch]));
+  }
+  return groups;
+}
+
+function rackStrToTiles(rackStr: string | undefined, prefix: string): RackTile[] {
+  if (!rackStr) return [];
+  return rackStr.split("").map((ch, idx) => ({
+    id: `${prefix}_${idx}_${ch}`,
+    letter: ch,
+    points: ch === "?" ? 0 : (LETTER_SCORES[ch] ?? 0),
+  }));
+}
+
+export function WatchRoomClient({ gameId }: { gameId: string }) {
+  const searchParams = useSearchParams();
+  const initialAnalyze = searchParams.get("analyze") === "1";
+
+  const [resolvedGameId, setResolvedGameId] = useState(gameId);
+  const [currentUser, setCurrentUser] = useState<PublicUser | null>(null);
+  const [game, setGame] = useState<ClientGameView | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [commentText, setCommentText] = useState("");
+  const [leftTab, setLeftTab] = useState<"players" | "crowd">("crowd");
+  const [mobileTab, setMobileTab] = useState<"crowd" | "moves" | "bag">("crowd");
+  const [unreadCrowd, setUnreadCrowd] = useState(false);
+
+  // Explicit Woogles Analyzer mode toggle: off by default in Live Watch, opened via "Analyze" and exited via "Done"
+  const [analyzing, setAnalyzing] = useState(initialAnalyze);
+  // Simple time-travel state: null = Live; 0..moves.length = state after ply N
+  const [viewPly, setViewPly] = useState<number | null>(null);
+
+  // Woogles-style Analyzer state (bottom-left card — always automatic)
+  const [candidates, setCandidates] = useState<AnalysisCandidate[]>([]);
+  const [analysisLoading, setAnalysisLoading] = useState(false);
+  const [hoveredCandIdx, setHoveredCandIdx] = useState<number | null>(null);
+  const [pinnedCandIdx, setPinnedCandIdx] = useState<number | null>(null);
+
+  const desktopMovesRef = useRef<HTMLDivElement>(null);
+  const mobileMovesRef = useRef<HTMLDivElement>(null);
+  const desktopChatRef = useRef<HTMLDivElement>(null);
+  const mobileChatRef = useRef<HTMLDivElement>(null);
+  const prevMovesLenRef = useRef<number>(-1);
+  const prevChatLenRef = useRef<number>(-1);
+  const lastAnalyzedKeyRef = useRef<string>("");
+  const analysisReqSeqRef = useRef<number>(0);
+
+  // Sync auth state so crowd chat accurately enforces signed-in membership
+  useEffect(() => {
+    let active = true;
+    const syncAuth = async () => {
+      try {
+        const res = await fetch("/api/auth/me?lite=1&players=0", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = (await res.json()) as { user?: PublicUser | null };
+        if (active) setCurrentUser(data.user ?? null);
+      } catch {
+        // ignore transient auth check error
+      }
+    };
+    void syncAuth();
+    const onAuthChanged = (e: Event) => {
+      const ce = e as CustomEvent<PublicUser | null>;
+      setCurrentUser(ce.detail ?? null);
+      void syncAuth();
+    };
+    window.addEventListener("koala-auth-changed", onAuthChanged);
+    return () => {
+      active = false;
+      window.removeEventListener("koala-auth-changed", onAuthChanged);
+    };
+  }, []);
+
+  // Sync resolvedGameId when route param navigates (e.g. clicking "Watch Next Match")
+  useEffect(() => {
+    setResolvedGameId(gameId);
+    setViewPly(null);
+    setAnalyzing(initialAnalyze);
+    lastAnalyzedKeyRef.current = "";
+    prevMovesLenRef.current = -1;
+    prevChatLenRef.current = -1;
+  }, [gameId, initialAnalyze]);
+
+  const fetchWatchGame = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/games/${encodeURIComponent(resolvedGameId)}?view=watch`, {
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        if (res.status === 404) setLoadError("Game not found.");
+        return;
+      }
+      setLoadError(null);
+      const data = (await res.json()) as { game: ClientGameView };
+      const next = data.game;
+
+      // Pin immutable match ID so an expiring exhibition slot never replaces a match mid-analysis
+      if (next.id && next.id !== resolvedGameId) {
+        setResolvedGameId(next.id);
+        if (typeof window !== "undefined") {
+          const qs = initialAnalyze ? "?analyze=1" : "";
+          window.history.replaceState(null, "", `/watch/${next.id}${qs}`);
+        }
+      }
+
+      setGame((prev) => {
+        if (!prev || prev.id !== next.id) return next;
+        const unchanged =
+          prev.updatedAt === next.updatedAt &&
+          prev.status === next.status &&
+          prev.turnCount === next.turnCount &&
+          prev.moves.length === next.moves.length &&
+          prev.crowdComments.length === next.crowdComments.length &&
+          prev.isBotThinking === next.isBotThinking &&
+          prev.viewerCount === next.viewerCount &&
+          prev.nextArenaMatchId === next.nextArenaMatchId;
+        if (unchanged) return prev;
+        // Preserve smooth client-ticked clocks unless turn/move/status actually changed
+        const sameTurn =
+          prev.turnCount === next.turnCount &&
+          prev.moves.length === next.moves.length &&
+          prev.status === next.status;
+        if (sameTurn) {
+          return {
+            ...next,
+            playerOne: { ...next.playerOne, clockSec: prev.playerOne.clockSec },
+            playerTwo: { ...next.playerTwo, clockSec: prev.playerTwo.clockSec },
+          };
+        }
+        return next;
+      });
+    } catch {
+      // ignore transient poll error
+    }
+  }, [resolvedGameId]);
+
+  useEffect(() => {
+    void fetchWatchGame();
+    if (game?.status === "done") return;
+    // Convex realtime pushes live moves instantly; this is the fallback sweep
+    // (and drives the arena bot-turn scheduler when sockets drop or in background).
+    const timer = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      void fetchWatchGame();
+    }, convexRealtimeEnabled ? 15000 : 2500);
+    const onVisibilityChange = () => {
+      if (typeof document !== "undefined" && !document.hidden) {
+        void fetchWatchGame();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [fetchWatchGame, game?.status]);
+
+  // Refresh when scheduled bot thinking window completes
+  useEffect(() => {
+    if (!game || game.status !== "live" || !game.isBotThinking || !game.botThinkUntil) return;
+    const waitMs = Math.max(120, game.botThinkUntil - Date.now() + 120);
+    const t = setTimeout(() => {
+      void fetchWatchGame();
+    }, waitMs);
+    return () => clearTimeout(t);
+  }, [game?.status, game?.isBotThinking, game?.botThinkUntil, fetchWatchGame]);
+
+  // Live 1-second active clock countdown
+  useEffect(() => {
+    if (!game || game.status !== "live") return;
+    const t = setInterval(() => {
+      setGame((prev) => {
+        if (!prev || prev.status !== "live") return prev;
+        if (prev.turnIndex === 0) {
+          return {
+            ...prev,
+            playerOne: { ...prev.playerOne, clockSec: Math.max(0, prev.playerOne.clockSec - 1) },
+          };
+        }
+        return {
+          ...prev,
+          playerTwo: { ...prev.playerTwo, clockSec: Math.max(0, prev.playerTwo.clockSec - 1) },
+        };
+      });
+    }, 1000);
+    return () => clearInterval(t);
+  }, [game?.status, game?.turnIndex]);
+
+  // Auto-scroll Move Log ONLY when new moves arrive while on Live
+  useEffect(() => {
+    if (!game) return;
+    const prevLen = prevMovesLenRef.current;
+    const curLen = game.moves.length;
+    if (curLen > prevLen && viewPly === null) {
+      if (desktopMovesRef.current) {
+        desktopMovesRef.current.scrollTop = desktopMovesRef.current.scrollHeight;
+      }
+      if (mobileMovesRef.current) {
+        mobileMovesRef.current.scrollTop = mobileMovesRef.current.scrollHeight;
+      }
+    }
+    prevMovesLenRef.current = curLen;
+  }, [game?.moves.length, viewPly, mobileTab]);
+
+  // Keyboard Left/Right arrows for quick move stepping while Analyzer is active
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!analyzing || !game || game.moves.length === 0) return;
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
+
+      const cur = viewPly === null ? game.moves.length : viewPly;
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        setViewPly(Math.max(0, cur - 1));
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        const next = cur + 1;
+        setViewPly(next >= game.moves.length ? null : next);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [analyzing, game?.moves.length, viewPly]);
+
+  const viewState = useMemo(() => {
+    if (!game) return null;
+    if (viewPly === null || viewPly >= game.moves.length) {
+      return {
+        isHistorical: false,
+        ply: game.moves.length,
+        board: game.board,
+        lastWordKeys: game.lastWordKeys,
+        p1Score: game.playerOne.score,
+        p2Score: game.playerTwo.score,
+        p1Rack: game.playerOne.rack,
+        p2Rack: game.playerTwo.rack,
+        bagLetters: game.unseenLetters,
+        activeSeat: game.turnIndex,
+      };
+    }
+
+    const board: BoardMap = {};
+    let lastWordKeys: string[] = [];
+    let p1Score = 0;
+    let p2Score = 0;
+
+    for (let i = 0; i < viewPly; i++) {
+      const mv = game.moves[i];
+      if (mv.kind === "play" && !(mv.challenged && mv.challengeResult === "upheld")) {
+        const keys: string[] = [];
+        for (const tp of mv.tilesPlaced ?? []) {
+          const k = `${tp.r},${tp.c}`;
+          board[k] = {
+            letter: tp.letter,
+            points: tp.isBlank ? 0 : (LETTER_SCORES[tp.letter] ?? 0),
+            isBlank: tp.isBlank,
+            locked: true,
+            turnPlayed: mv.turn,
+          };
+          keys.push(k);
+        }
+        if (i === viewPly - 1) lastWordKeys = keys;
+      }
+      if (typeof mv.p1ScoreAfter === "number") p1Score = mv.p1ScoreAfter;
+      else if (mv.playerIndex === 0) p1Score = mv.totalScore;
+      if (typeof mv.p2ScoreAfter === "number") p2Score = mv.p2ScoreAfter;
+      else if (mv.playerIndex === 1) p2Score = mv.totalScore;
+    }
+
+    const mvAtPrev = viewPly > 0 ? game.moves[viewPly - 1] : null;
+    const mvNext = game.moves[viewPly];
+    const firstP1Rack = game.initialP1Rack || game.moves.find((m) => m.playerIndex === 0)?.rackStr || "";
+    const firstP2Rack = game.initialP2Rack || game.moves.find((m) => m.playerIndex === 1)?.rackStr || "";
+
+    const p1Rack =
+      viewPly === 0
+        ? rackStrToTiles(firstP1Rack, "h1")
+        : mvAtPrev?.p1RackAfter !== undefined
+          ? rackStrToTiles(mvAtPrev.p1RackAfter, "h1")
+          : mvNext?.playerIndex === 0 && mvNext.rackStr
+            ? rackStrToTiles(mvNext.rackStr, "h1")
+            : game.playerOne.rack;
+
+    const p2Rack =
+      viewPly === 0
+        ? rackStrToTiles(firstP2Rack, "h2")
+        : mvAtPrev?.p2RackAfter !== undefined
+          ? rackStrToTiles(mvAtPrev.p2RackAfter, "h2")
+          : mvNext?.playerIndex === 1 && mvNext.rackStr
+            ? rackStrToTiles(mvNext.rackStr, "h2")
+            : game.playerTwo.rack;
+
+    const bagLetters = mvAtPrev?.bagLettersAfter ?? game.unseenLetters;
+
+    return {
+      isHistorical: true,
+      ply: viewPly,
+      board,
+      lastWordKeys,
+      p1Score,
+      p2Score,
+      p1Rack,
+      p2Rack,
+      bagLetters,
+      activeSeat: mvNext ? mvNext.playerIndex : game.turnIndex,
+    };
+  }, [game, viewPly]);
+
+  const bagDisplay = useMemo(() => {
+    const letters = viewState?.bagLetters ?? [];
+    let vowels = 0;
+    let consonants = 0;
+    let blanks = 0;
+    for (const ch of letters) {
+      if (ch === "?") blanks++;
+      else if (VOWELS.has(ch)) vowels++;
+      else consonants++;
+    }
+    return {
+      count: letters.length,
+      groups: groupAlphabetical(letters),
+      vowels,
+      consonants,
+      blanks,
+    };
+  }, [viewState]);
+
+  const watchedMovesCount = game?.moves.length ?? -1;
+  const activeTargetPly =
+    analyzing && game ? (viewPly === null ? game.moves.length : viewPly) : null;
+  const activeTurnSeat = viewState?.activeSeat ?? null;
+
+  // Auto-scroll Crowd Chat on new messages & highlight unread when mobile tab isn't open
+  useEffect(() => {
+    if (!game) return;
+    const prevLen = prevChatLenRef.current;
+    const curLen = game.crowdComments.length;
+    if (curLen > prevLen) {
+      if (desktopChatRef.current) {
+        desktopChatRef.current.scrollTop = desktopChatRef.current.scrollHeight;
+      }
+      if (mobileChatRef.current) {
+        mobileChatRef.current.scrollTop = mobileChatRef.current.scrollHeight;
+      }
+      if (prevLen >= 0 && mobileTab !== "crowd") {
+        setUnreadCrowd(true);
+      }
+    }
+    prevChatLenRef.current = curLen;
+  }, [game?.crowdComments.length, mobileTab]);
+
+  // Analyze automatically ONLY when Analyzer is open AND inspected ply/seat genuinely changes
+  useEffect(() => {
+    if (!analyzing || activeTargetPly === null || watchedMovesCount < 0) return;
+    const key = `${resolvedGameId}:${activeTargetPly}:${activeTurnSeat}`;
+    if (lastAnalyzedKeyRef.current === key) return;
+    lastAnalyzedKeyRef.current = key;
+
+    setHoveredCandIdx(null);
+    setPinnedCandIdx(null);
+    setAnalysisLoading(true);
+    const seq = ++analysisReqSeqRef.current;
+
+    void fetch(`/api/games/${encodeURIComponent(resolvedGameId)}/analyze`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ view: "watch", ply: activeTargetPly }),
+    })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const data = (await res.json()) as { analysis: PositionAnalysisResult };
+        if (analysisReqSeqRef.current === seq) {
+          setCandidates(data.analysis.candidates);
+        }
+      })
+      .catch(() => {
+        // ignore transient error
+      })
+      .finally(() => {
+        if (analysisReqSeqRef.current === seq) {
+          setAnalysisLoading(false);
+        }
+      });
+  }, [analyzing, resolvedGameId, activeTargetPly, activeTurnSeat, watchedMovesCount]);
+
+  const handleSelectCandidate = useCallback((idx: number) => {
+    setPinnedCandIdx((prev) => (prev === idx ? null : idx));
+  }, []);
+
+  const enterAnalyzer = () => {
+    setAnalyzing(true);
+    setViewPly(game ? game.moves.length : null);
+  };
+
+  const exitAnalyzer = () => {
+    setAnalyzing(false);
+    setViewPly(null);
+    lastAnalyzedKeyRef.current = "";
+    setHoveredCandIdx(null);
+    setPinnedCandIdx(null);
+  };
+
+  const activeGhostBoard = useMemo(() => {
+    if (!analyzing) return {};
+    const idx = hoveredCandIdx ?? pinnedCandIdx;
+    if (idx === null || !candidates[idx]) return {};
+    const ghost: Record<string, GhostBoardTile> = {};
+    for (const tp of candidates[idx].tilesPlaced) {
+      ghost[`${tp.r},${tp.c}`] = {
+        letter: tp.letter,
+        points: tp.isBlank ? 0 : (LETTER_SCORES[tp.letter] ?? 0),
+        isBlank: tp.isBlank,
+      };
+    }
+    return ghost;
+  }, [hoveredCandIdx, pinnedCandIdx, candidates]);
+
+  const postCrowdComment = async (text: string) => {
+    if (!text.trim()) return;
+    if (!currentUser) {
+      openAuthModal("signin");
+      return;
+    }
+    const clean = text.trim();
+    playTactileCue("tick");
+    setCommentText("");
+    try {
+      const res = await fetch(`/api/games/${encodeURIComponent(resolvedGameId)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "crowd_chat", text: clean }),
+      });
+      if (res.status === 401) {
+        setCommentText(clean);
+        openAuthModal("signin");
+        return;
+      }
+      if (res.ok) {
+        const data = (await res.json()) as { game: ClientGameView };
+        setGame(data.game);
+      } else {
+        setCommentText(clean);
+      }
+    } catch {
+      setCommentText(clean);
+    }
+  };
+
+  const realtimeWatcher = (
+    <GameRevisionWatcher gameId={resolvedGameId} includeViewers onChange={() => void fetchWatchGame()} />
+  );
+
+  if (loadError) {
+    return (
+      <AppShell active="watch" compact lockDesktopHeight>
+        {realtimeWatcher}
+        <div className="flex h-full items-center justify-center text-xs font-bold text-[#9E998E]" role="alert">
+          {loadError}
+        </div>
+      </AppShell>
+    );
+  }
+
+  if (!game || !viewState) {
+    return (
+      <AppShell active="watch" compact lockDesktopHeight>
+        {realtimeWatcher}
+        <div className="flex h-full items-center justify-center text-xs font-bold text-[#9E998E]" role="status">
+          Loading live match...
+        </div>
+      </AppShell>
+    );
+  }
+
+  const totalMoves = game.moves.length;
+  const curPly = viewPly === null ? totalMoves : viewPly;
+  const stepFirst = () => setViewPly(0);
+  const stepPrev = () => setViewPly(Math.max(0, curPly - 1));
+  const stepNext = () => {
+    if (viewPly === null) return;
+    const next = viewPly + 1;
+    setViewPly(next >= totalMoves ? null : next);
+  };
+  const stepLive = () => setViewPly(null);
+
+  return (
+    <AppShell active="watch" compact lockDesktopHeight>
+      {realtimeWatcher}
+      <div className="h-full overflow-y-auto pb-16 lg:overflow-hidden lg:pb-0">
+        <main className="mx-auto grid w-full max-w-[1320px] grid-cols-1 gap-3 p-3 lg:h-full lg:grid-cols-12 lg:gap-4 lg:p-4">
+          {/* ================= LEFT COLUMN (Desktop): Back + Players/Crowd Chat + Bottom Analyzer Card ================= */}
+          <aside className="hidden flex-col gap-2.5 lg:col-span-3 lg:flex lg:min-h-0">
+            <Link
+              href="/play?section=watch"
+              className="flex shrink-0 items-center justify-between rounded-[14px] border border-white/[0.08] bg-[#262421] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-[#33312D]"
+            >
+              <span className="inline-flex items-center gap-2">
+                <ArrowTileIcon size={15} direction="left" />
+                <span>Back to lobby</span>
+              </span>
+              <span className="flex h-6 w-6 items-center justify-center rounded-[8px] bg-[#F5B800] text-[#181715]">
+                <KoalaIcon size={13} />
+              </span>
+            </Link>
+
+            <div className="flex min-h-0 flex-1 flex-col rounded-[14px] border border-white/[0.08] bg-[#262421]">
+              <div className="grid shrink-0 grid-cols-2 border-b border-white/[0.07] text-xs font-bold">
+                <button
+                  type="button"
+                  onClick={() => setLeftTab("players")}
+                  className={`cursor-pointer border-b-2 py-2.5 uppercase tracking-wider transition ${
+                    leftTab === "players"
+                      ? "border-[#E03E52] text-white"
+                      : "border-transparent text-[#8C877D] hover:text-white"
+                  }`}
+                >
+                  Players
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLeftTab("crowd")}
+                  className={`cursor-pointer border-b-2 py-2.5 uppercase tracking-wider transition ${
+                    leftTab === "crowd"
+                      ? "border-[#E03E52] text-white"
+                      : "border-transparent text-[#8C877D] hover:text-white"
+                  }`}
+                >
+                  Crowd chat
+                </button>
+              </div>
+
+              {leftTab === "players" ? (
+                <div className="flex-1 space-y-2 overflow-y-auto p-3.5 text-xs">
+                  {[
+                    { pl: game.playerOne, score: viewState.p1Score },
+                    { pl: game.playerTwo, score: viewState.p2Score },
+                  ].map(({ pl, score }, idx) => (
+                    <div
+                      key={`${pl.handle}-${idx}`}
+                      className="flex items-center justify-between rounded-[11px] bg-[#2E2C28] p-2.5"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <PlayerAvatar src={pl.avatarUrl} name={pl.name} size={30} />
+                        <div>
+                          <div className="flex items-center gap-1.5 font-bold text-white">
+                            <span>{pl.name}</span>
+                            <CountryFlag code={pl.countryCode} size={13} />
+                          </div>
+                          <div className="text-[11px] tabular-nums text-[#9E998E]">
+                            Rating {pl.rating}
+                          </div>
+                        </div>
+                      </div>
+                      <span className="tabular-nums font-extrabold text-white">{score}</span>
+                    </div>
+                  ))}
+                  <div className="rounded-[11px] border border-white/[0.07] p-2.5 text-[11px] text-[#9E998E]">
+                    <span className="font-bold text-white">{game.viewerCount} watching.</span>{" "}
+                    Players cannot see crowd chat.
+                  </div>
+                </div>
+              ) : (
+                <div className="flex min-h-0 flex-1 flex-col justify-between p-3">
+                  <div className="mb-1.5 flex shrink-0 items-center justify-between text-[11px] text-[#9E998E]">
+                    <span className="inline-flex items-center gap-1.5 font-bold text-white">
+                      <span className="animate-live-breath h-1.5 w-1.5 rounded-full bg-[#E03E52]" />
+                      {game.viewerCount} watching
+                    </span>
+                    <span>Hidden from players</span>
+                  </div>
+
+                  <div
+                    ref={desktopChatRef}
+                    className="min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-1"
+                    style={{ scrollbarGutter: "stable" }}
+                  >
+                    {game.crowdComments.length === 0 ? (
+                      <p className="rounded-[10px] bg-[#2E2C28] p-3 text-center text-xs text-[#9E998E]">
+                        No comments yet — start the conversation.
+                      </p>
+                    ) : (
+                      game.crowdComments.map((c) => (
+                        <div
+                          key={c.id}
+                          className="rounded-[10px] border border-white/[0.05] bg-[#2E2C28] px-2.5 py-2 text-xs"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-1.5">
+                              <PlayerAvatar src={c.avatarUrl} name={c.sender} size={18} />
+                              <span className="font-bold text-white">{c.sender}</span>
+                              <CountryFlag code={c.countryCode} size={11} />
+                            </div>
+                            <span className="text-[10px] text-[#8C877D]">{c.time}</span>
+                          </div>
+                          <p className="mt-1 text-[#D8D3C8]">{c.text}</p>
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                  {currentUser ? (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void postCrowdComment(commentText);
+                      }}
+                      className="mt-2 flex shrink-0 gap-1.5 border-t border-white/[0.07] pt-2"
+                    >
+                      <input
+                        type="text"
+                        value={commentText}
+                        onChange={(e) => setCommentText(e.target.value)}
+                        placeholder="Drop a live comment..."
+                        className="min-w-0 flex-1 rounded-[10px] border border-white/[0.1] bg-[#21201D] px-3 py-2 text-xs text-white focus:border-[#F5B800] focus:outline-none"
+                      />
+                      <button
+                        type="submit"
+                        className="koala-btn-crimson cursor-pointer rounded-[10px] px-3.5 py-2 text-xs font-extrabold"
+                      >
+                        Send
+                      </button>
+                    </form>
+                  ) : (
+                    <div className="mt-2 flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] pt-2.5 text-xs">
+                      <span className="text-[#9E998E]">Sign in to join crowd chat</span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openAuthModal("signin")}
+                          className="koala-btn-slate cursor-pointer rounded-[8px] px-2.5 py-1 text-[11px] font-bold"
+                        >
+                          Sign in
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openAuthModal("signup")}
+                          className="koala-btn-amber cursor-pointer rounded-[8px] px-2.5 py-1 text-[11px] font-extrabold"
+                        >
+                          Sign up
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Bottom-Left Woogles-Style Analyzer Card — Shown Only When Analyzing */}
+            {analyzing && (
+              <AnalyzerCard
+                candidates={candidates}
+                loading={analysisLoading}
+                hoveredIdx={hoveredCandIdx}
+                pinnedIdx={pinnedCandIdx}
+                onHover={setHoveredCandIdx}
+                onSelect={handleSelectCandidate}
+              />
+            )}
+          </aside>
+
+          {/* ================= CENTER COLUMN: Mobile Top HUD + 15x15 Board + Racks Beneath + Simple << < > >> Bar ================= */}
+          <section className="flex flex-col items-center justify-start lg:col-span-6 lg:min-h-0 lg:justify-center">
+            {/* Mobile Top Score HUDs */}
+            <div className="mb-2 grid w-full max-w-[540px] grid-cols-2 gap-2 tabular-nums lg:hidden">
+              {[
+                { pl: game.playerOne, score: viewState.p1Score, idx: 0 },
+                { pl: game.playerTwo, score: viewState.p2Score, idx: 1 },
+              ].map(({ pl, score, idx }) => (
+                <div
+                  key={`${pl.handle}-${idx}`}
+                  className={`rounded-[12px] border p-2 ${
+                    viewState.activeSeat === idx && game.status === "live" && !viewState.isHistorical
+                      ? "border-[#229968] bg-[#22342C]"
+                      : "border-white/[0.08] bg-[#262421]"
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <PlayerAvatar src={pl.avatarUrl} name={pl.name} size={26} />
+                    <div className="min-w-0 leading-tight">
+                      <div className="flex items-center gap-1 text-[11.5px] font-bold text-white">
+                        <span className="truncate">{pl.name}</span>
+                        <CountryFlag code={pl.countryCode} size={12} />
+                      </div>
+                      <div className="text-[10px] text-[#9E998E]">
+                        {game.isBotThinking &&
+                        game.turnIndex === idx &&
+                        game.status === "live" &&
+                        !viewState.isHistorical
+                          ? "Thinking…"
+                          : pl.rating}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="mt-1.5 grid grid-cols-2 gap-1.5 text-center">
+                    <div
+                      className={`rounded-[7px] py-0.5 text-sm font-extrabold text-white ${
+                        idx === 0 ? "bg-[#229968]" : "bg-[#3B78A8]"
+                      }`}
+                    >
+                      {score}
+                    </div>
+                    <div className="rounded-[7px] border border-white/[0.08] bg-[#21201D] py-0.5 text-xs font-bold leading-5 text-white">
+                      {formatClock(pl.clockSec)}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {game.status === "done" && (
+              <div className="mb-2 flex w-full max-w-[540px] flex-wrap items-center justify-between gap-2 rounded-[12px] border border-[#F5B800]/35 bg-[#2D2921] px-3 py-2 text-xs tabular-nums lg:w-[min(100%,calc(100dvh-168px))]">
+                <span className="font-extrabold text-[#F5B800]">
+                  {game.winnerIndex === "draw"
+                    ? "Draw!"
+                    : `${game.winnerIndex === 0 ? game.playerOne.name : game.playerTwo.name} won`}{" "}
+                  · {game.playerOne.score}–{game.playerTwo.score}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  {!analyzing && (
+                    <button
+                      type="button"
+                      onClick={enterAnalyzer}
+                      className="koala-btn-slate cursor-pointer rounded-[8px] px-2.5 py-1 text-[11px] font-bold"
+                    >
+                      Analyze Game
+                    </button>
+                  )}
+                  {game.nextArenaMatchId && (
+                    <Link
+                      href={`/watch/${game.nextArenaMatchId}`}
+                      className="koala-btn-amber rounded-[8px] px-3 py-1 text-[11px] font-extrabold"
+                    >
+                      Watch Next &rarr;
+                    </Link>
+                  )}
+                </div>
+              </div>
+            )}
+
+            <div className="relative w-full max-w-[540px] lg:w-[min(100%,calc(100dvh-168px))]">
+              <LiveGameBoard
+                board={viewState.board}
+                ghostBoard={activeGhostBoard}
+                lastWordKeys={viewState.lastWordKeys}
+              />
+            </div>
+
+            {/* Spectator Single Active-Turn Rack — Cleanly Beneath the Board (just like Woogles) */}
+            {(() => {
+              const seatIdx = viewState.activeSeat;
+              const activePlayer = seatIdx === 0 ? game.playerOne : game.playerTwo;
+              const activeRack = seatIdx === 0 ? viewState.p1Rack : viewState.p2Rack;
+              const isThinking = !viewState.isHistorical && game.status === "live" && game.isBotThinking;
+              return (
+                <div className="mt-2 flex w-full max-w-[540px] flex-col items-center gap-1.5 lg:w-[min(100%,calc(100dvh-168px))]">
+                  <div className="flex items-center gap-2 text-[11px]">
+                    <PlayerAvatar src={activePlayer.avatarUrl} name={activePlayer.name} size={18} />
+                    <span className="font-bold text-white">{activePlayer.name}&apos;s rack</span>
+                    {isThinking && (
+                      <span className="font-bold text-[#F5B800]">Thinking…</span>
+                    )}
+                  </div>
+                  <div className="flex items-center justify-center gap-1.5">
+                    {activeRack.length === 0 ? (
+                      <span className="py-1.5 text-xs text-[#8C877D]">
+                        {game.status === "done" ? "Empty rack" : "Racks hidden until match ends"}
+                      </span>
+                    ) : (
+                      activeRack.map((t) => (
+                        <span
+                          key={t.id}
+                          className={`koala-tile-ivory relative flex h-9 w-9 items-center justify-center rounded-[7px] text-sm font-extrabold leading-none ${
+                            t.letter === "?" ? "text-[#4B4439]" : "text-[#1A1815]"
+                          }`}
+                        >
+                          {t.letter === "?" ? "?" : t.letter}
+                          {t.letter !== "?" && (
+                            <span className="absolute right-[2.5px] bottom-[2px] text-[7px] font-bold opacity-65">
+                              {t.points}
+                            </span>
+                          )}
+                        </span>
+                      ))
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* Woogles Watch Action Strip: [ Analyze | Exit ] by default, swaps to [ << < > >> | Done ] when Analyzing */}
+            {analyzing ? (
+              <div className="mt-2.5 flex items-center justify-center gap-1.5 tabular-nums">
+                <button
+                  type="button"
+                  onClick={stepFirst}
+                  disabled={curPly <= 0}
+                  aria-label="First move"
+                  className="koala-btn-slate cursor-pointer rounded-[9px] px-3 py-1.5 text-xs font-extrabold disabled:opacity-35"
+                >
+                  &laquo;
+                </button>
+                <button
+                  type="button"
+                  onClick={stepPrev}
+                  disabled={curPly <= 0}
+                  aria-label="Previous move"
+                  className="koala-btn-slate cursor-pointer rounded-[9px] px-3.5 py-1.5 text-xs font-extrabold disabled:opacity-35"
+                >
+                  &lsaquo;
+                </button>
+                <button
+                  type="button"
+                  onClick={stepNext}
+                  disabled={viewPly === null}
+                  aria-label="Next move"
+                  className="koala-btn-slate cursor-pointer rounded-[9px] px-3.5 py-1.5 text-xs font-extrabold disabled:opacity-35"
+                >
+                  &rsaquo;
+                </button>
+                <button
+                  type="button"
+                  onClick={stepLive}
+                  disabled={viewPly === null}
+                  aria-label="Jump to live"
+                  className="koala-btn-slate cursor-pointer rounded-[9px] px-3 py-1.5 text-xs font-extrabold disabled:opacity-35"
+                >
+                  &raquo;
+                </button>
+                <button
+                  type="button"
+                  onClick={exitAnalyzer}
+                  className="koala-btn-amber ml-1.5 cursor-pointer rounded-[9px] px-4 py-1.5 text-xs font-extrabold"
+                >
+                  Done
+                </button>
+              </div>
+            ) : (
+              <div className="mt-2.5 flex items-center justify-center gap-2.5">
+                {(game.status === "done" || game.mode === "arena") && (
+                  <button
+                    type="button"
+                    onClick={enterAnalyzer}
+                    className="koala-btn-slate cursor-pointer rounded-[10px] border border-white/[0.1] px-5 py-1.5 text-xs font-extrabold"
+                  >
+                    Analyze
+                  </button>
+                )}
+                <Link
+                  href="/play?section=watch"
+                  className="koala-btn-slate rounded-[10px] border border-white/[0.1] px-5 py-1.5 text-xs font-bold"
+                >
+                  Exit
+                </Link>
+              </div>
+            )}
+          </section>
+
+          {/* ================= RIGHT COLUMN: Match Info + Turn Log + Bag + Stacked Scores ================= */}
+          <aside className="flex flex-col gap-2.5 lg:col-span-3 lg:min-h-0">
+            <div className="hidden shrink-0 rounded-[14px] border border-white/[0.08] bg-[#262421] px-4 py-2.5 lg:block">
+              <div className="text-xs font-bold text-white">
+                {game.minutesPerSide}m · Live Watch · {game.dictionary}
+              </div>
+              <div className="mt-0.5 text-[11px] text-[#9E998E]">
+                {game.challengeRule === "void" ? "Void challenge" : game.challengeRule} ·{" "}
+                {game.viewerCount} watching
+              </div>
+            </div>
+
+            {analyzing && (
+              <div className="lg:hidden">
+                <AnalyzerCard
+                  candidates={candidates}
+                  loading={analysisLoading}
+                  hoveredIdx={hoveredCandIdx}
+                  pinnedIdx={pinnedCandIdx}
+                  onHover={setHoveredCandIdx}
+                  onSelect={handleSelectCandidate}
+                />
+              </div>
+            )}
+
+            {/* Mobile Tabs (Crowd | Moves | Bag) */}
+            <div className="rounded-[14px] border border-white/[0.08] bg-[#262421] p-3 lg:hidden">
+              <div className="grid grid-cols-3 gap-1 rounded-[10px] bg-[#21201D] p-1 text-[10.5px] font-bold">
+                {(
+                  [
+                    { id: "crowd", label: `Crowd (${game.crowdComments.length})` },
+                    { id: "moves", label: `Moves (${totalMoves})` },
+                    { id: "bag", label: `Bag (${bagDisplay.count})` },
+                  ] as const
+                ).map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => {
+                      setMobileTab(t.id);
+                      if (t.id === "crowd") setUnreadCrowd(false);
+                    }}
+                    className={`relative cursor-pointer rounded-[8px] py-1.5 ${
+                      mobileTab === t.id ? "bg-[#383531] text-white" : "text-[#8C877D]"
+                    }`}
+                  >
+                    <span>{t.label}</span>
+                    {t.id === "crowd" && unreadCrowd && (
+                      <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-[#E03E52]" />
+                    )}
+                  </button>
+                ))}
+              </div>
+
+              <div className="mt-3">
+                {mobileTab === "crowd" && (
+                  <div className="flex flex-col gap-2.5">
+                    <div
+                      ref={mobileChatRef}
+                      className="max-h-56 space-y-2 overflow-y-auto pr-0.5"
+                    >
+                      {game.crowdComments.length === 0 ? (
+                        <p className="rounded-[10px] bg-[#2E2C28] p-3 text-center text-xs text-[#9E998E]">
+                          No comments yet — join the discussion below.
+                        </p>
+                      ) : (
+                        game.crowdComments.map((c) => (
+                          <div
+                            key={c.id}
+                            className="rounded-[11px] border border-white/[0.05] bg-[#2E2C28] px-3 py-2 text-xs"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-1.5">
+                                <PlayerAvatar src={c.avatarUrl} name={c.sender} size={18} />
+                                <span className="font-bold text-white">{c.sender}</span>
+                                <CountryFlag code={c.countryCode} size={11} />
+                              </div>
+                              <span className="text-[10px] text-[#8C877D]">{c.time}</span>
+                            </div>
+                            <p className="mt-1 text-[#D8D3C8]">{c.text}</p>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                    {currentUser ? (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          void postCrowdComment(commentText);
+                        }}
+                        className="flex items-center gap-2 border-t border-white/[0.07] pt-2"
+                      >
+                        <input
+                          type="text"
+                          value={commentText}
+                          onChange={(e) => setCommentText(e.target.value)}
+                          placeholder="Drop a live comment..."
+                          className="min-w-0 flex-1 rounded-[10px] border border-white/[0.1] bg-[#21201D] px-3.5 py-2 text-xs text-white placeholder:text-[#8C877D] focus:border-[#F5B800] focus:outline-none"
+                        />
+                        <button
+                          type="submit"
+                          className="koala-btn-crimson shrink-0 cursor-pointer rounded-[10px] px-4 py-2 text-xs font-extrabold"
+                        >
+                          Send
+                        </button>
+                      </form>
+                    ) : (
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] pt-2.5 text-xs">
+                        <span className="text-[#9E998E]">Sign in to join crowd chat</span>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => openAuthModal("signin")}
+                            className="koala-btn-slate cursor-pointer rounded-[8px] px-2.5 py-1 text-[11px] font-bold"
+                          >
+                            Sign in
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openAuthModal("signup")}
+                            className="koala-btn-amber cursor-pointer rounded-[8px] px-2.5 py-1 text-[11px] font-extrabold"
+                          >
+                            Sign up
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+                {mobileTab === "moves" && (
+                  <div ref={mobileMovesRef} className="max-h-44 space-y-1.5 overflow-y-auto tabular-nums">
+                    {game.moves.map((m, idx) => (
+                      <button
+                        key={m.turn}
+                        type="button"
+                        onClick={() => {
+                          setAnalyzing(true);
+                          setViewPly(idx + 1);
+                        }}
+                        className={`flex w-full cursor-pointer items-center justify-between rounded-[10px] px-3 py-2 text-left text-xs text-white ${
+                          analyzing && viewState.ply === idx + 1
+                            ? "bg-[#383531] ring-1 ring-[#F5B800]"
+                            : "bg-[#2E2C28]"
+                        }`}
+                      >
+                        <span>
+                          #{m.turn} <strong>{m.playerName}</strong> · {m.hookedWord}
+                        </span>
+                        <span className="font-bold text-[#4EE2A4]">+{m.points}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {mobileTab === "bag" && (
+                  <div className="flex flex-wrap gap-1.5 font-mono text-xs font-bold tracking-wider text-[#E6E2D8]">
+                    {bagDisplay.groups.map((grp, idx) => (
+                      <span key={idx}>{grp}</span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Desktop Turn Log */}
+            <div className="hidden min-h-0 flex-1 flex-col rounded-[14px] border border-white/[0.08] bg-[#262421] lg:flex">
+              <div className="flex shrink-0 items-center justify-between border-b border-white/[0.06] px-4 py-2.5">
+                <span className="text-xs font-bold text-white">
+                  {viewState.isHistorical ? `Turn ${viewState.ply} of ${totalMoves}` : `Turn ${game.turnCount}`}
+                </span>
+                <span className="text-[11px] font-medium text-[#9E998E]">
+                  {totalMoves} plays
+                </span>
+              </div>
+
+              <div
+                ref={desktopMovesRef}
+                className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-3 tabular-nums"
+                style={{ scrollbarGutter: "stable" }}
+              >
+                {game.moves.map((m, idx) => (
+                  <button
+                    key={m.turn}
+                    type="button"
+                    onClick={() => {
+                      setAnalyzing(true);
+                      setViewPly(idx + 1);
+                    }}
+                    className={`flex w-full cursor-pointer items-center justify-between rounded-[10px] px-2 py-2 text-left text-xs transition ${
+                      analyzing && viewState.ply === idx + 1
+                        ? "bg-[#383531] ring-1 ring-[#F5B800]/70"
+                        : "hover:bg-[#33312D]"
+                    }`}
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <PlayerAvatar src={m.avatarUrl} name={m.playerName} size={28} />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-mono text-[11px] font-bold text-[#9E998E]">
+                            {m.coord}
+                          </span>
+                          <span className="truncate font-extrabold text-white">
+                            {m.hookedWord}
+                          </span>
+                          {m.points >= 50 && <StarSquareIcon size={11} className="text-[#F5B800]" />}
+                        </div>
+                        <div className="text-[10px] text-[#8C877D]">
+                          {m.playerName}
+                          {m.rackStr ? ` · ${m.rackStr}` : ""} · {formatClock(m.clockSecAfter)}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <div className="text-[11px] font-bold text-[#4EE2A4]">+{m.points}</div>
+                      <div className="text-xs font-extrabold text-white">{m.totalScore}</div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Desktop Physical Tile Bag Tracker */}
+            <div className="hidden shrink-0 rounded-[14px] border border-white/[0.08] bg-[#262421] p-3.5 lg:block">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold tabular-nums text-white">
+                  {bagDisplay.count} tiles in bag
+                </span>
+                <span className="text-[11px] font-medium text-[#9E998E]">Alphabetical</span>
+              </div>
+              <div className="mt-2 flex max-h-16 flex-wrap gap-x-2 gap-y-0.5 overflow-y-auto font-mono text-[11px] font-bold leading-relaxed tracking-wider text-[#E6E2D8]">
+                {bagDisplay.groups.map((grp, idx) => (
+                  <span key={idx}>{grp}</span>
+                ))}
+              </div>
+              <div className="mt-2.5 overflow-hidden rounded-full bg-[#21201D]">
+                <div className="flex h-5 text-[10px] font-bold uppercase tabular-nums">
+                  <div
+                    className="flex items-center justify-center bg-[#3B78A8]/35 text-[#9AC6EA]"
+                    style={{
+                      width: `${Math.max(
+                        24,
+                        Math.round((bagDisplay.vowels / Math.max(1, bagDisplay.count)) * 100),
+                      )}%`,
+                    }}
+                  >
+                    {bagDisplay.vowels} vowels
+                  </div>
+                  <div className="flex flex-1 items-center justify-center bg-[#383531] text-white">
+                    {bagDisplay.consonants} consonants
+                  </div>
+                  {bagDisplay.blanks > 0 && (
+                    <div className="flex items-center justify-center bg-[#2C2925] px-2 text-[#D5D0C5]">
+                      {bagDisplay.blanks}?
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Desktop Stacked Symmetrical Player HUD */}
+            <div className="hidden shrink-0 space-y-2 tabular-nums lg:block">
+              {[
+                { pl: game.playerTwo, score: viewState.p2Score, seatIdx: 1 },
+                { pl: game.playerOne, score: viewState.p1Score, seatIdx: 0 },
+              ].map(({ pl, score, seatIdx }) => {
+                const active =
+                  game.turnIndex === seatIdx &&
+                  game.status === "live" &&
+                  !viewState.isHistorical;
+                const thinking = active && game.isBotThinking;
+                return (
+                  <div
+                    key={`${pl.handle}-${seatIdx}`}
+                    className={`rounded-[14px] border p-3 ${
+                      active ? "border-[#229968] bg-[#22342C]" : "border-white/[0.08] bg-[#262421]"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <PlayerAvatar src={pl.avatarUrl} name={pl.name} size={28} />
+                        <div className="leading-tight">
+                          <div className="flex items-center gap-1.5 text-xs font-bold text-white">
+                            <span>{pl.name}</span>
+                            <CountryFlag code={pl.countryCode} size={13} />
+                          </div>
+                          <div className="text-[10px] text-[#9E998E]">{pl.rating}</div>
+                        </div>
+                      </div>
+                      {active && (
+                        <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-[#4EE2A4]">
+                          <span className="animate-live-breath h-2 w-2 rounded-full bg-[#229968]" />
+                          {thinking && <span>Thinking…</span>}
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-2 grid grid-cols-2 gap-2 text-center">
+                      <div
+                        className={`rounded-[9px] py-1.5 text-base font-extrabold text-white ${
+                          seatIdx === 0 ? "bg-[#229968]" : "bg-[#3B78A8]"
+                        }`}
+                      >
+                        {score}
+                      </div>
+                      <div className="rounded-[9px] border border-white/[0.08] bg-[#21201D] py-1.5 text-sm font-bold text-white">
+                        {formatClock(pl.clockSec)}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </aside>
+        </main>
+      </div>
+    </AppShell>
+  );
+}

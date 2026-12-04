@@ -1,0 +1,79 @@
+import { NextRequest, NextResponse } from "next/server";
+import { DictionaryName } from "@/server/ackeePool";
+import { getCurrentUser, isSameOriginRequest } from "@/server/httpAuth";
+import {
+  cancelOpenSeek,
+  createOpenSeek,
+  findMatchedSeekForUser,
+  listActiveSeeks,
+} from "@/server/seekStore";
+import { readJsonBody, safeInteger } from "@/server/httpBody";
+import { getClientIp, rateLimit } from "@/server/rateLimit";
+
+export async function GET() {
+  const user = await getCurrentUser();
+  const seeks = await listActiveSeeks();
+  const matched = user ? await findMatchedSeekForUser(user.id) : null;
+  return NextResponse.json(
+    { seeks, matchedGameId: matched?.matchedGameId ?? null },
+    { headers: { "Cache-Control": "no-store" } },
+  );
+}
+
+export async function POST(req: NextRequest) {
+  if (!isSameOriginRequest(req)) {
+    return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
+  }
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json({ error: "Sign in to open a table." }, { status: 401 });
+  }
+
+  const ip = getClientIp(req);
+  const limited = rateLimit(`seek::${user.id}::${ip}`, 20, 60_000);
+  if (!limited.allowed) {
+    return NextResponse.json({ error: "Too many requests." }, { status: 429 });
+  }
+
+  let body: {
+    dictionary?: unknown;
+    minutesPerSide?: unknown;
+    challengeRule?: unknown;
+    rated?: unknown;
+  };
+  try {
+    body = (await readJsonBody(req, 2_048)) ?? {};
+  } catch {
+    return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+  }
+
+  const dictionary: DictionaryName = body.dictionary === "NWL23" ? "NWL23" : "CSW24";
+  const challengeRule =
+    body.challengeRule === "double" || body.challengeRule === "five" ? body.challengeRule : "void";
+
+  const seek = await createOpenSeek(user, {
+    dictionary,
+    minutesPerSide: safeInteger(body.minutesPerSide, 1, 180, 10),
+    challengeRule,
+    rated: body.rated !== false,
+  });
+  return NextResponse.json({ seek });
+}
+
+export async function DELETE(req: NextRequest) {
+  if (!isSameOriginRequest(req)) {
+    return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
+  }
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json({ error: "Sign in required." }, { status: 401 });
+  }
+  const ip = getClientIp(req);
+  const limited = rateLimit(`seekdel::${user.id}::${ip}`, 30, 60_000);
+  if (!limited.allowed) {
+    return NextResponse.json({ error: "Too many requests." }, { status: 429 });
+  }
+  const id = req.nextUrl.searchParams.get("id") ?? "";
+  await cancelOpenSeek(id, user.id);
+  return NextResponse.json({ ok: true });
+}

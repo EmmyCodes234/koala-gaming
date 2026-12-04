@@ -1,0 +1,10 @@
+import { cronJobs } from "convex/server";
+import { internal } from "./_generated/api";
+
+const crons = cronJobs();
+
+crons.interval("prune expired sessions", { minutes: 30 }, internal.sessions.pruneExpiredInternal, {});
+crons.interval("prune expired seeks", { minutes: 15 }, internal.seeks.pruneExpiredInternal, {});
+crons.interval("prune stale waiting and arena games", { minutes: 30 }, internal.games.pruneStaleInternal, {});
+
+export default crons;

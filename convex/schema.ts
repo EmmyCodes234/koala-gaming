@@ -1,0 +1,73 @@
+import { defineSchema, defineTable } from "convex/server";
+import { v } from "convex/values";
+
+/**
+ * The domain records are stored as a single `data` value plus a small set of
+ * indexed columns. The game engine (Scrabble rules, dictionary validation and
+ * bot search) runs in the Next.js Node server because it needs the KWG/KLV
+ * lexicon files and CPU-heavy search; Convex is the durable system of record
+ * and the realtime change feed.
+ *
+ * Only the trusted Next server may write (`serverKey`). Public queries return
+ * sanitized, hidden-information-safe views.
+ */
+export default defineSchema({
+  users: defineTable({
+    data: v.any(),
+    id: v.string(),
+    handleLower: v.string(),
+    email: v.string(),
+    lastSeenAt: v.number(),
+  })
+    .index("by_public_id", ["id"])
+    .index("by_handleLower", ["handleLower"])
+    .index("by_email", ["email"])
+    .index("by_lastSeenAt", ["lastSeenAt"]),
+
+  sessions: defineTable({
+    jti: v.string(),
+    userId: v.string(),
+    createdAt: v.number(),
+    expiresAt: v.number(),
+  })
+    .index("by_jti", ["jti"])
+    .index("by_userId", ["userId"])
+    .index("by_expiresAt", ["expiresAt"]),
+
+  games: defineTable({
+    data: v.any(),
+    id: v.string(),
+    status: v.string(),
+    mode: v.string(),
+    arenaSlot: v.optional(v.number()),
+    playerOneUserId: v.optional(v.string()),
+    playerTwoUserId: v.optional(v.string()),
+    updatedAt: v.number(),
+    createdAt: v.number(),
+  })
+    .index("by_public_id", ["id"])
+    .index("by_status", ["status"])
+    .index("by_status_updatedAt", ["status", "updatedAt"])
+    .index("by_mode", ["mode"])
+    .index("by_mode_arenaSlot_status", ["mode", "arenaSlot", "status"])
+    .index("by_playerOneUserId", ["playerOneUserId"])
+    .index("by_playerTwoUserId", ["playerTwoUserId"])
+    .index("by_updatedAt", ["updatedAt"]),
+
+  seeks: defineTable({
+    data: v.any(),
+    id: v.string(),
+    creatorUserId: v.string(),
+    status: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_public_id", ["id"])
+    .index("by_status", ["status"])
+    .index("by_creatorUserId", ["creatorUserId"])
+    .index("by_createdAt", ["createdAt"]),
+
+  lobbyChat: defineTable({
+    data: v.any(),
+    createdAt: v.number(),
+  }).index("by_createdAt", ["createdAt"]),
+});
