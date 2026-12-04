@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { DictionaryName } from "@/server/ackeePool";
-import { getUserByHandle } from "@/server/authStore";
+import { getPrivateUserByHandle, getUserByHandle } from "@/server/authStore";
+import { sendKoalaEmailBackground } from "@/server/email/resend";
+import { buildDirectChallengeEmail } from "@/server/email/templates";
 import { getCurrentUser, isSameOriginRequest } from "@/server/httpAuth";
 import {
   cancelOpenSeek,
@@ -77,6 +79,27 @@ export async function POST(req: NextRequest) {
     rated: body.rated !== false,
     targetUser,
   });
+
+  if (targetUser) {
+    const privateTarget = await getPrivateUserByHandle(targetUser.handle);
+    if (privateTarget?.email && privateTarget.preferences?.emailNotifications !== false) {
+      const msg = buildDirectChallengeEmail({
+        recipientHandle: targetUser.handle,
+        challengerHandle: user.handle,
+        challengerRating: seek.rating,
+        dictionary,
+        minutesPerSide: seek.minutesPerSide,
+        rated: seek.rated,
+      });
+      sendKoalaEmailBackground({
+        to: privateTarget.email,
+        subject: msg.subject,
+        html: msg.html,
+        text: msg.text,
+      });
+    }
+  }
+
   return NextResponse.json({ seek });
 }
 

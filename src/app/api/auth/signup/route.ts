@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createUserAccount } from "@/server/authStore";
+import { sendKoalaEmailBackground } from "@/server/email/resend";
+import { buildWelcomeEmail } from "@/server/email/templates";
 import { attachSessionCookie, isHttpsRequest, isSameOriginRequest } from "@/server/httpAuth";
 import { getClientIp, rateLimit } from "@/server/rateLimit";
 import { BodyTooLargeError, InvalidJsonError, readJsonBody } from "@/server/httpBody";
@@ -41,6 +43,20 @@ export async function POST(req: NextRequest) {
 
     if (!res.ok) {
       return NextResponse.json({ error: res.error }, { status: 400 });
+    }
+
+    const cleanEmail = (body.email ?? "").trim().toLowerCase();
+    if (cleanEmail) {
+      const msg = buildWelcomeEmail({
+        fullName: res.user.fullName,
+        handle: res.user.handle,
+      });
+      sendKoalaEmailBackground({
+        to: cleanEmail,
+        subject: msg.subject,
+        html: msg.html,
+        text: msg.text,
+      });
     }
 
     const response = NextResponse.json({ user: res.user });

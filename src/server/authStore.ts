@@ -428,7 +428,7 @@ export async function changeUserPassword(
   userId: string,
   currentPassword: string,
   newPassword: string,
-): Promise<{ ok: true; token: string } | { ok: false; error: string }> {
+): Promise<{ ok: true; token: string; user: PrivateUser } | { ok: false; error: string }> {
   const user = await convexQuery<StoredUser | null>(api.users.getPrivate, { id: userId });
   if (!user) return { ok: false, error: "Account not found." };
 
@@ -439,6 +439,11 @@ export async function changeUserPassword(
 
   const pwCheck = validatePasswordStrength(newPassword);
   if (!pwCheck.ok) return { ok: false, error: pwCheck.reason };
+
+  const sameHex = await hashPassword(newPassword, user.passwordSalt);
+  if (timingSafeHexEqual(sameHex, user.passwordHash)) {
+    return { ok: false, error: "Choose a new password that is different from your current one." };
+  }
 
   const nextSalt = crypto.randomBytes(16).toString("hex");
   const now = Date.now();
@@ -451,8 +456,140 @@ export async function changeUserPassword(
     },
   });
 
+  await convexMutation(api.passwordResets.clearForUser, { userId });
   await revokeAllUserSessions(userId);
-  return { ok: true, token: await signSessionToken(userId) };
+  return { ok: true, token: await signSessionToken(userId), user: toPrivateUser({ ...user, lastSeenAt: now }) };
+}
+
+const RESET_TOKEN_TTL_MS = 1000 * 60 * 30;
+
+function hashResetToken(rawToken: string): string {
+  return crypto.createHash("sha256").update(rawToken, "utf8").digest("hex");
+}
+
+async function findStoredUserByIdentifier(identifier: string): Promise<StoredUser | null> {
+  const trimmed = identifier.trim();
+  if (!trimmed) return null;
+  if (trimmed.includes("@") && !trimmed.startsWith("@")) {
+    return await convexQuery<StoredUser | null>(api.users.getByEmail, {
+      email: trimmed.toLowerCase(),
+    });
+  }
+  const cleanHandle = trimmed.replace(/^@/, "").toLowerCase();
+  if (!cleanHandle) return null;
+  return await convexQuery<StoredUser | null>(api.users.getByHandle, {
+    handleLower: cleanHandle,
+  });
+}
+
+export async function requestPasswordReset(
+  identifier: string,
+): Promise<{ created: false } | { created: true; user: PrivateUser; rawToken: string }> {
+  const user = await findStoredUserByIdentifier(identifier);
+  if (!user) {
+    return { created: false };
+  }
+  const rawToken = crypto.randomBytes(32).toString("hex");
+  const now = Date.now();
+  await convexMutation(api.passwordResets.create, {
+    tokenHash: hashResetToken(rawToken),
+    userId: user.id,
+    createdAt: now,
+    expiresAt: now + RESET_TOKEN_TTL_MS,
+  });
+  return { created: true, user: toPrivateUser(user), rawToken };
+}
+
+export async function validatePasswordResetToken(
+  rawToken: string,
+): Promise<{ valid: true; handle: string } | { valid: false; reason: string }> {
+  const clean = rawToken.trim();
+  if (!/^[a-f0-9]{48,128}$/i.test(clean)) {
+    return { valid: false, reason: "This reset link has expired or has already been used." };
+  }
+  const row = await convexQuery<{
+    userId: string;
+    createdAt: number;
+    expiresAt: number;
+    usedAt: number | null;
+  } | null>(api.passwordResets.getByTokenHash, { tokenHash: hashResetToken(clean) });
+
+  if (!row || row.usedAt || row.expiresAt <= Date.now()) {
+    return { valid: false, reason: "This reset link has expired or has already been used." };
+  }
+
+  const user = await convexQuery<StoredUser | null>(api.users.getPrivate, { id: row.userId });
+  if (!user) {
+    return { valid: false, reason: "This reset link is no longer valid." };
+  }
+  return { valid: true, handle: user.handle };
+}
+
+export async function completePasswordReset(
+  rawToken: string,
+  newPassword: string,
+): Promise<{ ok: true; user: PrivateUser; token: string } | { ok: false; error: string }> {
+  const clean = rawToken.trim();
+  if (!/^[a-f0-9]{48,128}$/i.test(clean)) {
+    return { ok: false, error: "This reset link has expired or has already been used." };
+  }
+
+  const pwCheck = validatePasswordStrength(newPassword);
+  if (!pwCheck.ok) return { ok: false, error: pwCheck.reason };
+
+  const tokenHash = hashResetToken(clean);
+  const row = await convexQuery<{
+    userId: string;
+    createdAt: number;
+    expiresAt: number;
+    usedAt: number | null;
+  } | null>(api.passwordResets.getByTokenHash, { tokenHash });
+
+  if (!row || row.usedAt || row.expiresAt <= Date.now()) {
+    return { ok: false, error: "This reset link has expired or has already been used." };
+  }
+
+  const user = await convexQuery<StoredUser | null>(api.users.getPrivate, { id: row.userId });
+  if (!user) {
+    return { ok: false, error: "Account not found." };
+  }
+
+  const sameHex = await hashPassword(newPassword, user.passwordSalt);
+  if (timingSafeHexEqual(sameHex, user.passwordHash)) {
+    return { ok: false, error: "Choose a new password that is different from your current one." };
+  }
+
+  const now = Date.now();
+  const consumed = await convexMutation<{ ok: boolean }>(api.passwordResets.consumeByTokenHash, {
+    tokenHash,
+    now,
+  });
+  if (!consumed.ok) {
+    return { ok: false, error: "This reset link has expired or has already been used." };
+  }
+
+  const nextSalt = crypto.randomBytes(16).toString("hex");
+  await convexMutation(api.users.update, {
+    id: user.id,
+    patch: {
+      passwordSalt: nextSalt,
+      passwordHash: await hashPassword(newPassword, nextSalt),
+      lastSeenAt: now,
+    },
+  });
+
+  await revokeAllUserSessions(user.id);
+  const token = await signSessionToken(user.id);
+  return { ok: true, user: toPrivateUser({ ...user, lastSeenAt: now }), token };
+}
+
+export async function getPrivateUserByHandle(handle: string): Promise<PrivateUser | null> {
+  const clean = handle.trim().replace(/^@/, "").toLowerCase();
+  if (!clean) return null;
+  const user = await convexQuery<StoredUser | null>(api.users.getByHandle, {
+    handleLower: clean,
+  });
+  return user ? toPrivateUser(user) : null;
 }
 
 export async function getUserById(userId: string): Promise<PublicUser | null> {

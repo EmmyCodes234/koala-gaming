@@ -6,5 +6,6 @@ const crons = cronJobs();
 crons.interval("prune expired sessions", { minutes: 30 }, internal.sessions.pruneExpiredInternal, {});
 crons.interval("prune expired seeks", { minutes: 15 }, internal.seeks.pruneExpiredInternal, {});
 crons.interval("prune stale waiting and arena games", { minutes: 30 }, internal.games.pruneStaleInternal, {});
+crons.interval("prune expired password resets", { minutes: 30 }, internal.passwordResets.pruneExpiredInternal, {});
 
 export default crons;

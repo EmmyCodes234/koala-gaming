@@ -70,4 +70,15 @@ export default defineSchema({
     data: v.any(),
     createdAt: v.number(),
   }).index("by_createdAt", ["createdAt"]),
+
+  passwordResets: defineTable({
+    tokenHash: v.string(),
+    userId: v.string(),
+    createdAt: v.number(),
+    expiresAt: v.number(),
+    usedAt: v.optional(v.number()),
+  })
+    .index("by_tokenHash", ["tokenHash"])
+    .index("by_userId", ["userId"])
+    .index("by_expiresAt", ["expiresAt"]),
 });

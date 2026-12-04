@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   BOARD_THEMES,
   BoardTheme,
@@ -16,6 +16,7 @@ import { playTactileCue } from "@/lib/soundEffects";
 import { saveUserPreferences, useKoalaPreferences } from "@/lib/useKoalaPreferences";
 import { AppShell, openAuthModal } from "./AppShell";
 import { useAuth } from "./AuthProvider";
+import { PasswordSecurityForm } from "./PasswordSecurityForm";
 
 type SettingsTab = "all" | "gameplay" | "board" | "spectator" | "audio" | "account";
 
@@ -69,11 +70,6 @@ export function SettingsClient() {
   const [activeTab, setActiveTab] = useState<SettingsTab>("all");
   const [saveFeedback, setSaveFeedback] = useState<{ text: string; ok: boolean } | null>(null);
 
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [securityMsg, setSecurityMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [busySecurity, setBusySecurity] = useState(false);
-
   useEffect(() => {
     void refreshAuth({ includeStats: false, includePlayers: false });
   }, [refreshAuth]);
@@ -119,51 +115,6 @@ export function SettingsClient() {
       ok: true,
       text: cleared > 0 ? `Cleared ${cleared} saved scratchpad note${cleared === 1 ? "" : "s"}.` : "No scratchpad notes stored.",
     });
-  };
-
-  const handleChangePassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusySecurity(true);
-    setSecurityMsg(null);
-    try {
-      const res = await fetch("/api/auth/security", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "change_password",
-          currentPassword,
-          newPassword,
-        }),
-      });
-      const data = (await res.json()) as { ok?: boolean; error?: string };
-      if (!res.ok || !data.ok) {
-        setSecurityMsg({ ok: false, text: data.error ?? "Could not update password." });
-      } else {
-        setCurrentPassword("");
-        setNewPassword("");
-        setSecurityMsg({ ok: true, text: "Password updated and older sessions revoked." });
-      }
-    } finally {
-      setBusySecurity(false);
-    }
-  };
-
-  const handleSignOutEverywhere = async () => {
-    setBusySecurity(true);
-    try {
-      const res = await fetch("/api/auth/security", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "revoke_all_sessions" }),
-      });
-      if (res.ok) {
-        setAuthUser(null);
-        setSecurityMsg({ ok: true, text: "Signed out across all active devices." });
-        window.dispatchEvent(new CustomEvent("koala-auth-changed", { detail: null }));
-      }
-    } finally {
-      setBusySecurity(false);
-    }
   };
 
   const showSection = (id: Exclude<SettingsTab, "all">) =>
@@ -691,12 +642,12 @@ export function SettingsClient() {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h2 className="text-xs font-bold uppercase tracking-[0.08em] text-[#9E998E]">
-                    Account, security &amp; browser data
+                    Account &amp; notifications
                   </h2>
                   <p className="mt-1 text-xs text-[#C8C3B8]">
                     {user
                       ? `${user.fullName} (@${user.handle}) · ${user.email}`
-                      : "Sign in to manage password and cross-device sessions."}
+                      : "Sign in to manage your password, challenge emails, and devices."}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -726,65 +677,26 @@ export function SettingsClient() {
               </div>
 
               {user && (
-                <div className="mt-5 border-t border-white/[0.07] pt-5">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <h3 className="text-xs font-bold text-white">Password &amp; sessions</h3>
-                      <p className="mt-0.5 text-[11px] text-[#9E998E]">
-                        Changing your password revokes all older sessions automatically.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={busySecurity}
-                      onClick={handleSignOutEverywhere}
-                      className="cursor-pointer rounded-[10px] border border-[#E03E52]/35 bg-[#E03E52]/15 px-3.5 py-2 text-xs font-bold text-[#FF8A98] transition hover:bg-[#E03E52]/25 disabled:opacity-50"
-                    >
-                      Sign out all devices
-                    </button>
-                  </div>
+                <div className="mt-5 space-y-5 border-t border-white/[0.07] pt-5">
+                  <ToggleSwitch
+                    id="pref-email-notifications"
+                    checked={prefs.emailNotifications}
+                    onChange={(next) => void applyPatch({ emailNotifications: next })}
+                    label="Challenge emails"
+                    description="Receive an email when someone sends you a direct table challenge."
+                  />
 
-                  {securityMsg && (
-                    <div
-                      role="alert"
-                      className={`mt-3 rounded-[10px] border px-3 py-2 text-xs font-semibold ${
-                        securityMsg.ok
-                          ? "border-[#229968]/40 bg-[#229968]/15 text-[#4EE2A4]"
-                          : "border-[#E03E52]/40 bg-[#E03E52]/15 text-[#FF8A98]"
-                      }`}
-                    >
-                      {securityMsg.text}
-                    </div>
-                  )}
-
-                  <form onSubmit={handleChangePassword} className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                    <input
-                      type="password"
-                      required
-                      value={currentPassword}
-                      onChange={(e) => setCurrentPassword(e.target.value)}
-                      placeholder="Current password"
-                      autoComplete="current-password"
-                      className="rounded-[10px] border border-white/[0.1] bg-[#21201D] px-3 py-2 text-xs text-white placeholder:text-[#6E6A61] focus:border-[#F5B800] focus:outline-none"
-                    />
-                    <input
-                      type="password"
-                      required
-                      minLength={8}
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                      placeholder="New password (8+ chars, letter & number)"
-                      autoComplete="new-password"
-                      className="rounded-[10px] border border-white/[0.1] bg-[#21201D] px-3 py-2 text-xs text-white placeholder:text-[#6E6A61] focus:border-[#F5B800] focus:outline-none"
-                    />
-                    <button
-                      type="submit"
-                      disabled={busySecurity}
-                      className="koala-btn-amber cursor-pointer rounded-[10px] px-4 py-2 text-xs font-extrabold disabled:opacity-50"
-                    >
-                      Update password
-                    </button>
-                  </form>
+                  <PasswordSecurityForm
+                    emailHint={user.email}
+                    onSignedOut={() => {
+                      setAuthUser(null);
+                      setSaveFeedback({
+                        ok: true,
+                        text: "Signed out everywhere.",
+                      });
+                      window.dispatchEvent(new CustomEvent("koala-auth-changed", { detail: null }));
+                    }}
+                  />
                 </div>
               )}
             </section>

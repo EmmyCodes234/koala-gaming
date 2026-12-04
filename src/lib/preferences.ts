@@ -22,9 +22,10 @@ export interface KoalaPreferences {
   showArenaRacks: boolean;
   autoOpenAnalyzer: boolean;
 
-  // Audio
+  // Audio & Notifications
   soundEnabled: boolean;
   soundVolume: SoundVolume;
+  emailNotifications: boolean;
 }
 
 export const DEFAULT_PREFERENCES: KoalaPreferences = {
@@ -42,6 +43,7 @@ export const DEFAULT_PREFERENCES: KoalaPreferences = {
   autoOpenAnalyzer: false,
   soundEnabled: true,
   soundVolume: "medium",
+  emailNotifications: true,
 };
 
 export const PREFERENCES_STORAGE_KEY = "koala-preferences-v1";
@@ -163,6 +165,9 @@ export function sanitizePreferences(raw: unknown): Partial<KoalaPreferences> {
   if (typeof obj.soundEnabled === "boolean") out.soundEnabled = obj.soundEnabled;
   if (typeof obj.soundVolume === "string" && VALID_VOLUMES.has(obj.soundVolume)) {
     out.soundVolume = obj.soundVolume as SoundVolume;
+  }
+  if (typeof obj.emailNotifications === "boolean") {
+    out.emailNotifications = obj.emailNotifications;
   }
 
   return out;

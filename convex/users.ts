@@ -42,6 +42,18 @@ export const getByHandle = query({
   },
 });
 
+export const getByEmail = query({
+  args: { serverKey: v.string(), email: v.string() },
+  handler: async (ctx, args) => {
+    assertServerKey(args.serverKey);
+    const row = await ctx.db
+      .query("users")
+      .withIndex("by_email", (q) => q.eq("email", args.email.trim().toLowerCase()))
+      .unique();
+    return row?.data ?? null;
+  },
+});
+
 export const getPublic = query({
   args: { id: v.string(), now: v.optional(v.number()) },
   handler: async (ctx, args) => {

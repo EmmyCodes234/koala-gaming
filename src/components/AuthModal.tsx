@@ -38,11 +38,18 @@ export function AuthModal({
   const [loginHandle, setLoginHandle] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
 
+  // Forgot password view
+  const [forgotMode, setForgotMode] = useState(false);
+  const [forgotIdentifier, setForgotIdentifier] = useState("");
+  const [forgotNotice, setForgotNotice] = useState<string | null>(null);
+
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     setTab(initialTab);
+    setForgotMode(false);
+    setForgotNotice(null);
     setErrorMsg(null);
   }, [initialTab, open]);
 
@@ -163,6 +170,32 @@ export function AuthModal({
     }
   };
 
+  const handleForgotSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitting(true);
+    setErrorMsg(null);
+    setForgotNotice(null);
+    try {
+      const res = await fetch("/api/auth/forgot-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ identifier: forgotIdentifier.trim() }),
+      });
+      const data = (await res.json()) as { message?: string; error?: string };
+      if (!res.ok) {
+        setErrorMsg(data.error ?? "Could not send a reset link right now.");
+      } else {
+        setForgotNotice(
+          data.message ?? "If an account matches that handle or email, a reset link is on the way.",
+        );
+      }
+    } catch {
+      setErrorMsg("Could not reach the server. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-[2px]"
@@ -184,7 +217,7 @@ export function AuthModal({
               className="text-xl font-bold tracking-tight text-white"
               style={{ fontVariationSettings: '"wght" 760, "ROND" 100' }}
             >
-              {tab === "signup" ? "Create account" : "Sign in"}
+              {forgotMode ? "Reset password" : tab === "signup" ? "Create account" : "Sign in"}
             </h3>
           </div>
           <button
@@ -198,32 +231,34 @@ export function AuthModal({
         </div>
 
         {/* Auth Switcher */}
-        <div className="mt-4 grid grid-cols-2 gap-1 rounded-[10px] bg-[#21201D] p-1 text-xs font-bold">
-          <button
-            type="button"
-            onClick={() => {
-              setTab("signup");
-              setErrorMsg(null);
-            }}
-            className={`cursor-pointer rounded-[8px] py-2 transition ${
-              tab === "signup" ? "bg-[#383531] text-white" : "text-[#9E998E]"
-            }`}
-          >
-            Sign up
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setTab("signin");
-              setErrorMsg(null);
-            }}
-            className={`cursor-pointer rounded-[8px] py-2 transition ${
-              tab === "signin" ? "bg-[#383531] text-white" : "text-[#9E998E]"
-            }`}
-          >
-            Sign in
-          </button>
-        </div>
+        {!forgotMode && (
+          <div className="mt-4 grid grid-cols-2 gap-1 rounded-[10px] bg-[#21201D] p-1 text-xs font-bold">
+            <button
+              type="button"
+              onClick={() => {
+                setTab("signup");
+                setErrorMsg(null);
+              }}
+              className={`cursor-pointer rounded-[8px] py-2 transition ${
+                tab === "signup" ? "bg-[#383531] text-white" : "text-[#9E998E]"
+              }`}
+            >
+              Sign up
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTab("signin");
+                setErrorMsg(null);
+              }}
+              className={`cursor-pointer rounded-[8px] py-2 transition ${
+                tab === "signin" ? "bg-[#383531] text-white" : "text-[#9E998E]"
+              }`}
+            >
+              Sign in
+            </button>
+          </div>
+        )}
 
         {errorMsg && (
           <div
@@ -416,6 +451,52 @@ export function AuthModal({
               .
             </p>
           </form>
+        ) : forgotMode ? (
+          <form onSubmit={handleForgotSubmit} className="mt-4 space-y-3.5">
+            <p className="text-xs leading-relaxed text-[#C8C3B8]">
+              Enter your handle or email address and we&apos;ll send a link to choose a new password.
+            </p>
+            <div>
+              <label htmlFor="koala-forgot-id" className="text-xs font-semibold text-[#C8C3B8]">
+                Handle or email
+              </label>
+              <input
+                id="koala-forgot-id"
+                type="text"
+                required
+                value={forgotIdentifier}
+                onChange={(e) => setForgotIdentifier(e.target.value)}
+                placeholder="@handle or you@example.com"
+                className="mt-1 w-full rounded-[10px] border border-white/[0.1] bg-[#21201D] px-3 py-2.5 text-xs text-white placeholder:text-[#8E897F] focus:border-[#F5B800] focus:outline-none"
+              />
+            </div>
+
+            {forgotNotice && (
+              <div className="rounded-[10px] border border-[#229968]/40 bg-[#229968]/15 px-3 py-2 text-xs font-semibold text-[#9BE7C4]">
+                {forgotNotice}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="koala-btn-amber w-full cursor-pointer rounded-[12px] py-3 text-sm font-extrabold disabled:opacity-50"
+            >
+              {submitting ? "Sending..." : "Send reset link"}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setForgotMode(false);
+                setForgotNotice(null);
+                setErrorMsg(null);
+              }}
+              className="w-full cursor-pointer py-1 text-center text-xs font-semibold text-[#9E998E] hover:text-white"
+            >
+              Back to sign in
+            </button>
+          </form>
         ) : (
           <form onSubmit={handleSignIn} className="mt-4 space-y-3.5">
             <div>
@@ -435,7 +516,21 @@ export function AuthModal({
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-[#C8C3B8]">Password</label>
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-semibold text-[#C8C3B8]">Password</label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setForgotIdentifier(loginHandle);
+                    setForgotMode(true);
+                    setForgotNotice(null);
+                    setErrorMsg(null);
+                  }}
+                  className="cursor-pointer text-[11px] font-bold text-[#F5B800] hover:underline"
+                >
+                  Forgot password?
+                </button>
+              </div>
               <PasswordInput
                 required
                 value={loginPassword}

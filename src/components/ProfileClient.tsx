@@ -8,6 +8,7 @@ import type { UserGameHistoryItem } from "@/server/gameStore";
 import { AppShell, openAuthModal } from "./AppShell";
 import { useAuth } from "./AuthProvider";
 import { CountryFlag } from "./CountryFlag";
+import { PasswordSecurityForm } from "./PasswordSecurityForm";
 import { PlayerAvatar } from "./PlayerAvatar";
 import { KoalaIcon } from "./ScrabbleIcons";
 import { SkeletonList } from "./skeleton/Skeleton";
@@ -610,126 +611,17 @@ export function ProfileClient() {
           </div>
         </section>
 
-        <AccountSecurityPanel
-          onSignedOut={() => {
-            setAuthUser(null);
-            setHistory([]);
-            window.dispatchEvent(new CustomEvent("koala-auth-changed", { detail: null }));
-          }}
-        />
+        <section className="mt-8 rounded-[18px] border border-white/[0.08] bg-[#262421] p-6">
+          <PasswordSecurityForm
+            emailHint={user.email}
+            onSignedOut={() => {
+              setAuthUser(null);
+              setHistory([]);
+              window.dispatchEvent(new CustomEvent("koala-auth-changed", { detail: null }));
+            }}
+          />
+        </section>
       </div>
     </AppShell>
-  );
-}
-
-function AccountSecurityPanel({ onSignedOut }: { onSignedOut: () => void }) {
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [statusMsg, setStatusMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  const handleChangePassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setStatusMsg(null);
-    try {
-      const res = await fetch("/api/auth/security", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "change_password",
-          currentPassword,
-          newPassword,
-        }),
-      });
-      const data = (await res.json()) as { ok?: boolean; error?: string };
-      if (!res.ok || !data.ok) {
-        setStatusMsg({ ok: false, text: data.error ?? "Could not update password." });
-      } else {
-        setCurrentPassword("");
-        setNewPassword("");
-        setStatusMsg({ ok: true, text: "Password updated and other sessions revoked." });
-      }
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleSignOutEverywhere = async () => {
-    setBusy(true);
-    try {
-      const res = await fetch("/api/auth/security", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "revoke_all_sessions" }),
-      });
-      if (res.ok) onSignedOut();
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <section className="mt-8 rounded-[18px] border border-white/[0.08] bg-[#262421] p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xs font-bold uppercase tracking-[0.08em] text-[#9E998E]">
-            Account security
-          </h2>
-          <p className="mt-1 text-xs text-[#C8C3B8]">
-            Rotate your password or revoke all active sessions immediately.
-          </p>
-        </div>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={handleSignOutEverywhere}
-          className="cursor-pointer rounded-[10px] border border-[#E03E52]/35 bg-[#E03E52]/15 px-3.5 py-2 text-xs font-bold text-[#FF8A98] transition hover:bg-[#E03E52]/25 disabled:opacity-50"
-        >
-          Sign out all devices
-        </button>
-      </div>
-
-      {statusMsg && (
-        <div
-          className={`mt-4 rounded-[10px] border px-3 py-2 text-xs font-semibold ${
-            statusMsg.ok
-              ? "border-[#229968]/40 bg-[#229968]/15 text-[#4EE2A4]"
-              : "border-[#E03E52]/40 bg-[#E03E52]/15 text-[#FF8A98]"
-          }`}
-        >
-          {statusMsg.text}
-        </div>
-      )}
-
-      <form onSubmit={handleChangePassword} className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <input
-          type="password"
-          required
-          value={currentPassword}
-          onChange={(e) => setCurrentPassword(e.target.value)}
-          placeholder="Current password"
-          autoComplete="current-password"
-          className="rounded-[10px] border border-white/[0.1] bg-[#21201D] px-3 py-2 text-xs text-white placeholder:text-[#6E6A61] focus:border-[#F5B800] focus:outline-none"
-        />
-        <input
-          type="password"
-          required
-          minLength={8}
-          value={newPassword}
-          onChange={(e) => setNewPassword(e.target.value)}
-          placeholder="New password (8+ chars, letter & number)"
-          autoComplete="new-password"
-          className="rounded-[10px] border border-white/[0.1] bg-[#21201D] px-3 py-2 text-xs text-white placeholder:text-[#6E6A61] focus:border-[#F5B800] focus:outline-none"
-        />
-        <button
-          type="submit"
-          disabled={busy}
-          className="koala-btn-amber cursor-pointer rounded-[10px] px-4 py-2 text-xs font-extrabold disabled:opacity-50"
-        >
-          Update password
-        </button>
-      </form>
-    </section>
   );
 }
