@@ -768,9 +768,10 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
               <div className="mb-2 flex w-full max-w-[540px] flex-wrap items-center justify-between gap-2 rounded-[12px] border border-[#F5B800]/35 bg-[#2D2921] px-3 py-2 text-xs tabular-nums lg:w-[min(100%,calc(100dvh-168px))]">
                 <span className="font-extrabold text-[#F5B800]">
                   {game.winnerIndex === "draw"
-                    ? "Draw!"
-                    : `${game.winnerIndex === 0 ? game.playerOne.name : game.playerTwo.name} won`}{" "}
-                  · {game.playerOne.score}–{game.playerTwo.score}
+                    ? `Draw! · ${game.playerOne.score}–${game.playerTwo.score}`
+                    : game.winnerIndex === 0
+                      ? `${game.playerOne.name} won · ${game.playerOne.score}–${game.playerTwo.score}`
+                      : `${game.playerTwo.name} won · ${game.playerTwo.score}–${game.playerOne.score}`}
                 </span>
                 <div className="flex items-center gap-1.5">
                   {!analyzing && (

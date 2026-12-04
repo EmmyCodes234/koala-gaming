@@ -1282,11 +1282,10 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               <div className="mb-2 flex w-full max-w-[540px] items-center justify-between gap-2 rounded-[12px] border border-[#F5B800]/30 bg-[#2D2921] px-3.5 py-2 text-xs tabular-nums lg:w-[min(100%,calc(100dvh-180px))]">
                 <span className="font-extrabold text-[#F5B800]">
                   {game.winnerIndex === "draw"
-                    ? "Draw!"
+                    ? `Draw! · ${myPlayer.score}–${oppPlayer.score}`
                     : game.winnerIndex === mySeat
-                      ? "You won!"
-                      : `${oppPlayer.name} won`}{" "}
-                  · {myPlayer.score}–{oppPlayer.score}
+                      ? `You won! · ${myPlayer.score}–${oppPlayer.score}`
+                      : `${oppPlayer.name} won · ${oppPlayer.score}–${myPlayer.score}`}
                 </span>
                 {game.endReason && (
                   <span className="truncate text-[11px] text-[#C8C3B8]">{game.endReason}</span>
