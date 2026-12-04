@@ -267,46 +267,46 @@ export function ProfileClient() {
     <AppShell active="profile">
       <div className="mx-auto w-full max-w-[1160px] px-4 py-6 sm:px-6 lg:py-8">
         <section className="grid grid-cols-1 items-start gap-5 md:grid-cols-12">
-          <div className="rounded-[18px] border border-white/[0.08] bg-[#262421] p-6 md:col-span-5">
+          <div className="rounded-[18px] border border-white/[0.08] bg-[#262421] p-4 sm:p-6 md:col-span-5">
             {user && (
               <>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-4">
+                <div className="flex flex-col gap-3.5">
+                  <div className="flex min-w-0 items-center gap-3.5 sm:gap-4">
                     <PlayerAvatar
                       src={editing ? avatarUrl : user.avatarUrl}
                       name={user.fullName}
-                      size={64}
+                      size={56}
                       statusDot="online"
                     />
-                    <div>
-                      <div className="flex items-center gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex min-w-0 items-center gap-2">
                         <h1
-                          className="text-xl font-bold tracking-tight text-white sm:text-2xl"
+                          className="truncate text-lg font-bold tracking-tight text-white sm:text-xl"
                           style={{ fontVariationSettings: '"wght" 780, "ROND" 100' }}
                         >
                           {user.fullName}
                         </h1>
-                        <CountryFlag code={user.countryCode} size={18} />
+                        <CountryFlag code={user.countryCode} size={17} />
                       </div>
-                      <div className="mt-0.5 flex items-center gap-2 text-xs text-[#9E998E]">
-                        <span>@{user.handle}</span>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#9E998E]">
+                        <span className="truncate">@{user.handle}</span>
                         <span>·</span>
                         <span className="font-semibold text-[#4EE2A4]">Online</span>
                       </div>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="grid grid-cols-2 gap-2">
                     <Link
                       href="/settings"
-                      className="rounded-[8px] bg-[#33312D] px-2.5 py-1 text-[11px] font-bold text-[#F5B800] hover:bg-[#3D3A35]"
+                      className="flex min-h-[34px] items-center justify-center rounded-[8px] bg-[#33312D] px-3 py-1.5 text-[11px] font-bold whitespace-nowrap text-[#F5B800] hover:bg-[#3D3A35]"
                     >
                       Settings
                     </Link>
                     <button
                       type="button"
                       onClick={handleLogout}
-                      className="cursor-pointer rounded-[8px] bg-[#33312D] px-2.5 py-1 text-[11px] font-bold text-[#9E998E] hover:text-white"
+                      className="flex min-h-[34px] cursor-pointer items-center justify-center rounded-[8px] bg-[#33312D] px-3 py-1.5 text-[11px] font-bold whitespace-nowrap text-[#9E998E] hover:text-white"
                     >
                       Sign out
                     </button>
