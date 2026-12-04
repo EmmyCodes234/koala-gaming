@@ -6,7 +6,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     { url: `${siteUrl}/`, lastModified: new Date(), changeFrequency: "daily", priority: 1 },
     { url: `${siteUrl}/watch`, lastModified: new Date(), changeFrequency: "always", priority: 0.8 },
-    { url: `${siteUrl}/events`, lastModified: new Date(), changeFrequency: "always", priority: 0.8 },
+    { url: `${siteUrl}/streams`, lastModified: new Date(), changeFrequency: "weekly", priority: 0.6 },
     { url: `${siteUrl}/bots`, lastModified: new Date(), changeFrequency: "weekly", priority: 0.7 },
     { url: `${siteUrl}/watch/arena-1`, lastModified: new Date(), changeFrequency: "always", priority: 0.7 },
     { url: `${siteUrl}/watch/arena-2`, lastModified: new Date(), changeFrequency: "always", priority: 0.7 },

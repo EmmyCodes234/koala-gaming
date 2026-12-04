@@ -140,11 +140,11 @@ export function WatchClient() {
                 Start a game
               </Link>
               <Link
-                href="/events"
+                href="/bots"
                 className="koala-btn-slate inline-flex min-h-[40px] items-center gap-1.5 rounded-[10px] px-4 py-2 text-xs font-bold"
               >
                 <KoalaIcon size={14} />
-                Visit the arena
+                Play a Koala
               </Link>
             </div>
           </div>

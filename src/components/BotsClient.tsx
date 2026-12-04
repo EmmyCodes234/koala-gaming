@@ -58,12 +58,12 @@ export function BotsClient() {
           description="Four house bots, from friendly club play to a genuine endgame test. Pick a level and jump straight onto a board — bot games never touch your rating."
           action={
             <Link
-              href="/events"
+              href="/watch"
               onClick={() => playTactileCue("tick")}
               className="koala-btn-slate inline-flex min-h-[42px] items-center justify-center gap-2 rounded-[11px] px-4 py-2 text-xs font-bold"
             >
               <TrophyTileIcon size={14} className="text-[#F5B800]" />
-              Arena ladder
+              Watch live arena
             </Link>
           }
         />
@@ -220,10 +220,10 @@ export function BotsClient() {
                     the boards to study their leaves and endgames before you challenge them.
                   </p>
                   <Link
-                    href="/events"
+                    href="/watch"
                     className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-bold text-[#F5B800] transition hover:text-[#FFD347]"
                   >
-                    Open the arena
+                    Watch live arena
                     <ArrowTileIcon size={12} direction="right" />
                   </Link>
                 </div>

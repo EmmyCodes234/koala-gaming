@@ -912,6 +912,43 @@ export function NavEvents3DIcon({ size = 28, className, style, ...props }: IconP
   );
 }
 
+export function NavStreams3DIcon({ size = 28, className, style, ...props }: IconProps) {
+  const id = useId();
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 32 32"
+      fill="none"
+      className={className}
+      style={style}
+      aria-hidden="true"
+      {...props}
+    >
+      <defs>
+        <linearGradient id={`${id}-body`} x1="4" y1="6" x2="24" y2="25" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FF6B7D" />
+          <stop offset="100%" stopColor="#C92238" />
+        </linearGradient>
+        <linearGradient id={`${id}-wing`} x1="21" y1="9" x2="29" y2="23" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FFD84D" />
+          <stop offset="100%" stopColor="#D49600" />
+        </linearGradient>
+      </defs>
+      {/* 3D shadow */}
+      <rect x="3" y="8" width="19" height="17" rx="4.5" fill="#7E1422" />
+      <path d="M21 13.5L28 9.2V22.8L21 18.5V13.5Z" fill="#9C6B00" transform="translate(0,1)" />
+      {/* Camera tile */}
+      <rect x="3" y="6.8" width="19" height="17" rx="4.5" fill={`url(#${id}-body)`} />
+      <path d="M21 12.6L28 8.4V22L21 17.8V12.6Z" fill={`url(#${id}-wing)`} />
+      {/* Center lens */}
+      <circle cx="12.5" cy="15.3" r="4.2" fill="#FFFDF8" />
+      <circle cx="12.5" cy="15.3" r="2.1" fill="#181715" />
+      <circle cx="13.4" cy="14.3" r="0.8" fill="#FFFFFF" />
+    </svg>
+  );
+}
+
 export function NavSeeks3DIcon({ size = 28, className, style, ...props }: IconProps) {
   const id = useId();
   return (

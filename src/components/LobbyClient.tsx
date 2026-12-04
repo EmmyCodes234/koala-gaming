@@ -55,7 +55,7 @@ export function LobbyClient() {
   useEffect(() => {
     // Keep old bookmarked links working now that these features have routes.
     if (legacySection === "watch") router.replace("/watch");
-    else if (legacySection === "events") router.replace("/events");
+    else if (legacySection === "streams" || legacySection === "events") router.replace("/streams");
     else if (legacyBotMode) router.replace("/bots");
   }, [legacySection, legacyBotMode, router]);
 
