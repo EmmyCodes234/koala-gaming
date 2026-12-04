@@ -1746,13 +1746,14 @@ export async function sanitizeGameForViewer(
     else if (game.playerTwo.userId === viewerUserId) viewerSeat = 1;
   }
 
-  // Hidden information: seated humans see only their own rack; live human/1v1-bot matches hide
-  // spectator racks until game end to prevent cheating. Arena matches are bot-vs-bot exhibitions,
-  // so spectator racks can be shown live or hidden via the viewer's preference.
+  // Hidden information: live human-vs-human matches always hide spectator racks until game end
+  // to prevent cheating. Arena exhibitions and unrated human-vs-bot watch rooms expose racks
+  // to spectators (which the Watch UI toggles via the viewer's preference).
   const done = game.status === "done";
   const isArena = game.mode === "arena";
-  const showP1Rack = done || isArena || viewerSeat === 0;
-  const showP2Rack = done || isArena || viewerSeat === 1;
+  const showWatchBotMatch = mode === "watch" && game.mode === "bot";
+  const showP1Rack = done || isArena || showWatchBotMatch || viewerSeat === 0;
+  const showP2Rack = done || isArena || showWatchBotMatch || viewerSeat === 1;
 
   // Player view unseen = bag + hidden opponent rack. Spectator view unseen = strictly tiles in bag.
   const unseenPool = [...game.bag];
@@ -1761,7 +1762,7 @@ export async function sanitizeGameForViewer(
   unseenPool.sort();
 
   const sanitizedMoves = game.moves.map((m) => {
-    const canSeeAll = done || isArena;
+    const canSeeAll = done || isArena || showWatchBotMatch;
     const canSeeRack = canSeeAll || viewerSeat === m.playerIndex;
     return {
       ...m,

@@ -387,8 +387,9 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
 
   const bagDisplay = useMemo(() => {
     const baseLetters = viewState?.bagLetters ?? [];
+    const isBotWatch = game?.mode === "arena" || game?.mode === "bot";
     const hideArenaSpoiler =
-      game?.mode === "arena" &&
+      isBotWatch &&
       game.status !== "done" &&
       !prefs.showArenaRacks &&
       !viewState?.isHistorical;
@@ -842,8 +843,9 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
               const seatIdx = viewState.activeSeat;
               const activePlayer = seatIdx === 0 ? game.playerOne : game.playerTwo;
               const rawActiveRack = seatIdx === 0 ? viewState.p1Rack : viewState.p2Rack;
-              const canShowArena = game.mode === "arena" && prefs.showArenaRacks;
-              const activeRack = game.status === "done" || canShowArena ? rawActiveRack : [];
+              const isBotWatch = game.mode === "arena" || game.mode === "bot";
+              const canShowBotRacks = isBotWatch && prefs.showArenaRacks;
+              const activeRack = game.status === "done" || canShowBotRacks ? rawActiveRack : [];
               const isThinking = !viewState.isHistorical && game.status === "live" && game.isBotThinking;
               const tileClass = tileStyleClassName(prefs.tileStyle);
               return (
@@ -854,7 +856,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                     {isThinking && (
                       <span className="font-bold text-[#F5B800]">Thinking…</span>
                     )}
-                    {game.mode === "arena" && game.status !== "done" && (
+                    {isBotWatch && game.status !== "done" && (
                       <button
                         type="button"
                         onClick={() =>
@@ -871,7 +873,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                       <span className="py-1.5 text-xs text-[#8C877D]">
                         {game.status === "done" ? (
                           "Empty rack"
-                        ) : game.mode === "arena" ? (
+                        ) : isBotWatch ? (
                           <>
                             Racks hidden by preference ·{" "}
                             <Link href="/settings" className="font-bold text-[#F5B800] hover:underline">
