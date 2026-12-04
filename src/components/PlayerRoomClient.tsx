@@ -57,11 +57,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     { r: number; c: number; letter: string; points: number; isBlank: boolean; tileId: string }[]
   >([]);
   const [selectedRackId, setSelectedRackId] = useState<string | null>(null);
-  const [aimCell, setAimCell] = useState<{ r: number; c: number; dir: "H" | "V" } | null>({
-    r: 7,
-    c: 7,
-    dir: "H",
-  });
+  const [aimCell, setAimCell] = useState<{ r: number; c: number; dir: "H" | "V" } | null>(null);
 
   const [liveEval, setLiveEval] = useState<{
     ok: boolean;
@@ -73,9 +69,13 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
 
   const [notice, setNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [blankPromptCell, setBlankPromptCell] = useState<{ r: number; c: number; tileId: string } | null>(
-    null,
-  );
+  const [blankPromptCell, setBlankPromptCell] = useState<{
+    r: number;
+    c: number;
+    tileId: string;
+    advanceAim?: boolean;
+  } | null>(null);
+  const [confirmCheckMode, setConfirmCheckMode] = useState<"check" | "challenge" | null>(null);
 
   const [leftTab, setLeftTab] = useState<"players" | "chat" | "notes">("chat");
   const [mobileTab, setMobileTab] = useState<"moves" | "bag" | "chat" | "notes">("moves");
@@ -534,6 +534,8 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   );
 
   const handleRecall = useCallback(() => {
+    setSelectedRackId(null);
+    setAimCell(null);
     if (drafted.length === 0) return;
     playTactileCue("tick");
     const restored: RackTile[] = drafted.map((d) => ({
@@ -551,11 +553,31 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     setLocalRack((prev) => [...prev].sort(() => Math.random() - 0.5));
   }, []);
 
+  const advanceAimFrom = useCallback(
+    (r: number, c: number, dir: "H" | "V") => {
+      let nr = dir === "H" ? r : r + 1;
+      let nc = dir === "H" ? c + 1 : c;
+      while (nr < 15 && nc < 15 && (isCellOccupied(nr, nc) || (nr === r && nc === c))) {
+        if (dir === "H") nc++;
+        else nr++;
+      }
+      return nr < 15 && nc < 15 ? { r: nr, c: nc, dir } : null;
+    },
+    [isCellOccupied],
+  );
+
   const placeRackTileAt = useCallback(
-    (tile: RackTile, r: number, c: number, chosenLetter?: string) => {
+    (
+      tile: RackTile,
+      r: number,
+      c: number,
+      chosenLetter?: string,
+      advanceAim = false,
+      dir: "H" | "V" = "H",
+    ) => {
       if (!isMyTurn || isCellOccupied(r, c)) return;
       if (tile.letter === "?" && !chosenLetter) {
-        setBlankPromptCell({ r, c, tileId: tile.id });
+        setBlankPromptCell({ r, c, tileId: tile.id, advanceAim });
         return;
       }
       playTactileCue("tile");
@@ -567,8 +589,11 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
         { r, c, letter, points: isBlank ? 0 : tile.points, isBlank, tileId: tile.id },
       ]);
       setSelectedRackId(null);
+      if (advanceAim) {
+        setAimCell(advanceAimFrom(r, c, dir));
+      }
     },
-    [isMyTurn, isCellOccupied],
+    [isMyTurn, isCellOccupied, advanceAimFrom],
   );
 
   const handleCellClick = useCallback(
@@ -595,7 +620,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
 
       if (game.board[`${r},${c}`]) return;
 
-      // If a rack tile was explicitly clicked/selected, drop it here
+      // If a rack tile was explicitly clicked/selected first (without an active aim cursor), drop it here
       if (selectedRackId) {
         const tile = localRack.find((t) => t.id === selectedRackId);
         if (tile) {
@@ -690,6 +715,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
       setGame(data.game);
       setLocalRack(nextMy.rack);
       setDrafted([]);
+      setAimCell(null);
       setNotice(null);
     } catch {
       setNotice("Network error submitting move. Please retry.");
@@ -708,7 +734,38 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
       ) {
         return;
       }
-      if (!isMyTurn || blankPromptCell || exchangeOpen || shortcutsOpen) return;
+      if (confirmCheckMode) {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          setConfirmCheckMode(null);
+        }
+        return;
+      }
+      if (blankPromptCell) {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          setBlankPromptCell(null);
+          return;
+        }
+        const upper = e.key.toUpperCase();
+        if (/^[A-Z]$/.test(upper) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          e.preventDefault();
+          const tile = localRack.find((t) => t.id === blankPromptCell.tileId);
+          if (tile) {
+            placeRackTileAt(
+              tile,
+              blankPromptCell.r,
+              blankPromptCell.c,
+              upper,
+              Boolean(blankPromptCell.advanceAim),
+              aimCell?.dir ?? "H",
+            );
+          }
+          setBlankPromptCell(null);
+        }
+        return;
+      }
+      if (!isMyTurn || exchangeOpen || shortcutsOpen) return;
 
       if (e.key === "Backspace") {
         e.preventDefault();
@@ -759,24 +816,13 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
         }
         if (r >= 15 || c >= 15) return;
 
-        // If Shift held, prefer blank '?' tile; otherwise match letter first, fallback to blank
-        const exactTile = !e.shiftKey ? localRack.find((t) => t.letter === upper) : undefined;
+        // Direct keyboard play: Hold Shift + Letter to force Blank '?', otherwise use matching tile (or auto-fallback to Blank if you don't hold that letter)
+        const exactTile = localRack.find((t) => t.letter === upper);
         const blankTile = localRack.find((t) => t.letter === "?");
-        const chosenTile = exactTile ?? blankTile;
+        const chosenTile = e.shiftKey && blankTile ? blankTile : (exactTile ?? blankTile);
         if (!chosenTile) return;
 
-        placeRackTileAt(chosenTile, r, c, upper);
-
-        // Advance cursor to next open square along axis
-        let nr = dir === "H" ? r : r + 1;
-        let nc = dir === "H" ? c + 1 : c;
-        while (nr < 15 && nc < 15 && (isCellOccupied(nr, nc) || (nr === r && nc === c))) {
-          if (dir === "H") nc++;
-          else nr++;
-        }
-        if (nr < 15 && nc < 15) {
-          setAimCell({ r: nr, c: nc, dir });
-        }
+        placeRackTileAt(chosenTile, r, c, upper, true, dir);
       }
     };
 
@@ -785,6 +831,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   }, [
     isMyTurn,
     blankPromptCell,
+    confirmCheckMode,
     exchangeOpen,
     shortcutsOpen,
     drafted,
@@ -854,40 +901,90 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     }
   };
 
-  const handleCheckOrChallenge = async () => {
+  const handleCheckOrChallenge = () => {
     if (!game) return;
-    if (game.challengeRule === "void" && drafted.length > 0 && liveEval) {
-      setNotice(
-        liveEval.ok
-          ? liveEval.isPhony
-            ? `Phony alert: not valid in ${game.dictionary}`
-            : `Valid in ${game.dictionary}: ${liveEval.word} (+${liveEval.score})`
-          : liveEval.reason ?? "Placement invalid.",
-      );
+    if (game.challengeRule === "void") {
+      if (drafted.length === 0) {
+        setNotice("Place tiles on the board first to check words against the dictionary.");
+        return;
+      }
+      setConfirmCheckMode("check");
       return;
     }
-    if (game.challengeRule !== "void" && game.moves.length > 0) {
+    if (game.moves.length === 0) {
+      setNotice("No plays to challenge yet.");
+      return;
+    }
+    setConfirmCheckMode("challenge");
+  };
+
+  const executeConfirmedCheckOrChallenge = async () => {
+    const mode = confirmCheckMode;
+    setConfirmCheckMode(null);
+    if (!game || !mode) return;
+
+    if (mode === "check") {
+      if (drafted.length === 0) {
+        setNotice("Place tiles on the board first to check words against the dictionary.");
+        return;
+      }
       try {
-        const res = await fetch(`/api/games/${encodeURIComponent(gameId)}`, {
+        const placements: TilePlacement[] = drafted.map((d) => ({
+          r: d.r,
+          c: d.c,
+          letter: d.letter,
+          isBlank: d.isBlank,
+        }));
+        const res = await fetch(`/api/games/${encodeURIComponent(gameId)}/validate`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "challenge" }),
+          body: JSON.stringify({ placements }),
         });
-        const data = (await res.json()) as { game?: ClientGameView; notice?: string; error?: string };
-        if (data.game) {
-          const nextMy = data.game.viewerSeat === 1 ? data.game.playerTwo : data.game.playerOne;
-          setGame(data.game);
-          setLocalRack(nextMy.rack);
-          setNotice(data.notice ?? null);
-        } else if (data.error) {
-          setNotice(data.error);
-        }
+        const evalResult = (await res.json()) as {
+          ok?: boolean;
+          score?: number;
+          word?: string;
+          isPhony?: boolean;
+          reason?: string;
+        };
+        setLiveEval({
+          ok: Boolean(evalResult.ok),
+          score: evalResult.score,
+          word: evalResult.word,
+          isPhony: evalResult.isPhony,
+          reason: evalResult.reason,
+        });
+        setNotice(
+          evalResult.ok
+            ? evalResult.isPhony
+              ? `Phony alert: not valid in ${game.dictionary}`
+              : `Valid in ${game.dictionary}: ${evalResult.word} (+${evalResult.score})`
+            : evalResult.reason ?? "Placement invalid.",
+        );
       } catch {
-        setNotice("Network error sending challenge.");
+        setNotice("Network error checking word.");
       }
       return;
     }
-    setNotice("Place tiles on the board to check words against the dictionary.");
+
+    try {
+      const res = await fetch(`/api/games/${encodeURIComponent(gameId)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "challenge" }),
+      });
+      const data = (await res.json()) as { game?: ClientGameView; notice?: string; error?: string };
+      if (data.game) {
+        const nextMy = data.game.viewerSeat === 1 ? data.game.playerTwo : data.game.playerOne;
+        setGame(data.game);
+        setLocalRack(nextMy.rack);
+        setNotice(data.notice ?? null);
+      } else if (data.error) {
+        setNotice(data.error);
+      }
+    } catch {
+      setNotice("Network error sending challenge.");
+    }
   };
 
   const handleResign = async () => {
@@ -1021,16 +1118,30 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   const totalMoves = game.moves.length;
   const curPly = viewPly === null ? totalMoves : viewPly;
   const displayedRack = replayState ? replayState.rackTiles : localRack;
-  const displayedMyScore = replayState
-    ? mySeat === 0
-      ? replayState.p1Score
-      : replayState.p2Score
-    : myPlayer.score;
-  const displayedOppScore = replayState
-    ? mySeat === 0
-      ? replayState.p2Score
-      : replayState.p1Score
-    : oppPlayer.score;
+  const displayedP1Score = replayState ? replayState.p1Score : game.playerOne.score;
+  const displayedP2Score = replayState ? replayState.p2Score : game.playerTwo.score;
+  const orderedHudSeats: {
+    seat: 0 | 1;
+    player: ClientGameView["playerOne"];
+    score: number;
+    isSelf: boolean;
+    turnOrderLabel: string;
+  }[] = [
+    {
+      seat: 0,
+      player: game.playerOne,
+      score: displayedP1Score,
+      isSelf: mySeat === 0,
+      turnOrderLabel: "1st",
+    },
+    {
+      seat: 1,
+      player: game.playerTwo,
+      score: displayedP2Score,
+      isSelf: mySeat === 1,
+      turnOrderLabel: "2nd",
+    },
+  ];
 
   const startAnalyzeMode = () => {
     setAnalyzing(true);
@@ -1084,9 +1195,9 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
 
               {leftTab === "players" && (
                 <div className="flex-1 space-y-2.5 overflow-y-auto p-4 text-xs">
-                  {[myPlayer, oppPlayer].map((pl, i) => (
+                  {orderedHudSeats.map(({ seat, player: pl, turnOrderLabel }) => (
                     <div
-                      key={`${pl.handle}-${i}`}
+                      key={`${pl.handle}-${seat}`}
                       className="flex items-center justify-between rounded-[11px] bg-[#2E2C28] p-3"
                     >
                       <div className="flex items-center gap-2.5">
@@ -1095,6 +1206,9 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                           <div className="flex items-center gap-1.5 font-bold text-white">
                             <span>{pl.name}</span>
                             <CountryFlag code={pl.countryCode} size={13} />
+                            <span className="rounded bg-white/10 px-1 py-0.5 text-[9px] font-bold text-[#C8C3B8]">
+                              {turnOrderLabel}
+                            </span>
                           </div>
                           <div className="text-[11px] tabular-nums text-[#9E998E]">
                             @{pl.handle} · {pl.rating}
@@ -1187,69 +1301,46 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
 
           {/* ================= CENTER COLUMN: Mobile Top HUD -> Board -> Rack -> Action Bar ================= */}
           <section className="flex flex-col items-center justify-start lg:col-span-6 lg:min-h-0 lg:justify-center">
-            {/* MOBILE TOP HUD (Above the Board, matching Woogles mobile capture) */}
+            {/* MOBILE TOP HUD (Turn-order: 1st player Left, 2nd player Right) */}
             <div className="mb-2 grid w-full max-w-[540px] grid-cols-2 gap-2 tabular-nums lg:hidden">
-              {/* Opponent Card (Left) */}
-              <div
-                className={`rounded-[12px] border p-2 ${
-                  game.turnIndex !== mySeat && game.status === "live"
-                    ? "border-[#3B78A8] bg-[#232D36]"
-                    : "border-white/[0.08] bg-[#262421]"
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  <PlayerAvatar src={oppPlayer.avatarUrl} name={oppPlayer.name} size={28} />
-                  <div className="min-w-0 leading-tight">
-                    <div className="flex items-center gap-1 text-[11.5px] font-bold text-white">
-                      <span className="truncate">{oppPlayer.name}</span>
-                      <CountryFlag code={oppPlayer.countryCode} size={12} />
+              {orderedHudSeats.map(({ seat, player: pl, score, isSelf, turnOrderLabel }) => {
+                const isTurn = game.status === "live" && game.turnIndex === seat;
+                const activeBorder = isSelf
+                  ? "border-[#229968] bg-[#22342C]"
+                  : "border-[#3B78A8] bg-[#232D36]";
+                const scoreBg = isSelf ? "bg-[#229968]" : "bg-[#3B78A8]";
+                return (
+                  <div
+                    key={`mhud-${seat}`}
+                    className={`rounded-[12px] border p-2 ${
+                      isTurn ? activeBorder : "border-white/[0.08] bg-[#262421]"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <PlayerAvatar src={pl.avatarUrl} name={pl.name} size={28} />
+                      <div className="min-w-0 leading-tight">
+                        <div className="flex items-center gap-1 text-[11.5px] font-bold text-white">
+                          <span className="truncate">{pl.name}</span>
+                          <CountryFlag code={pl.countryCode} size={12} />
+                        </div>
+                        <div className="truncate text-[10px] text-[#9E998E]">
+                          {isTurn && !isSelf && game.isBotThinking
+                            ? "Thinking…"
+                            : `${turnOrderLabel} · ${pl.rating}`}
+                        </div>
+                      </div>
                     </div>
-                    <div className="text-[10px] text-[#9E998E]">
-                      {game.isBotThinking && game.turnIndex !== mySeat
-                        ? "Thinking…"
-                        : oppPlayer.rating}
-                    </div>
-                  </div>
-                </div>
-                <div className="mt-1.5 grid grid-cols-2 gap-1.5 text-center">
-                  <div className="rounded-[7px] bg-[#3B78A8] py-0.5 text-sm font-extrabold text-white">
-                    {oppPlayer.score}
-                  </div>
-                  <div className="rounded-[7px] border border-white/[0.08] bg-[#21201D] py-0.5 text-xs font-bold leading-5 text-white">
-                    {formatClock(oppPlayer.clockSec)}
-                  </div>
-                </div>
-              </div>
-
-              {/* You Card (Right) */}
-              <div
-                className={`rounded-[12px] border p-2 ${
-                  isMyTurn
-                    ? "border-[#229968] bg-[#22342C]"
-                    : "border-white/[0.08] bg-[#262421]"
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  <PlayerAvatar src={myPlayer.avatarUrl} name={myPlayer.name} size={28} />
-                  <div className="min-w-0 leading-tight">
-                    <div className="flex items-center gap-1 text-[11.5px] font-bold text-white">
-                      <span className="truncate">{myPlayer.name}</span>
-                      <CountryFlag code={myPlayer.countryCode} size={12} />
-                    </div>
-                    <div className="truncate text-[10px] text-[#9E998E]">
-                      {myPlayer.rating} · @{myPlayer.handle}
+                    <div className="mt-1.5 grid grid-cols-2 gap-1.5 text-center">
+                      <div className={`rounded-[7px] py-0.5 text-sm font-extrabold text-white ${scoreBg}`}>
+                        {score}
+                      </div>
+                      <div className="rounded-[7px] border border-white/[0.08] bg-[#21201D] py-0.5 text-xs font-bold leading-5 text-white">
+                        {formatClock(pl.clockSec)}
+                      </div>
                     </div>
                   </div>
-                </div>
-                <div className="mt-1.5 grid grid-cols-2 gap-1.5 text-center">
-                  <div className="rounded-[7px] bg-[#229968] py-0.5 text-sm font-extrabold text-white">
-                    {myPlayer.score}
-                  </div>
-                  <div className="rounded-[7px] border border-white/[0.08] bg-[#21201D] py-0.5 text-xs font-bold leading-5 text-white">
-                    {formatClock(myPlayer.clockSec)}
-                  </div>
-                </div>
-              </div>
+                );
+              })}
             </div>
 
             {game.status === "waiting" && (
@@ -1350,6 +1441,17 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                         }
                       }}
                       onClick={() => {
+                        if (isMyTurn && aimCell) {
+                          placeRackTileAt(
+                            tile,
+                            aimCell.r,
+                            aimCell.c,
+                            undefined,
+                            true,
+                            aimCell.dir,
+                          );
+                          return;
+                        }
                         playTactileCue("tile");
                         setSelectedRackId((prev) => (prev === tile.id ? null : tile.id));
                       }}
@@ -1922,80 +2024,64 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               </div>
             </div>
 
-            {/* Desktop: Stacked Symmetrical Player Score + Clock HUD */}
+            {/* Desktop: Stacked Symmetrical Player Score + Clock HUD (Turn-order: 1st player Top, 2nd player Bottom) */}
             <div className="hidden shrink-0 space-y-2 tabular-nums lg:block">
-              <div
-                className={`rounded-[14px] border p-3 transition ${
-                  game.turnIndex !== mySeat && game.status === "live"
-                    ? "border-[#3B78A8] bg-[#232D36]"
-                    : "border-white/[0.08] bg-[#262421]"
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <PlayerAvatar src={oppPlayer.avatarUrl} name={oppPlayer.name} size={28} />
-                    <div className="leading-tight">
-                      <div className="flex items-center gap-1.5 text-xs font-bold text-white">
-                        <span>{oppPlayer.name}</span>
-                        <CountryFlag code={oppPlayer.countryCode} size={13} />
+              {orderedHudSeats.map(({ seat, player: pl, score, isSelf, turnOrderLabel }) => {
+                const isTurn = game.status === "live" && game.turnIndex === seat;
+                const activeBorder = isSelf
+                  ? "border-[#229968] bg-[#22342C]"
+                  : "border-[#3B78A8] bg-[#232D36]";
+                const scoreBg = isSelf ? "bg-[#229968]" : "bg-[#3B78A8]";
+                return (
+                  <div
+                    key={`dhud-${seat}`}
+                    className={`rounded-[14px] border p-3 transition ${
+                      isTurn ? activeBorder : "border-white/[0.08] bg-[#262421]"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <PlayerAvatar src={pl.avatarUrl} name={pl.name} size={28} />
+                        <div className="leading-tight">
+                          <div className="flex items-center gap-1.5 text-xs font-bold text-white">
+                            <span>{pl.name}</span>
+                            <CountryFlag code={pl.countryCode} size={13} />
+                            <span className="rounded bg-white/10 px-1 py-0.5 text-[9px] font-bold text-[#C8C3B8]">
+                              {turnOrderLabel}
+                            </span>
+                          </div>
+                          <div className="text-[10px] text-[#9E998E]">
+                            {pl.rating} · @{pl.handle}
+                          </div>
+                        </div>
                       </div>
-                      <div className="text-[10px] text-[#9E998E]">
-                        {oppPlayer.rating} · @{oppPlayer.handle}
+                      {isTurn && (
+                        <span
+                          className={`inline-flex items-center gap-1.5 text-[10px] font-bold ${
+                            isSelf ? "text-[#4EE2A4]" : "text-[#87B3D1]"
+                          }`}
+                        >
+                          <span
+                            className={`animate-live-breath h-2 w-2 rounded-full ${
+                              isSelf ? "bg-[#229968]" : "bg-[#87B3D1]"
+                            }`}
+                          />
+                          {!isSelf && game.isBotThinking && <span>Thinking…</span>}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="mt-2 grid grid-cols-2 gap-2 text-center">
+                      <div className={`rounded-[9px] py-1.5 text-base font-extrabold text-white ${scoreBg}`}>
+                        {score}
+                      </div>
+                      <div className="rounded-[9px] border border-white/[0.08] bg-[#21201D] py-1.5 text-sm font-bold text-white">
+                        {formatClock(pl.clockSec)}
                       </div>
                     </div>
                   </div>
-                  {game.turnIndex !== mySeat && game.status === "live" && (
-                    <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-[#87B3D1]">
-                      <span className="animate-live-breath h-2 w-2 rounded-full bg-[#87B3D1]" />
-                      {game.isBotThinking && <span>Thinking…</span>}
-                    </span>
-                  )}
-                </div>
-
-                <div className="mt-2 grid grid-cols-2 gap-2 text-center">
-                  <div className="rounded-[9px] bg-[#3B78A8] py-1.5 text-base font-extrabold text-white">
-                    {displayedOppScore}
-                  </div>
-                  <div className="rounded-[9px] border border-white/[0.08] bg-[#21201D] py-1.5 text-sm font-bold text-white">
-                    {formatClock(oppPlayer.clockSec)}
-                  </div>
-                </div>
-              </div>
-
-              <div
-                className={`rounded-[14px] border p-3 transition ${
-                  isMyTurn
-                    ? "border-[#229968] bg-[#22342C]"
-                    : "border-white/[0.08] bg-[#262421]"
-                }`}
-              >
-                <div className="grid grid-cols-2 gap-2 text-center">
-                  <div className="rounded-[9px] bg-[#229968] py-1.5 text-base font-extrabold text-white">
-                    {displayedMyScore}
-                  </div>
-                  <div className="rounded-[9px] border border-white/[0.08] bg-[#21201D] py-1.5 text-sm font-bold text-white">
-                    {formatClock(myPlayer.clockSec)}
-                  </div>
-                </div>
-
-                <div className="mt-2 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <PlayerAvatar src={myPlayer.avatarUrl} name={myPlayer.name} size={28} />
-                    <div className="leading-tight">
-                      <div className="flex items-center gap-1.5 text-xs font-bold text-white">
-                        <span>{myPlayer.name}</span>
-                        <CountryFlag code={myPlayer.countryCode} size={13} />
-                      </div>
-                      <div className="text-[10px] text-[#9E998E]">
-                        {myPlayer.rating} · @{myPlayer.handle}
-                      </div>
-                    </div>
-                  </div>
-                  {isMyTurn && (
-                    <span className="animate-live-breath h-2 w-2 rounded-full bg-[#229968]" />
-                  )}
-                </div>
-              </div>
+                );
+              })}
             </div>
           </aside>
         </main>
@@ -2136,28 +2222,104 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
           </div>
         )}
 
-        {/* Blank Tile Picker */}
+        {/* Check / Challenge Confirmation Modal */}
+        {confirmCheckMode && (
+          <div
+            className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-4 backdrop-blur-[2px] sm:items-center"
+            onClick={() => setConfirmCheckMode(null)}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label={confirmCheckMode === "check" ? "Confirm dictionary check" : "Confirm challenge"}
+              className="w-full max-w-[360px] rounded-[20px] border border-white/[0.1] bg-[#262421] p-5 text-white shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h3 className="text-base font-bold text-white">
+                {confirmCheckMode === "check"
+                  ? `Check word in ${game.dictionary}?`
+                  : `Challenge ${oppPlayer.name}'s last play?`}
+              </h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-[#C8C3B8]">
+                {confirmCheckMode === "check"
+                  ? "This verifies your currently placed tiles against the game dictionary before you submit."
+                  : game.challengeRule === "double"
+                    ? "Double challenge: if their play is valid, you lose your next turn."
+                    : "Five-point challenge: if their play is valid, they gain 5 bonus points."}
+              </p>
+              <div className="mt-5 grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setConfirmCheckMode(null)}
+                  className="koala-btn-slate cursor-pointer rounded-[11px] py-2.5 text-xs font-bold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void executeConfirmedCheckOrChallenge()}
+                  className="koala-btn-amber cursor-pointer rounded-[11px] py-2.5 text-xs font-extrabold"
+                >
+                  {confirmCheckMode === "check" ? "Yes, check" : "Yes, challenge"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Mobile-Friendly Blank Tile Picker */}
         {blankPromptCell && (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-[2px]"
+            className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-3 backdrop-blur-[2px] sm:items-center sm:p-4"
             onClick={() => setBlankPromptCell(null)}
           >
             <div
-              className="w-full max-w-[340px] rounded-[20px] border border-white/[0.1] bg-[#262421] p-5 text-white"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Pick blank letter"
+              className="w-full max-w-[380px] rounded-[20px] border border-white/[0.1] bg-[#262421] p-4 text-white shadow-2xl sm:p-5"
               onClick={(e) => e.stopPropagation()}
             >
-              <h3 className="text-center text-base font-bold text-white">Pick blank letter</h3>
-              <div className="mt-3 grid grid-cols-6 gap-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-base font-bold text-white">Pick blank letter</h3>
+                  <p className="mt-0.5 text-[11px] text-[#9E998E]">
+                    Square {String.fromCharCode(65 + blankPromptCell.c)}
+                    {blankPromptCell.r + 1} · Tap a tile or type A–Z
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setBlankPromptCell(null)}
+                  aria-label="Cancel blank"
+                  className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-[10px] bg-[#33312D] text-white"
+                >
+                  <PlusTileIcon size={14} className="rotate-45" />
+                </button>
+              </div>
+
+              <div className="mt-3.5 grid grid-cols-6 gap-2 sm:grid-cols-7">
                 {"ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map((ch) => (
                   <button
                     key={ch}
                     type="button"
                     onClick={() => {
                       const tile = localRack.find((t) => t.id === blankPromptCell.tileId);
-                      if (tile) placeRackTileAt(tile, blankPromptCell.r, blankPromptCell.c, ch);
+                      if (tile) {
+                        placeRackTileAt(
+                          tile,
+                          blankPromptCell.r,
+                          blankPromptCell.c,
+                          ch,
+                          Boolean(blankPromptCell.advanceAim),
+                          aimCell?.dir ?? "H",
+                        );
+                      }
                       setBlankPromptCell(null);
                     }}
-                    className="koala-tile-ivory cursor-pointer rounded-[9px] py-2 text-sm font-extrabold transition hover:bg-[#F5B800]"
+                    className={`${tileStyleClassName(
+                      prefs.tileStyle,
+                    )} flex min-h-[44px] cursor-pointer items-center justify-center rounded-[10px] text-base font-extrabold transition active:scale-95 hover:ring-2 hover:ring-[#F5B800]`}
                   >
                     {ch}
                   </button>
