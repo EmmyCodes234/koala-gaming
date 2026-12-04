@@ -9,6 +9,7 @@ import { CountryFlag } from "./CountryFlag";
 import { PlayerAvatar } from "./PlayerAvatar";
 import { PlusTileIcon } from "./ScrabbleIcons";
 import { AccountStrip, ErrorBanner, LexiconBadge, Panel, RuleLabel } from "./lobby/LobbyBits";
+import { SkeletonList } from "./skeleton/Skeleton";
 import { SeekModal, type SeekAudience } from "./lobby/LobbyModals";
 import { useGameSetup } from "./lobby/useGameSetup";
 import { useLobbyData } from "./lobby/useLobbyData";
@@ -314,7 +315,11 @@ export function SeeksClient() {
           </div>
         ) : null}
 
-        {!user ? (
+        {!ready ? (
+          <Panel className="p-4 sm:p-5">
+            <SkeletonList rows={3} />
+          </Panel>
+        ) : !user ? (
           <Panel className="flex flex-col items-center justify-center gap-3 px-5 py-10 text-center">
             <h2 className="text-lg font-bold text-white">Sign in to join the seek board</h2>
             <p className="max-w-sm text-xs leading-relaxed text-[#9E998E]">

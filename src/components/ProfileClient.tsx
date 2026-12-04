@@ -6,9 +6,11 @@ import { COUNTRIES, getDefaultAvatarUrl } from "@/lib/countries";
 import type { PublicUser } from "@/server/authStore";
 import type { UserGameHistoryItem } from "@/server/gameStore";
 import { AppShell, openAuthModal } from "./AppShell";
+import { useAuth } from "./AuthProvider";
 import { CountryFlag } from "./CountryFlag";
 import { PlayerAvatar } from "./PlayerAvatar";
 import { KoalaIcon } from "./ScrabbleIcons";
+import { SkeletonList } from "./skeleton/Skeleton";
 
 interface UserCareerStats {
   gamesPlayed: number;
@@ -29,11 +31,9 @@ const DICEBEAR_STYLES = [
 ];
 
 export function ProfileClient() {
-  const [user, setUser] = useState<PublicUser | null>(null);
-  const [stats, setStats] = useState<UserCareerStats | null>(null);
+  const { user, stats, authLoaded, refreshAuth, setAuthUser } = useAuth();
   const [history, setHistory] = useState<UserGameHistoryItem[]>([]);
   const [historyLoading, setHistoryLoading] = useState(true);
-  const [loading, setLoading] = useState(true);
 
   const [editing, setEditing] = useState(false);
   const [fullName, setFullName] = useState("");
@@ -43,26 +43,14 @@ export function ProfileClient() {
   const [saving, setSaving] = useState(false);
   const [profileMsg, setProfileMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
-  const loadProfile = useCallback(async () => {
-    try {
-      const res = await fetch("/api/auth/me", { cache: "no-store" });
-      if (!res.ok) return;
-      const data = (await res.json()) as {
-        user?: PublicUser | null;
-        stats?: UserCareerStats | null;
-      };
-      setUser(data.user ?? null);
-      setStats(data.stats ?? null);
-      if (data.user) {
-        setFullName(data.user.fullName);
-        setCountryCode(data.user.countryCode);
-        setBio(data.user.bio);
-        setAvatarUrl(data.user.avatarUrl);
-      }
-    } finally {
-      setLoading(false);
+  useEffect(() => {
+    if (user) {
+      setFullName(user.fullName);
+      setCountryCode(user.countryCode);
+      setBio(user.bio);
+      setAvatarUrl(user.avatarUrl);
     }
-  }, []);
+  }, [user]);
 
   const loadHistory = useCallback(async () => {
     setHistoryLoading(true);
@@ -82,15 +70,14 @@ export function ProfileClient() {
   }, []);
 
   useEffect(() => {
-    void loadProfile();
+    void refreshAuth({ includeStats: true, includePlayers: true });
     void loadHistory();
     const onAuthChanged = () => {
-      void loadProfile();
       void loadHistory();
     };
     window.addEventListener("koala-auth-changed", onAuthChanged);
     return () => window.removeEventListener("koala-auth-changed", onAuthChanged);
-  }, [loadProfile, loadHistory]);
+  }, [refreshAuth, loadHistory]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -104,7 +91,7 @@ export function ProfileClient() {
       });
       const data = (await res.json().catch(() => ({}))) as { user?: PublicUser; error?: string };
       if (res.ok && data.user) {
-        setUser(data.user);
+        setAuthUser(data.user);
         setEditing(false);
         setProfileMsg({ ok: true, text: "Profile updated." });
         window.dispatchEvent(new CustomEvent("koala-auth-changed", { detail: data.user }));
@@ -137,7 +124,7 @@ export function ProfileClient() {
         });
         const data = (await res.json().catch(() => ({}))) as { user?: PublicUser; error?: string };
         if (res.ok && data.user) {
-          setUser(data.user);
+          setAuthUser(data.user);
           window.dispatchEvent(new CustomEvent("koala-auth-changed", { detail: data.user }));
         } else {
           setProfileMsg({ ok: false, text: data.error ?? "Could not update avatar." });
@@ -187,13 +174,22 @@ export function ProfileClient() {
 
   const handleLogout = async () => {
     await fetch("/api/auth/logout", { method: "POST" });
-    setUser(null);
-    setStats(null);
+    setAuthUser(null);
     setHistory([]);
     window.dispatchEvent(new CustomEvent("koala-auth-changed", { detail: null }));
   };
 
-  if (!loading && !user) {
+  if (!authLoaded) {
+    return (
+      <AppShell active="profile">
+        <div className="mx-auto max-w-[1040px] px-4 py-6 lg:px-8 lg:py-8">
+          <SkeletonList rows={4} />
+        </div>
+      </AppShell>
+    );
+  }
+
+  if (!user) {
     return (
       <AppShell active="profile">
         <div className="mx-auto flex max-w-[560px] flex-col items-center px-4 py-16 text-center">
@@ -616,8 +612,7 @@ export function ProfileClient() {
 
         <AccountSecurityPanel
           onSignedOut={() => {
-            setUser(null);
-            setStats(null);
+            setAuthUser(null);
             setHistory([]);
             window.dispatchEvent(new CustomEvent("koala-auth-changed", { detail: null }));
           }}

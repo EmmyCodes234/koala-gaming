@@ -13,9 +13,9 @@ import {
   tileStyleClassName,
 } from "@/lib/preferences";
 import { playTactileCue } from "@/lib/soundEffects";
-import { saveLocalPreferences, saveUserPreferences, useKoalaPreferences } from "@/lib/useKoalaPreferences";
-import type { PrivateUser } from "@/server/authStore";
+import { saveUserPreferences, useKoalaPreferences } from "@/lib/useKoalaPreferences";
 import { AppShell, openAuthModal } from "./AppShell";
+import { useAuth } from "./AuthProvider";
 
 type SettingsTab = "all" | "gameplay" | "board" | "spectator" | "audio" | "account";
 
@@ -64,9 +64,9 @@ function ToggleSwitch({
 
 export function SettingsClient() {
   const [prefs, updatePrefs] = useKoalaPreferences();
+  const { user, authLoaded, refreshAuth, setAuthUser } = useAuth();
+  const loadingUser = !authLoaded;
   const [activeTab, setActiveTab] = useState<SettingsTab>("all");
-  const [user, setUser] = useState<PrivateUser | null>(null);
-  const [loadingUser, setLoadingUser] = useState(true);
   const [saveFeedback, setSaveFeedback] = useState<{ text: string; ok: boolean } | null>(null);
 
   const [currentPassword, setCurrentPassword] = useState("");
@@ -74,26 +74,9 @@ export function SettingsClient() {
   const [securityMsg, setSecurityMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busySecurity, setBusySecurity] = useState(false);
 
-  const loadAccount = useCallback(async () => {
-    try {
-      const res = await fetch("/api/auth/me?lite=1&players=0", { cache: "no-store" });
-      if (!res.ok) return;
-      const data = (await res.json()) as { user?: PrivateUser | null };
-      setUser(data.user ?? null);
-      if (data.user?.preferences) {
-        saveLocalPreferences(data.user.preferences);
-      }
-    } finally {
-      setLoadingUser(false);
-    }
-  }, []);
-
   useEffect(() => {
-    void loadAccount();
-    const onAuth = () => void loadAccount();
-    window.addEventListener("koala-auth-changed", onAuth);
-    return () => window.removeEventListener("koala-auth-changed", onAuth);
-  }, [loadAccount]);
+    void refreshAuth({ includeStats: false, includePlayers: false });
+  }, [refreshAuth]);
 
   const applyPatch = async (patch: Partial<KoalaPreferences>) => {
     await updatePrefs(patch, Boolean(user));
@@ -174,7 +157,7 @@ export function SettingsClient() {
         body: JSON.stringify({ action: "revoke_all_sessions" }),
       });
       if (res.ok) {
-        setUser(null);
+        setAuthUser(null);
         setSecurityMsg({ ok: true, text: "Signed out across all active devices." });
         window.dispatchEvent(new CustomEvent("koala-auth-changed", { detail: null }));
       }

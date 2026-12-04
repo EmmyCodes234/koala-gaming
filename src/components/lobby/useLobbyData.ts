@@ -6,6 +6,7 @@ import type { PublicUser } from "@/server/authStore";
 import type { LobbyChatMessage } from "@/server/chatStore";
 import type { LobbyWatchCard } from "@/server/gameStore";
 import type { OpenSeekRecord } from "@/server/seekStore";
+import { useAuth } from "../AuthProvider";
 import { convexRealtimeEnabled } from "../ConvexRealtime";
 
 export interface ActiveGameRow {
@@ -42,15 +43,13 @@ export function useLobbyData({
   pollMs,
 }: UseLobbyDataOptions = {}) {
   const router = useRouter();
+  const { user, onlinePlayers, stats, authLoaded, refreshAuth } = useAuth();
 
-  const [user, setUser] = useState<PublicUser | null>(null);
-  const [userGamesPlayed, setUserGamesPlayed] = useState<number>(0);
-  const [onlinePlayers, setOnlinePlayers] = useState<PublicUser[]>([]);
   const [liveWatchGames, setLiveWatchGames] = useState<LobbyWatchCard[]>([]);
   const [userActiveGames, setUserActiveGames] = useState<ActiveGameRow[]>([]);
   const [openSeeks, setOpenSeeks] = useState<OpenSeekRecord[]>([]);
   const [lobbyChat, setLobbyChat] = useState<LobbyChatMessage[]>([]);
-  const [ready, setReady] = useState(false);
+  const [dataReady, setDataReady] = useState(!includeGames && !includeSeeks && !includeChat);
 
   const refreshCountRef = useRef(0);
 
@@ -60,34 +59,14 @@ export function useLobbyData({
         const wantsStats = includeStats || refreshCountRef.current % 6 === 0;
         refreshCountRef.current += 1;
 
-        const [meRes, gamesRes, seeksRes, chatRes] = await Promise.all([
-          includeUser
-            ? fetch(wantsStats ? "/api/auth/me" : "/api/auth/me?lite=1", { cache: "no-store" })
+        const [, gamesRes, seeksRes, chatRes] = await Promise.all([
+          includeUser && (wantsStats || !authLoaded)
+            ? refreshAuth({ includeStats: wantsStats, includePlayers: true })
             : null,
           includeGames ? fetch("/api/games", { cache: "no-store" }) : null,
           includeSeeks ? fetch("/api/seeks", { cache: "no-store" }) : null,
           includeChat ? fetch("/api/chat/lobby", { cache: "no-store" }) : null,
         ]);
-
-        if (meRes?.ok) {
-          const me = (await meRes.json()) as {
-            user?: PublicUser | null;
-            onlinePlayers?: PublicUser[];
-            stats?: { gamesPlayed: number } | null;
-          };
-          const nextUser = me.user ?? null;
-          const nextPlayers = me.onlinePlayers ?? [];
-          setUser((prev) => (JSON.stringify(prev) === JSON.stringify(nextUser) ? prev : nextUser));
-          setOnlinePlayers((prev) =>
-            JSON.stringify(prev) === JSON.stringify(nextPlayers) ? prev : nextPlayers,
-          );
-          if (me.stats) {
-            const nextGamesPlayed = me.stats.gamesPlayed ?? 0;
-            setUserGamesPlayed((prev) => (prev === nextGamesPlayed ? prev : nextGamesPlayed));
-          } else if (!nextUser) {
-            setUserGamesPlayed(0);
-          }
-        }
 
         if (gamesRes?.ok) {
           const gData = (await gamesRes.json()) as {
@@ -128,10 +107,10 @@ export function useLobbyData({
       } catch {
         // Keep the last good lobby snapshot during a transient network failure.
       } finally {
-        setReady(true);
+        setDataReady(true);
       }
     },
-    [includeUser, includeGames, includeSeeks, includeChat, router],
+    [includeUser, includeGames, includeSeeks, includeChat, authLoaded, refreshAuth, router],
   );
 
   useEffect(() => {
@@ -162,9 +141,11 @@ export function useLobbyData({
     };
   }, [refresh, pollMs]);
 
+  const ready = dataReady && (!includeUser || authLoaded);
+
   return {
     user,
-    userGamesPlayed,
+    userGamesPlayed: user ? (stats?.gamesPlayed ?? 0) : 0,
     onlinePlayers,
     liveWatchGames,
     userActiveGames,

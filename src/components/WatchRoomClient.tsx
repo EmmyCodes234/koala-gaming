@@ -13,6 +13,7 @@ import type { PublicUser } from "@/server/authStore";
 import type { BoardMap, ClientGameView, HeadToHeadSummary, RackTile } from "@/server/gameStore";
 import { AnalyzerCard } from "./AnalyzerCard";
 import { AppShell, openAuthModal } from "./AppShell";
+import { useAuth } from "./AuthProvider";
 import { GameRevisionWatcher, convexRealtimeEnabled } from "./ConvexRealtime";
 import { CountryFlag } from "./CountryFlag";
 import { GhostBoardTile, LiveGameBoard } from "./LiveGameBoard";
@@ -56,7 +57,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
   const initialAnalyze = searchParams.get("analyze") === "1";
 
   const [resolvedGameId, setResolvedGameId] = useState(gameId);
-  const [currentUser, setCurrentUser] = useState<PublicUser | null>(null);
+  const { user: currentUser, authLoaded } = useAuth();
   const [game, setGame] = useState<ClientGameView | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [commentText, setCommentText] = useState("");
@@ -84,32 +85,6 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
   const lastAnalyzedKeyRef = useRef<string>("");
   const analysisReqSeqRef = useRef<number>(0);
   const lastMoveSoundKeyRef = useRef<string | null>(null);
-
-  // Sync auth state so crowd chat accurately enforces signed-in membership
-  useEffect(() => {
-    let active = true;
-    const syncAuth = async () => {
-      try {
-        const res = await fetch("/api/auth/me?lite=1&players=0", { cache: "no-store" });
-        if (!res.ok) return;
-        const data = (await res.json()) as { user?: PublicUser | null };
-        if (active) setCurrentUser(data.user ?? null);
-      } catch {
-        // ignore transient auth check error
-      }
-    };
-    void syncAuth();
-    const onAuthChanged = (e: Event) => {
-      const ce = e as CustomEvent<PublicUser | null>;
-      setCurrentUser(ce.detail ?? null);
-      void syncAuth();
-    };
-    window.addEventListener("koala-auth-changed", onAuthChanged);
-    return () => {
-      active = false;
-      window.removeEventListener("koala-auth-changed", onAuthChanged);
-    };
-  }, []);
 
   // Sync resolvedGameId when route param navigates (e.g. clicking "Watch Next Match")
   useEffect(() => {
@@ -734,6 +709,8 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                         Send
                       </button>
                     </form>
+                  ) : !authLoaded ? (
+                    <div className="mt-2 h-9 shrink-0 rounded-[10px] bg-white/[0.04]" aria-hidden="true" />
                   ) : (
                     <div className="mt-2 flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] pt-2.5 text-xs">
                       <span className="text-[#9E998E]">Sign in to join crowd chat</span>
@@ -1131,6 +1108,8 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                           Send
                         </button>
                       </form>
+                    ) : !authLoaded ? (
+                      <div className="h-9 rounded-[10px] bg-white/[0.04]" aria-hidden="true" />
                     ) : (
                       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] pt-2.5 text-xs">
                         <span className="text-[#9E998E]">Sign in to join crowd chat</span>

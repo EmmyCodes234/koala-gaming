@@ -222,7 +222,7 @@ export function EventsClient() {
               <div className="mt-0.5 text-lg font-extrabold tabular-nums text-white">
                 {user ? myRating : "—"}
                 <span className="ml-1 text-[11px] font-semibold text-[#9E998E]">
-                  {user ? "Rapid" : "Sign in"}
+                  {user ? "Rapid" : ready ? "Sign in" : "…"}
                 </span>
               </div>
             </div>

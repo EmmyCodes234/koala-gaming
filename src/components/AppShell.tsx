@@ -4,8 +4,9 @@ import Link from "next/link";
 import { ReactNode, useCallback, useEffect, useState } from "react";
 import { isSoundEnabled, playTactileCue, setSoundEnabled } from "@/lib/soundEffects";
 import { saveLocalPreferences } from "@/lib/useKoalaPreferences";
-import type { PrivateUser, PublicUser } from "@/server/authStore";
+import type { PublicUser } from "@/server/authStore";
 import { AuthModal } from "./AuthModal";
+import { useAuth } from "./AuthProvider";
 import { CountryFlag } from "./CountryFlag";
 import { PlayerAvatar } from "./PlayerAvatar";
 import {
@@ -40,41 +41,16 @@ export function AppShell({
   lockDesktopHeight?: boolean;
   children: ReactNode;
 }) {
-  const [user, setUser] = useState<PublicUser | null>(null);
-  const [onlinePlayers, setOnlinePlayers] = useState<PublicUser[]>([]);
+  const { user, onlinePlayers, authLoaded, setAuthUser } = useAuth();
   const [friendsDrawerOpen, setFriendsDrawerOpen] = useState(false);
   const [searchText, setSearchText] = useState("");
   const [soundOn, setSoundOn] = useState(true);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authInitialTab, setAuthInitialTab] = useState<"signin" | "signup">("signup");
 
-  const refreshMe = useCallback(async () => {
-    try {
-      const res = await fetch("/api/auth/me?lite=1", { cache: "no-store" });
-      if (!res.ok) return;
-      const data = (await res.json()) as {
-        user?: PrivateUser | null;
-        onlinePlayers?: PublicUser[];
-      };
-      setUser(data.user ?? null);
-      setOnlinePlayers(data.onlinePlayers ?? []);
-      if (data.user?.preferences) {
-        saveLocalPreferences(data.user.preferences);
-      }
-    } catch {
-      // ignore network error
-    }
-  }, []);
-
   useEffect(() => {
     setSoundOn(isSoundEnabled());
-    void refreshMe();
 
-    const onAuthChanged = (e: Event) => {
-      const ce = e as CustomEvent<PublicUser | null>;
-      setUser(ce.detail ?? null);
-      void refreshMe();
-    };
     const onOpenAuth = (e: Event) => {
       const ce = e as CustomEvent<{ tab?: "signin" | "signup" }>;
       setAuthInitialTab(ce.detail?.tab ?? "signup");
@@ -82,15 +58,13 @@ export function AppShell({
     };
 
     const onPrefsChanged = () => setSoundOn(isSoundEnabled());
-    window.addEventListener("koala-auth-changed", onAuthChanged);
     window.addEventListener("koala-open-auth", onOpenAuth);
     window.addEventListener("koala-preferences-changed", onPrefsChanged);
     return () => {
-      window.removeEventListener("koala-auth-changed", onAuthChanged);
       window.removeEventListener("koala-open-auth", onOpenAuth);
       window.removeEventListener("koala-preferences-changed", onPrefsChanged);
     };
-  }, [refreshMe]);
+  }, []);
 
   useEffect(() => {
     if (!friendsDrawerOpen) return;
@@ -201,7 +175,12 @@ export function AppShell({
             <span className={compact ? "hidden" : ""}>Search</span>
           </button>
 
-          {user ? (
+          {!authLoaded ? (
+            <div
+              className="h-[36px] w-full rounded-[10px] bg-white/[0.05]"
+              aria-hidden="true"
+            />
+          ) : user ? (
             <Link
               href="/profile"
               onClick={() => playTactileCue("tick")}
@@ -339,7 +318,12 @@ export function AppShell({
             >
               <SearchTileIcon size={15} />
             </button>
-            {user ? (
+            {!authLoaded ? (
+              <div
+                className="h-9 w-[82px] rounded-[9px] bg-white/[0.06]"
+                aria-hidden="true"
+              />
+            ) : user ? (
               <Link
                 href="/profile"
                 className="inline-flex min-h-9 items-center gap-1 rounded-[9px] border border-white/[0.08] bg-[#2B2926] px-1.5 py-1 text-[11px] font-bold whitespace-nowrap tabular-nums text-white sm:gap-1.5 sm:px-2 sm:text-xs"
@@ -470,7 +454,7 @@ export function AppShell({
         open={authModalOpen}
         initialTab={authInitialTab}
         onClose={() => setAuthModalOpen(false)}
-        onSuccess={(u) => setUser(u)}
+        onSuccess={(u) => setAuthUser(u)}
       />
     </div>
   );

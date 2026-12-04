@@ -2,6 +2,7 @@
 
 import { ConvexProvider, ConvexReactClient } from "convex/react";
 import { ReactNode, useMemo } from "react";
+import { AuthProvider } from "./AuthProvider";
 
 export function ConvexClientProvider({ children }: { children: ReactNode }) {
   const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL;
@@ -12,8 +13,12 @@ export function ConvexClientProvider({ children }: { children: ReactNode }) {
   }, [convexUrl]);
 
   if (!client) {
-    return <>{children}</>;
+    return <AuthProvider>{children}</AuthProvider>;
   }
 
-  return <ConvexProvider client={client}>{children}</ConvexProvider>;
+  return (
+    <ConvexProvider client={client}>
+      <AuthProvider>{children}</AuthProvider>
+    </ConvexProvider>
+  );
 }
