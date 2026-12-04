@@ -13,7 +13,7 @@ export default function PrivacyPage() {
         &larr; Back to Koala.
       </Link>
       <h1 className="mt-4 text-3xl font-extrabold tracking-tight">Privacy Policy</h1>
-      <p className="mt-2 text-xs text-[#666666]">Effective December 2026 · koala.lol</p>
+      <p className="mt-2 text-xs text-[#666666]">Effective December 2026 · koalas.lol</p>
 
       <div className="mt-8 space-y-5 text-sm leading-relaxed text-[#222222]">
         <section>

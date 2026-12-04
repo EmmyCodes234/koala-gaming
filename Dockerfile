@@ -10,7 +10,7 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 ARG NEXT_PUBLIC_CONVEX_URL
 ARG NEXT_PUBLIC_CONVEX_SITE_URL
-ARG NEXT_PUBLIC_SITE_URL=https://koala.lol
+ARG NEXT_PUBLIC_SITE_URL=https://koalas.lol
 ENV NEXT_PUBLIC_CONVEX_URL=${NEXT_PUBLIC_CONVEX_URL}
 ENV NEXT_PUBLIC_CONVEX_SITE_URL=${NEXT_PUBLIC_CONVEX_SITE_URL}
 ENV NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL}
@@ -25,7 +25,7 @@ COPY --from=builder /app/public ./public
 COPY --from=builder /app/.next/standalone ./
 COPY --from=builder /app/.next/static ./.next/static
 COPY --from=builder /app/data ./data
-ENV KOALA_DATA_DIR=/app/.koala-data PORT=3000 HOSTNAME=0.0.0.0 NEXT_PUBLIC_SITE_URL=https://koala.lol
+ENV KOALA_DATA_DIR=/app/.koala-data PORT=3000 HOSTNAME=0.0.0.0 NEXT_PUBLIC_SITE_URL=https://koalas.lol
 USER nextjs
 EXPOSE 3000
 CMD ["node", "server.js"]

@@ -173,15 +173,15 @@ test("rateLimit and same-origin checks enforce boundaries", () => {
     "1.2.3.4",
   );
   assert.equal(
-    isSameOriginRequest(fakeReq({ host: "koala.lol", origin: "https://koala.lol" })),
+    isSameOriginRequest(fakeReq({ host: "koalas.lol", origin: "https://koalas.lol" })),
     true,
   );
   assert.equal(
-    isSameOriginRequest(fakeReq({ host: "koala.lol", origin: "https://evil.example" })),
+    isSameOriginRequest(fakeReq({ host: "koalas.lol", origin: "https://evil.example" })),
     false,
   );
   assert.equal(
-    isSameOriginRequest(fakeReq({ host: "koala.lol", origin: "null" })),
+    isSameOriginRequest(fakeReq({ host: "koalas.lol", origin: "null" })),
     false,
   );
 });

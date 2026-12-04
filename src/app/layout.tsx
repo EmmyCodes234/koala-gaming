@@ -3,7 +3,7 @@ import "allo-font";
 import "./globals.css";
 import { ConvexClientProvider } from "@/components/ConvexClientProvider";
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://koala.lol";
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://koalas.lol";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
