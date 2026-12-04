@@ -24,7 +24,7 @@ export function KoalaFooter() {
           <Link href="/play" className="transition hover:text-[#FF1F5A]">
             Play
           </Link>
-          <Link href="/play?section=watch" className="transition hover:text-[#0084FF]">
+          <Link href="/watch" className="transition hover:text-[#0084FF]">
             Watch live
           </Link>
           <a href="#features" className="transition hover:text-[#00C896]">

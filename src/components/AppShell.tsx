@@ -114,9 +114,9 @@ export function AppShell({
     Icon: typeof NavPlay3DIcon;
   }[] = [
     { id: "play", label: "Play", href: "/play", Icon: NavPlay3DIcon },
-    { id: "watch", label: "Watch", href: "/play?section=watch", Icon: NavWatch3DIcon },
-    { id: "bots", label: "Bots", href: "/play?mode=bot", Icon: NavBots3DIcon },
-    { id: "events", label: "Events", href: "/play?section=events", Icon: NavEvents3DIcon },
+    { id: "watch", label: "Watch", href: "/watch", Icon: NavWatch3DIcon },
+    { id: "bots", label: "Bots", href: "/bots", Icon: NavBots3DIcon },
+    { id: "events", label: "Events", href: "/events", Icon: NavEvents3DIcon },
   ];
 
   const filteredPlayers = onlinePlayers.filter(
@@ -301,28 +301,29 @@ export function AppShell({
 
       {/* Main Content */}
       <div
-        className={`flex min-w-0 flex-1 flex-col pb-16 lg:pb-0 ${
+        className={`flex min-w-0 flex-1 flex-col pb-[calc(4.25rem+env(safe-area-inset-bottom))] lg:pb-0 ${
           lockDesktopHeight ? "lg:h-dvh" : "min-h-dvh"
         } ${compact ? "lg:pl-[72px]" : "lg:pl-[178px]"}`}
       >
         {/* Mobile Top Bar */}
-        <header className="flex h-13 shrink-0 items-center justify-between border-b border-white/[0.07] bg-[#21201D] px-4 lg:hidden">
+        <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-white/[0.07] bg-[#21201D] px-3 sm:px-4 lg:hidden">
           <Link
             href="/"
-            className="inline-flex items-center gap-2 text-lg font-bold tracking-[-0.03em] text-white"
+            className="inline-flex min-w-0 shrink-0 items-center gap-1.5 text-[17px] font-bold tracking-[-0.03em] text-white sm:gap-2 sm:text-lg"
             style={{ fontVariationSettings: '"wght" 780, "ROND" 100' }}
           >
-            <NavKoalaLogo3D size={26} />
-            <span>Koala.</span>
+            <NavKoalaLogo3D size={24} className="shrink-0 sm:hidden" />
+            <NavKoalaLogo3D size={26} className="hidden shrink-0 sm:block" />
+            <span className="truncate">Koala.</span>
           </Link>
 
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 shrink-0 items-center gap-1.5">
             <Link
               href="/settings"
               onClick={() => playTactileCue("tick")}
               aria-label="Settings"
               title="Settings"
-              className={`flex h-8 w-8 items-center justify-center rounded-[9px] bg-[#2B2926] ${
+              className={`flex h-9 w-9 items-center justify-center rounded-[9px] bg-[#2B2926] ${
                 active === "settings" ? "text-[#F5B800]" : "text-white"
               }`}
             >
@@ -332,14 +333,14 @@ export function AppShell({
               type="button"
               onClick={() => setFriendsDrawerOpen(true)}
               aria-label="Search players"
-              className="flex h-8 w-8 items-center justify-center rounded-[9px] bg-[#2B2926] text-white"
+              className="flex h-9 w-9 items-center justify-center rounded-[9px] bg-[#2B2926] text-white"
             >
               <SearchTileIcon size={15} />
             </button>
             {user ? (
               <Link
                 href="/profile"
-                className="inline-flex items-center gap-1.5 rounded-[9px] border border-white/[0.08] bg-[#2B2926] px-2 py-1 text-xs font-bold tabular-nums text-white"
+                className="inline-flex min-h-9 items-center gap-1 rounded-[9px] border border-white/[0.08] bg-[#2B2926] px-1.5 py-1 text-[11px] font-bold whitespace-nowrap tabular-nums text-white sm:gap-1.5 sm:px-2 sm:text-xs"
               >
                 <PlayerAvatar src={user.avatarUrl} name={user.fullName} size={20} />
                 <CountryFlag code={user.countryCode} size={13} />
@@ -349,7 +350,7 @@ export function AppShell({
               <button
                 type="button"
                 onClick={() => openAuthModal("signin")}
-                className="koala-btn-amber rounded-[9px] px-3 py-1 text-xs font-extrabold"
+                className="koala-btn-amber min-h-9 rounded-[9px] px-3 py-1 text-xs font-extrabold whitespace-nowrap"
               >
                 Sign in
               </button>
@@ -361,7 +362,7 @@ export function AppShell({
       </div>
 
       {/* Mobile Bottom Dock */}
-      <nav className="fixed right-0 bottom-0 left-0 z-40 grid grid-cols-4 border-t border-white/[0.08] bg-[#21201D]/95 px-1 py-1.5 backdrop-blur-md lg:hidden">
+      <nav className="fixed right-0 bottom-0 left-0 z-40 grid grid-cols-4 border-t border-white/[0.08] bg-[#21201D]/95 px-1 pt-1.5 pb-[calc(0.4rem+env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden">
         {navItems.map(({ id, label, href, Icon }) => {
           const isCurrent = active === id;
           return (
@@ -370,7 +371,7 @@ export function AppShell({
               href={href}
               aria-current={isCurrent ? "page" : undefined}
               onClick={() => playTactileCue("tick")}
-              className={`flex flex-col items-center justify-center gap-0.5 rounded-[10px] py-1 text-[10.5px] font-bold transition ${
+              className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-[10px] px-1 py-1.5 text-[10.5px] font-bold whitespace-nowrap transition ${
                 isCurrent ? "bg-[#2B2926] text-white" : "text-[#9E998E]"
               }`}
             >

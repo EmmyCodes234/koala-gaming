@@ -606,12 +606,12 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
           {/* ================= LEFT COLUMN (Desktop): Back + Players/Crowd Chat + Bottom Analyzer Card ================= */}
           <aside className="hidden flex-col gap-2.5 lg:col-span-3 lg:flex lg:min-h-0">
             <Link
-              href="/play?section=watch"
+              href="/watch"
               className="flex shrink-0 items-center justify-between rounded-[14px] border border-white/[0.08] bg-[#262421] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-[#33312D]"
             >
               <span className="inline-flex items-center gap-2">
                 <ArrowTileIcon size={15} direction="left" />
-                <span>Back to lobby</span>
+                <span>Back to watch</span>
               </span>
               <span className="flex h-6 w-6 items-center justify-center rounded-[8px] bg-[#F5B800] text-[#181715]">
                 <KoalaIcon size={13} />
@@ -990,7 +990,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                   </button>
                 )}
                 <Link
-                  href="/play?section=watch"
+                  href="/watch"
                   className="koala-btn-slate rounded-[10px] border border-white/[0.1] px-5 py-1.5 text-xs font-bold"
                 >
                   Exit

@@ -46,7 +46,7 @@ export function ActionBoardSection() {
           </Link>
 
           <Link
-            href="/play?mode=bot"
+            href="/bots"
             className="group flex flex-col justify-between rounded-[24px] bg-[#F3F3F3] p-6 text-left transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#EAEAEA] active:scale-[0.99]"
           >
             <div className="flex w-full items-center justify-between text-sm font-medium text-[#555555]">
@@ -65,7 +65,7 @@ export function ActionBoardSection() {
           </Link>
 
           <Link
-            href="/play?section=watch"
+            href="/watch"
             className="group flex flex-col justify-between rounded-[24px] bg-[#F3F3F3] p-6 text-left transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#EAEAEA] active:scale-[0.99]"
           >
             <div className="flex w-full items-center justify-between text-sm font-medium text-[#555555]">

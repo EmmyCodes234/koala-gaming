@@ -1,0 +1,94 @@
+"use client";
+
+export type DictionaryChoice = "CSW24" | "NWL23";
+export type ChallengeRule = "void" | "double" | "five";
+
+export interface GameSetup {
+  dictionary: DictionaryChoice;
+  minutes: number;
+  challengeRule: ChallengeRule;
+  rated: boolean;
+}
+
+type ApiSuccess<T> = { ok: true; data: T };
+type ApiFailure = { ok: false; error: string; unauthorized?: boolean };
+
+export type ApiResult<T> = ApiSuccess<T> | ApiFailure;
+
+async function send<T>(
+  path: string,
+  method: "POST" | "DELETE",
+  body?: unknown,
+): Promise<ApiResult<T>> {
+  try {
+    const res = await fetch(path, {
+      method,
+      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const data = (await res.json().catch(() => ({}))) as T & { error?: string };
+    if (res.status === 401) {
+      return { ok: false, error: data.error ?? "Sign in or create an account to play.", unauthorized: true };
+    }
+    if (!res.ok) {
+      return { ok: false, error: data.error ?? "Something went wrong. Try again." };
+    }
+    return { ok: true, data };
+  } catch {
+    return { ok: false, error: "Network error. Check your connection and try again." };
+  }
+}
+
+export function quickStart(setup: GameSetup) {
+  return send<{ gameId?: string; error?: string }>("/api/games", "POST", {
+    mode: "quick",
+    dictionary: setup.dictionary,
+    minutesPerSide: setup.minutes,
+    challengeRule: setup.challengeRule,
+    rated: setup.rated,
+  });
+}
+
+export function startBotGame(botId: string, setup: GameSetup) {
+  return send<{ gameId?: string; error?: string }>("/api/games", "POST", {
+    mode: "bot",
+    botId,
+    dictionary: setup.dictionary,
+    minutesPerSide: setup.minutes,
+    challengeRule: setup.challengeRule,
+    rated: setup.rated,
+  });
+}
+
+export function startFriendGame(setup: GameSetup) {
+  return send<{ gameId?: string; inviteToken?: string; error?: string }>("/api/games", "POST", {
+    mode: "friend",
+    dictionary: setup.dictionary,
+    minutesPerSide: setup.minutes,
+    challengeRule: setup.challengeRule,
+  });
+}
+
+export function publishOpenTable(setup: GameSetup) {
+  return send<{ error?: string }>("/api/seeks", "POST", {
+    dictionary: setup.dictionary,
+    minutesPerSide: setup.minutes,
+    challengeRule: setup.challengeRule,
+    rated: setup.rated,
+  });
+}
+
+export function joinOpenTable(seekId: string) {
+  return send<{ gameId?: string; error?: string }>(
+    `/api/seeks/${encodeURIComponent(seekId)}/accept`,
+    "POST",
+  );
+}
+
+export function cancelOpenTable(seekId: string) {
+  return send<{ error?: string }>(`/api/seeks?id=${encodeURIComponent(seekId)}`, "DELETE");
+}
+
+export function sendLobbyChatMessage(text: string) {
+  return send<{ error?: string }>("/api/chat/lobby", "POST", { text });
+}

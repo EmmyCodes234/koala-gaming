@@ -174,6 +174,8 @@ export interface ClientGameView {
 
 export interface LobbyWatchCard {
   id: string;
+  mode: StoredGameRecord["mode"];
+  arenaSlot: number | null;
   dictionary: DictionaryName;
   minutesPerSide: number;
   status: StoredGameRecord["status"];
@@ -2066,6 +2068,8 @@ export async function listLobbyGamesSummary(viewerUserId?: string | null) {
       const last = g.moves[g.moves.length - 1];
       return {
         id: g.id,
+        mode: g.mode,
+        arenaSlot: g.arenaSlot ?? null,
         dictionary: g.dictionary,
         minutesPerSide: g.minutesPerSide,
         status: g.status,

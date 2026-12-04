@@ -1,0 +1,432 @@
+"use client";
+
+import { ReactNode, useEffect, useState } from "react";
+import type { KoalaBot } from "@/lib/scrabbleData";
+import { playTactileCue } from "@/lib/soundEffects";
+import { CountryFlag } from "../CountryFlag";
+import { PlayerAvatar } from "../PlayerAvatar";
+import {
+  ArrowTileIcon,
+  CheckTileIcon,
+  KoalaIcon,
+  PlusTileIcon,
+} from "../ScrabbleIcons";
+import type { GameSetupState } from "./useGameSetup";
+import type { ChallengeRule, DictionaryChoice } from "./lobbyApi";
+
+function ModalShell({
+  label,
+  onClose,
+  maxWidth = "sm:max-w-[520px]",
+  children,
+}: {
+  label: string;
+  onClose: () => void;
+  maxWidth?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 backdrop-blur-[2px] sm:items-center sm:p-4"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={label}
+        onClick={(e) => e.stopPropagation()}
+        className={`max-h-[92dvh] w-full overflow-y-auto rounded-t-[22px] border border-white/[0.1] bg-[#262421] p-4 text-white shadow-[0_24px_60px_rgba(0,0,0,0.55)] sm:rounded-[20px] sm:p-6 ${maxWidth}`}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function ModalHeader({
+  title,
+  subtitle,
+  onClose,
+}: {
+  title: string;
+  subtitle?: string;
+  onClose: () => void;
+}) {
+  return (
+    <div className="flex items-start justify-between gap-3">
+      <div>
+        <h2
+          className="text-xl font-bold tracking-tight text-white"
+          style={{ fontVariationSettings: '"wght" 760, "ROND" 100' }}
+        >
+          {title}
+        </h2>
+        {subtitle ? <p className="mt-1 text-xs text-[#9E998E]">{subtitle}</p> : null}
+      </div>
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="Close"
+        className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[10px] bg-[#33312D] text-white"
+      >
+        <PlusTileIcon size={15} className="rotate-45" />
+      </button>
+    </div>
+  );
+}
+
+function OptionGrid<T extends string | number>({
+  label,
+  value,
+  options,
+  columns,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: readonly { value: T; label: string }[];
+  columns: string;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div>
+      <span className="block text-xs font-semibold text-[#9E998E]">{label}</span>
+      <div className={`mt-1.5 grid ${columns} gap-1 rounded-[10px] bg-[#21201D] p-1 text-xs font-bold`}>
+        {options.map((option) => {
+          const active = value === option.value;
+          return (
+            <button
+              key={option.value}
+              type="button"
+              onClick={() => {
+                playTactileCue("tick");
+                onChange(option.value);
+              }}
+              className={`min-h-[36px] cursor-pointer rounded-[8px] px-1 py-1.5 transition ${
+                active ? "bg-[#383531] text-white" : "text-[#8C877D] hover:text-white"
+              }`}
+            >
+              {option.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function RatedToggle({ rated, onChange }: { rated: boolean; onChange: (value: boolean) => void }) {
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-[10px] bg-[#21201D] px-3 py-2 text-xs">
+      <div>
+        <div className="font-semibold text-[#C8C3B8]">Rated game</div>
+        <div className="mt-0.5 text-[10.5px] text-[#8C877D]">
+          {rated ? "Your rating can move." : "Casual — rating stays put."}
+        </div>
+      </div>
+      <button
+        type="button"
+        onClick={() => {
+          playTactileCue("tick");
+          onChange(!rated);
+        }}
+        aria-pressed={rated}
+        className={`min-h-[34px] shrink-0 cursor-pointer rounded-[8px] px-3 py-1 text-[11px] font-bold ${
+          rated ? "bg-[#229968] text-white" : "bg-[#383531] text-[#9E998E]"
+        }`}
+      >
+        {rated ? "Rated" : "Casual"}
+      </button>
+    </div>
+  );
+}
+
+export function BotPickerModal({
+  open,
+  bots,
+  selectedBot,
+  onSelectBot,
+  setup,
+  busy,
+  error,
+  onClose,
+  onStart,
+}: {
+  open: boolean;
+  bots: readonly KoalaBot[];
+  selectedBot: KoalaBot;
+  onSelectBot: (bot: KoalaBot) => void;
+  setup: GameSetupState;
+  busy: boolean;
+  error: string | null;
+  onClose: () => void;
+  onStart: () => void;
+}) {
+  if (!open) return null;
+
+  return (
+    <ModalShell label="Face a Koala" onClose={onClose}>
+      <ModalHeader
+        title="Pick your Koala"
+        subtitle="Choose a level, then start a bot game with your saved settings."
+        onClose={onClose}
+      />
+
+      {error ? (
+        <div className="mt-3 rounded-[10px] border border-[#E03E52]/35 bg-[#E03E52]/15 px-3 py-2 text-[11px] font-semibold text-[#FF8A98]">
+          {error}
+        </div>
+      ) : null}
+
+      <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+        {bots.map((bot) => {
+          const picked = selectedBot.id === bot.id;
+          return (
+            <button
+              key={bot.id}
+              type="button"
+              onClick={() => {
+                playTactileCue("tile");
+                onSelectBot(bot);
+              }}
+              aria-pressed={picked}
+              className={`cursor-pointer rounded-[13px] border p-3 text-left transition duration-150 ${
+                picked
+                  ? "border-[#F5B800] bg-[#33312D]"
+                  : "border-white/[0.08] bg-[#2E2C28] hover:bg-[#383531]"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <PlayerAvatar src={bot.avatarUrl} name={bot.name} size={34} />
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 text-sm font-bold text-white">
+                      <span className="truncate">{bot.name}</span>
+                      <CountryFlag code={bot.countryCode} size={12} />
+                    </div>
+                    <span className="mt-0.5 inline-block rounded-[5px] bg-white/[0.08] px-1.5 py-0.5 text-[10px] font-bold text-[#D8D3C8]">
+                      {bot.tag}
+                    </span>
+                  </div>
+                </div>
+                <span className="shrink-0 rounded-[7px] bg-[#F5B800] px-2 py-0.5 text-[11px] font-extrabold tabular-nums text-[#181715]">
+                  {bot.rating}
+                </span>
+              </div>
+              <p className="mt-2 line-clamp-2 text-[11px] leading-snug text-[#A8A39A]">{bot.blurb}</p>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <OptionGrid<DictionaryChoice>
+          label="Words"
+          value={setup.dictionary}
+          columns="grid-cols-2"
+          options={[
+            { value: "CSW24", label: "CSW24" },
+            { value: "NWL23", label: "NWL23" },
+          ]}
+          onChange={setup.setDictionary}
+        />
+        <OptionGrid<number>
+          label="Clock"
+          value={setup.minutes}
+          columns="grid-cols-3"
+          options={[
+            { value: 3, label: "3m" },
+            { value: 10, label: "10m" },
+            { value: 20, label: "20m" },
+          ]}
+          onChange={setup.setMinutes}
+        />
+        <OptionGrid<ChallengeRule>
+          label="Challenge rule"
+          value={setup.challengeRule}
+          columns="grid-cols-3"
+          options={[
+            { value: "void", label: "Void" },
+            { value: "double", label: "Lose turn" },
+            { value: "five", label: "+5 pts" },
+          ]}
+          onChange={setup.setChallengeRule}
+        />
+        <div className="flex items-end">
+          <div className="w-full rounded-[10px] bg-[#21201D] px-3 py-2 text-[11px] leading-relaxed text-[#9E998E]">
+            Bot games are <span className="font-bold text-[#E6E2D8]">unrated</span>. Your rating
+            stays safe while you practise.
+          </div>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        disabled={busy}
+        onClick={onStart}
+        className="koala-btn-amber mt-5 inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-[12px] py-3 text-sm font-extrabold disabled:opacity-60"
+      >
+        <KoalaIcon size={16} />
+        <span>{busy ? "Opening board…" : `Play ${selectedBot.name}`}</span>
+        <ArrowTileIcon size={15} direction="right" />
+      </button>
+    </ModalShell>
+  );
+}
+
+export function CreateTableModal({
+  open,
+  setup,
+  busy,
+  user,
+  error,
+  onClose,
+  onCreate,
+}: {
+  open: boolean;
+  setup: GameSetupState;
+  busy: boolean;
+  user: unknown;
+  error: string | null;
+  onClose: () => void;
+  onCreate: () => void;
+}) {
+  if (!open) return null;
+
+  return (
+    <ModalShell label="Open table" onClose={onClose} maxWidth="sm:max-w-[430px]">
+      <ModalHeader
+        title="Open a table"
+        subtitle="Publish a seek and let any club member take the other seat."
+        onClose={onClose}
+      />
+
+      {error ? (
+        <div className="mt-3 rounded-[10px] border border-[#E03E52]/35 bg-[#E03E52]/15 px-3 py-2 text-[11px] font-semibold text-[#FF8A98]">
+          {error}
+        </div>
+      ) : null}
+
+      <div className="mt-4 space-y-3.5">
+        <OptionGrid<DictionaryChoice>
+          label="Word list"
+          value={setup.dictionary}
+          columns="grid-cols-2"
+          options={[
+            { value: "CSW24", label: "CSW24" },
+            { value: "NWL23", label: "NWL23" },
+          ]}
+          onChange={setup.setDictionary}
+        />
+        <OptionGrid<number>
+          label="Speed"
+          value={setup.minutes}
+          columns="grid-cols-3"
+          options={[
+            { value: 3, label: "Blitz 3m" },
+            { value: 10, label: "Rapid 10m" },
+            { value: 20, label: "Classic 20m" },
+          ]}
+          onChange={setup.setMinutes}
+        />
+        <OptionGrid<ChallengeRule>
+          label="Challenge rule"
+          value={setup.challengeRule}
+          columns="grid-cols-3"
+          options={[
+            { value: "void", label: "Void" },
+            { value: "double", label: "Lose turn" },
+            { value: "five", label: "+5 pts" },
+          ]}
+          onChange={setup.setChallengeRule}
+        />
+        <RatedToggle rated={setup.rated} onChange={setup.setRated} />
+      </div>
+
+      <button
+        type="button"
+        disabled={busy}
+        onClick={onCreate}
+        className="koala-btn-emerald mt-5 inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-[12px] py-3 text-sm font-extrabold disabled:opacity-60"
+      >
+        <span>
+          {busy ? "Publishing…" : user ? "Publish open table" : "Sign up & open table"}
+        </span>
+        <ArrowTileIcon size={15} direction="right" />
+      </button>
+    </ModalShell>
+  );
+}
+
+export function FriendInviteModal({
+  invite,
+  onClose,
+  onEnter,
+}: {
+  invite: { gameId: string; inviteToken?: string } | null;
+  onClose: () => void;
+  onEnter: () => void;
+}) {
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    setCopied(false);
+  }, [invite?.gameId, invite?.inviteToken]);
+
+  if (!invite) return null;
+
+  const path = `/game/${invite.gameId}?join=1${
+    invite.inviteToken ? `&invite=${invite.inviteToken}` : ""
+  }`;
+
+  return (
+    <ModalShell label="Invite a friend" onClose={onClose} maxWidth="sm:max-w-[430px]">
+      <div className="text-center">
+        <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-[12px] bg-[#229968]/20 text-[#3AD093]">
+          <CheckTileIcon size={22} />
+        </div>
+        <h2 className="mt-4 text-xl font-bold text-white">Board ready</h2>
+        <p className="mt-1 text-xs leading-relaxed text-[#A8A39A]">
+          Share this invite link with your friend so they join seat 2 automatically.
+        </p>
+        <div className="mt-4 overflow-x-auto rounded-[10px] border border-white/[0.1] bg-[#21201D] px-3 py-2.5 text-left text-[11px] font-bold whitespace-nowrap text-[#F5B800] select-all">
+          {path}
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={async () => {
+              const url = typeof window !== "undefined" ? `${window.location.origin}${path}` : path;
+              try {
+                await navigator.clipboard.writeText(url);
+                setCopied(true);
+              } catch {
+                // Clipboard can be blocked; the link stays selectable.
+              }
+            }}
+            className="koala-btn-slate min-h-[44px] cursor-pointer rounded-[12px] py-3 text-xs font-extrabold"
+          >
+            {copied ? "Copied!" : "Copy link"}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              playTactileCue("start");
+              onEnter();
+            }}
+            className="koala-btn-emerald min-h-[44px] cursor-pointer rounded-[12px] py-3 text-xs font-extrabold"
+          >
+            Enter board
+          </button>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          className="mt-3 min-h-[38px] cursor-pointer text-xs font-bold text-[#9E998E] transition hover:text-white"
+        >
+          Back to lobby
+        </button>
+      </div>
+    </ModalShell>
+  );
+}
