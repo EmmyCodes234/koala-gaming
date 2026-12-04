@@ -91,13 +91,13 @@ export const AnalyzerCard = memo(function AnalyzerCard({
       </div>
 
       {playedMove && matchedIdx === -1 && (
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#F5B800]/25 bg-[#F5B800]/12 px-3 py-1.5 font-mono text-[11px] tabular-nums">
-          <div className="flex min-w-0 items-center gap-1.5">
-            <span className="shrink-0 rounded bg-[#F5B800] px-1.5 py-0.5 font-sans text-[9.5px] font-extrabold text-[#181715]">
-              Played
-            </span>
-            <span className="text-[#D4CFC5]">{playedMove.coord}</span>
+        <div className="relative flex shrink-0 items-center justify-between gap-2 overflow-hidden border-b border-[#F5B800]/25 bg-[#F5B800]/12 py-1.5 pl-4 pr-3 font-mono text-[11px] tabular-nums">
+          {/* Amber left-edge bar — matches the in-list indicator */}
+          <span className="absolute left-0 top-0 bottom-0 w-[3px] bg-[#F5B800]" aria-hidden="true" />
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="shrink-0 font-bold text-[#F5B800]">{playedMove.coord}</span>
             <span className="truncate font-bold text-white">{playedMove.hookedWord}</span>
+            <span className="shrink-0 text-[#9E998E] font-sans text-[9.5px] uppercase tracking-wide">played</span>
           </div>
           <span className="shrink-0 font-bold text-[#F5B800]">+{playedMove.points}</span>
         </div>
@@ -128,7 +128,8 @@ export const AnalyzerCard = memo(function AnalyzerCard({
                   onMouseEnter={() => onHover(idx)}
                   onMouseLeave={() => onHover(null)}
                   onClick={() => onSelect(idx)}
-                  className={`grid w-full cursor-pointer grid-cols-[32px_minmax(0,1fr)_44px_28px_54px_46px] items-center gap-1 rounded-[7px] px-1.5 py-1 text-left ${
+                  title={isPlayed ? "Your played move" : undefined}
+                  className={`relative grid w-full cursor-pointer grid-cols-[32px_minmax(0,1fr)_28px_54px_46px] items-center gap-1 rounded-[7px] py-1 pl-3.5 pr-1.5 text-left ${
                     active
                       ? "bg-[#326F9E]/40 text-white ring-1 ring-[#87B3D1]/50"
                       : isPlayed
@@ -136,17 +137,17 @@ export const AnalyzerCard = memo(function AnalyzerCard({
                         : "text-[#E6E2D8] hover:bg-[#33312D]"
                   }`}
                 >
+                  {/* Played indicator: amber left-edge bar */}
+                  {isPlayed && (
+                    <span
+                      aria-label="Played move"
+                      className="absolute left-0 top-1 bottom-1 w-[3px] rounded-full bg-[#F5B800]"
+                    />
+                  )}
                   <span className={isPlayed ? "font-bold text-[#F5B800]" : "text-[#9E998E]"}>
                     {cand.coord}
                   </span>
                   <span className="truncate font-bold text-white">{cand.hookedWord}</span>
-                  <span className="flex items-center justify-start">
-                    {isPlayed && (
-                      <span className="rounded bg-[#F5B800] px-1 py-0.5 font-sans text-[9px] leading-none font-extrabold text-[#181715]">
-                        Played
-                      </span>
-                    )}
-                  </span>
                   <span className="text-right font-bold text-[#D4CFC5]">{cand.score}</span>
                   <span className="truncate text-right text-[#9E998E]">{cand.leave || ""}</span>
                   <span className="text-right font-bold text-[#87B3D1]">
