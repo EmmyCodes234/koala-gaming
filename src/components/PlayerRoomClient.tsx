@@ -5,12 +5,13 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AnalysisCandidate, PositionAnalysisResult } from "@/lib/ackee/analyzer";
 import { LETTER_SCORES, TilePlacement } from "@/lib/ackee/constants";
+import { formatClock, OVERTIME_MAX_SEC } from "@/lib/clock";
 import { LETTER_POINTS, VOWELS } from "@/lib/scrabbleData";
 import { tileStyleClassName } from "@/lib/preferences";
 import { playGameSound, playTactileCue } from "@/lib/soundEffects";
 import { useKoalaPreferences } from "@/lib/useKoalaPreferences";
 import type { BoardMap, ClientGameView, HeadToHeadSummary, RackTile } from "@/server/gameStore";
-import { AnalyzerCard } from "./AnalyzerCard";
+import { AnalyzedTurnMove, AnalyzerCard, toAnalyzedTurnMove } from "./AnalyzerCard";
 import { AppShell, openAuthModal } from "./AppShell";
 import { GameRevisionWatcher, convexRealtimeEnabled } from "./ConvexRealtime";
 import { CountryFlag } from "./CountryFlag";
@@ -23,13 +24,6 @@ import {
   StarSquareIcon,
 } from "./ScrabbleIcons";
 import { SkeletonRoomInner } from "./skeleton/Skeleton";
-
-function formatClock(sec: number) {
-  const s = Math.max(0, sec);
-  const m = Math.floor(s / 60);
-  const r = s % 60;
-  return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
-}
 
 function groupAlphabetical(letters: string[]): string[] {
   const counts: Record<string, number> = {};
@@ -131,6 +125,8 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   const myPlayer = game ? (mySeat === 0 ? game.playerOne : game.playerTwo) : null;
   const oppPlayer = game ? (mySeat === 0 ? game.playerTwo : game.playerOne) : null;
   const isMyTurn = !!game && game.status === "live" && game.turnIndex === mySeat;
+  // Spectators can't draft; seated players can pre-place tiles even when it's not their turn.
+  const isSeatedPlayer = !!game && (game.viewerSeat === 0 || game.viewerSeat === 1);
 
   // Load saved local notes per match
   useEffect(() => {
@@ -412,12 +408,12 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
         if (prev.turnIndex === 0) {
           return {
             ...prev,
-            playerOne: { ...prev.playerOne, clockSec: Math.max(0, prev.playerOne.clockSec - 1) },
+            playerOne: { ...prev.playerOne, clockSec: Math.max(-OVERTIME_MAX_SEC, prev.playerOne.clockSec - 1) },
           };
         }
         return {
           ...prev,
-          playerTwo: { ...prev.playerTwo, clockSec: Math.max(0, prev.playerTwo.clockSec - 1) },
+          playerTwo: { ...prev.playerTwo, clockSec: Math.max(-OVERTIME_MAX_SEC, prev.playerTwo.clockSec - 1) },
         };
       });
     }, 1000);
@@ -544,6 +540,32 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     return b;
   }, [game, drafted, replayState]);
 
+  // Pre-move support: placing tiles is allowed on any live turn. Cancelled/recalled logic
+  // needs game status, seat, and analyze state rather than "is it my turn".
+  const canDraft = !!game && game.status === "live" && isSeatedPlayer && !analyzing;
+
+  // If the opponent occupies a cell we pre-drafted on, cancel that pre-move tile and return it to our rack.
+  useEffect(() => {
+    if (!game) return;
+    const board = game.board;
+    setDrafted((prev) => {
+      if (prev.length === 0) return prev;
+      const removed = prev.filter((d) => board[`${d.r},${d.c}`]);
+      if (removed.length === 0) return prev;
+      const kept = prev.filter((d) => !board[`${d.r},${d.c}`]);
+      setLocalRack((rack) => [
+        ...rack,
+        ...removed.map((d) => ({
+          id: d.tileId,
+          letter: d.isBlank ? "?" : d.letter,
+          points: d.isBlank ? 0 : d.points,
+        })),
+      ]);
+      return kept;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [game?.board]);
+
   // Validate drafted placements against Ackee server endpoint.
   // Responses can return out of order on mobile networks: a 6-tile preview
   // (base score, no bingo bonus) must never overwrite the final 7-tile preview
@@ -584,7 +606,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [drafted, gameId, prefs.showLiveWordCheck]);
+  }, [drafted, gameId, prefs.showLiveWordCheck, game?.board]);
 
   useEffect(() => {
     if (!game) return;
@@ -685,7 +707,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
       advanceAim = false,
       dir: "H" | "V" = "H",
     ) => {
-      if (!isMyTurn || isCellOccupied(r, c)) return;
+      if (!canDraft || isCellOccupied(r, c)) return;
       if (tile.letter === "?" && !chosenLetter) {
         setBlankPromptCell({ r, c, tileId: tile.id, advanceAim });
         return;
@@ -703,12 +725,12 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
         setAimCell(advanceAimFrom(r, c, dir));
       }
     },
-    [isMyTurn, isCellOccupied, advanceAimFrom],
+    [canDraft, isCellOccupied, advanceAimFrom],
   );
 
   const handleCellClick = useCallback(
     (r: number, c: number) => {
-      if (!game || !isMyTurn) return;
+      if (!game || !canDraft) return;
       setNotice(null);
       const existingDraftIdx = drafted.findIndex((d) => d.r === r && d.c === c);
       if (existingDraftIdx !== -1) {
@@ -748,13 +770,13 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
         return { r, c, dir: prev?.dir ?? "H" };
       });
     },
-    [game, isMyTurn, drafted, selectedRackId, localRack, placeRackTileAt],
+    [game, canDraft, drafted, selectedRackId, localRack, placeRackTileAt],
   );
 
   const handleBoardDrop = useCallback(
     (r: number, c: number, e: React.DragEvent<HTMLButtonElement>) => {
       e.preventDefault();
-      if (!isMyTurn || isCellOccupied(r, c)) return;
+      if (!canDraft || isCellOccupied(r, c)) return;
       const rackTileId = e.dataTransfer.getData("koala-rack-id");
       const draftFromKey = e.dataTransfer.getData("koala-draft-key");
 
@@ -772,7 +794,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
         playTactileCue("tile");
       }
     },
-    [isMyTurn, isCellOccupied, localRack, placeRackTileAt],
+    [canDraft, isCellOccupied, localRack, placeRackTileAt],
   );
 
   const handleReorderRack = useCallback((sourceIdx: number, targetIdx: number) => {
@@ -789,7 +811,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   // rack tiles use pointer events (touch/pen) with a small movement threshold.
   const handleRackPointerDown = useCallback(
     (e: React.PointerEvent<HTMLButtonElement>, tile: RackTile, idx: number) => {
-      if (e.pointerType === "mouse" || analyzing || replayState) return;
+      if (e.pointerType === "mouse" || !canDraft || analyzing || replayState) return;
       rackDragRef.current = {
         pointerId: e.pointerId,
         id: tile.id,
@@ -800,7 +822,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
         active: false,
       };
     },
-    [analyzing, replayState],
+    [analyzing, replayState, canDraft],
   );
 
   const handleRackPointerMove = useCallback((e: React.PointerEvent<HTMLButtonElement>) => {
@@ -948,7 +970,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
           return;
         }
       }
-      if (!isMyTurn || exchangeOpen || shortcutsOpen) return;
+      if (!canDraft || exchangeOpen || shortcutsOpen) return;
 
       if (e.key === "Backspace") {
         e.preventDefault();
@@ -1013,6 +1035,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [
     isMyTurn,
+    canDraft,
     analyzing,
     game?.status,
     game?.moves.length,
@@ -1264,6 +1287,12 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
       : "Play";
   const totalMoves = game.moves.length;
   const curPly = viewPly === null ? totalMoves : viewPly;
+  // Move actually made at this ply (for comparing against analyzer suggestions); fall back to last move at game end.
+  const playedMove = useMemo<AnalyzedTurnMove | null>(() => {
+    if (totalMoves === 0) return null;
+    const mv = game.moves[curPly] ?? game.moves[curPly - 1] ?? null;
+    return mv ? toAnalyzedTurnMove(mv) : null;
+  }, [game.moves, curPly, totalMoves]);
   const displayedRack = replayState ? replayState.rackTiles : localRack;
   const displayedP1Score = replayState ? replayState.p1Score : game.playerOne.score;
   const displayedP2Score = replayState ? replayState.p2Score : game.playerTwo.score;
@@ -1440,6 +1469,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 loading={analysisLoading}
                 hoveredIdx={hoveredCandIdx}
                 pinnedIdx={pinnedCandIdx}
+                playedMove={playedMove}
                 onHover={setHoveredCandIdx}
                 onSelect={handleSelectCandidate}
               />
@@ -1558,8 +1588,8 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 board={mergedBoard}
                 ghostBoard={activeGhostBoard}
                 lastWordKeys={replayState ? replayState.lastWordKeys : game.lastWordKeys}
-                aimCell={isMyTurn ? aimCell : null}
-                interactive={isMyTurn}
+                aimCell={canDraft ? aimCell : null}
+                interactive={canDraft}
                 onCellClick={handleCellClick}
                 onTileDrop={handleBoardDrop}
                 onDraftDragStart={(key, e) => {
@@ -1571,6 +1601,12 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
             {notice && (
               <div className="mt-1.5 rounded-full bg-[#21201D] px-3 py-1 text-[11px] font-bold text-[#F5B800] ring-1 ring-white/[0.08]">
                 {notice}
+              </div>
+            )}
+
+            {canDraft && !isMyTurn && (
+              <div className="mt-1.5 rounded-full bg-[#3B78A8]/20 px-3 py-1 text-[10.5px] font-bold text-[#9AC6EA] ring-1 ring-[#3B78A8]/30">
+                Pre-move: place tiles now — press Play on your turn{drafted.length > 0 ? ` (${drafted.length} queued)` : ""}
               </div>
             )}
 
@@ -1597,7 +1633,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                       key={tile.id}
                       type="button"
                       data-rack-index={idx}
-                      draggable={isMyTurn}
+                      draggable={canDraft}
                       onPointerDown={(e) => handleRackPointerDown(e, tile, idx)}
                       onPointerMove={handleRackPointerMove}
                       onPointerUp={finishRackPointerDrag}
@@ -1618,7 +1654,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                       }}
                       onClick={() => {
                         if (suppressRackClickRef.current) return;
-                        if (isMyTurn && aimCell) {
+                        if (canDraft && aimCell) {
                           placeRackTileAt(
                             tile,
                             aimCell.r,
@@ -1964,6 +2000,21 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               <span>Back to lobby</span>
             </Link>
 
+            {/* Mobile analyzer sits above the turns/chat tabs once Analyze is triggered to cut scrolling. */}
+            {game.status === "done" && analyzing && (
+              <div className="lg:hidden">
+                <AnalyzerCard
+                  candidates={analysisCandidates}
+                  loading={analysisLoading}
+                  hoveredIdx={hoveredCandIdx}
+                  pinnedIdx={pinnedCandIdx}
+                  playedMove={playedMove}
+                  onHover={setHoveredCandIdx}
+                  onSelect={handleSelectCandidate}
+                />
+              </div>
+            )}
+
             <div className="rounded-[14px] border border-white/[0.08] bg-[#262421] p-3 lg:hidden">
               <div className="grid grid-cols-3 gap-1 rounded-[10px] bg-[#21201D] p-1 text-[11px] font-bold">
                 {(
@@ -2095,19 +2146,6 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 )}
               </div>
             </div>
-
-            {game.status === "done" && analyzing && (
-              <div className="lg:hidden">
-                <AnalyzerCard
-                  candidates={analysisCandidates}
-                  loading={analysisLoading}
-                  hoveredIdx={hoveredCandIdx}
-                  pinnedIdx={pinnedCandIdx}
-                  onHover={setHoveredCandIdx}
-                  onSelect={handleSelectCandidate}
-                />
-              </div>
-            )}
 
             {/* Desktop: Detailed Turn Log (Woogles Hooked Notation + Rack + Clock) */}
             <div className="hidden min-h-0 flex-1 flex-col rounded-[14px] border border-white/[0.08] bg-[#262421] lg:flex">

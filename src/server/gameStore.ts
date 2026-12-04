@@ -5,6 +5,7 @@ import { LETTER_SCORES, TilePlacement, TILE_BAG_DISTRIBUTION } from "@/lib/ackee
 import { chooseAckeeBotMove, estimateBotThinkMs } from "@/lib/ackee/search";
 import { validateHumanPlacement } from "@/lib/ackee/validator";
 import { getDefaultAvatarUrl } from "@/lib/countries";
+import { computeOvertimeMinutes, OVERTIME_MAX_SEC, OVERTIME_PENALTY_PER_MIN } from "@/lib/clock";
 import { getBotById, KOALA_BOTS } from "@/lib/scrabbleData";
 import { DictionaryName, getAckeeEvaluator, getKwgLexicon } from "./ackeePool";
 import { adjustUserRating, PublicUser } from "./authStore";
@@ -79,6 +80,7 @@ export interface SeatPlayer {
   rating: number;
   score: number;
   clockSec: number;
+  overtimeMinutesApplied?: number;
   rack: RackTile[];
 }
 
@@ -739,6 +741,19 @@ async function finalizeRatings(game: StoredGameRecord): Promise<StoredGameRecord
   return game;
 }
 
+function applyOvertimePenalty(mover: SeatPlayer, nextClockSec: number): number {
+  mover.clockSec = Math.max(-OVERTIME_MAX_SEC, nextClockSec);
+  if (mover.clockSec >= 0) return 0;
+  const totalOverMinutes = computeOvertimeMinutes(mover.clockSec);
+  const prevApplied = mover.overtimeMinutesApplied ?? 0;
+  const newlyCharged = Math.max(0, totalOverMinutes - prevApplied);
+  if (newlyCharged <= 0) return 0;
+  const penalty = newlyCharged * OVERTIME_PENALTY_PER_MIN;
+  mover.score -= penalty;
+  mover.overtimeMinutesApplied = totalOverMinutes;
+  return penalty;
+}
+
 async function endGameOnTimeout(
   g: StoredGameRecord,
   timedOutSeat: 0 | 1,
@@ -746,13 +761,18 @@ async function endGameOnTimeout(
   const now = Date.now();
   const winnerIndex: 0 | 1 = timedOutSeat === 0 ? 1 : 0;
   const timedOutName = timedOutSeat === 0 ? g.playerOne.name : g.playerTwo.name;
+  const playerOne = { ...g.playerOne, rack: [...g.playerOne.rack] };
+  const playerTwo = { ...g.playerTwo, rack: [...g.playerTwo.rack] };
+  // Show the timed-out seat at the -5m overtime floor rather than stale positive time.
+  if (timedOutSeat === 0) playerOne.clockSec = -OVERTIME_MAX_SEC;
+  else playerTwo.clockSec = -OVERTIME_MAX_SEC;
   const next: StoredGameRecord = {
     ...g,
-    playerOne: { ...g.playerOne, rack: [...g.playerOne.rack] },
-    playerTwo: { ...g.playerTwo, rack: [...g.playerTwo.rack] },
+    playerOne,
+    playerTwo,
     status: "done",
     winnerIndex,
-    endReason: `${timedOutName} lost on time.`,
+    endReason: `${timedOutName} lost on time after 5m overtime.`,
     updatedAt: now,
     turnStartedAt: undefined,
     botThinkUntil: null,
@@ -763,7 +783,14 @@ async function endGameOnTimeout(
   return { ok: true, game: rated, notice: rated.endReason ?? "Time." };
 }
 
-/** Read-time check: a player whose clock has expired loses on time. */
+/** Append an overtime-penalty note to a notice without clobbering existing text. */
+function appendOvertimeNote(notice: string, penalty: number, moverName: string): string {
+  if (penalty <= 0) return notice;
+  const note = `${moverName} −${penalty} overtime penalty.`;
+  return notice ? `${notice} ${note}` : note;
+}
+
+/** Read-time check: a player whose 5-minute overtime allowance has expired loses on time. */
 export async function settleTimeouts(
   games: StoredGameRecord[],
   now: number,
@@ -782,18 +809,23 @@ export async function settleTimeouts(
     }
     const started = g.turnStartedAt ?? g.updatedAt ?? now;
     const elapsed = Math.max(0, Math.floor((now - started) / 1000));
-    if (seat.clockSec - elapsed <= 0) {
+    if (seat.clockSec - elapsed <= -OVERTIME_MAX_SEC) {
       mutated = true;
       const winnerIndex: 0 | 1 = g.turnIndex === 0 ? 1 : 0;
       const timedOutName = seat.name;
+      const playerOne = { ...g.playerOne, rack: [...g.playerOne.rack] };
+      const playerTwo = { ...g.playerTwo, rack: [...g.playerTwo.rack] };
+      // Show the timed-out seat at the -5m overtime floor rather than stale positive time.
+      if (g.turnIndex === 0) playerOne.clockSec = -OVERTIME_MAX_SEC;
+      else playerTwo.clockSec = -OVERTIME_MAX_SEC;
       out.push(
         await finalizeRatings({
           ...g,
-          playerOne: { ...g.playerOne, rack: [...g.playerOne.rack] },
-          playerTwo: { ...g.playerTwo, rack: [...g.playerTwo.rack] },
+          playerOne,
+          playerTwo,
           status: "done" as const,
           winnerIndex,
-          endReason: `${timedOutName} lost on time.`,
+          endReason: `${timedOutName} lost on time after 5m overtime.`,
           updatedAt: now,
           turnStartedAt: undefined,
           botThinkUntil: null,
@@ -1448,18 +1480,22 @@ async function commitPlayerActionOnce(
   const mover = actorSeat === 0 ? g.playerOne : g.playerTwo;
   const opp = actorSeat === 0 ? g.playerTwo : g.playerOne;
 
-  // Server-authoritative clock. Client-supplied clockSec is ignored.
+  // Server-authoritative clock with 5-minute overtime (-10 pts/min). Client-supplied clockSec is ignored.
   const turnStartedAt = g.turnStartedAt ?? g.updatedAt ?? Date.now();
   const elapsedSec = Math.max(0, Math.floor((Date.now() - turnStartedAt) / 1000));
+  const nextClock = mover.clockSec - elapsedSec;
 
-  // Reject a move that arrives after the mover's clock has expired.
-  if (g.status === "live" && !mover.botId && mover.clockSec - elapsedSec <= 0) {
+  // Reject a move that arrives after the mover's 5-minute overtime limit has expired.
+  if (g.status === "live" && !mover.botId && nextClock <= -OVERTIME_MAX_SEC) {
     const ended = await endGameOnTimeout(g, actorSeat);
     await putGame(ended.game, expectedUpdatedAt);
     return ended;
   }
 
-  mover.clockSec = Math.max(0, mover.clockSec - elapsedSec);
+  const overtimePenalty = mover.botId ? 0 : applyOvertimePenalty(mover, nextClock);
+  if (mover.botId) {
+    mover.clockSec = Math.max(0, nextClock);
+  }
   const prevScore = mover.score;
   const preRackStr = mover.rack.map((t) => t.letter).join("");
 
@@ -1602,7 +1638,11 @@ async function commitPlayerActionOnce(
       g.turnCount += 1;
       g.updatedAt = Date.now();
       g.turnStartedAt = Date.now();
-      notice = `${opp.name} challenged "${val.invalidWords[0]}"! Turn lost.`;
+      notice = appendOvertimeNote(
+        `${opp.name} challenged "${val.invalidWords[0]}"! Turn lost.`,
+        overtimePenalty,
+        mover.name,
+      );
       const nextChallenger = g.turnIndex === 0 ? g.playerOne : g.playerTwo;
       if (g.mode === "bot" && nextChallenger.botId) {
         g = scheduleBotThink(g);
@@ -1674,7 +1714,7 @@ async function commitPlayerActionOnce(
               : 1;
         g = await finalizeRatings(g);
         await putGame(g, expectedUpdatedAt);
-        return { ok: true, game: g, notice: g.endReason ?? "Played out." };
+        return { ok: true, game: g, notice: appendOvertimeNote(g.endReason ?? "Played out.", overtimePenalty, mover.name) };
       }
       // Challenge window for the final move under "double"/"five".
       g.pendingOutplay = true;
@@ -1687,15 +1727,21 @@ async function commitPlayerActionOnce(
         g = scheduleBotThink(g);
       }
       await putGame(g, expectedUpdatedAt);
-      return { ok: true, game: g, notice: `${mover.name} played out; ${opp.name} may challenge.` };
+      return {
+        ok: true,
+        game: g,
+        notice: appendOvertimeNote(`${mover.name} played out; ${opp.name} may challenge.`, overtimePenalty, mover.name),
+      };
     }
   }
 
   if (g.consecutivePasses >= 6) {
     g = await finishByPasses(g);
     await putGame(g, expectedUpdatedAt);
-    return { ok: true, game: g, notice: g.endReason ?? "Game over." };
+    return { ok: true, game: g, notice: appendOvertimeNote(g.endReason ?? "Game over.", overtimePenalty, mover.name) };
   }
+
+  notice = appendOvertimeNote(notice, overtimePenalty, mover.name);
 
   g.turnIndex = actorSeat === 0 ? 1 : 0;
   g.turnCount += 1;
@@ -1805,8 +1851,8 @@ export async function sanitizeGameForViewer(
       if (game.turnIndex === 0) p1Clock = Math.max(5, game.playerOne.clockSec - elapsedThinkSec);
       else p2Clock = Math.max(5, game.playerTwo.clockSec - elapsedThinkSec);
     } else if (!activeIsBot) {
-      if (game.turnIndex === 0) p1Clock = Math.max(0, game.playerOne.clockSec - humanTurnElapsed);
-      else p2Clock = Math.max(0, game.playerTwo.clockSec - humanTurnElapsed);
+      if (game.turnIndex === 0) p1Clock = Math.max(-OVERTIME_MAX_SEC, game.playerOne.clockSec - humanTurnElapsed);
+      else p2Clock = Math.max(-OVERTIME_MAX_SEC, game.playerTwo.clockSec - humanTurnElapsed);
     }
   }
 

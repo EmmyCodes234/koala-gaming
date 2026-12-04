@@ -5,13 +5,14 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AnalysisCandidate, PositionAnalysisResult } from "@/lib/ackee/analyzer";
 import { LETTER_SCORES } from "@/lib/ackee/constants";
+import { formatClock, OVERTIME_MAX_SEC } from "@/lib/clock";
 import { VOWELS } from "@/lib/scrabbleData";
 import { tileStyleClassName } from "@/lib/preferences";
 import { playGameSound, playTactileCue } from "@/lib/soundEffects";
 import { useKoalaPreferences } from "@/lib/useKoalaPreferences";
 import type { PublicUser } from "@/server/authStore";
 import type { BoardMap, ClientGameView, HeadToHeadSummary, RackTile } from "@/server/gameStore";
-import { AnalyzerCard } from "./AnalyzerCard";
+import { AnalyzedTurnMove, AnalyzerCard, toAnalyzedTurnMove } from "./AnalyzerCard";
 import { AppShell, openAuthModal } from "./AppShell";
 import { useAuth } from "./AuthProvider";
 import { GameRevisionWatcher, convexRealtimeEnabled } from "./ConvexRealtime";
@@ -20,13 +21,6 @@ import { GhostBoardTile, LiveGameBoard } from "./LiveGameBoard";
 import { PlayerAvatar } from "./PlayerAvatar";
 import { ArrowTileIcon, KoalaIcon, StarSquareIcon } from "./ScrabbleIcons";
 import { SkeletonRoomInner } from "./skeleton/Skeleton";
-
-function formatClock(sec: number) {
-  const s = Math.max(0, sec);
-  const m = Math.floor(s / 60);
-  const r = s % 60;
-  return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
-}
 
 function groupAlphabetical(letters: string[]): string[] {
   const counts: Record<string, number> = {};
@@ -189,12 +183,12 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
         if (prev.turnIndex === 0) {
           return {
             ...prev,
-            playerOne: { ...prev.playerOne, clockSec: Math.max(0, prev.playerOne.clockSec - 1) },
+            playerOne: { ...prev.playerOne, clockSec: Math.max(-OVERTIME_MAX_SEC, prev.playerOne.clockSec - 1) },
           };
         }
         return {
           ...prev,
-          playerTwo: { ...prev.playerTwo, clockSec: Math.max(0, prev.playerTwo.clockSec - 1) },
+          playerTwo: { ...prev.playerTwo, clockSec: Math.max(-OVERTIME_MAX_SEC, prev.playerTwo.clockSec - 1) },
         };
       });
     }, 1000);
@@ -563,6 +557,12 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
 
   const totalMoves = game.moves.length;
   const curPly = viewPly === null ? totalMoves : viewPly;
+  // Move actually made at this ply (for comparing against analyzer suggestions); fall back to last move at game end.
+  const playedMove = useMemo<AnalyzedTurnMove | null>(() => {
+    if (totalMoves === 0) return null;
+    const mv = game.moves[curPly] ?? game.moves[curPly - 1] ?? null;
+    return mv ? toAnalyzedTurnMove(mv) : null;
+  }, [game.moves, curPly, totalMoves]);
   const stepFirst = () => setViewPly(0);
   const stepPrev = () => setViewPly(Math.max(0, curPly - 1));
   const stepNext = () => {
@@ -743,6 +743,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                 loading={analysisLoading}
                 hoveredIdx={hoveredCandIdx}
                 pinnedIdx={pinnedCandIdx}
+                playedMove={playedMove}
                 onHover={setHoveredCandIdx}
                 onSelect={handleSelectCandidate}
               />
@@ -1014,6 +1015,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                   loading={analysisLoading}
                   hoveredIdx={hoveredCandIdx}
                   pinnedIdx={pinnedCandIdx}
+                  playedMove={playedMove}
                   onHover={setHoveredCandIdx}
                   onSelect={handleSelectCandidate}
                 />
