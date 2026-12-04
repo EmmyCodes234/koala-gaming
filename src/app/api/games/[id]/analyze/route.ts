@@ -32,22 +32,23 @@ export async function POST(
     return NextResponse.json({ error: "Game not found." }, { status: 404 });
   }
 
+  let body: { ply?: number | null; view?: unknown } = {};
+  try {
+    body = (await readJsonBody<{ ply?: number | null; view?: unknown }>(req, 1_024)) ?? {};
+  } catch {
+    body = {};
+  }
+
   const done = game.status === "done";
   const isExhibition = game.mode === "arena";
+  const isWatchBot = game.mode === "bot" && body.view === "watch";
 
-  // Prevent live engine assistance during human or bot games; unlock once finished (or on bot-vs-bot arena exhibitions).
-  if (!done && !isExhibition) {
+  // Live human games (and player view) unlock analysis once finished; spectators on bot matches & arena exhibitions can analyze live.
+  if (!done && !isExhibition && !isWatchBot) {
     return NextResponse.json(
       { error: "Position analysis unlocks once the game finishes." },
       { status: 403 },
     );
-  }
-
-  let body: { ply?: number | null } = {};
-  try {
-    body = (await readJsonBody<{ ply?: number | null }>(req, 1_024)) ?? {};
-  } catch {
-    body = {};
   }
 
   const totalMoves = game.moves.length;

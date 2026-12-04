@@ -958,7 +958,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
               </div>
             ) : (
               <div className="mt-2.5 flex items-center justify-center gap-2.5">
-                {(game.status === "done" || game.mode === "arena") && (
+                {(game.status === "done" || game.mode === "arena" || game.mode === "bot") && (
                   <button
                     type="button"
                     onClick={enterAnalyzer}
