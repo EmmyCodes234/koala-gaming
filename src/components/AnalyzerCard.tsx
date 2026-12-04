@@ -128,7 +128,7 @@ export const AnalyzerCard = memo(function AnalyzerCard({
                   onMouseEnter={() => onHover(idx)}
                   onMouseLeave={() => onHover(null)}
                   onClick={() => onSelect(idx)}
-                  className={`grid w-full cursor-pointer grid-cols-[32px_minmax(0,1fr)_28px_54px_46px] items-center gap-1 rounded-[7px] px-1.5 py-1 text-left ${
+                  className={`grid w-full cursor-pointer grid-cols-[32px_minmax(0,1fr)_44px_28px_54px_46px] items-center gap-1 rounded-[7px] px-1.5 py-1 text-left ${
                     active
                       ? "bg-[#326F9E]/40 text-white ring-1 ring-[#87B3D1]/50"
                       : isPlayed
@@ -139,10 +139,10 @@ export const AnalyzerCard = memo(function AnalyzerCard({
                   <span className={isPlayed ? "font-bold text-[#F5B800]" : "text-[#9E998E]"}>
                     {cand.coord}
                   </span>
-                  <span className="flex min-w-0 items-center gap-1.5">
-                    <span className="truncate font-bold text-white">{cand.hookedWord}</span>
+                  <span className="truncate font-bold text-white">{cand.hookedWord}</span>
+                  <span className="flex items-center justify-start">
                     {isPlayed && (
-                      <span className="shrink-0 rounded bg-[#F5B800] px-1 py-0.5 font-sans text-[9px] leading-none font-extrabold text-[#181715]">
+                      <span className="rounded bg-[#F5B800] px-1 py-0.5 font-sans text-[9px] leading-none font-extrabold text-[#181715]">
                         Played
                       </span>
                     )}
