@@ -6,7 +6,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AnalysisCandidate, PositionAnalysisResult } from "@/lib/ackee/analyzer";
 import { LETTER_SCORES, TilePlacement } from "@/lib/ackee/constants";
 import { LETTER_POINTS, VOWELS } from "@/lib/scrabbleData";
+import { tileStyleClassName } from "@/lib/preferences";
 import { playTactileCue } from "@/lib/soundEffects";
+import { useKoalaPreferences } from "@/lib/useKoalaPreferences";
 import type { BoardMap, ClientGameView, RackTile } from "@/server/gameStore";
 import { AnalyzerCard } from "./AnalyzerCard";
 import { AppShell, openAuthModal } from "./AppShell";
@@ -82,6 +84,9 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   const [unreadChat, setUnreadChat] = useState(false);
   const [notes, setNotes] = useState("");
 
+  const [prefs] = useKoalaPreferences();
+  const [armedConfirm, setArmedConfirm] = useState(false);
+  const autoAnalyzerRef = useRef<string>("");
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [exchangeOpen, setExchangeOpen] = useState(false);
@@ -467,7 +472,8 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
 
   // Validate drafted placements against Ackee server endpoint
   useEffect(() => {
-    if (drafted.length === 0) {
+    setArmedConfirm(false);
+    if (drafted.length === 0 || !prefs.showLiveWordCheck) {
       setLiveEval(null);
       return;
     }
@@ -493,7 +499,15 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
       }
     }, 120);
     return () => clearTimeout(timer);
-  }, [drafted, gameId]);
+  }, [drafted, gameId, prefs.showLiveWordCheck]);
+
+  useEffect(() => {
+    if (!game || game.status !== "done" || !prefs.autoOpenAnalyzer) return;
+    if (autoAnalyzerRef.current === game.id) return;
+    autoAnalyzerRef.current = game.id;
+    setAnalyzing(true);
+    setViewPly(game.moves.length > 0 && myPlayer?.rack.length === 0 ? game.moves.length - 1 : game.moves.length);
+  }, [game?.id, game?.status, game?.moves.length, myPlayer?.rack.length, prefs.autoOpenAnalyzer]);
 
   const bagDisplay = useMemo(() => {
     const sourceLetters = replayState ? replayState.bagLetters : (game?.unseenLetters ?? []);
@@ -638,6 +652,12 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
 
   const submitPlayMove = useCallback(async () => {
     if (!game || !isMyTurn || drafted.length === 0 || submitting) return;
+    if (prefs.confirmMoves && !armedConfirm) {
+      setArmedConfirm(true);
+      setNotice("Confirm play? Tap Play or press Enter again.");
+      return;
+    }
+    setArmedConfirm(false);
     setSubmitting(true);
     setNotice(null);
     try {
@@ -676,7 +696,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     } finally {
       setSubmitting(false);
     }
-  }, [game, isMyTurn, drafted, submitting, gameId]);
+  }, [game, isMyTurn, drafted, submitting, gameId, prefs.confirmMoves, armedConfirm]);
 
   // Woogles / Ackee Keyboard Controller (typing A-Z, Backspace, Esc, Space, Enter)
   useEffect(() => {
@@ -993,7 +1013,11 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     );
   }
 
-  const playLabel = liveEval?.ok && drafted.length > 0 ? `Play (+${liveEval.score})` : "Play";
+  const playLabel = armedConfirm
+    ? "Confirm?"
+    : prefs.showLiveWordCheck && liveEval?.ok && drafted.length > 0
+      ? `Play (+${liveEval.score})`
+      : "Play";
   const totalMoves = game.moves.length;
   const curPly = viewPly === null ? totalMoves : viewPly;
   const displayedRack = replayState ? replayState.rackTiles : localRack;
@@ -1330,7 +1354,9 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                         playTactileCue("tile");
                         setSelectedRackId((prev) => (prev === tile.id ? null : tile.id));
                       }}
-                      className={`koala-tile-ivory relative flex aspect-square flex-1 max-w-[44px] cursor-pointer items-center justify-center rounded-[10px] transition duration-150 ${
+                      className={`${tileStyleClassName(
+                        prefs.tileStyle,
+                      )} relative flex aspect-square flex-1 max-w-[44px] cursor-pointer items-center justify-center rounded-[10px] transition duration-150 ${
                         selected
                           ? "-translate-y-1.5 ring-2 ring-[#F5B800]"
                           : "hover:-translate-y-0.5"
@@ -1340,7 +1366,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                         {tile.letter === "?" ? "" : tile.letter}
                       </span>
                       {tile.letter !== "?" && (
-                        <span className="absolute right-[3px] bottom-[2px] text-[7px] font-bold leading-none tabular-nums text-[#5E584D] sm:text-[8px]">
+                        <span className="absolute right-[3px] bottom-[2px] text-[7px] font-bold leading-none tabular-nums opacity-65 sm:text-[8px]">
                           {tile.points}
                         </span>
                       )}
@@ -1456,6 +1482,13 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                     >
                       Keyboard shortcuts
                     </button>
+                    <Link
+                      href="/settings"
+                      onClick={() => setOptionsOpen(false)}
+                      className="block w-full rounded-[8px] px-3 py-2 text-left font-semibold text-white hover:bg-[#33312D]"
+                    >
+                      Board &amp; sound settings
+                    </Link>
                     {game.status === "live" && (
                       <button
                         type="button"

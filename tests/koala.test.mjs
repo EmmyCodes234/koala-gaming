@@ -61,6 +61,9 @@ const {
 } = await loadTsModule("src/server/authStore.ts");
 const { rateLimit, getClientIp } = await loadTsModule("src/server/rateLimit.ts");
 const { isSameOriginRequest } = await loadTsModule("src/server/httpAuth.ts");
+const { sanitizePreferences, mergePreferences, DEFAULT_PREFERENCES } = await loadTsModule(
+  "src/lib/preferences.ts",
+);
 
 const kwgBytes = fs.readFileSync(path.join(root, "data", "ackee", "CSW24.kwg"));
 const kwg = new KwgLexicon("CSW24").loadFromBytes(kwgBytes);
@@ -184,4 +187,31 @@ test("rateLimit and same-origin checks enforce boundaries", () => {
     isSameOriginRequest(fakeReq({ host: "koalas.lol", origin: "null" })),
     false,
   );
+});
+
+test("preferences sanitizer validates themes, tile styles, clocks, and spectator flags", () => {
+  const clean = sanitizePreferences({
+    defaultDictionary: "NWL23",
+    defaultMinutes: 15,
+    boardTheme: "walnut",
+    tileStyle: "onyx",
+    showArenaRacks: false,
+    confirmMoves: true,
+    soundVolume: "crisp",
+    // Invalid values should be ignored
+    evilKey: "xss",
+    defaultMinutesBad: 999,
+    boardThemeBad: "neon",
+  });
+  assert.equal(clean.defaultDictionary, "NWL23");
+  assert.equal(clean.defaultMinutes, 15);
+  assert.equal(clean.boardTheme, "walnut");
+  assert.equal(clean.tileStyle, "onyx");
+  assert.equal(clean.showArenaRacks, false);
+  assert.equal(clean.confirmMoves, true);
+  assert.equal("evilKey" in clean, false);
+
+  const merged = mergePreferences(clean, { boardTheme: "invalid_theme" });
+  assert.equal(merged.boardTheme, "walnut");
+  assert.equal(merged.soundEnabled, DEFAULT_PREFERENCES.soundEnabled);
 });

@@ -6,7 +6,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AnalysisCandidate, PositionAnalysisResult } from "@/lib/ackee/analyzer";
 import { LETTER_SCORES } from "@/lib/ackee/constants";
 import { VOWELS } from "@/lib/scrabbleData";
+import { tileStyleClassName } from "@/lib/preferences";
 import { playTactileCue } from "@/lib/soundEffects";
+import { useKoalaPreferences } from "@/lib/useKoalaPreferences";
 import type { PublicUser } from "@/server/authStore";
 import type { BoardMap, ClientGameView, RackTile } from "@/server/gameStore";
 import { AnalyzerCard } from "./AnalyzerCard";
@@ -45,6 +47,8 @@ function rackStrToTiles(rackStr: string | undefined, prefix: string): RackTile[]
 }
 
 export function WatchRoomClient({ gameId }: { gameId: string }) {
+  const [prefs, updatePrefs] = useKoalaPreferences();
+  const autoAnalyzerRef = useRef<string>("");
   const searchParams = useSearchParams();
   const initialAnalyze = searchParams.get("analyze") === "1";
 
@@ -339,8 +343,28 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
     };
   }, [game, viewPly]);
 
+  useEffect(() => {
+    if (!game || game.status !== "done" || !prefs.autoOpenAnalyzer) return;
+    if (autoAnalyzerRef.current === game.id) return;
+    autoAnalyzerRef.current = game.id;
+    setAnalyzing(true);
+    setViewPly(game.moves.length > 0 ? game.moves.length - 1 : 0);
+  }, [game?.id, game?.status, game?.moves.length, prefs.autoOpenAnalyzer]);
+
   const bagDisplay = useMemo(() => {
-    const letters = viewState?.bagLetters ?? [];
+    const baseLetters = viewState?.bagLetters ?? [];
+    const hideArenaSpoiler =
+      game?.mode === "arena" &&
+      game.status !== "done" &&
+      !prefs.showArenaRacks &&
+      !viewState?.isHistorical;
+    const letters = hideArenaSpoiler
+      ? [
+          ...baseLetters,
+          ...game.playerOne.rack.map((t) => t.letter),
+          ...game.playerTwo.rack.map((t) => t.letter),
+        ]
+      : baseLetters;
     let vowels = 0;
     let consonants = 0;
     let blanks = 0;
@@ -356,7 +380,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
       consonants,
       blanks,
     };
-  }, [viewState]);
+  }, [viewState, game?.mode, game?.status, game?.playerOne.rack, game?.playerTwo.rack, prefs.showArenaRacks]);
 
   const watchedMovesCount = game?.moves.length ?? -1;
   const activeTargetPly =
@@ -782,8 +806,11 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
             {(() => {
               const seatIdx = viewState.activeSeat;
               const activePlayer = seatIdx === 0 ? game.playerOne : game.playerTwo;
-              const activeRack = seatIdx === 0 ? viewState.p1Rack : viewState.p2Rack;
+              const rawActiveRack = seatIdx === 0 ? viewState.p1Rack : viewState.p2Rack;
+              const canShowArena = game.mode === "arena" && prefs.showArenaRacks;
+              const activeRack = game.status === "done" || canShowArena ? rawActiveRack : [];
               const isThinking = !viewState.isHistorical && game.status === "live" && game.isBotThinking;
+              const tileClass = tileStyleClassName(prefs.tileStyle);
               return (
                 <div className="mt-2 flex w-full max-w-[540px] flex-col items-center gap-1.5 lg:w-[min(100%,calc(100dvh-168px))]">
                   <div className="flex items-center gap-2 text-[11px]">
@@ -792,19 +819,44 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                     {isThinking && (
                       <span className="font-bold text-[#F5B800]">Thinking…</span>
                     )}
+                    {game.mode === "arena" && game.status !== "done" && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void updatePrefs({ showArenaRacks: !prefs.showArenaRacks }, Boolean(currentUser))
+                        }
+                        className="cursor-pointer rounded-[6px] border border-white/[0.1] bg-[#21201D] px-2 py-0.5 text-[10px] font-bold text-[#C8C3B8] hover:text-white"
+                      >
+                        {prefs.showArenaRacks ? "Hide racks" : "Show racks"}
+                      </button>
+                    )}
                   </div>
                   <div className="flex items-center justify-center gap-1.5">
                     {activeRack.length === 0 ? (
                       <span className="py-1.5 text-xs text-[#8C877D]">
-                        {game.status === "done" ? "Empty rack" : "Racks hidden until match ends"}
+                        {game.status === "done" ? (
+                          "Empty rack"
+                        ) : game.mode === "arena" ? (
+                          <>
+                            Racks hidden by preference ·{" "}
+                            <Link href="/settings" className="font-bold text-[#F5B800] hover:underline">
+                              Settings
+                            </Link>
+                          </>
+                        ) : (
+                          <>
+                            Racks hidden until match ends ·{" "}
+                            <Link href="/settings" className="font-bold text-[#F5B800] hover:underline">
+                              Settings
+                            </Link>
+                          </>
+                        )}
                       </span>
                     ) : (
                       activeRack.map((t) => (
                         <span
                           key={t.id}
-                          className={`koala-tile-ivory relative flex h-9 w-9 items-center justify-center rounded-[7px] text-sm font-extrabold leading-none ${
-                            t.letter === "?" ? "text-[#4B4439]" : "text-[#1A1815]"
-                          }`}
+                          className={`${tileClass} relative flex h-9 w-9 items-center justify-center rounded-[7px] text-sm font-extrabold leading-none`}
                         >
                           {t.letter === "?" ? "?" : t.letter}
                           {t.letter !== "?" && (

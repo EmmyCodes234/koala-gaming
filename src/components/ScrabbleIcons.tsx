@@ -912,5 +912,32 @@ export function NavEvents3DIcon({ size = 28, className, style, ...props }: IconP
   );
 }
 
+export function SettingsGearIcon({ size = 18, className, style, ...props }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={className}
+      style={style}
+      aria-hidden="true"
+      {...props}
+    >
+      <path
+        d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Z"
+        stroke="currentColor"
+        strokeWidth="2"
+      />
+      <path
+        d="M19.4 13.4a7.7 7.7 0 0 0 .06-2.8l2-1.5-2-3.4-2.3.8a7.8 7.8 0 0 0-2.4-1.4L14.2 2.7h-4l-.6 2.4a7.8 7.8 0 0 0-2.4 1.4l-2.3-.8-2 3.4 2 1.5a7.7 7.7 0 0 0 0 2.8l-2 1.5 2 3.4 2.3-.8a7.8 7.8 0 0 0 2.4 1.4l.6 2.4h4l.6-2.4a7.8 7.8 0 0 0 2.4-1.4l2.3.8 2-3.4-2.06-1.5Z"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 
 

@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { KOALA_BOTS, KoalaBot } from "@/lib/scrabbleData";
 import { playTactileCue } from "@/lib/soundEffects";
+import { useKoalaPreferences } from "@/lib/useKoalaPreferences";
 import type { PublicUser } from "@/server/authStore";
 import type { LobbyChatMessage } from "@/server/chatStore";
 import type { LobbyWatchCard } from "@/server/gameStore";
@@ -98,10 +99,22 @@ export function LobbyClient() {
   const [inviteCopied, setInviteCopied] = useState(false);
 
   const [selectedBot, setSelectedBot] = useState<KoalaBot>(KOALA_BOTS[1]);
-  const [dict, setDict] = useState<"CSW24" | "NWL23">("CSW24");
-  const [minutes, setMinutes] = useState<number>(10);
-  const [rule, setRule] = useState<"void" | "double" | "five">("void");
-  const [rated, setRated] = useState<boolean>(true);
+  const [prefs, , prefsLoaded] = useKoalaPreferences();
+  const prefsHydratedRef = useRef(false);
+  const [dict, setDict] = useState<"CSW24" | "NWL23">(prefs.defaultDictionary);
+  const [minutes, setMinutes] = useState<number>(prefs.defaultMinutes);
+  const [rule, setRule] = useState<"void" | "double" | "five">(prefs.defaultChallengeRule);
+  const [rated, setRated] = useState<boolean>(prefs.defaultRated);
+
+  useEffect(() => {
+    if (!prefsLoaded || prefsHydratedRef.current) return;
+    prefsHydratedRef.current = true;
+    setDict(prefs.defaultDictionary);
+    setMinutes(prefs.defaultMinutes);
+    setSpeedChoice(prefs.defaultMinutes);
+    setRule(prefs.defaultChallengeRule);
+    setRated(prefs.defaultRated);
+  }, [prefs, prefsLoaded]);
 
   const [lobbyChatInput, setLobbyChatInput] = useState("");
   const [actionError, setActionError] = useState<string | null>(null);

@@ -1,7 +1,9 @@
 "use client";
 
 import { memo } from "react";
+import { BOARD_THEMES, tileStyleClassName } from "@/lib/preferences";
 import { BONUS_MAP } from "@/lib/scrabbleData";
+import { useKoalaPreferences } from "@/lib/useKoalaPreferences";
 import type { BoardMap } from "@/server/gameStore";
 import { StarSquareIcon } from "./ScrabbleIcons";
 
@@ -30,36 +32,47 @@ export const LiveGameBoard = memo(function LiveGameBoard({
   onTileDrop?: (row: number, col: number, e: React.DragEvent<HTMLButtonElement>) => void;
   onDraftDragStart?: (key: string, e: React.DragEvent<HTMLButtonElement>) => void;
 }) {
-  const lastSet = new Set(lastWordKeys);
+  const [prefs] = useKoalaPreferences();
+  const theme = BOARD_THEMES[prefs.boardTheme];
+  const tileSurfaceClass = tileStyleClassName(prefs.tileStyle);
+  const lastSet = prefs.highlightLastMove ? new Set(lastWordKeys) : new Set<string>();
   const cols = Array.from({ length: 15 }, (_, i) => String.fromCharCode(65 + i));
 
   return (
-    <div className="w-full rounded-[14px] border border-white/[0.08] bg-[#21201D] p-1.5 shadow-[0_18px_42px_rgba(0,0,0,0.4)] sm:p-2">
+    <div
+      className="w-full rounded-[14px] border border-white/[0.08] p-1.5 shadow-[0_18px_42px_rgba(0,0,0,0.4)] sm:p-2"
+      style={{ backgroundColor: theme.frameBg }}
+    >
       {/* Column labels A-O */}
-      <div
-        className="mb-0.5 grid pl-[13px] text-center text-[8px] font-bold tracking-wide text-white/45 sm:pl-[17px] sm:text-[9.5px]"
-        style={{ gridTemplateColumns: "repeat(15, minmax(0, 1fr))" }}
-      >
-        {cols.map((col) => (
-          <span key={col}>{col}</span>
-        ))}
-      </div>
+      {prefs.showBoardCoords && (
+        <div
+          className="mb-0.5 grid pl-[13px] text-center text-[8px] font-bold tracking-wide text-white/45 sm:pl-[17px] sm:text-[9.5px]"
+          style={{ gridTemplateColumns: "repeat(15, minmax(0, 1fr))" }}
+        >
+          {cols.map((col) => (
+            <span key={col}>{col}</span>
+          ))}
+        </div>
+      )}
 
       <div className="flex items-stretch gap-0.5 sm:gap-1">
         {/* Row numbers 1-15 */}
-        <div
-          className="grid w-[12px] shrink-0 items-center text-right text-[7.5px] font-bold tabular-nums text-white/45 sm:w-[15px] sm:text-[9.5px]"
-          style={{ gridTemplateRows: "repeat(15, minmax(0, 1fr))" }}
-        >
-          {Array.from({ length: 15 }, (_, r) => (
-            <span key={r}>{r + 1}</span>
-          ))}
-        </div>
+        {prefs.showBoardCoords && (
+          <div
+            className="grid w-[12px] shrink-0 items-center text-right text-[7.5px] font-bold tabular-nums text-white/45 sm:w-[15px] sm:text-[9.5px]"
+            style={{ gridTemplateRows: "repeat(15, minmax(0, 1fr))" }}
+          >
+            {Array.from({ length: 15 }, (_, r) => (
+              <span key={r}>{r + 1}</span>
+            ))}
+          </div>
+        )}
 
         {/* 15x15 Board Squares */}
         <div
-          className="relative grid aspect-square flex-1 overflow-visible rounded-[8px] border border-black/30 bg-[#B8AF9C]"
+          className="relative grid aspect-square flex-1 overflow-visible rounded-[8px] border border-black/30"
           style={{
+            backgroundColor: theme.gridBg,
             gridTemplateColumns: "repeat(15, minmax(0, 1fr))",
             gridTemplateRows: "repeat(15, minmax(0, 1fr))",
           }}
@@ -77,24 +90,24 @@ export const LiveGameBoard = memo(function LiveGameBoard({
               r < 14 ? "border-b border-black/[0.15]" : ""
             }`;
 
-            let bg = "#E4DDD0";
-            let textColor = "#5E584D";
+            let bg = theme.cellBg;
+            let textColor = theme.cellText;
             let bonusLabel = "";
 
             if (bonus === "TW") {
-              bg = "#BD4B4B";
+              bg = theme.twBg;
               textColor = "#FFF8F7";
               bonusLabel = "3W";
             } else if (bonus === "DW" || bonus === "STAR") {
-              bg = "#DC9993";
+              bg = theme.dwBg;
               textColor = "#5C1B1B";
               bonusLabel = "2W";
             } else if (bonus === "TL") {
-              bg = "#326F9E";
+              bg = theme.tlBg;
               textColor = "#F4F9FD";
               bonusLabel = "3L";
             } else if (bonus === "DL") {
-              bg = "#86B6D4";
+              bg = theme.dlBg;
               textColor = "#143752";
               bonusLabel = "2L";
             }
@@ -116,7 +129,7 @@ export const LiveGameBoard = memo(function LiveGameBoard({
                   onClick={() => interactive && onCellClick?.(r, c)}
                   aria-label={`${tile.letter}${tile.isBlank ? " blank" : ""} tile`}
                   className={`relative flex min-h-0 min-w-0 items-center justify-center p-[1px] ${seamClasses}`}
-                  style={{ backgroundColor: "#B8AF9C" }}
+                  style={{ backgroundColor: theme.gridBg }}
                 >
                   <span
                     className={`relative flex h-full w-full items-center justify-center ${shapeClass} ${
@@ -124,7 +137,7 @@ export const LiveGameBoard = memo(function LiveGameBoard({
                         ? "koala-tile-draft cursor-pointer"
                         : isLastMove
                           ? "koala-tile-gold"
-                          : "koala-tile-ivory"
+                          : tileSurfaceClass
                     }`}
                   >
                     <span className="text-[9.5px] font-extrabold leading-none sm:text-[12.5px]">

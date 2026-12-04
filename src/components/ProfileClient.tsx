@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { COUNTRIES, getDefaultAvatarUrl } from "@/lib/countries";
 import type { PublicUser } from "@/server/authStore";
 import { AppShell, openAuthModal } from "./AppShell";
@@ -273,13 +274,21 @@ export function ProfileClient() {
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={handleLogout}
-                    className="cursor-pointer rounded-[8px] bg-[#33312D] px-2.5 py-1 text-[11px] font-bold text-[#9E998E] hover:text-white"
-                  >
-                    Sign out
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <Link
+                      href="/settings"
+                      className="rounded-[8px] bg-[#33312D] px-2.5 py-1 text-[11px] font-bold text-[#F5B800] hover:bg-[#3D3A35]"
+                    >
+                      Settings
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      className="cursor-pointer rounded-[8px] bg-[#33312D] px-2.5 py-1 text-[11px] font-bold text-[#9E998E] hover:text-white"
+                    >
+                      Sign out
+                    </button>
+                  </div>
                 </div>
 
                 {/* Quick Avatar Switcher */}

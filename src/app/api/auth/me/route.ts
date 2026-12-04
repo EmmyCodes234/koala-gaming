@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { COUNTRIES } from "@/lib/countries";
 import { isSafeAvatarUrl, listRegisteredPlayers, updateUserProfile } from "@/server/authStore";
+import { sanitizePreferences } from "@/lib/preferences";
 import { computeUserStats } from "@/server/gameStore";
 import { getCurrentUser, isSameOriginRequest } from "@/server/httpAuth";
 import { getClientIp, rateLimit } from "@/server/rateLimit";
@@ -59,6 +60,7 @@ export async function PATCH(req: NextRequest) {
     countryCode?: unknown;
     bio?: unknown;
     avatarUrl?: unknown;
+    preferences?: unknown;
   };
 
   if (patch.fullName !== undefined) {
@@ -76,12 +78,16 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "Invalid avatar URL or image too large." }, { status: 400 });
     }
   }
+  if (patch.preferences !== undefined && (typeof patch.preferences !== "object" || patch.preferences === null)) {
+    return NextResponse.json({ error: "Invalid preferences payload." }, { status: 400 });
+  }
 
   const updated = await updateUserProfile(user.id, {
     fullName: typeof patch.fullName === "string" ? patch.fullName : undefined,
     countryCode: typeof patch.countryCode === "string" ? patch.countryCode : undefined,
     bio: typeof patch.bio === "string" ? patch.bio : undefined,
     avatarUrl: typeof patch.avatarUrl === "string" ? patch.avatarUrl : undefined,
+    preferences: patch.preferences !== undefined ? sanitizePreferences(patch.preferences) : undefined,
   });
   if (!updated) {
     return NextResponse.json({ error: "User not found." }, { status: 404 });

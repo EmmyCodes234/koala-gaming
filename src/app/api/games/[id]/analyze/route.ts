@@ -17,12 +17,12 @@ export async function POST(
   const { id } = await context.params;
 
   const user = await getCurrentUser();
-  if (!user) {
-    return NextResponse.json({ error: "Sign in to analyze." }, { status: 401 });
-  }
-
   const ip = getClientIp(req);
-  const limited = rateLimit(`analyze::${user.id}::${ip}`, 20, 60_000);
+  const limited = rateLimit(
+    user ? `analyze::${user.id}::${ip}` : `analyze::guest::${ip}`,
+    user ? 25 : 12,
+    60_000,
+  );
   if (!limited.allowed) {
     return NextResponse.json({ error: "Too many analyses. Slow down." }, { status: 429 });
   }

@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { ReactNode, useCallback, useEffect, useState } from "react";
 import { isSoundEnabled, playTactileCue, setSoundEnabled } from "@/lib/soundEffects";
-import type { PublicUser } from "@/server/authStore";
+import { saveLocalPreferences } from "@/lib/useKoalaPreferences";
+import type { PrivateUser, PublicUser } from "@/server/authStore";
 import { AuthModal } from "./AuthModal";
 import { CountryFlag } from "./CountryFlag";
 import { PlayerAvatar } from "./PlayerAvatar";
@@ -17,10 +18,11 @@ import {
   PairArrowsIcon,
   PlusTileIcon,
   SearchTileIcon,
+  SettingsGearIcon,
   SoundWaveIcon,
 } from "./ScrabbleIcons";
 
-export type NavSection = "play" | "watch" | "bots" | "events" | "profile";
+export type NavSection = "play" | "watch" | "bots" | "events" | "profile" | "settings";
 
 export function openAuthModal(tab: "signin" | "signup" = "signup") {
   window.dispatchEvent(new CustomEvent("koala-open-auth", { detail: { tab } }));
@@ -50,11 +52,14 @@ export function AppShell({
       const res = await fetch("/api/auth/me?lite=1", { cache: "no-store" });
       if (!res.ok) return;
       const data = (await res.json()) as {
-        user?: PublicUser | null;
+        user?: PrivateUser | null;
         onlinePlayers?: PublicUser[];
       };
       setUser(data.user ?? null);
       setOnlinePlayers(data.onlinePlayers ?? []);
+      if (data.user?.preferences) {
+        saveLocalPreferences(data.user.preferences);
+      }
     } catch {
       // ignore network error
     }
@@ -75,11 +80,14 @@ export function AppShell({
       setAuthModalOpen(true);
     };
 
+    const onPrefsChanged = () => setSoundOn(isSoundEnabled());
     window.addEventListener("koala-auth-changed", onAuthChanged);
     window.addEventListener("koala-open-auth", onOpenAuth);
+    window.addEventListener("koala-preferences-changed", onPrefsChanged);
     return () => {
       window.removeEventListener("koala-auth-changed", onAuthChanged);
       window.removeEventListener("koala-open-auth", onOpenAuth);
+      window.removeEventListener("koala-preferences-changed", onPrefsChanged);
     };
   }, [refreshMe]);
 
@@ -100,7 +108,7 @@ export function AppShell({
   };
 
   const navItems: {
-    id: Exclude<NavSection, "profile">;
+    id: Exclude<NavSection, "profile" | "settings">;
     label: string;
     href: string;
     Icon: typeof NavPlay3DIcon;
@@ -227,8 +235,20 @@ export function AppShell({
             </button>
           )}
 
-          {!compact && (
-            <div className="grid grid-cols-3 border-t border-white/[0.06] pt-1.5 text-[#8C877D]">
+          {compact ? (
+            <Link
+              href="/settings"
+              onClick={() => playTactileCue("tick")}
+              aria-label="Settings & preferences"
+              title="Settings & preferences"
+              className={`flex w-full items-center justify-center rounded-[9px] py-1.5 transition hover:bg-[#2B2926] hover:text-white ${
+                active === "settings" ? "bg-[#2B2926] text-[#F5B800]" : "text-[#8C877D]"
+              }`}
+            >
+              <SettingsGearIcon size={17} />
+            </Link>
+          ) : (
+            <div className="grid grid-cols-4 border-t border-white/[0.06] pt-1.5 text-[#8C877D]">
               <button
                 type="button"
                 onClick={() => {
@@ -263,6 +283,17 @@ export function AppShell({
               >
                 <SoundWaveIcon size={16} muted={!soundOn} />
               </button>
+              <Link
+                href="/settings"
+                onClick={() => playTactileCue("tick")}
+                aria-label="Settings & preferences"
+                title="Settings & preferences"
+                className={`flex items-center justify-center rounded-[8px] py-1.5 transition hover:bg-[#2B2926] hover:text-white ${
+                  active === "settings" ? "text-[#F5B800]" : ""
+                }`}
+              >
+                <SettingsGearIcon size={16} />
+              </Link>
             </div>
           )}
         </div>
@@ -286,6 +317,17 @@ export function AppShell({
           </Link>
 
           <div className="flex items-center gap-2">
+            <Link
+              href="/settings"
+              onClick={() => playTactileCue("tick")}
+              aria-label="Settings"
+              title="Settings"
+              className={`flex h-8 w-8 items-center justify-center rounded-[9px] bg-[#2B2926] ${
+                active === "settings" ? "text-[#F5B800]" : "text-white"
+              }`}
+            >
+              <SettingsGearIcon size={15} />
+            </Link>
             <button
               type="button"
               onClick={() => setFriendsDrawerOpen(true)}

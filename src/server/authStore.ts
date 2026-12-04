@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { api } from "../../convex/_generated/api";
 import { COUNTRIES, getDefaultAvatarUrl } from "@/lib/countries";
+import { KoalaPreferences, mergePreferences, sanitizePreferences } from "@/lib/preferences";
 import { convexMutation, convexPublicQuery, convexQuery } from "./convex";
 
 export const SESSION_COOKIE_NAME = "koala_session";
@@ -33,6 +34,7 @@ export interface StoredUser {
   };
   createdAt: number;
   lastSeenAt: number;
+  preferences?: Partial<KoalaPreferences>;
 }
 
 export interface PublicUser {
@@ -47,7 +49,10 @@ export interface PublicUser {
 }
 
 /** The currently authenticated user, who may see their own private fields. */
-export type PrivateUser = PublicUser & { email: string };
+export type PrivateUser = PublicUser & {
+  email: string;
+  preferences?: Partial<KoalaPreferences>;
+};
 
 interface SessionRecord {
   jti: string;
@@ -155,7 +160,11 @@ export function toPublicUser(u: StoredUser): PublicUser {
 
 /** Include private fields for the user viewing their own account only. */
 export function toPrivateUser(u: StoredUser): PrivateUser {
-  return { ...toPublicUser(u), email: u.email };
+  return {
+    ...toPublicUser(u),
+    email: u.email,
+    ...(u.preferences ? { preferences: sanitizePreferences(u.preferences) } : {}),
+  };
 }
 
 export function validateHandleFormat(handle: string): { ok: true; clean: string } | { ok: false; reason: string } {
@@ -453,8 +462,10 @@ export async function getUserById(userId: string): Promise<PublicUser | null> {
 
 export async function updateUserProfile(
   userId: string,
-  patch: Partial<Pick<PublicUser, "fullName" | "countryCode" | "avatarUrl" | "bio">>,
-): Promise<PublicUser | null> {
+  patch: Partial<Pick<PublicUser, "fullName" | "countryCode" | "avatarUrl" | "bio">> & {
+    preferences?: Partial<KoalaPreferences>;
+  },
+): Promise<PrivateUser | null> {
   const user = await convexQuery<StoredUser | null>(api.users.getPrivate, { id: userId });
   if (!user) return null;
 
@@ -474,12 +485,15 @@ export async function updateUserProfile(
   if (patch.bio !== undefined) {
     next.bio = patch.bio.trim().slice(0, 180);
   }
+  if (patch.preferences !== undefined) {
+    next.preferences = mergePreferences(user.preferences, patch.preferences);
+  }
 
   const updated = await convexMutation<StoredUser | null>(api.users.update, {
     id: userId,
     patch: next,
   });
-  return updated ? toPublicUser(updated) : null;
+  return updated ? toPrivateUser(updated) : null;
 }
 
 export async function adjustUserRating(
