@@ -92,17 +92,26 @@ function evaluateExchange(
   return null;
 }
 
-/** Bounded Negamax Alpha-Beta solver when bag === 0 (< 80ms budget). */
-function solveEndgame(
+export interface EndgameSolution {
+  bestMove: AckeeCandidateMove;
+  evalSpread: number;
+  pvLine: string[];
+}
+
+/** Bounded Negamax Alpha-Beta solver when bag === 0 (< 80ms–600ms budget), with PV extraction. */
+export function solveEndgameWithPv(
   kwg: KwgLexicon,
   board: Board,
   myRack: string[],
   oppRack: string[],
   maxDepth = 4,
   deadlineMs = 80,
-): AckeeCandidateMove | null {
+): EndgameSolution | null {
   const startMs = performance.now();
-  const tt = new Map<string, { value: number; flag: "exact" | "lower" | "upper" }>();
+  const tt = new Map<
+    string,
+    { value: number; flag: "exact" | "lower" | "upper"; bestMove?: AckeeCandidateMove }
+  >();
   const DEADLINE_ABORT = Symbol("DEADLINE_ABORT");
 
   function boardSignature(b: Board): string {
@@ -137,6 +146,16 @@ function solveEndgame(
     return rem;
   }
 
+  function stateKey(
+    b: Board,
+    activeRack: string[],
+    waitingRack: string[],
+    depth: number,
+    prevPassed: boolean,
+  ): string {
+    return `${boardSignature(b)}|${[...activeRack].sort().join("")}|${[...waitingRack].sort().join("")}|${depth}|${prevPassed ? 1 : 0}`;
+  }
+
   function negamax(
     b: Board,
     activeRack: string[],
@@ -153,7 +172,7 @@ function solveEndgame(
     if (depth <= 0) return rackSum(waitingRack) - rackSum(activeRack);
 
     const origAlpha = alpha;
-    const key = `${boardSignature(b)}|${[...activeRack].sort().join("")}|${[...waitingRack].sort().join("")}|${depth}|${prevPassed ? 1 : 0}`;
+    const key = stateKey(b, activeRack, waitingRack, depth, prevPassed);
     const cached = tt.get(key);
     if (cached !== undefined) {
       if (cached.flag === "exact") return cached.value;
@@ -169,6 +188,7 @@ function solveEndgame(
     }
 
     let maxEval = -Infinity;
+    let chosen: AckeeCandidateMove | undefined;
     for (const m of moves) {
       const nextB = applyTiles(b, m.tilesPlaced);
       const rem = remainingRack(activeRack, m.tilesPlaced);
@@ -177,14 +197,17 @@ function solveEndgame(
           ? m.score + rackSum(waitingRack) * 2
           : m.score - negamax(nextB, waitingRack, rem, depth - 1, -beta, -alpha, false);
 
-      if (score > maxEval) maxEval = score;
+      if (score > maxEval) {
+        maxEval = score;
+        chosen = m;
+      }
       if (score > alpha) alpha = score;
       if (alpha >= beta) break;
     }
 
     const flag: "exact" | "lower" | "upper" =
       maxEval <= origAlpha ? "upper" : maxEval >= beta ? "lower" : "exact";
-    tt.set(key, { value: maxEval, flag });
+    tt.set(key, { value: maxEval, flag, bestMove: chosen });
     return maxEval;
   }
 
@@ -216,7 +239,41 @@ function solveEndgame(
     }
   }
 
-  return bestMove;
+  // Reconstruct principal variation cleanly from cached TT transitions.
+  const pvLine: string[] = [`${bestMove.coord} ${bestMove.word} +${bestMove.score}`];
+  let curB = applyTiles(board, bestMove.tilesPlaced);
+  let curActive = oppRack;
+  let curWaiting = remainingRack(myRack, bestMove.tilesPlaced);
+  let remDepth = maxDepth - 1;
+  while (remDepth > 0 && curActive.length > 0 && curWaiting.length > 0) {
+    const key = stateKey(curB, curActive, curWaiting, remDepth, false);
+    const entry = tt.get(key);
+    if (!entry?.bestMove) break;
+    const mv = entry.bestMove;
+    pvLine.push(`${mv.coord} ${mv.word} +${mv.score}`);
+    curB = applyTiles(curB, mv.tilesPlaced);
+    const nextRem = remainingRack(curActive, mv.tilesPlaced);
+    curActive = curWaiting;
+    curWaiting = nextRem;
+    remDepth -= 1;
+  }
+
+  return {
+    bestMove,
+    evalSpread: Number.isFinite(bestScore) ? Math.round(bestScore) : bestMove.score,
+    pvLine,
+  };
+}
+
+function solveEndgame(
+  kwg: KwgLexicon,
+  board: Board,
+  myRack: string[],
+  oppRack: string[],
+  maxDepth = 4,
+  deadlineMs = 80,
+): AckeeCandidateMove | null {
+  return solveEndgameWithPv(kwg, board, myRack, oppRack, maxDepth, deadlineMs)?.bestMove ?? null;
 }
 
 /**

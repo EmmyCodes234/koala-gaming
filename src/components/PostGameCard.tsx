@@ -234,7 +234,17 @@ export function PostGameCard({
               {rematchLabel ?? "Rematch"}
             </button>
           )}
-          {extraAction}
+          {extraAction && (
+            <div
+              className={
+                (canAnalyze && onRematch) || (!canAnalyze && !onRematch)
+                  ? "col-span-2 sm:col-span-1 [&>*]:w-full"
+                  : "[&>*]:w-full"
+              }
+            >
+              {extraAction}
+            </div>
+          )}
         </div>
       )}
 

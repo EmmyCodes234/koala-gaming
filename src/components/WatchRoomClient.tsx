@@ -3,7 +3,11 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { AnalysisCandidate, PositionAnalysisResult } from "@/lib/ackee/analyzer";
+import type {
+  AnalysisCandidate,
+  MatchReportResult,
+  PositionAnalysisResult,
+} from "@/lib/ackee/analyzer";
 import { LETTER_SCORES } from "@/lib/ackee/constants";
 import { OVERTIME_MAX_SEC } from "@/lib/clock";
 import { VOWELS } from "@/lib/scrabbleData";
@@ -21,6 +25,7 @@ import { CountryFlag } from "./CountryFlag";
 import { GameInfoStrip } from "./GameInfoStrip";
 import { GhostBoardTile, LiveGameBoard } from "./LiveGameBoard";
 import { MoveLogList } from "./MoveLogList";
+import { MatchReportCard } from "./MatchReportCard";
 import { PlayerAvatar } from "./PlayerAvatar";
 import { PostGameCard } from "./PostGameCard";
 import { ArrowTileIcon, KoalaIcon } from "./ScrabbleIcons";
@@ -73,6 +78,11 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
   // Woogles-style Analyzer state (bottom-left card — always automatic)
   const [candidates, setCandidates] = useState<AnalysisCandidate[]>([]);
   const [analysisLoading, setAnalysisLoading] = useState(false);
+  const [deepAnalysis, setDeepAnalysis] = useState(false);
+  const [analysisMeta, setAnalysisMeta] = useState<{ simIterations?: number; endgameSolved?: boolean }>({});
+  const [matchReport, setMatchReport] = useState<MatchReportResult | null>(null);
+  const [matchReportLoading, setMatchReportLoading] = useState(false);
+  const matchReportFetchedRef = useRef<string>("");
   const [hoveredCandIdx, setHoveredCandIdx] = useState<number | null>(null);
   const [pinnedCandIdx, setPinnedCandIdx] = useState<number | null>(null);
 
@@ -97,6 +107,11 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
     // Reset analyzer and series state so the new game never shows stale data
     setCandidates([]);
     setAnalysisLoading(false);
+    setDeepAnalysis(false);
+    setAnalysisMeta({});
+    setMatchReport(null);
+    setMatchReportLoading(false);
+    matchReportFetchedRef.current = "";
     setHoveredCandIdx(null);
     setPinnedCandIdx(null);
     setSeriesStats(null);
@@ -477,7 +492,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
   // Analyze automatically ONLY when Analyzer is open AND inspected ply/seat genuinely changes
   useEffect(() => {
     if (!analyzing || activeTargetPly === null || watchedMovesCount < 0) return;
-    const key = `${resolvedGameId}:${activeTargetPly}:${activeTurnSeat}`;
+    const key = `${resolvedGameId}:${activeTargetPly}:${activeTurnSeat}:${deepAnalysis ? "deep" : "std"}`;
     if (lastAnalyzedKeyRef.current === key) return;
     lastAnalyzedKeyRef.current = key;
 
@@ -489,13 +504,17 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
     void fetch(`/api/games/${encodeURIComponent(resolvedGameId)}/analyze`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ view: "watch", ply: activeTargetPly }),
+      body: JSON.stringify({ view: "watch", ply: activeTargetPly, deep: deepAnalysis }),
     })
       .then(async (res) => {
         if (!res.ok) return;
         const data = (await res.json()) as { analysis: PositionAnalysisResult };
         if (analysisReqSeqRef.current === seq) {
           setCandidates(data.analysis.candidates);
+          setAnalysisMeta({
+            simIterations: data.analysis.simIterations,
+            endgameSolved: data.analysis.endgameSolved,
+          });
         }
       })
       .catch(() => {
@@ -506,7 +525,25 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
           setAnalysisLoading(false);
         }
       });
-  }, [analyzing, resolvedGameId, activeTargetPly, activeTurnSeat, watchedMovesCount]);
+  }, [analyzing, resolvedGameId, activeTargetPly, activeTurnSeat, watchedMovesCount, deepAnalysis]);
+
+  useEffect(() => {
+    if (!analyzing || !game || (game.status !== "done" && game.mode !== "arena")) return;
+    const cacheKey = `${resolvedGameId}:${game.moves.length}`;
+    if (matchReportFetchedRef.current === cacheKey) return;
+    matchReportFetchedRef.current = cacheKey;
+    setMatchReportLoading(true);
+    void fetch(`/api/games/${encodeURIComponent(resolvedGameId)}/report`, { cache: "no-store" })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const data = (await res.json()) as { report?: MatchReportResult };
+        if (data.report) setMatchReport(data.report);
+      })
+      .catch(() => {
+        // ignore
+      })
+      .finally(() => setMatchReportLoading(false));
+  }, [analyzing, game, resolvedGameId]);
 
   const handleSelectCandidate = useCallback((idx: number) => {
     setPinnedCandIdx((prev) => (prev === idx ? null : idx));
@@ -782,15 +819,28 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
 
             {/* Bottom-Left Woogles-Style Analyzer Card — Shown Only When Analyzing */}
             {analyzing && (
-              <AnalyzerCard
-                candidates={candidates}
-                loading={analysisLoading}
-                hoveredIdx={hoveredCandIdx}
-                pinnedIdx={pinnedCandIdx}
-                playedMove={playedMove}
-                onHover={setHoveredCandIdx}
-                onSelect={handleSelectCandidate}
-              />
+              <>
+                <AnalyzerCard
+                  candidates={candidates}
+                  loading={analysisLoading}
+                  hoveredIdx={hoveredCandIdx}
+                  pinnedIdx={pinnedCandIdx}
+                  playedMove={playedMove}
+                  deepMode={deepAnalysis}
+                  simIterations={analysisMeta.simIterations}
+                  endgameSolved={analysisMeta.endgameSolved}
+                  onToggleDeep={() => setDeepAnalysis((v) => !v)}
+                  onHover={setHoveredCandIdx}
+                  onSelect={handleSelectCandidate}
+                />
+                {game.status === "done" && (
+                  <MatchReportCard
+                    report={matchReport}
+                    loading={matchReportLoading}
+                    onJumpToPly={(ply) => setViewPly(ply)}
+                  />
+                )}
+              </>
             )}
           </aside>
 
@@ -1081,16 +1131,27 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
             </div>
 
             {analyzing && (
-              <div className="lg:hidden">
+              <div className="space-y-2.5 lg:hidden">
                 <AnalyzerCard
                   candidates={candidates}
                   loading={analysisLoading}
                   hoveredIdx={hoveredCandIdx}
                   pinnedIdx={pinnedCandIdx}
                   playedMove={playedMove}
+                  deepMode={deepAnalysis}
+                  simIterations={analysisMeta.simIterations}
+                  endgameSolved={analysisMeta.endgameSolved}
+                  onToggleDeep={() => setDeepAnalysis((v) => !v)}
                   onHover={setHoveredCandIdx}
                   onSelect={handleSelectCandidate}
                 />
+                {game.status === "done" && (
+                  <MatchReportCard
+                    report={matchReport}
+                    loading={matchReportLoading}
+                    onJumpToPly={(ply) => setViewPly(ply)}
+                  />
+                )}
               </div>
             )}
 

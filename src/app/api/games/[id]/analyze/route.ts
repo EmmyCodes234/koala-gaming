@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { analyzePosition } from "@/lib/ackee/analyzer";
+import { analyzePosition, analyzePositionDeep } from "@/lib/ackee/analyzer";
 import { Board } from "@/lib/ackee/board";
 import { getAckeeEvaluator, getKwgLexicon } from "@/server/ackeePool";
 import { getStoredGameById } from "@/server/gameStore";
@@ -32,9 +32,9 @@ export async function POST(
     return NextResponse.json({ error: "Game not found." }, { status: 404 });
   }
 
-  let body: { ply?: number | null; view?: unknown } = {};
+  let body: { ply?: number | null; view?: unknown; deep?: unknown } = {};
   try {
-    body = (await readJsonBody<{ ply?: number | null; view?: unknown }>(req, 1_024)) ?? {};
+    body = (await readJsonBody<{ ply?: number | null; view?: unknown; deep?: unknown }>(req, 1_024)) ?? {};
   } catch {
     body = {};
   }
@@ -58,8 +58,12 @@ export async function POST(
       : totalMoves;
 
   const board = new Board();
+  let p1Score = 0;
+  let p2Score = 0;
   for (let i = 0; i < targetPly; i++) {
     const mv = game.moves[i];
+    if (mv.playerIndex === 0) p1Score = mv.totalScore;
+    else p2Score = mv.totalScore;
     if (mv.kind === "play" && !(mv.challenged && mv.challengeResult === "upheld")) {
       for (const tp of mv.tilesPlaced ?? []) {
         board.placeTile(tp.r, tp.c, tp.letter, !!tp.isBlank);
@@ -80,8 +84,11 @@ export async function POST(
 
   const kwg = getKwgLexicon(game.dictionary);
   const evaluator = getAckeeEvaluator(game.dictionary, true);
+  const scoreSpread = activeSeatIdx === 0 ? p1Score - p2Score : p2Score - p1Score;
 
-  const result = analyzePosition({ board, kwg, evaluator, rack: rackChars });
+  const result = body.deep
+    ? analyzePositionDeep({ board, kwg, evaluator, rack: rackChars, scoreSpread })
+    : analyzePosition({ board, kwg, evaluator, rack: rackChars });
 
   return NextResponse.json(
     {

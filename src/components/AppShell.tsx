@@ -12,10 +12,10 @@ import { PlayerAvatar } from "./PlayerAvatar";
 import {
   ChatTileIcon,
   NavBots3DIcon,
+  NavDaily3DIcon,
   NavKoalaLogo3D,
   NavPlay3DIcon,
   NavSeeks3DIcon,
-  NavStreams3DIcon,
   NavWatch3DIcon,
   PairArrowsIcon,
   PlusTileIcon,
@@ -24,7 +24,7 @@ import {
   SoundWaveIcon,
 } from "./ScrabbleIcons";
 
-export type NavSection = "play" | "watch" | "bots" | "streams" | "seeks" | "profile" | "settings";
+export type NavSection = "play" | "watch" | "bots" | "daily" | "streams" | "seeks" | "profile" | "settings";
 
 export function openAuthModal(tab: "signin" | "signup" = "signup") {
   window.dispatchEvent(new CustomEvent("koala-open-auth", { detail: { tab } }));
@@ -83,7 +83,7 @@ export function AppShell({
   };
 
   const navItems: {
-    id: Exclude<NavSection, "profile" | "settings">;
+    id: Exclude<NavSection, "profile" | "settings" | "streams">;
     label: string;
     href: string;
     Icon: typeof NavPlay3DIcon;
@@ -91,7 +91,7 @@ export function AppShell({
     { id: "play", label: "Play", href: "/play", Icon: NavPlay3DIcon },
     { id: "watch", label: "Watch", href: "/watch", Icon: NavWatch3DIcon },
     { id: "bots", label: "Bots", href: "/bots", Icon: NavBots3DIcon },
-    { id: "streams", label: "Streams", href: "/streams", Icon: NavStreams3DIcon },
+    { id: "daily", label: "Daily", href: "/daily", Icon: NavDaily3DIcon },
     { id: "seeks", label: "Seeks", href: "/seeks", Icon: NavSeeks3DIcon },
   ];
 

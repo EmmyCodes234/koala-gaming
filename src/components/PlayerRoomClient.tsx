@@ -3,10 +3,14 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { AnalysisCandidate, PositionAnalysisResult } from "@/lib/ackee/analyzer";
+import type {
+  AnalysisCandidate,
+  MatchReportResult,
+  PositionAnalysisResult,
+} from "@/lib/ackee/analyzer";
 import { LETTER_SCORES, TilePlacement } from "@/lib/ackee/constants";
 import { isLowTimeClock, OVERTIME_MAX_SEC } from "@/lib/clock";
-import { LETTER_POINTS, VOWELS } from "@/lib/scrabbleData";
+import { KOALA_BOTS, LETTER_POINTS, VOWELS } from "@/lib/scrabbleData";
 import { tileStyleClassName } from "@/lib/preferences";
 import { playGameSound, playTactileCue } from "@/lib/soundEffects";
 import { useKoalaPreferences } from "@/lib/useKoalaPreferences";
@@ -21,6 +25,7 @@ import { GameInfoStrip } from "./GameInfoStrip";
 import { GhostBoardTile, LiveGameBoard } from "./LiveGameBoard";
 import { ensureGuestSession } from "./lobby/lobbyApi";
 import { MoveLogList } from "./MoveLogList";
+import { MatchReportCard } from "./MatchReportCard";
 import { PlayerAvatar } from "./PlayerAvatar";
 import { PostGameCard } from "./PostGameCard";
 import {
@@ -105,6 +110,11 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   const [viewPly, setViewPly] = useState<number | null>(null);
   const [analysisCandidates, setAnalysisCandidates] = useState<AnalysisCandidate[]>([]);
   const [analysisLoading, setAnalysisLoading] = useState(false);
+  const [deepAnalysis, setDeepAnalysis] = useState(false);
+  const [analysisMeta, setAnalysisMeta] = useState<{ simIterations?: number; endgameSolved?: boolean }>({});
+  const [matchReport, setMatchReport] = useState<MatchReportResult | null>(null);
+  const [matchReportLoading, setMatchReportLoading] = useState(false);
+  const matchReportFetchedRef = useRef<string>("");
   const [hoveredCandIdx, setHoveredCandIdx] = useState<number | null>(null);
   const [pinnedCandIdx, setPinnedCandIdx] = useState<number | null>(null);
   const optionsRef = useRef<HTMLDivElement>(null);
@@ -412,7 +422,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   // Automatically run Woogles-style post-game Ackee analysis ONLY when position changes
   useEffect(() => {
     if (!analyzing || !isGameDone || postGameActivePly === null) return;
-    const key = `${gameId}:${postGameActivePly}`;
+    const key = `${gameId}:${postGameActivePly}:${deepAnalysis ? "deep" : "std"}`;
     if (lastAnalyzedKeyRef.current === key) return;
     lastAnalyzedKeyRef.current = key;
 
@@ -424,13 +434,17 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     void fetch(`/api/games/${encodeURIComponent(gameId)}/analyze`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ view: "play", ply: postGameActivePly }),
+      body: JSON.stringify({ view: "play", ply: postGameActivePly, deep: deepAnalysis }),
     })
       .then(async (res) => {
         if (!res.ok) return;
         const data = (await res.json()) as { analysis: PositionAnalysisResult };
         if (analysisReqSeqRef.current === seq) {
           setAnalysisCandidates(data.analysis.candidates);
+          setAnalysisMeta({
+            simIterations: data.analysis.simIterations,
+            endgameSolved: data.analysis.endgameSolved,
+          });
         }
       })
       .catch(() => {
@@ -441,7 +455,24 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
           setAnalysisLoading(false);
         }
       });
-  }, [analyzing, isGameDone, postGameActivePly, gameId]);
+  }, [analyzing, isGameDone, postGameActivePly, gameId, deepAnalysis]);
+
+  useEffect(() => {
+    if (!analyzing || !isGameDone) return;
+    if (matchReportFetchedRef.current === gameId) return;
+    matchReportFetchedRef.current = gameId;
+    setMatchReportLoading(true);
+    void fetch(`/api/games/${encodeURIComponent(gameId)}/report`, { cache: "no-store" })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const data = (await res.json()) as { report?: MatchReportResult };
+        if (data.report) setMatchReport(data.report);
+      })
+      .catch(() => {
+        // ignore
+      })
+      .finally(() => setMatchReportLoading(false));
+  }, [analyzing, isGameDone, gameId]);
 
   const handleSelectCandidate = useCallback((idx: number) => {
     setPinnedCandIdx((prev) => (prev === idx ? null : idx));
@@ -1371,6 +1402,41 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     }
   };
 
+  const nextLadderBot = useMemo(() => {
+    if (!game || game.mode !== "bot" || game.status !== "done" || game.winnerIndex !== mySeat) {
+      return null;
+    }
+    const botId = oppPlayer?.botId;
+    if (!botId) return null;
+    const idx = KOALA_BOTS.findIndex((b) => b.id === botId);
+    if (idx === -1 || idx + 1 >= KOALA_BOTS.length) return null;
+    return KOALA_BOTS[idx + 1];
+  }, [game, mySeat, oppPlayer?.botId]);
+
+  const handleChallengeNextBot = async () => {
+    if (!game || !nextLadderBot) return;
+    try {
+      const res = await fetch("/api/games", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "bot",
+          botId: nextLadderBot.id,
+          dictionary: game.dictionary,
+          minutesPerSide: game.minutesPerSide,
+          incrementSec: game.incrementSec ?? 0,
+          overtimeMaxSec: game.overtimeMaxSec ?? OVERTIME_MAX_SEC,
+          challengeRule: game.challengeRule === "double" ? "void" : game.challengeRule,
+        }),
+      });
+      const data = (await res.json()) as { gameId?: string; error?: string };
+      if (data.gameId) router.push(`/game/${data.gameId}`);
+      else if (data.error) setNotice(data.error);
+    } catch {
+      setNotice("Could not start next bot match.");
+    }
+  };
+
   const handleSendPlayerChat = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!chatText.trim()) return;
@@ -1657,15 +1723,26 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
             </div>
 
             {game.status === "done" && analyzing && (
-              <AnalyzerCard
-                candidates={analysisCandidates}
-                loading={analysisLoading}
-                hoveredIdx={hoveredCandIdx}
-                pinnedIdx={pinnedCandIdx}
-                playedMove={playedMove}
-                onHover={setHoveredCandIdx}
-                onSelect={handleSelectCandidate}
-              />
+              <>
+                <AnalyzerCard
+                  candidates={analysisCandidates}
+                  loading={analysisLoading}
+                  hoveredIdx={hoveredCandIdx}
+                  pinnedIdx={pinnedCandIdx}
+                  playedMove={playedMove}
+                  deepMode={deepAnalysis}
+                  simIterations={analysisMeta.simIterations}
+                  endgameSolved={analysisMeta.endgameSolved}
+                  onToggleDeep={() => setDeepAnalysis((v) => !v)}
+                  onHover={setHoveredCandIdx}
+                  onSelect={handleSelectCandidate}
+                />
+                <MatchReportCard
+                  report={matchReport}
+                  loading={matchReportLoading}
+                  onJumpToPly={(ply) => setViewPly(ply)}
+                />
+              </>
             )}
           </aside>
 
@@ -1956,6 +2033,17 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   onRematch={handleRematch}
                   rematchLabel={
                     game.mode !== "bot" && game.rematchGameId ? "Accept Rematch →" : "Rematch"
+                  }
+                  extraAction={
+                    nextLadderBot ? (
+                      <button
+                        type="button"
+                        onClick={handleChallengeNextBot}
+                        className="koala-btn-slate flex min-h-[38px] cursor-pointer items-center justify-center whitespace-nowrap rounded-[10px] px-4 text-xs font-bold"
+                      >
+                        Next: {nextLadderBot.name} &rarr;
+                      </button>
+                    ) : null
                   }
                 />
                 {currentUser?.isGuest && (
@@ -2272,15 +2360,24 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
 
             {/* Mobile analyzer sits above the turns/chat tabs once Analyze is triggered to cut scrolling. */}
             {game.status === "done" && analyzing && (
-              <div className="lg:hidden">
+              <div className="space-y-2.5 lg:hidden">
                 <AnalyzerCard
                   candidates={analysisCandidates}
                   loading={analysisLoading}
                   hoveredIdx={hoveredCandIdx}
                   pinnedIdx={pinnedCandIdx}
                   playedMove={playedMove}
+                  deepMode={deepAnalysis}
+                  simIterations={analysisMeta.simIterations}
+                  endgameSolved={analysisMeta.endgameSolved}
+                  onToggleDeep={() => setDeepAnalysis((v) => !v)}
                   onHover={setHoveredCandIdx}
                   onSelect={handleSelectCandidate}
+                />
+                <MatchReportCard
+                  report={matchReport}
+                  loading={matchReportLoading}
+                  onJumpToPly={(ply) => setViewPly(ply)}
                 />
               </div>
             )}

@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { api } from "../../convex/_generated/api";
 import { COUNTRIES, getDefaultAvatarUrl } from "@/lib/countries";
+import { advanceDailyStreak } from "@/lib/dailyUtils";
 import { KoalaPreferences, mergePreferences, sanitizePreferences } from "@/lib/preferences";
 import { convexMutation, convexPublicQuery, convexQuery } from "./convex";
 
@@ -33,6 +34,10 @@ export interface StoredUser {
     nwlRapid: number;
   };
   isGuest?: boolean;
+  dailyStreak?: number;
+  dailyBestStreak?: number;
+  dailyLastSolvedDate?: string;
+  dailySolvedDates?: string[];
   createdAt: number;
   lastSeenAt: number;
   preferences?: Partial<KoalaPreferences>;
@@ -48,6 +53,9 @@ export interface PublicUser {
   ratings: StoredUser["ratings"];
   online: boolean;
   isGuest?: boolean;
+  dailyStreak?: number;
+  dailyBestStreak?: number;
+  dailyLastSolvedDate?: string;
 }
 
 /** The currently authenticated user, who may see their own private fields. */
@@ -158,6 +166,9 @@ export function toPublicUser(u: StoredUser): PublicUser {
     ratings: u.ratings,
     online: Date.now() - u.lastSeenAt < 1000 * 60 * 5,
     ...(u.isGuest ? { isGuest: true } : {}),
+    ...(typeof u.dailyStreak === "number" ? { dailyStreak: u.dailyStreak } : {}),
+    ...(typeof u.dailyBestStreak === "number" ? { dailyBestStreak: u.dailyBestStreak } : {}),
+    ...(u.dailyLastSolvedDate ? { dailyLastSolvedDate: u.dailyLastSolvedDate } : {}),
   };
 }
 
@@ -681,6 +692,41 @@ export async function updateUserProfile(
     patch: next,
   });
   return updated ? toPrivateUser(updated) : null;
+}
+
+export async function recordUserDailySolve(
+  userId: string,
+  dateKey: string,
+): Promise<{ dailyStreak: number; dailyBestStreak: number; alreadySolvedToday: boolean } | null> {
+  const user = await convexQuery<StoredUser | null>(api.users.getPrivate, { id: userId });
+  if (!user) return null;
+
+  const advanced = advanceDailyStreak({
+    currentStreak: user.dailyStreak,
+    bestStreak: user.dailyBestStreak,
+    lastSolvedDate: user.dailyLastSolvedDate,
+    solvedDates: user.dailySolvedDates,
+    dateKey,
+  });
+
+  if (!advanced.alreadySolvedToday) {
+    await convexMutation(api.users.update, {
+      id: userId,
+      patch: {
+        dailyStreak: advanced.dailyStreak,
+        dailyBestStreak: advanced.dailyBestStreak,
+        dailyLastSolvedDate: advanced.dailyLastSolvedDate,
+        dailySolvedDates: advanced.dailySolvedDates,
+        lastSeenAt: Date.now(),
+      },
+    });
+  }
+
+  return {
+    dailyStreak: advanced.dailyStreak,
+    dailyBestStreak: advanced.dailyBestStreak,
+    alreadySolvedToday: advanced.alreadySolvedToday,
+  };
 }
 
 export async function adjustUserRating(

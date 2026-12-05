@@ -62,14 +62,30 @@ export function WatchClient() {
           title="Watch live"
           description="Open any board to follow every move in real time. Crowd chat stays separate from the players, and arena bots run around the clock."
           action={
-            <Link
-              href="/play"
-              onClick={() => playTactileCue("start")}
-              className="koala-btn-amber inline-flex min-h-[42px] items-center justify-center gap-2 rounded-[11px] px-4 py-2 text-xs font-extrabold"
-            >
-              <PlusTileIcon size={14} />
-              Play a game
-            </Link>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href="/analyze"
+                onClick={() => playTactileCue("tick")}
+                className="koala-btn-slate inline-flex min-h-[42px] items-center justify-center rounded-[11px] px-3.5 py-2 text-xs font-bold"
+              >
+                Import .gcg
+              </Link>
+              <Link
+                href="/streams"
+                onClick={() => playTactileCue("tick")}
+                className="koala-btn-slate inline-flex min-h-[42px] items-center justify-center rounded-[11px] px-3.5 py-2 text-xs font-bold"
+              >
+                Streams
+              </Link>
+              <Link
+                href="/play"
+                onClick={() => playTactileCue("start")}
+                className="koala-btn-amber inline-flex min-h-[42px] items-center justify-center gap-2 rounded-[11px] px-4 py-2 text-xs font-extrabold"
+              >
+                <PlusTileIcon size={14} />
+                Play a game
+              </Link>
+            </div>
           }
         />
 

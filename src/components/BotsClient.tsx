@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { KOALA_BOTS, type KoalaBot } from "@/lib/scrabbleData";
+import type { BotMasteryEntry } from "@/server/gameStore";
 import { playTactileCue } from "@/lib/soundEffects";
 import { AppShell, openAuthModal } from "./AppShell";
 import { CountryFlag } from "./CountryFlag";
@@ -28,6 +29,23 @@ export function BotsClient() {
 
   const [busyBotId, setBusyBotId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [progress, setProgress] = useState<Record<string, BotMasteryEntry>>({});
+
+  useEffect(() => {
+    let active = true;
+    void fetch("/api/bots/progress", { cache: "no-store" })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const data = (await res.json()) as { progress?: Record<string, BotMasteryEntry> };
+        if (active && data.progress) setProgress(data.progress);
+      })
+      .catch(() => {
+        // ignore
+      });
+    return () => {
+      active = false;
+    };
+  }, [user?.id]);
 
   const challenge = async (bot: KoalaBot) => {
     playTactileCue("start");
@@ -162,8 +180,39 @@ export function BotsClient() {
           </Panel>
 
           <section className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {/* Compact Bot Mastery Ladder summary */}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-white/[0.08] bg-[#262421] px-4 py-3 sm:col-span-2">
+              <div className="flex items-center gap-2 text-xs font-bold text-white">
+                <span>Bot Ladder</span>
+                <span className="text-[11px] font-semibold text-[#8C877D]">
+                  {KOALA_BOTS.filter((b) => progress[b.id]?.defeated).length} / {KOALA_BOTS.length} defeated
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {KOALA_BOTS.map((b, idx) => {
+                  const beaten = Boolean(progress[b.id]?.defeated);
+                  return (
+                    <span
+                      key={b.id}
+                      className={`inline-flex items-center gap-1 rounded-[7px] border px-2 py-0.5 text-[11px] font-bold ${
+                        beaten
+                          ? "border-[#229968]/40 bg-[#229968]/15 text-[#6AD1A3]"
+                          : "border-white/[0.08] bg-[#21201D] text-[#9E998E]"
+                      }`}
+                    >
+                      <span>{idx + 1}.</span>
+                      <span>{b.name}</span>
+                      {beaten && <span>✓</span>}
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+
             {KOALA_BOTS.map((bot) => {
               const busy = busyBotId === bot.id;
+              const rec = progress[bot.id];
+              const totalPlayed = rec ? rec.wins + rec.losses + rec.draws : 0;
               return (
                 <article
                   key={bot.id}
@@ -177,9 +226,20 @@ export function BotsClient() {
                           <h3 className="truncate text-base font-bold text-white">{bot.name}</h3>
                           <CountryFlag code={bot.countryCode} size={13} />
                         </div>
-                        <span className="mt-0.5 inline-block rounded-[5px] bg-white/[0.08] px-1.5 py-0.5 text-[10px] font-bold text-[#D8D3C8]">
-                          {bot.tag}
-                        </span>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1">
+                          <span className="inline-block rounded-[5px] bg-white/[0.08] px-1.5 py-0.5 text-[10px] font-bold text-[#D8D3C8]">
+                            {bot.tag}
+                          </span>
+                          {rec?.defeated ? (
+                            <span className="inline-block rounded-[5px] bg-[#229968]/20 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-[#6AD1A3]">
+                              Defeated ✓ · {rec.wins}W–{rec.losses}L
+                            </span>
+                          ) : totalPlayed > 0 ? (
+                            <span className="inline-block rounded-[5px] bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-[#9E998E]">
+                              {rec.wins}W–{rec.losses}L
+                            </span>
+                          ) : null}
+                        </div>
                       </div>
                     </div>
                     <span className="shrink-0 rounded-[7px] bg-[#F5B800] px-2 py-1 text-[11px] font-extrabold tabular-nums text-[#181715]">

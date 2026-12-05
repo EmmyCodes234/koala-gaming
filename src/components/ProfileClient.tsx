@@ -218,17 +218,23 @@ export function ProfileClient() {
   }
 
   const headerActions = (
-    <div className="grid grid-cols-2 gap-2">
+    <div className="grid grid-cols-3 gap-2">
+      <Link
+        href="/analyze"
+        className="flex min-h-[34px] items-center justify-center rounded-[8px] bg-[#33312D] px-2.5 py-1.5 text-[11px] font-bold whitespace-nowrap text-[#87B3D1] hover:bg-[#3D3A35]"
+      >
+        Study .gcg
+      </Link>
       <Link
         href="/settings"
-        className="flex min-h-[34px] items-center justify-center rounded-[8px] bg-[#33312D] px-3 py-1.5 text-[11px] font-bold whitespace-nowrap text-[#F5B800] hover:bg-[#3D3A35]"
+        className="flex min-h-[34px] items-center justify-center rounded-[8px] bg-[#33312D] px-2.5 py-1.5 text-[11px] font-bold whitespace-nowrap text-[#F5B800] hover:bg-[#3D3A35]"
       >
         Settings
       </Link>
       <button
         type="button"
         onClick={handleLogout}
-        className="flex min-h-[34px] cursor-pointer items-center justify-center rounded-[8px] bg-[#33312D] px-3 py-1.5 text-[11px] font-bold whitespace-nowrap text-[#9E998E] hover:text-white"
+        className="flex min-h-[34px] cursor-pointer items-center justify-center rounded-[8px] bg-[#33312D] px-2.5 py-1.5 text-[11px] font-bold whitespace-nowrap text-[#9E998E] hover:text-white"
       >
         Sign out
       </button>

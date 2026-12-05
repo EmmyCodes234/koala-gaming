@@ -2727,3 +2727,54 @@ export async function listUserGameHistory(
       };
     });
 }
+
+export interface BotMasteryEntry {
+  botId: string;
+  wins: number;
+  losses: number;
+  draws: number;
+  bestMargin: number | null;
+  defeated: boolean;
+}
+
+export async function getUserBotProgress(
+  userId: string,
+): Promise<Record<string, BotMasteryEntry>> {
+  const result: Record<string, BotMasteryEntry> = {};
+  for (const bot of KOALA_BOTS) {
+    result[bot.id] = {
+      botId: bot.id,
+      wins: 0,
+      losses: 0,
+      draws: 0,
+      bestMargin: null,
+      defeated: false,
+    };
+  }
+  const games = await listUserGames(userId);
+  for (const g of games) {
+    if (g.status !== "done" || g.mode !== "bot") continue;
+    const isP1 = g.playerOne.userId === userId;
+    const isP2 = g.playerTwo.userId === userId;
+    if (!isP1 && !isP2) continue;
+
+    const mySeat = isP1 ? 0 : 1;
+    const me = isP1 ? g.playerOne : g.playerTwo;
+    const opp = isP1 ? g.playerTwo : g.playerOne;
+    const botId = opp.botId;
+    if (!botId || !result[botId]) continue;
+
+    const entry = result[botId];
+    const margin = me.score - opp.score;
+    if (g.winnerIndex === mySeat) {
+      entry.wins += 1;
+      entry.defeated = true;
+      entry.bestMargin = entry.bestMargin === null ? margin : Math.max(entry.bestMargin, margin);
+    } else if (g.winnerIndex === "draw") {
+      entry.draws += 1;
+    } else {
+      entry.losses += 1;
+    }
+  }
+  return result;
+}

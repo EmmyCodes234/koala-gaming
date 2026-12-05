@@ -1014,6 +1014,46 @@ export function NavSeeks3DIcon({ size = 28, className, style, ...props }: IconPr
   );
 }
 
+export function NavDaily3DIcon({ size = 28, className, style, ...props }: IconProps) {
+  const id = useId();
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 32 32"
+      fill="none"
+      className={className}
+      style={style}
+      aria-hidden="true"
+      {...props}
+    >
+      <defs>
+        <linearGradient id={`${id}-gold`} x1="16" y1="4" x2="16" y2="27" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FFE169" />
+          <stop offset="55%" stopColor="#F5B800" />
+          <stop offset="100%" stopColor="#C98A00" />
+        </linearGradient>
+      </defs>
+      <rect x="4.5" y="7" width="23" height="20" rx="6.5" fill="#7A5200" />
+      <rect x="4.5" y="5" width="23" height="20" rx="6.5" fill={`url(#${id}-gold)`} />
+      <rect
+        x="5.2"
+        y="5.7"
+        width="21.6"
+        height="18.6"
+        rx="5.8"
+        stroke="white"
+        strokeOpacity="0.45"
+        strokeWidth="1.1"
+      />
+      <path
+        d="M16 9.5L17.9 13.4L22.2 14L19.1 17L19.8 21.3L16 19.3L12.2 21.3L12.9 17L9.8 14L14.1 13.4L16 9.5Z"
+        fill="#181715"
+      />
+    </svg>
+  );
+}
+
 export function SettingsGearIcon({ size = 18, className, style, ...props }: IconProps) {
   return (
     <svg
