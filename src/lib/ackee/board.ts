@@ -79,6 +79,17 @@ export class Board {
     this.isEmpty = false;
   }
 
+  removeTile(r: number, c: number): void {
+    if (r < 0 || r >= 15 || c < 0 || c >= 15) return;
+    const idx = r * 15 + c;
+    if (!this.grid[idx]) return;
+    this.grid[idx] = null;
+    this.rowBitboards[r] &= ~(1 << c);
+    this.colBitboards[c] &= ~(1 << r);
+    this.totalTilesPlaced = Math.max(0, this.totalTilesPlaced - 1);
+    this.isEmpty = this.totalTilesPlaced === 0;
+  }
+
   hasTile(r: number, c: number): boolean {
     if (r < 0 || r >= 15 || c < 0 || c >= 15) return false;
     return (this.rowBitboards[r] & (1 << c)) !== 0;

@@ -19,6 +19,10 @@ export const LiveGameBoard = memo(function LiveGameBoard({
   lastWordKeys = [],
   aimCell = null,
   interactive = false,
+  flipped = false,
+  blindfold = false,
+  highlightKeys = [],
+  highlightTone = "sky",
   onCellClick,
   onTileDrop,
   onDraftDragStart,
@@ -28,6 +32,13 @@ export const LiveGameBoard = memo(function LiveGameBoard({
   lastWordKeys?: string[];
   aimCell?: { r: number; c: number; dir: "H" | "V" } | null;
   interactive?: boolean;
+  /** Rotate the board 180° for the second player's perspective. */
+  flipped?: boolean;
+  /** Hide tile letters (blindfold practice). */
+  blindfold?: boolean;
+  /** Squares to outline, e.g. hooks or threats. */
+  highlightKeys?: string[];
+  highlightTone?: "sky" | "emerald" | "amber";
   onCellClick?: (row: number, col: number) => void;
   onTileDrop?: (row: number, col: number, e: React.DragEvent<HTMLButtonElement>) => void;
   onDraftDragStart?: (key: string, e: React.DragEvent<HTMLButtonElement>) => void;
@@ -36,6 +47,13 @@ export const LiveGameBoard = memo(function LiveGameBoard({
   const theme = BOARD_THEMES[prefs.boardTheme];
   const tileSurfaceClass = tileStyleClassName(prefs.tileStyle);
   const lastSet = prefs.highlightLastMove ? new Set(lastWordKeys) : new Set<string>();
+  const highlightSet = new Set(highlightKeys);
+  const highlightRing =
+    highlightTone === "emerald"
+      ? "ring-[#4EE2A4]"
+      : highlightTone === "amber"
+        ? "ring-[#F5B800]"
+        : "ring-[#87B3D1]";
   const cols = Array.from({ length: 15 }, (_, i) => String.fromCharCode(65 + i));
 
   return (
@@ -49,7 +67,7 @@ export const LiveGameBoard = memo(function LiveGameBoard({
           className="mb-0.5 grid pl-[13px] text-center text-[8px] font-bold tracking-wide text-white/45 sm:pl-[17px] sm:text-[9.5px]"
           style={{ gridTemplateColumns: "repeat(15, minmax(0, 1fr))" }}
         >
-          {cols.map((col) => (
+          {(flipped ? [...cols].reverse() : cols).map((col) => (
             <span key={col}>{col}</span>
           ))}
         </div>
@@ -63,7 +81,7 @@ export const LiveGameBoard = memo(function LiveGameBoard({
             style={{ gridTemplateRows: "repeat(15, minmax(0, 1fr))" }}
           >
             {Array.from({ length: 15 }, (_, r) => (
-              <span key={r}>{r + 1}</span>
+              <span key={r}>{flipped ? 15 - r : r + 1}</span>
             ))}
           </div>
         )}
@@ -78,16 +96,19 @@ export const LiveGameBoard = memo(function LiveGameBoard({
           }}
         >
           {Array.from({ length: 15 * 15 }, (_, idx) => {
-            const r = Math.floor(idx / 15);
-            const c = idx % 15;
+            const dr = Math.floor(idx / 15);
+            const dc = idx % 15;
+            const r = flipped ? 14 - dr : dr;
+            const c = flipped ? 14 - dc : dc;
             const key = `${r},${c}`;
             const bonus = BONUS_MAP[key] ?? null;
             const tile = board[key];
             const ghost = !tile ? ghostBoard[key] : undefined;
             const isLastMove = lastSet.has(key);
             const isAim = aimCell && aimCell.r === r && aimCell.c === c;
-            const seamClasses = `${c < 14 ? "border-r border-black/[0.15]" : ""} ${
-              r < 14 ? "border-b border-black/[0.15]" : ""
+            const isHighlight = highlightSet.has(key);
+            const seamClasses = `${dc < 14 ? "border-r border-black/[0.15]" : ""} ${
+              dr < 14 ? "border-b border-black/[0.15]" : ""
             }`;
 
             let bg = theme.cellBg;
@@ -141,9 +162,9 @@ export const LiveGameBoard = memo(function LiveGameBoard({
                     }`}
                   >
                     <span className="text-[9.5px] font-extrabold leading-none sm:text-[12.5px]">
-                      {tile.letter}
+                      {blindfold ? "•" : tile.letter}
                     </span>
-                    {!tile.isBlank && (
+                    {!tile.isBlank && !blindfold && (
                       <span className="absolute right-[1.5px] bottom-[1px] text-[5px] font-bold leading-none tabular-nums opacity-65 sm:text-[6px]">
                         {tile.points}
                       </span>
@@ -166,9 +187,9 @@ export const LiveGameBoard = memo(function LiveGameBoard({
                     } koala-tile-ghost`}
                   >
                     <span className="text-[9.5px] font-extrabold leading-none sm:text-[12.5px]">
-                      {ghost.letter}
+                      {blindfold ? "•" : ghost.letter}
                     </span>
-                    {!ghost.isBlank && (
+                    {!ghost.isBlank && !blindfold && (
                       <span className="absolute right-[1.5px] bottom-[1px] text-[5px] font-bold leading-none tabular-nums opacity-80 sm:text-[6px]">
                         {ghost.points}
                       </span>
@@ -189,7 +210,9 @@ export const LiveGameBoard = memo(function LiveGameBoard({
                 aria-label={`Row ${r + 1} Column ${c + 1}`}
                 className={`relative flex min-h-0 min-w-0 items-center justify-center ${seamClasses} ${
                   interactive ? "cursor-pointer hover:brightness-95" : "cursor-default"
-                } ${isAim ? "ring-2 ring-[#F5B800] ring-inset" : ""}`}
+                } ${isAim ? "ring-2 ring-[#F5B800] ring-inset" : ""} ${
+                  isHighlight && !isAim ? `ring-2 ring-inset ${highlightRing}` : ""
+                }`}
                 style={{ backgroundColor: bg, color: textColor }}
               >
                 {isAim ? (

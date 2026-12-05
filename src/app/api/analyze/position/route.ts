@@ -20,6 +20,9 @@ interface AnalyzePositionPayload {
   rack?: string[];
   playerOneName?: string;
   playerTwoName?: string;
+  /** What-If edits applied to the replayed board before analysis. */
+  editPlacements?: TilePlacement[];
+  editRemovals?: string[];
   moves?: Array<{
     playerIndex?: 0 | 1;
     kind?: "play" | "swap" | "pass" | "challenge" | "overtime";
@@ -113,6 +116,36 @@ export async function POST(req: NextRequest) {
         if (tp.r >= 0 && tp.r < 15 && tp.c >= 0 && tp.c < 15) {
           board.placeTile(tp.r, tp.c, tp.letter, !!tp.isBlank);
         }
+      }
+    }
+  }
+
+  // Apply hypothetical board edits (What-If mode).
+  if (Array.isArray(body.editRemovals)) {
+    for (const key of body.editRemovals) {
+      if (typeof key !== "string") continue;
+      const [rs, cs] = key.split(",");
+      const r = Number(rs);
+      const c = Number(cs);
+      if (Number.isInteger(r) && Number.isInteger(c) && r >= 0 && r < 15 && c >= 0 && c < 15) {
+        board.removeTile(r, c);
+      }
+    }
+  }
+  if (Array.isArray(body.editPlacements)) {
+    for (const tp of body.editPlacements.slice(0, 225)) {
+      if (
+        tp &&
+        Number.isInteger(tp.r) &&
+        Number.isInteger(tp.c) &&
+        tp.r >= 0 &&
+        tp.r < 15 &&
+        tp.c >= 0 &&
+        tp.c < 15 &&
+        typeof tp.letter === "string" &&
+        tp.letter.length === 1
+      ) {
+        board.placeTile(tp.r, tp.c, tp.letter.toUpperCase(), !!tp.isBlank);
       }
     }
   }

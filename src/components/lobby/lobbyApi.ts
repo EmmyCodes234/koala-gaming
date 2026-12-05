@@ -3,7 +3,7 @@
 import type { PublicUser } from "@/server/authStore";
 
 export type DictionaryChoice = "CSW24" | "NWL23";
-export type ChallengeRule = "void" | "five" | "ten";
+export type ChallengeRule = "void" | "single" | "double" | "five" | "ten" | "triple";
 
 export interface GameSetup {
   dictionary: DictionaryChoice;

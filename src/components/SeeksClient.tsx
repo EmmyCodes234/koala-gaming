@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { playTactileCue } from "@/lib/soundEffects";
 import type { OpenSeekRecord } from "@/server/seekStore";
 import { AppShell, openAuthModal } from "./AppShell";
@@ -24,12 +24,43 @@ function getEloDelta(myRating: number, opponentRating: number) {
   };
 }
 
+interface SeekGroup {
+  seek: OpenSeekRecord;
+  duplicates: number;
+  hosts: string[];
+}
+
+function collapseIdenticalSeeks(seeks: OpenSeekRecord[]): SeekGroup[] {
+  const groups = new Map<string, SeekGroup>();
+  for (const seek of seeks) {
+    const key = [
+      seek.dictionary,
+      seek.minutesPerSide,
+      seek.incrementSec ?? 0,
+      seek.overtimeMinutes ?? 5,
+      seek.challengeRule,
+      seek.rated ? "rated" : "casual",
+      Math.round(seek.rating / 100),
+    ].join("|");
+    const existing = groups.get(key);
+    if (existing) {
+      existing.duplicates += 1;
+      existing.hosts.push(seek.hostHandle);
+    } else {
+      groups.set(key, { seek, duplicates: 1, hosts: [seek.hostHandle] });
+    }
+  }
+  return [...groups.values()];
+}
+
 function SeekCard({
   seek,
   mine,
   direct,
   myRating,
   busy,
+  duplicates = 1,
+  hosts = [],
   onJoin,
   onCancel,
 }: {
@@ -38,6 +69,8 @@ function SeekCard({
   direct: boolean;
   myRating: number;
   busy: boolean;
+  duplicates?: number;
+  hosts?: string[];
   onJoin: () => void;
   onCancel: () => void;
 }) {
@@ -64,6 +97,14 @@ function SeekCard({
             <span className="text-[11px] font-bold tabular-nums text-[#C8C3B8]">
               {seek.rating}
             </span>
+            {duplicates > 1 ? (
+              <span
+                title={`Also open: ${hosts.map((h) => `@${h}`).join(", ")}`}
+                className="rounded-[5px] bg-[#F5B800]/15 px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums text-[#F5C642]"
+              >
+                ×{duplicates}
+              </span>
+            ) : null}
             {seek.targetHandle ? (
               <span className="rounded-[5px] bg-[#E03E52]/18 px-1.5 py-0.5 text-[10px] font-bold text-[#FF8A98]">
                 {direct ? "Direct to you" : `Direct → @${seek.targetHandle}`}
@@ -126,7 +167,7 @@ function SeekCard({
 function SeekSection({
   title,
   hint,
-  seeks,
+  groups,
   empty,
   userId,
   myRating,
@@ -136,7 +177,7 @@ function SeekSection({
 }: {
   title: string;
   hint?: string;
-  seeks: OpenSeekRecord[];
+  groups: SeekGroup[];
   empty: string;
   userId?: string;
   myRating: number;
@@ -152,23 +193,25 @@ function SeekSection({
           {hint ? <p className="mt-0.5 text-[10.5px] text-[#8C877D]">{hint}</p> : null}
         </div>
         <span className="rounded-[6px] bg-white/[0.06] px-2 py-0.5 text-[10.5px] font-bold tabular-nums text-[#9E998E]">
-          {seeks.length}
+          {groups.reduce((sum, g) => sum + g.duplicates, 0)}
         </span>
       </div>
       <div className="divide-y divide-white/[0.05]">
-        {seeks.length === 0 ? (
+        {groups.length === 0 ? (
           <p className="px-4 py-6 text-center text-xs text-[#9E998E]">{empty}</p>
         ) : (
-          seeks.map((seek) => (
+          groups.map((group) => (
             <SeekCard
-              key={seek.id}
-              seek={seek}
-              mine={seek.creatorUserId === userId}
-              direct={Boolean(seek.targetUserId) && seek.creatorUserId !== userId}
+              key={group.seek.id}
+              seek={group.seek}
+              mine={group.seek.creatorUserId === userId}
+              direct={Boolean(group.seek.targetUserId) && group.seek.creatorUserId !== userId}
               myRating={myRating}
               busy={busy}
-              onJoin={() => onJoin(seek.id)}
-              onCancel={() => onCancel(seek.id)}
+              duplicates={group.duplicates}
+              hosts={group.hosts}
+              onJoin={() => onJoin(group.seek.id)}
+              onCancel={() => onCancel(group.seek.id)}
             />
           ))
         )}
@@ -192,6 +235,9 @@ export function SeeksClient() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [ratedFilter, setRatedFilter] = useState<"all" | "rated" | "casual">("all");
+  const [minRating, setMinRating] = useState("");
+  const [maxRating, setMaxRating] = useState("");
 
   useEffect(() => {
     if (!modalOpen) return;
@@ -285,6 +331,32 @@ export function SeeksClient() {
     (seek) => !seek.targetUserId && seek.creatorUserId !== user?.id,
   );
 
+  const minRatingNum = minRating.trim() === "" ? null : Number(minRating);
+  const maxRatingNum = maxRating.trim() === "" ? null : Number(maxRating);
+  const filteredPublic = publicSeeks.filter((seek) => {
+    if (ratedFilter === "rated" && !seek.rated) return false;
+    if (ratedFilter === "casual" && seek.rated) return false;
+    if (minRatingNum !== null && Number.isFinite(minRatingNum) && seek.rating < minRatingNum) {
+      return false;
+    }
+    if (maxRatingNum !== null && Number.isFinite(maxRatingNum) && seek.rating > maxRatingNum) {
+      return false;
+    }
+    return true;
+  });
+
+  const directGroups = useMemo<SeekGroup[]>(
+    () => direct.map((seek) => ({ seek, duplicates: 1, hosts: [seek.hostHandle] })),
+    [direct],
+  );
+  const publicGroups = useMemo(() => collapseIdenticalSeeks(filteredPublic), [filteredPublic]);
+  const mineGroups = useMemo<SeekGroup[]>(
+    () => mine.map((seek) => ({ seek, duplicates: 1, hosts: [seek.hostHandle] })),
+    [mine],
+  );
+  const filtersActive =
+    ratedFilter !== "all" || minRating.trim() !== "" || maxRating.trim() !== "";
+
   return (
     <AppShell active="seeks">
       <div className="mx-auto w-full max-w-[1160px] px-4 pt-4 pb-5 sm:px-6 sm:pt-5 lg:pb-10">
@@ -356,10 +428,74 @@ export function SeeksClient() {
         ) : (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
             <div className="flex min-w-0 flex-col gap-4">
+              <Panel className="p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wide text-[#9E998E]">
+                    Seek filters
+                  </span>
+                  <div className="flex items-center gap-1 rounded-[9px] bg-[#21201D] p-0.5">
+                    {(
+                      [
+                        { id: "all", label: "All" },
+                        { id: "rated", label: "Rated" },
+                        { id: "casual", label: "Casual" },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setRatedFilter(opt.id)}
+                        className={`min-h-[32px] cursor-pointer rounded-[7px] px-2.5 text-[11px] font-bold transition ${
+                          ratedFilter === opt.id
+                            ? "bg-[#383531] text-white"
+                            : "text-[#8C877D] hover:text-white"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <label className="flex min-h-[34px] items-center gap-1.5 rounded-[8px] border border-white/[0.08] bg-[#21201D] px-2 text-[11px] font-semibold text-[#9E998E]">
+                    Rating
+                    <input
+                      value={minRating}
+                      onChange={(e) => setMinRating(e.target.value.replace(/[^\d]/g, "").slice(0, 4))}
+                      inputMode="numeric"
+                      placeholder="Min"
+                      aria-label="Minimum opponent rating"
+                      className="w-12 bg-transparent text-center font-bold tabular-nums text-white placeholder:text-[#6E6A61] focus:outline-none"
+                    />
+                    <span aria-hidden>–</span>
+                    <input
+                      value={maxRating}
+                      onChange={(e) => setMaxRating(e.target.value.replace(/[^\d]/g, "").slice(0, 4))}
+                      inputMode="numeric"
+                      placeholder="Max"
+                      aria-label="Maximum opponent rating"
+                      className="w-12 bg-transparent text-center font-bold tabular-nums text-white placeholder:text-[#6E6A61] focus:outline-none"
+                    />
+                  </label>
+                  {filtersActive ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRatedFilter("all");
+                        setMinRating("");
+                        setMaxRating("");
+                      }}
+                      className="min-h-[34px] cursor-pointer rounded-[8px] border border-white/[0.08] bg-[#21201D] px-2.5 text-[11px] font-semibold text-[#C8C3B8] hover:bg-[#33312D]"
+                    >
+                      Clear
+                    </button>
+                  ) : null}
+                </div>
+              </Panel>
               <SeekSection
                 title="Direct challenges"
                 hint="Private seeks aimed at your handle."
-                seeks={direct}
+                groups={directGroups}
                 empty="No direct challenges waiting for you."
                 userId={user.id}
                 myRating={myRating}
@@ -370,8 +506,12 @@ export function SeeksClient() {
               <SeekSection
                 title="Open tables"
                 hint="Any online player can accept these."
-                seeks={publicSeeks}
-                empty="No public seeks right now. Open one and let the club know."
+                groups={publicGroups}
+                empty={
+                  filtersActive
+                    ? "No open tables match these filters."
+                    : "No public seeks right now. Open one and let the club know."
+                }
                 userId={user.id}
                 myRating={myRating}
                 busy={busy}
@@ -384,7 +524,7 @@ export function SeeksClient() {
               <SeekSection
                 title="Your seeks"
                 hint="Live until someone accepts or you cancel."
-                seeks={mine}
+                groups={mineGroups}
                 empty="You have no active seeks."
                 userId={user.id}
                 myRating={myRating}

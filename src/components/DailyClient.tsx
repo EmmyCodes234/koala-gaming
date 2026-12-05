@@ -538,6 +538,12 @@ export function DailyClient() {
                 <span>{effectiveStreak}d streak</span>
               </div>
               <Link
+                href="/train"
+                className="koala-btn-slate inline-flex min-h-[38px] items-center rounded-[10px] px-3 text-xs font-bold"
+              >
+                The Forge
+              </Link>
+              <Link
                 href="/play"
                 className="koala-btn-slate inline-flex min-h-[38px] items-center rounded-[10px] px-3 text-xs font-bold"
               >

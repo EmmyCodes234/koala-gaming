@@ -270,14 +270,17 @@ export function SettingsClient() {
                     value={prefs.defaultChallengeRule}
                     onChange={(e) =>
                       void applyPatch({
-                        defaultChallengeRule: e.target.value as "void" | "five" | "ten",
+                        defaultChallengeRule: e.target.value as KoalaPreferences["defaultChallengeRule"],
                       })
                     }
                     className="mt-1.5 w-full rounded-[10px] border border-white/[0.1] bg-[#21201D] px-3 py-2 text-xs font-bold text-white focus:border-[#F5B800] focus:outline-none"
                   >
                     <option value="void">Void (instant reject)</option>
-                    <option value="five">5-point penalty</option>
-                    <option value="ten">10-point penalty</option>
+                    <option value="single">Single (free challenge)</option>
+                    <option value="double">Double (lose turn if wrong)</option>
+                    <option value="five">5-point bonus if wrong</option>
+                    <option value="ten">10-point bonus if wrong</option>
+                    <option value="triple">Triple (wrong side loses)</option>
                   </select>
                 </div>
 

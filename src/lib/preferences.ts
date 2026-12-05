@@ -7,7 +7,7 @@ export interface KoalaPreferences {
   // Gameplay & Match Defaults
   defaultDictionary: "CSW24" | "NWL23";
   defaultMinutes: number;
-  defaultChallengeRule: "void" | "five" | "ten";
+  defaultChallengeRule: "void" | "single" | "double" | "five" | "ten" | "triple";
   defaultRated: boolean;
   confirmMoves: boolean;
   showLiveWordCheck: boolean;
@@ -137,13 +137,13 @@ export function sanitizePreferences(raw: unknown): Partial<KoalaPreferences> {
   }
   if (
     obj.defaultChallengeRule === "void" ||
+    obj.defaultChallengeRule === "single" ||
+    obj.defaultChallengeRule === "double" ||
     obj.defaultChallengeRule === "five" ||
-    obj.defaultChallengeRule === "ten"
+    obj.defaultChallengeRule === "ten" ||
+    obj.defaultChallengeRule === "triple"
   ) {
     out.defaultChallengeRule = obj.defaultChallengeRule;
-  } else if (obj.defaultChallengeRule === "double") {
-    // "Lose turn" challenges are retired; migrate old preferences to Void.
-    out.defaultChallengeRule = "void";
   }
   if (typeof obj.defaultRated === "boolean") out.defaultRated = obj.defaultRated;
   if (typeof obj.confirmMoves === "boolean") out.confirmMoves = obj.confirmMoves;

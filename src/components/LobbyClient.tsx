@@ -309,15 +309,11 @@ export function LobbyClient() {
               onToggleDictionary={() =>
                 setup.setDictionary(setup.dictionary === "CSW24" ? "NWL23" : "CSW24")
               }
-              onCycleRule={() =>
-                setup.setChallengeRule(
-                  setup.challengeRule === "void"
-                    ? "five"
-                    : setup.challengeRule === "five"
-                      ? "ten"
-                      : "void",
-                )
-              }
+              onCycleRule={() => {
+                const order = ["void", "single", "double", "five", "ten", "triple"] as const;
+                const idx = order.indexOf(setup.challengeRule);
+                setup.setChallengeRule(order[(idx + 1) % order.length]);
+              }}
             />
             {user ? <RatingPill rating={myRating} gamesPlayed={userGamesPlayed} /> : null}
           </div>
@@ -618,11 +614,15 @@ export function LobbyClient() {
                                 <span className="rounded-[5px] bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-semibold text-[#9E998E]">
                                   {seek.challengeRule === "void"
                                     ? "Void"
-                                    : seek.challengeRule === "five"
-                                      ? "+5pt"
-                                      : seek.challengeRule === "ten"
-                                        ? "+10pt"
-                                        : "Lose turn"}
+                                    : seek.challengeRule === "single"
+                                      ? "Single"
+                                      : seek.challengeRule === "double"
+                                        ? "Double"
+                                        : seek.challengeRule === "five"
+                                          ? "+5pt"
+                                          : seek.challengeRule === "ten"
+                                            ? "+10pt"
+                                            : "Triple"}
                                 </span>
                                 {seek.targetHandle ? (
                                   <span className="rounded-[5px] bg-[#E03E52]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#FF8A98]">

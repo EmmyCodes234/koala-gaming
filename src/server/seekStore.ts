@@ -18,7 +18,7 @@ export interface OpenSeekRecord {
   overtimeMinutes?: number;
   /** Per-turn increment in seconds (defaults to 0). */
   incrementSec?: number;
-  challengeRule: "void" | "double" | "five" | "ten";
+  challengeRule: "void" | "single" | "double" | "five" | "ten" | "triple";
   rated: boolean;
   status: "open" | "matched" | "cancelled";
   matchedGameId?: string;
@@ -62,7 +62,7 @@ export async function createOpenSeek(
     minutesPerSide: number;
     overtimeMinutes?: number;
     incrementSec?: number;
-    challengeRule: "void" | "double" | "five" | "ten";
+    challengeRule: "void" | "single" | "double" | "five" | "ten" | "triple";
     rated: boolean;
     targetUser?: PublicUser | null;
   },

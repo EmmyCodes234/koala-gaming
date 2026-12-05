@@ -753,3 +753,18 @@ export async function listRegisteredPlayers(excludeUserId?: string): Promise<Pub
     .filter((u) => !u.isGuest && !u.handle.toLowerCase().startsWith("guest_"))
     .slice(0, 20);
 }
+
+/**
+ * A slightly wider clubroom list for the public rankings page. Convex keeps
+ * this bounded; the page sorts the returned players by the chosen rating.
+ */
+export async function listRankedPlayers(limit = 50): Promise<PublicUser[]> {
+  const take = Math.max(1, Math.min(50, Math.floor(limit)));
+  const rows = await convexPublicQuery<PublicUser[]>(api.users.listRegistered, {
+    limit: take,
+    now: Date.now(),
+  });
+  return rows
+    .filter((u) => !u.isGuest && !u.handle.toLowerCase().startsWith("guest_"))
+    .slice(0, take);
+}

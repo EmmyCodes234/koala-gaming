@@ -19,6 +19,7 @@ const KNOWN_ACTIONS = new Set([
   "join",
   "ready",
   "abort",
+  "gift_time",
   "check_timeout",
   "play",
   "pass",

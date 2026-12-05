@@ -59,6 +59,27 @@ type LiveWordEval = {
   tiles?: number;
 };
 
+function applySavedRackOrder(gameId: string, rack: RackTile[]): RackTile[] {
+  try {
+    const raw = window.localStorage.getItem(`rack_${gameId}`);
+    if (!raw) return rack;
+    const saved = JSON.parse(raw) as unknown;
+    if (!Array.isArray(saved)) return rack;
+    const order = new Map<string, number>();
+    saved.forEach((id, idx) => {
+      if (typeof id === "string") order.set(id, idx);
+    });
+    if (order.size === 0) return rack;
+    return [...rack].sort((a, b) => {
+      const ai = order.get(a.id) ?? Number.MAX_SAFE_INTEGER;
+      const bi = order.get(b.id) ?? Number.MAX_SAFE_INTEGER;
+      return ai - bi;
+    });
+  } catch {
+    return rack;
+  }
+}
+
 export function PlayerRoomClient({ gameId }: { gameId: string }) {
   const router = useRouter();
   const params = useSearchParams();
@@ -91,6 +112,21 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
 
   const [leftTab, setLeftTab] = useState<"players" | "chat" | "notes">("chat");
   const [mobileTab, setMobileTab] = useState<"moves" | "bag" | "chat" | "notes">("moves");
+  const [bagView, setBagView] = useState<"alpha" | "counts" | "hidden">("alpha");
+  const [boardFlipped, setBoardFlipped] = useState(false);
+  const [blindfold, setBlindfold] = useState(false);
+  const [wordCheckOpen, setWordCheckOpen] = useState(false);
+  const [wordCheckText, setWordCheckText] = useState("");
+  const [wordCheckLoading, setWordCheckLoading] = useState(false);
+  const [wordCheckResult, setWordCheckResult] = useState<{
+    valid: boolean;
+    word: string;
+    reason?: string;
+  } | null>(null);
+  const [notifPermission, setNotifPermission] = useState<NotificationPermission | "unsupported">(
+    "default",
+  );
+  const wasMyTurnRef = useRef(false);
   const [detailedLog, setDetailedLog] = useState(true);
   const [logColumns, setLogColumns] = useState<1 | 2>(1);
   const [chatText, setChatText] = useState("");
@@ -183,6 +219,65 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     }
   }, [gameId]);
 
+  // Persist rack order across refreshes and warn before leaving a live rated game.
+  useEffect(() => {
+    if (localRack.length === 0) return;
+    try {
+      window.localStorage.setItem(
+        `rack_${gameId}`,
+        JSON.stringify(localRack.map((t) => t.id)),
+      );
+    } catch {
+      // storage may be unavailable
+    }
+  }, [gameId, localRack]);
+
+  useEffect(() => {
+    if (!game || game.status !== "live" || !game.rated) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [game?.status, game?.rated]);
+
+  // Browser turn alerts: title flash plus a desktop notification when the tab
+  // is hidden and the turn flips to us.
+  useEffect(() => {
+    if (typeof Notification === "undefined") {
+      setNotifPermission("unsupported");
+      return;
+    }
+    setNotifPermission(Notification.permission);
+  }, []);
+
+  useEffect(() => {
+    if (!game) return;
+    const was = wasMyTurnRef.current;
+    wasMyTurnRef.current = isMyTurn;
+    if (isMyTurn && !was) {
+      document.title = "Your turn — Koala";
+      if (document.visibilityState === "hidden") {
+        try {
+          if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+            new Notification("Your turn on Koala", {
+              body: `${oppPlayer?.name ?? "Your opponent"} has moved.`,
+              tag: `koala-turn-${game.id}`,
+            });
+          }
+        } catch {
+          // notifications can be blocked by the platform
+        }
+      }
+    } else if (!isMyTurn && was) {
+      document.title = "Koala";
+    }
+    return () => {
+      document.title = "Koala";
+    };
+  }, [isMyTurn, game?.id, oppPlayer?.name]);
+
   // Fetch initial game + poll for friend joins, opponent moves, or chat
   const fetchGame = useCallback(
     async (withJoin = false) => {
@@ -248,7 +343,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
             !prevMy ||
             prevMy.rack.map((t) => t.id).join(",") !== nextMy.rack.map((t) => t.id).join(",");
           if (rackChanged) {
-            setLocalRack(nextMy.rack);
+            setLocalRack(applySavedRackOrder(gameId, nextMy.rack));
             setDrafted([]);
           }
           if (
@@ -713,24 +808,56 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   // adding `drafted` as a dependency (which would cause infinite loops).
   const draftedRef = useRef(drafted);
   draftedRef.current = drafted;
+  const localRackRef = useRef(localRack);
+  localRackRef.current = localRack;
+  const premoveBackupRef = useRef<
+    Record<string, { r: number; c: number; letter: string; points: number; isBlank: boolean; tileId: string }>
+  >({});
+  const prevBoardRef = useRef<BoardMap>({});
+  const aimClickRef = useRef<{ r: number; c: number; clicks: number }>({ r: -1, c: -1, clicks: 0 });
 
   useEffect(() => {
     if (!game) return;
     const board = game.board;
+    const prevBoard = prevBoardRef.current;
+    prevBoardRef.current = board;
     const currentDrafted = draftedRef.current;
-    if (currentDrafted.length === 0) return;
+
+    // Snapshot pre-move tiles that collide with an incoming play so they can be
+    // restored if that play is later challenged off the board.
     const removed = currentDrafted.filter((d) => board[`${d.r},${d.c}`]);
-    if (removed.length === 0) return;
-    // Both state updates are issued outside any updater function — safe under StrictMode.
-    setDrafted(currentDrafted.filter((d) => !board[`${d.r},${d.c}`]));
-    setLocalRack((rack) => [
-      ...rack,
-      ...removed.map((d) => ({
-        id: d.tileId,
-        letter: d.isBlank ? "?" : d.letter,
-        points: d.isBlank ? 0 : d.points,
-      })),
-    ]);
+    if (removed.length > 0) {
+      const nextBackup = { ...premoveBackupRef.current };
+      for (const d of removed) nextBackup[`${d.r},${d.c}`] = d;
+      premoveBackupRef.current = nextBackup;
+      setDrafted(currentDrafted.filter((d) => !board[`${d.r},${d.c}`]));
+      setLocalRack((rack) => [
+        ...rack,
+        ...removed.map((d) => ({
+          id: d.tileId,
+          letter: d.isBlank ? "?" : d.letter,
+          points: d.isBlank ? 0 : d.points,
+        })),
+      ]);
+    }
+
+    // Restore a queued pre-move when the contested square clears again.
+    const rackIds = new Set(localRackRef.current.map((t) => t.id));
+    const restorable: typeof currentDrafted = [];
+    const nextBackup = { ...premoveBackupRef.current };
+    for (const [key, d] of Object.entries(nextBackup)) {
+      if (prevBoard[key] && !board[key] && rackIds.has(d.tileId)) {
+        restorable.push(d);
+        delete nextBackup[key];
+      }
+    }
+    if (restorable.length > 0) {
+      premoveBackupRef.current = nextBackup;
+      const restoreIds = new Set(restorable.map((d) => d.tileId));
+      setLocalRack((rack) => rack.filter((t) => !restoreIds.has(t.id)));
+      setDrafted((prev) => [...prev, ...restorable]);
+      setNotice("Pre-move restored after the challenge.");
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game?.board]);
 
@@ -929,8 +1056,18 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
         }
       }
 
-      // Woogles click-to-aim: click square sets cursor; clicking same square flips H <-> V
+      // Woogles click-to-aim: 1st click sets the cursor, 2nd flips H <-> V,
+      // 3rd clears the cursor so mobile players can dismiss it without a keyboard.
       playTactileCue("tick");
+      const lastClick = aimClickRef.current;
+      const sameCell = lastClick.r === r && lastClick.c === c;
+      const clicks = sameCell ? lastClick.clicks + 1 : 1;
+      aimClickRef.current = { r, c, clicks };
+      if (sameCell && clicks >= 3) {
+        aimClickRef.current = { r: -1, c: -1, clicks: 0 };
+        setAimCell(null);
+        return;
+      }
       setAimCell((prev) => {
         if (prev && prev.r === r && prev.c === c) {
           return { r, c, dir: prev.dir === "H" ? "V" : "H" };
@@ -1073,7 +1210,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
       if (drafted.length !== 7) playTactileCue("start");
       const nextMy = data.game.viewerSeat === 1 ? data.game.playerTwo : data.game.playerOne;
       setGame(data.game);
-      setLocalRack(nextMy.rack);
+      setLocalRack(applySavedRackOrder(gameId, nextMy.rack));
       setDrafted([]);
       setAimCell(null);
       setNotice(null);
@@ -1164,15 +1301,60 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
         return;
       }
 
-      if (e.key === " " || e.key === "ArrowUp") {
+      if (e.key === "ArrowUp") {
         e.preventDefault();
         handleShuffle();
+        return;
+      }
+
+      if (e.key === " ") {
+        e.preventDefault();
+        if (aimCell) {
+          setAimCell(advanceAimFrom(aimCell.r, aimCell.c, aimCell.dir) ?? aimCell);
+        } else {
+          handleShuffle();
+        }
         return;
       }
 
       if (e.key === "Enter") {
         e.preventDefault();
         void submitPlayMove();
+        return;
+      }
+
+      // Numeric / power hotkeys (Woogles parity): 2 pass, 3 challenge,
+      // 4 exchange, $ exchange all seven, 6 board flip is handled by the toolbar.
+      if (e.key === "2" && isMyTurn) {
+        e.preventDefault();
+        void handlePass();
+        return;
+      }
+      if (e.key === "3" && isMyTurn) {
+        e.preventDefault();
+        setConfirmChallenge(true);
+        return;
+      }
+      if (e.key === "4" && isMyTurn && localRack.length > 0) {
+        e.preventDefault();
+        setExchangeSelectedIds([]);
+        setExchangeOpen(true);
+        return;
+      }
+      if (e.key === "$" && isMyTurn && localRack.length > 0) {
+        e.preventDefault();
+        setExchangeSelectedIds(localRack.map((t) => t.id));
+        setExchangeOpen(true);
+        return;
+      }
+      if (e.key === "6") {
+        e.preventDefault();
+        setBoardFlipped((v) => !v);
+        return;
+      }
+      if (e.key === ";") {
+        e.preventDefault();
+        setBlindfold((v) => !v);
         return;
       }
 
@@ -1218,9 +1400,34 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     isCellOccupied,
     handleRecall,
     handleShuffle,
+    advanceAimFrom,
     placeRackTileAt,
     submitPlayMove,
   ]);
+
+  const handleGiftTime = async () => {
+    if (!game || game.rated || submitting) return;
+    setOptionsOpen(false);
+    setSubmitting(true);
+    try {
+      const res = await fetch(`/api/games/${encodeURIComponent(gameId)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "gift_time" }),
+      });
+      const data = (await res.json()) as { game?: ClientGameView; notice?: string; error?: string };
+      if (data.game) {
+        setGame(data.game);
+        setNotice(data.notice ?? "Time gifted.");
+      } else if (data.error) {
+        setNotice(data.error);
+      }
+    } catch {
+      setNotice("Network error gifting time.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const handlePass = async () => {
     if (!isMyTurn || submitting) return;
@@ -1236,7 +1443,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
       if (data.game) {
         const nextMy = data.game.viewerSeat === 1 ? data.game.playerTwo : data.game.playerOne;
         setGame(data.game);
-        setLocalRack(nextMy.rack);
+        setLocalRack(applySavedRackOrder(gameId, nextMy.rack));
         setNotice(data.notice ?? null);
       } else if (data.error) {
         setNotice(data.error);
@@ -1265,7 +1472,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
       if (data.game) {
         const nextMy = data.game.viewerSeat === 1 ? data.game.playerTwo : data.game.playerOne;
         setGame(data.game);
-        setLocalRack(nextMy.rack);
+        setLocalRack(applySavedRackOrder(gameId, nextMy.rack));
         setExchangeOpen(false);
         setExchangeSelectedIds([]);
         setNotice(data.notice ?? null);
@@ -1276,6 +1483,95 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
       setNotice("Network error exchanging tiles.");
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  // Exchange modal keyboard picking: A–Z toggles a matching tile, "−" toggles
+  // all seven, Enter swaps, Backspace clears the selection.
+  useEffect(() => {
+    if (!exchangeOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.key === "Enter") {
+        e.preventDefault();
+        void handleConfirmExchange();
+        return;
+      }
+      if (e.key === "-" || e.key === "_") {
+        e.preventDefault();
+        setExchangeSelectedIds((prev) =>
+          prev.length === localRack.length ? [] : localRack.map((t) => t.id),
+        );
+        return;
+      }
+      if (e.key === "Backspace") {
+        e.preventDefault();
+        setExchangeSelectedIds([]);
+        return;
+      }
+      const upper = e.key.toUpperCase();
+      if (/^[A-Z]$/.test(upper) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        const match = localRack.find((t) => t.letter === upper);
+        if (match) {
+          setExchangeSelectedIds((prev) =>
+            prev.includes(match.id)
+              ? prev.filter((id) => id !== match.id)
+              : [...prev, match.id],
+          );
+        }
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [exchangeOpen, localRack, handleConfirmExchange]);
+
+  const requestTurnNotifications = async () => {
+    if (typeof Notification === "undefined") return;
+    try {
+      const permission = await Notification.requestPermission();
+      setNotifPermission(permission);
+      setNotice(
+        permission === "granted"
+          ? "Turn alerts enabled for this browser."
+          : "Turn alerts were not enabled.",
+      );
+    } catch {
+      setNotice("Could not enable turn alerts.");
+    }
+  };
+
+  const handleWordCheck = async () => {
+    const word = wordCheckText.trim().toUpperCase();
+    if (!word || wordCheckLoading) return;
+    setWordCheckLoading(true);
+    try {
+      const res = await fetch(`/api/games/${encodeURIComponent(gameId)}/wordcheck`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ word }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        valid?: boolean;
+        word?: string;
+        reason?: string;
+      };
+      setWordCheckResult({
+        valid: Boolean(data.valid),
+        word: data.word ?? word,
+        reason: data.reason,
+      });
+    } catch {
+      setWordCheckResult({ valid: false, word, reason: "Network error." });
+    } finally {
+      setWordCheckLoading(false);
     }
   };
 
@@ -1318,7 +1614,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
       if (data.game) {
         const nextMy = data.game.viewerSeat === 1 ? data.game.playerTwo : data.game.playerOne;
         setGame(data.game);
-        setLocalRack(nextMy.rack);
+        setLocalRack(applySavedRackOrder(gameId, nextMy.rack));
         setNotice(data.notice ?? null);
       } else if (data.error) {
         setNotice(data.error);
@@ -1426,7 +1722,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
           minutesPerSide: game.minutesPerSide,
           incrementSec: game.incrementSec ?? 0,
           overtimeMaxSec: game.overtimeMaxSec ?? OVERTIME_MAX_SEC,
-          challengeRule: game.challengeRule === "double" ? "void" : game.challengeRule,
+          challengeRule: game.challengeRule,
         }),
       });
       const data = (await res.json()) as { gameId?: string; error?: string };
@@ -1898,6 +2194,8 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 lastWordKeys={replayState ? replayState.lastWordKeys : game.lastWordKeys}
                 aimCell={canDraft ? aimCell : null}
                 interactive={canDraft}
+                flipped={boardFlipped}
+                blindfold={blindfold}
                 onCellClick={handleCellClick}
                 onTileDrop={handleBoardDrop}
                 onDraftDragStart={(key, e) => {
@@ -2085,6 +2383,57 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                     >
                       Keyboard shortcuts
                     </button>
+                    <div className="grid grid-cols-2 gap-1 px-1 py-1">
+                      <button
+                        type="button"
+                        onClick={() => setBoardFlipped((v) => !v)}
+                        aria-pressed={boardFlipped}
+                        className={`min-h-[32px] cursor-pointer rounded-[7px] text-[11px] font-bold ${
+                          boardFlipped
+                            ? "bg-[#F5B800] text-[#181715]"
+                            : "bg-[#33312D] text-[#C8C3B8] hover:text-white"
+                        }`}
+                      >
+                        Flip (6)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setBlindfold((v) => !v)}
+                        aria-pressed={blindfold}
+                        className={`min-h-[32px] cursor-pointer rounded-[7px] text-[11px] font-bold ${
+                          blindfold
+                            ? "bg-[#F5B800] text-[#181715]"
+                            : "bg-[#33312D] text-[#C8C3B8] hover:text-white"
+                        }`}
+                      >
+                        Blind (;)
+                      </button>
+                    </div>
+                    {game.challengeRule === "void" && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOptionsOpen(false);
+                          setWordCheckResult(null);
+                          setWordCheckOpen(true);
+                        }}
+                        className="w-full cursor-pointer rounded-[8px] px-3 py-2 text-left font-semibold text-[#87B3D1] hover:bg-[#33312D]"
+                      >
+                        Word check
+                      </button>
+                    )}
+                    {notifPermission !== "granted" && notifPermission !== "unsupported" && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOptionsOpen(false);
+                          void requestTurnNotifications();
+                        }}
+                        className="w-full cursor-pointer rounded-[8px] px-3 py-2 text-left font-semibold text-[#8BE3BD] hover:bg-[#33312D]"
+                      >
+                        Enable turn alerts
+                      </button>
+                    )}
                     <Link
                       href="/settings"
                       onClick={() => setOptionsOpen(false)}
@@ -2092,6 +2441,15 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                     >
                       Board &amp; sound settings
                     </Link>
+                    {!game.rated && game.status === "live" && isSeatedPlayer && (
+                      <button
+                        type="button"
+                        onClick={() => void handleGiftTime()}
+                        className="w-full cursor-pointer rounded-[8px] px-3 py-2 text-left font-bold text-[#87B3D1] hover:bg-[#33312D]"
+                      >
+                        Gift opponent +15s
+                      </button>
+                    )}
                     {game.status === "live" &&
                       game.moves.filter((m) => m.kind === "play").length <= 6 && (
                         <button
@@ -2310,44 +2668,75 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
 
             {/* Mobile Bag + Back + Tabs */}
             <div className="rounded-[14px] border border-white/[0.08] bg-[#262421] p-3.5 lg:hidden">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold tabular-nums text-white">
+              <div className="flex items-center justify-between gap-2">
+                <span className="min-w-0 truncate text-xs font-bold tabular-nums text-white">
                   {game.status === "done"
                     ? `${game.bagCount} tiles in bag`
                     : `${game.unseenCount} unseen (${game.bagCount} in bag)`}
                 </span>
-                <span className="text-[11px] text-[#9E998E]">Alphabetical</span>
-              </div>
-              <div className="mt-2 flex flex-wrap gap-1.5 font-mono text-[11px] font-bold tracking-wider text-[#E6E2D8]">
-                {bagDisplay.groups.map((grp, idx) => (
-                  <span key={idx}>{grp}</span>
-                ))}
-              </div>
-              <div className="mt-2.5 overflow-hidden rounded-full bg-[#21201D]">
-                <div className="flex h-5 text-[10px] font-bold uppercase tabular-nums">
-                  <div
-                    className="flex items-center justify-center bg-[#3B78A8]/35 text-[#9AC6EA]"
-                    style={{
-                      width: `${Math.max(
-                        24,
-                        Math.round(
-                          (bagDisplay.vowels / Math.max(1, game.unseenLetters.length)) * 100,
-                        ),
-                      )}%`,
-                    }}
-                  >
-                    {bagDisplay.vowels}V
-                  </div>
-                  <div className="flex flex-1 items-center justify-center bg-[#383531] text-white">
-                    {bagDisplay.consonants}C
-                  </div>
-                  {bagDisplay.blanks > 0 && (
-                    <div className="flex items-center justify-center bg-[#2C2925] px-2.5 text-[#D5D0C5]">
-                      {bagDisplay.blanks}?
-                    </div>
-                  )}
+                <div className="flex shrink-0 items-center gap-0.5 rounded-[7px] bg-[#21201D] p-0.5">
+                  {(
+                    [
+                      { id: "alpha", label: "A–Z" },
+                      { id: "counts", label: "V/C" },
+                      { id: "hidden", label: "Hide" },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setBagView(opt.id)}
+                      aria-pressed={bagView === opt.id}
+                      className={`min-h-[26px] cursor-pointer rounded-[5px] px-1.5 text-[10px] font-bold transition ${
+                        bagView === opt.id
+                          ? "bg-[#383531] text-white"
+                          : "text-[#8C877D] hover:text-white"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
                 </div>
               </div>
+              {bagView === "alpha" && (
+                <div className="mt-2 flex flex-wrap gap-1.5 font-mono text-[11px] font-bold tracking-wider text-[#E6E2D8]">
+                  {bagDisplay.groups.map((grp, idx) => (
+                    <span key={idx}>{grp}</span>
+                  ))}
+                </div>
+              )}
+              {bagView === "counts" && (
+                <div className="mt-2.5 overflow-hidden rounded-full bg-[#21201D]">
+                  <div className="flex h-5 text-[10px] font-bold uppercase tabular-nums">
+                    <div
+                      className="flex items-center justify-center bg-[#3B78A8]/35 text-[#9AC6EA]"
+                      style={{
+                        width: `${Math.max(
+                          24,
+                          Math.round(
+                            (bagDisplay.vowels / Math.max(1, game.unseenLetters.length)) * 100,
+                          ),
+                        )}%`,
+                      }}
+                    >
+                      {bagDisplay.vowels}V
+                    </div>
+                    <div className="flex flex-1 items-center justify-center bg-[#383531] text-white">
+                      {bagDisplay.consonants}C
+                    </div>
+                    {bagDisplay.blanks > 0 && (
+                      <div className="flex items-center justify-center bg-[#2C2925] px-2.5 text-[#D5D0C5]">
+                        {bagDisplay.blanks}?
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+              {bagView === "hidden" && (
+                <p className="mt-2 text-[11px] text-[#8C877D]">
+                  Pool hidden — count {bagDisplay.count} still shown above.
+                </p>
+              )}
             </div>
 
             <Link
@@ -2568,50 +2957,83 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
 
             {/* Desktop: Unseen Tile Bag Tracker */}
             <div className="hidden shrink-0 rounded-[14px] border border-white/[0.08] bg-[#262421] p-3.5 lg:block">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold tabular-nums text-white">
+              <div className="flex items-center justify-between gap-2">
+                <span className="min-w-0 truncate text-xs font-bold tabular-nums text-white">
                   {game.status === "done"
                     ? `${game.bagCount} tiles in bag`
                     : `${game.unseenCount} unseen`}
                 </span>
-                <span className="text-[11px] font-medium tabular-nums text-[#9E998E]">
-                  {game.status === "done"
-                    ? "Alphabetical"
-                    : `${game.bagCount} in bag · ${oppPlayer.rackCount} opp`}
-                </span>
-              </div>
-
-              <div className="mt-2 flex max-h-16 flex-wrap gap-x-2 gap-y-0.5 overflow-y-auto font-mono text-[11px] font-bold leading-relaxed tracking-wider text-[#E6E2D8]">
-                {bagDisplay.groups.map((grp, idx) => (
-                  <span key={idx}>{grp}</span>
-                ))}
-              </div>
-
-              <div className="mt-2.5 overflow-hidden rounded-full bg-[#21201D]">
-                <div className="flex h-5 text-[10px] font-bold uppercase tabular-nums">
-                  <div
-                    className="flex items-center justify-center bg-[#3B78A8]/35 text-[#9AC6EA]"
-                    style={{
-                      width: `${Math.max(
-                        24,
-                        Math.round(
-                          (bagDisplay.vowels / Math.max(1, game.unseenLetters.length)) * 100,
-                        ),
-                      )}%`,
-                    }}
-                  >
-                    {bagDisplay.vowels} vowels
+                <div className="flex shrink-0 items-center gap-1">
+                  <span className="text-[10px] font-medium tabular-nums text-[#9E998E]">
+                    {game.bagCount} bag · {oppPlayer.rackCount} opp
+                  </span>
+                  <div className="flex items-center gap-0.5 rounded-[7px] bg-[#21201D] p-0.5">
+                    {(
+                      [
+                        { id: "alpha", label: "A–Z" },
+                        { id: "counts", label: "V/C" },
+                        { id: "hidden", label: "Hide" },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setBagView(opt.id)}
+                        aria-pressed={bagView === opt.id}
+                        className={`min-h-[24px] cursor-pointer rounded-[5px] px-1.5 text-[10px] font-bold transition ${
+                          bagView === opt.id
+                            ? "bg-[#383531] text-white"
+                            : "text-[#8C877D] hover:text-white"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
                   </div>
-                  <div className="flex flex-1 items-center justify-center bg-[#383531] text-white">
-                    {bagDisplay.consonants} consonants
-                  </div>
-                  {bagDisplay.blanks > 0 && (
-                    <div className="flex items-center justify-center bg-[#2C2925] px-2 text-[#D5D0C5]">
-                      {bagDisplay.blanks}?
-                    </div>
-                  )}
                 </div>
               </div>
+
+              {bagView === "alpha" && (
+                <div className="mt-2 flex max-h-16 flex-wrap gap-x-2 gap-y-0.5 overflow-y-auto font-mono text-[11px] font-bold leading-relaxed tracking-wider text-[#E6E2D8]">
+                  {bagDisplay.groups.map((grp, idx) => (
+                    <span key={idx}>{grp}</span>
+                  ))}
+                </div>
+              )}
+
+              {bagView === "counts" && (
+                <div className="mt-2.5 overflow-hidden rounded-full bg-[#21201D]">
+                  <div className="flex h-5 text-[10px] font-bold uppercase tabular-nums">
+                    <div
+                      className="flex items-center justify-center bg-[#3B78A8]/35 text-[#9AC6EA]"
+                      style={{
+                        width: `${Math.max(
+                          24,
+                          Math.round(
+                            (bagDisplay.vowels / Math.max(1, game.unseenLetters.length)) * 100,
+                          ),
+                        )}%`,
+                      }}
+                    >
+                      {bagDisplay.vowels} vowels
+                    </div>
+                    <div className="flex flex-1 items-center justify-center bg-[#383531] text-white">
+                      {bagDisplay.consonants} consonants
+                    </div>
+                    {bagDisplay.blanks > 0 && (
+                      <div className="flex items-center justify-center bg-[#2C2925] px-2 text-[#D5D0C5]">
+                        {bagDisplay.blanks}?
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {bagView === "hidden" && (
+                <p className="mt-2 text-[11px] text-[#8C877D]">
+                  Pool hidden — {bagDisplay.count} unseen tiles still tracked.
+                </p>
+              )}
             </div>
 
             {/* Desktop: Series / Head-to-Head Scoreboard + Symmetrical HUD (Turn-order: 1st Top, 2nd Bottom) */}
@@ -2737,6 +3159,77 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
           </aside>
         </main>
 
+        {/* Void-rule dictionary word check */}
+        {wordCheckOpen && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-[2px]"
+            onClick={() => setWordCheckOpen(false)}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Word check"
+              className="w-full max-w-[360px] rounded-[20px] border border-white/[0.1] bg-[#262421] p-5 text-white shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-bold text-white">Word check</h3>
+                <button
+                  type="button"
+                  onClick={() => setWordCheckOpen(false)}
+                  aria-label="Close"
+                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-[9px] bg-[#33312D]"
+                >
+                  <PlusTileIcon size={14} className="rotate-45" />
+                </button>
+              </div>
+              <p className="mt-1 text-xs text-[#9E998E]">
+                Void rules only — validity is public, so look up any word before you play it.
+              </p>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void handleWordCheck();
+                }}
+                className="mt-3 flex gap-2"
+              >
+                <input
+                  autoFocus
+                  value={wordCheckText}
+                  onChange={(e) => setWordCheckText(e.target.value.replace(/[^a-zA-Z]/g, "").slice(0, 15))}
+                  placeholder="e.g. QAT"
+                  aria-label="Word to check"
+                  className="min-h-[40px] flex-1 rounded-[10px] border border-white/[0.1] bg-[#21201D] px-3 text-sm font-bold uppercase tracking-widest text-white placeholder:normal-case placeholder:tracking-normal placeholder:text-[#6E6A61] focus:border-[#F5B800] focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={!wordCheckText.trim() || wordCheckLoading}
+                  className="koala-btn-amber min-h-[40px] cursor-pointer rounded-[10px] px-3 text-xs font-extrabold disabled:opacity-40"
+                >
+                  {wordCheckLoading ? "…" : "Check"}
+                </button>
+              </form>
+              {wordCheckResult && (
+                <div
+                  className={`mt-3 rounded-[10px] border px-3 py-2.5 text-xs font-semibold ${
+                    wordCheckResult.valid
+                      ? "border-[#229968]/40 bg-[#229968]/15 text-[#8BE3BD]"
+                      : "border-[#E03E52]/40 bg-[#E03E52]/12 text-[#FF8A98]"
+                  }`}
+                  role="status"
+                >
+                  <span className="font-mono text-sm font-extrabold tracking-widest">
+                    {wordCheckResult.word}
+                  </span>{" "}
+                  {wordCheckResult.valid
+                    ? `is valid in ${game.dictionary}.`
+                    : wordCheckResult.reason ?? `is not valid in ${game.dictionary}.`}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* Selective 1-7 Tile Exchange Modal */}
         {exchangeOpen && (
           <div
@@ -2759,49 +3252,101 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 </button>
               </div>
               <p className="mt-1 text-xs text-[#9E998E]">
-                Select 1–7 tiles to swap back into the bag ({game.bagCount} left).
+                Pick 1–7 tiles to swap. Press a letter to toggle it, − for all, Enter to swap.
               </p>
 
-              <div className="mt-4 flex justify-center gap-1.5">
-                {localRack.map((tile) => {
-                  const active = exchangeSelectedIds.includes(tile.id);
-                  return (
-                    <button
-                      key={tile.id}
-                      type="button"
-                      onClick={() =>
-                        setExchangeSelectedIds((prev) =>
-                          prev.includes(tile.id)
-                            ? prev.filter((id) => id !== tile.id)
-                            : [...prev, tile.id],
-                        )
-                      }
-                      className={`koala-tile-ivory relative flex h-11 w-10 cursor-pointer items-center justify-center rounded-[9px] transition ${
-                        active ? "-translate-y-1.5 ring-2 ring-[#F5B800]" : "opacity-65"
-                      }`}
-                    >
-                      <span className="text-base font-extrabold">
-                        {tile.letter === "?" ? "" : tile.letter}
+              {(() => {
+                const selected = localRack.filter((t) => exchangeSelectedIds.includes(t.id));
+                const kept = localRack.filter((t) => !exchangeSelectedIds.includes(t.id));
+                const renderTile = (tile: RackTile, active: boolean) => (
+                  <button
+                    key={tile.id}
+                    type="button"
+                    onClick={() =>
+                      setExchangeSelectedIds((prev) =>
+                        prev.includes(tile.id)
+                          ? prev.filter((id) => id !== tile.id)
+                          : [...prev, tile.id],
+                      )
+                    }
+                    className={`koala-tile-ivory relative flex h-11 w-10 shrink-0 cursor-pointer items-center justify-center rounded-[9px] transition ${
+                      active ? "ring-2 ring-[#F5B800]" : "opacity-80 hover:opacity-100"
+                    }`}
+                  >
+                    <span className="text-base font-extrabold">
+                      {tile.letter === "?" ? "" : tile.letter}
+                    </span>
+                    {tile.letter !== "?" && (
+                      <span className="absolute right-1 bottom-0.5 text-[7px] font-bold">
+                        {tile.points}
                       </span>
-                      {tile.letter !== "?" && (
-                        <span className="absolute right-1 bottom-0.5 text-[7px] font-bold">
-                          {tile.points}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
+                    )}
+                  </button>
+                );
+                return (
+                  <div className="mt-4 space-y-2.5">
+                    <div>
+                      <div className="mb-1 flex items-center justify-between text-[10px] font-bold uppercase tracking-wide">
+                        <span className="text-[#FF8A98]">Exchange ({selected.length})</span>
+                        <span className="text-[#8C877D]">back to bag</span>
+                      </div>
+                      <div className="flex min-h-[54px] flex-wrap items-center gap-1.5 rounded-[10px] border border-[#E03E52]/25 bg-[#E03E52]/10 p-2">
+                        {selected.length === 0 ? (
+                          <span className="px-1 text-[11px] text-[#C8A0A6]">
+                            Tap tiles below to move them here.
+                          </span>
+                        ) : (
+                          selected.map((t) => renderTile(t, true))
+                        )}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="mb-1 flex items-center justify-between text-[10px] font-bold uppercase tracking-wide">
+                        <span className="text-[#8BE3BD]">Keep ({kept.length})</span>
+                        <span className="text-[#8C877D]">stays on rack</span>
+                      </div>
+                      <div className="flex min-h-[54px] flex-wrap items-center gap-1.5 rounded-[10px] border border-white/[0.08] bg-[#21201D] p-2">
+                        {kept.length === 0 ? (
+                          <span className="px-1 text-[11px] text-[#8C877D]">No tiles kept.</span>
+                        ) : (
+                          kept.map((t) => renderTile(t, false))
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              <div className="mt-3 flex items-center justify-between gap-2 rounded-[9px] bg-[#21201D] px-2.5 py-2 text-[10.5px] text-[#9E998E]">
+                <span>
+                  Bag <strong className="tabular-nums text-white">{game.bagCount}</strong> left
+                </span>
+                <span className="truncate font-mono text-[10px] text-[#C8C3B8]">
+                  {bagDisplay.groups.slice(0, 10).join(" ")}
+                </span>
               </div>
 
-              <button
-                type="button"
-                disabled={exchangeSelectedIds.length === 0 || submitting}
-                onClick={handleConfirmExchange}
-                className="koala-btn-amber mt-5 w-full cursor-pointer rounded-[12px] py-2.5 text-xs font-extrabold disabled:opacity-40"
-              >
-                Swap {exchangeSelectedIds.length} tile
-                {exchangeSelectedIds.length === 1 ? "" : "s"}
-              </button>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setExchangeSelectedIds((prev) =>
+                      prev.length === localRack.length ? [] : localRack.map((t) => t.id),
+                    )
+                  }
+                  className="koala-btn-slate min-h-[38px] cursor-pointer rounded-[10px] text-xs font-bold"
+                >
+                  {exchangeSelectedIds.length === localRack.length ? "Keep all" : "Exchange all"}
+                </button>
+                <button
+                  type="button"
+                  disabled={exchangeSelectedIds.length === 0 || submitting}
+                  onClick={handleConfirmExchange}
+                  className="koala-btn-amber min-h-[38px] cursor-pointer rounded-[10px] text-xs font-extrabold disabled:opacity-40"
+                >
+                  Swap {exchangeSelectedIds.length || ""}
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -2849,15 +3394,57 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   <span className="font-bold text-[#F5B800]">Recall rack</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Space / ↑</span>
+                  <span>Space</span>
+                  <span className="font-bold text-[#F5B800]">Advance aim / shuffle</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>↑</span>
                   <span className="font-bold text-[#F5B800]">Shuffle rack</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Enter</span>
                   <span className="font-bold text-[#F5B800]">Play word</span>
                 </div>
+                <div className="flex justify-between">
+                  <span>2 / 3 / 4</span>
+                  <span className="font-bold text-[#F5B800]">Pass / Challenge / Exchange</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>$</span>
+                  <span className="font-bold text-[#F5B800]">Exchange all seven</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>In exchange: A–Z / − / Enter</span>
+                  <span className="font-bold text-[#F5B800]">Pick / toggle all / swap</span>
+                </div>
               </div>
-              <div className="mt-5 flex flex-col gap-2">
+              <div className="mt-4 grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setBoardFlipped((v) => !v)}
+                  aria-pressed={boardFlipped}
+                  className={`min-h-[38px] cursor-pointer rounded-[10px] text-xs font-bold transition ${
+                    boardFlipped
+                      ? "bg-[#F5B800] text-[#181715]"
+                      : "bg-[#33312D] text-[#D8D3C8] hover:text-white"
+                  }`}
+                >
+                  Flip board (6)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBlindfold((v) => !v)}
+                  aria-pressed={blindfold}
+                  className={`min-h-[38px] cursor-pointer rounded-[10px] text-xs font-bold transition ${
+                    blindfold
+                      ? "bg-[#F5B800] text-[#181715]"
+                      : "bg-[#33312D] text-[#D8D3C8] hover:text-white"
+                  }`}
+                >
+                  Blindfold (;)
+                </button>
+              </div>
+              <div className="mt-3 flex flex-col gap-2">
                 <Link
                   href="/settings"
                   onClick={() => setShortcutsOpen(false)}
@@ -2948,13 +3535,17 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 Challenge {oppPlayer.name}&apos;s last play?
               </h3>
               <p className="mt-1.5 text-xs leading-relaxed text-[#C8C3B8]">
-                {game.challengeRule === "double"
-                  ? "Double challenge: if their play is valid, you lose your next turn."
-                  : game.challengeRule === "five"
-                    ? "Five-point challenge: if their play is valid, you lose 5 points."
-                    : game.challengeRule === "ten"
-                      ? "Ten-point challenge: if their play is valid, you lose 10 points."
-                      : "If their play is phony it is removed and you keep your turn. If it is valid, play continues."}
+                {game.challengeRule === "single"
+                  ? "Single challenge: challenge freely. If their play is valid, you keep your turn."
+                  : game.challengeRule === "double"
+                    ? "Double challenge: if their play is valid, you lose your next turn."
+                    : game.challengeRule === "five"
+                      ? "Five-point challenge: if their play is valid, they gain 5 points."
+                      : game.challengeRule === "ten"
+                        ? "Ten-point challenge: if their play is valid, they gain 10 points."
+                        : game.challengeRule === "triple"
+                          ? "Triple challenge: whoever is wrong immediately loses the game."
+                          : "If their play is phony it is removed and you keep your turn. If it is valid, play continues."}
               </p>
               <div className="mt-5 grid grid-cols-2 gap-2.5">
                 <button

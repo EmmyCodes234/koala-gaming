@@ -71,9 +71,11 @@ export async function POST(req: NextRequest) {
     5,
   );
   const rule =
+    body.challengeRule === "single" ||
     body.challengeRule === "double" ||
     body.challengeRule === "five" ||
-    body.challengeRule === "ten"
+    body.challengeRule === "ten" ||
+    body.challengeRule === "triple"
       ? body.challengeRule
       : "void";
   const mode = body.mode === "friend" ? "friend" : body.mode === "quick" ? "quick" : "bot";

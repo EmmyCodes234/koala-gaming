@@ -15,7 +15,13 @@ import { tileStyleClassName } from "@/lib/preferences";
 import { playGameSound, playTactileCue } from "@/lib/soundEffects";
 import { useKoalaPreferences } from "@/lib/useKoalaPreferences";
 import type { PublicUser } from "@/server/authStore";
-import type { BoardMap, ClientGameView, HeadToHeadSummary, RackTile } from "@/server/gameStore";
+import type {
+  BoardMap,
+  ChatItem,
+  ClientGameView,
+  HeadToHeadSummary,
+  RackTile,
+} from "@/server/gameStore";
 import { AnalyzedTurnMove, AnalyzerCard, toAnalyzedTurnMove } from "./AnalyzerCard";
 import { AppShell, openAuthModal } from "./AppShell";
 import { useAuth } from "./AuthProvider";
@@ -51,6 +57,66 @@ function rackStrToTiles(rackStr: string | undefined, prefix: string): RackTile[]
   }));
 }
 
+function CrowdCommentRow({
+  comment,
+  muted,
+  onToggleMute,
+}: {
+  comment: ChatItem;
+  muted: boolean;
+  onToggleMute: () => void;
+}) {
+  const isSystem = comment.badge === "System";
+  return (
+    <div
+      className={`rounded-[10px] border px-2.5 py-2 text-xs ${
+        isSystem
+          ? "border-[#F5B800]/25 bg-[#F5B800]/[0.06]"
+          : "border-white/[0.05] bg-[#2E2C28]"
+      }`}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-1.5">
+          {isSystem ? (
+            <span className="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full bg-[#F5B800]/20 text-[9px] font-extrabold text-[#F5C642]">
+              K
+            </span>
+          ) : (
+            <PlayerAvatar src={comment.avatarUrl} name={comment.sender} size={18} />
+          )}
+          <span
+            className={`truncate font-bold ${isSystem ? "text-[#F5C642]" : "text-white"}`}
+          >
+            {isSystem ? "Koala" : comment.sender}
+          </span>
+          {!isSystem && <CountryFlag code={comment.countryCode} size={11} />}
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <span className="text-[10px] text-[#8C877D]">{comment.time}</span>
+          {!isSystem && comment.handle && (
+            <button
+              type="button"
+              onClick={onToggleMute}
+              aria-pressed={muted}
+              title={muted ? `Unmute @${comment.handle}` : `Mute @${comment.handle}`}
+              className={`min-h-[20px] cursor-pointer rounded-[5px] px-1 text-[9px] font-bold ${
+                muted
+                  ? "bg-[#E03E52]/20 text-[#FF8A98]"
+                  : "text-[#8C877D] hover:text-white"
+              }`}
+            >
+              {muted ? "Muted" : "Mute"}
+            </button>
+          )}
+        </div>
+      </div>
+      <p className={`mt-1 ${isSystem ? "font-medium text-[#E8DDB8]" : "text-[#D8D3C8]"}`}>
+        {comment.text}
+      </p>
+    </div>
+  );
+}
+
 export function WatchRoomClient({ gameId }: { gameId: string }) {
   const [prefs, updatePrefs] = useKoalaPreferences();
   const autoAnalyzerRef = useRef<string>("");
@@ -69,6 +135,8 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
   const [detailedLog, setDetailedLog] = useState(true);
   const [logColumns, setLogColumns] = useState<1 | 2>(1);
   const [unreadCrowd, setUnreadCrowd] = useState(false);
+  const [mutedHandles, setMutedHandles] = useState<string[]>([]);
+  const [viewerListOpen, setViewerListOpen] = useState(false);
 
   // Explicit Woogles Analyzer mode toggle: off by default in Live Watch, opened via "Analyze" and exited via "Done"
   const [analyzing, setAnalyzing] = useState(initialAnalyze);
@@ -118,6 +186,36 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
     seriesFetchKeyRef.current = "";
   }, [gameId, initialAnalyze]);
 
+  // Persist muted crowd-chat handles so repeat offenders stay hidden.
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem("koala-muted-crowd");
+      if (raw) {
+        const parsed = JSON.parse(raw) as unknown;
+        if (Array.isArray(parsed)) {
+          setMutedHandles(parsed.filter((h): h is string => typeof h === "string"));
+        }
+      }
+    } catch {
+      // storage may be unavailable
+    }
+  }, []);
+
+  const toggleMute = useCallback((handle: string) => {
+    if (!handle) return;
+    setMutedHandles((prev) => {
+      const next = prev.includes(handle)
+        ? prev.filter((h) => h !== handle)
+        : [...prev, handle];
+      try {
+        window.localStorage.setItem("koala-muted-crowd", JSON.stringify(next));
+      } catch {
+        // storage may be unavailable
+      }
+      return next;
+    });
+  }, []);
+
   const fetchWatchGame = useCallback(async () => {
     try {
       const res = await fetch(`/api/games/${encodeURIComponent(resolvedGameId)}?view=watch`, {
@@ -150,6 +248,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
           prev.crowdComments.length === next.crowdComments.length &&
           prev.isBotThinking === next.isBotThinking &&
           prev.viewerCount === next.viewerCount &&
+          (prev.activeViewers?.length ?? 0) === (next.activeViewers?.length ?? 0) &&
           prev.nextArenaMatchId === next.nextArenaMatchId;
         if (unchanged) return prev;
         // Preserve smooth client-ticked clocks unless turn/move/status actually changed
@@ -465,6 +564,13 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
     };
   }, [viewState, game?.mode, game?.status, game?.playerOne.rack, game?.playerTwo.rack, prefs.showArenaRacks]);
 
+  const visibleCrowd = useMemo(() => {
+    if (!game) return [];
+    return game.crowdComments.filter(
+      (c) => c.badge === "System" || !mutedHandles.includes(c.handle),
+    );
+  }, [game?.crowdComments, mutedHandles]);
+
   const watchedMovesCount = game?.moves.length ?? -1;
   const activeTargetPly =
     analyzing && game ? (viewPly === null ? game.moves.length : viewPly) : null;
@@ -731,39 +837,74 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                 </div>
               ) : (
                 <div className="flex min-h-0 flex-1 flex-col justify-between p-3">
-                  <div className="mb-1.5 flex shrink-0 items-center justify-between text-[11px] text-[#9E998E]">
-                    <span className="inline-flex items-center gap-1.5 font-bold text-white">
+                  <div className="mb-1.5 flex shrink-0 items-center justify-between gap-2 text-[11px] text-[#9E998E]">
+                    <button
+                      type="button"
+                      onClick={() => setViewerListOpen((v) => !v)}
+                      className="inline-flex cursor-pointer items-center gap-1.5 font-bold text-white hover:text-[#F5C642]"
+                    >
                       <span className="animate-live-breath h-1.5 w-1.5 rounded-full bg-[#E03E52]" />
                       {game.viewerCount} watching
-                    </span>
-                    <span>Hidden from players</span>
+                    </button>
+                    <div className="flex items-center gap-2">
+                      {mutedHandles.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setMutedHandles([])}
+                          className="cursor-pointer text-[10px] font-bold text-[#FF8A98] hover:text-white"
+                        >
+                          Clear {mutedHandles.length} mute{mutedHandles.length === 1 ? "" : "s"}
+                        </button>
+                      )}
+                      <span>Hidden from players</span>
+                    </div>
                   </div>
+
+                  {viewerListOpen && (
+                    <div className="mb-1.5 shrink-0 rounded-[10px] border border-white/[0.07] bg-[#2E2C28] p-2 text-[11px]">
+                      <div className="mb-1 font-bold uppercase tracking-wide text-[#8C877D]">
+                        In the crowd
+                      </div>
+                      {game.activeViewers && game.activeViewers.length > 0 ? (
+                        <div className="flex flex-wrap gap-1.5">
+                          {game.activeViewers.map((v) => (
+                            <span
+                              key={v.handle}
+                              className="inline-flex items-center gap-1 rounded-full bg-[#21201D] py-0.5 pl-0.5 pr-2 text-[10.5px] font-semibold text-[#D8D3C8]"
+                            >
+                              <PlayerAvatar src={v.avatarUrl} name={v.name} size={16} />
+                              {v.name}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-[#8C877D]">No signed-in spectators listed.</p>
+                      )}
+                      <p className="mt-1 text-[10px] text-[#6E6A61]">
+                        {game.viewerCount} browser{game.viewerCount === 1 ? "" : "s"} connected
+                      </p>
+                    </div>
+                  )}
 
                   <div
                     ref={desktopChatRef}
                     className="min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-1"
                     style={{ scrollbarGutter: "stable" }}
                   >
-                    {game.crowdComments.length === 0 ? (
+                    {visibleCrowd.length === 0 ? (
                       <p className="rounded-[10px] bg-[#2E2C28] p-3 text-center text-xs text-[#9E998E]">
-                        No comments yet — start the conversation.
+                        {game.crowdComments.length === 0
+                          ? "No comments yet — start the conversation."
+                          : "All comments are muted. Clear mutes above to see them."}
                       </p>
                     ) : (
-                      game.crowdComments.map((c) => (
-                        <div
+                      visibleCrowd.map((c) => (
+                        <CrowdCommentRow
                           key={c.id}
-                          className="rounded-[10px] border border-white/[0.05] bg-[#2E2C28] px-2.5 py-2 text-xs"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-1.5">
-                              <PlayerAvatar src={c.avatarUrl} name={c.sender} size={18} />
-                              <span className="font-bold text-white">{c.sender}</span>
-                              <CountryFlag code={c.countryCode} size={11} />
-                            </div>
-                            <span className="text-[10px] text-[#8C877D]">{c.time}</span>
-                          </div>
-                          <p className="mt-1 text-[#D8D3C8]">{c.text}</p>
-                        </div>
+                          comment={c}
+                          muted={mutedHandles.includes(c.handle)}
+                          onToggleMute={() => toggleMute(c.handle)}
+                        />
                       ))
                     )}
                   </div>
@@ -980,6 +1121,20 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
               );
             })()}
 
+            {/* Follow-rematch banner for spectators */}
+            {game.status === "done" && game.rematchGameId && (
+              <Link
+                href={`/watch/${game.rematchGameId}`}
+                className="flex w-full max-w-[540px] items-center justify-between gap-2 rounded-[12px] border border-[#229968]/40 bg-[#229968]/15 px-3.5 py-2.5 text-xs text-white transition hover:bg-[#229968]/25 lg:w-[min(100%,calc(100dvh-168px))]"
+              >
+                <span className="inline-flex items-center gap-2 font-bold">
+                  <span className="animate-live-breath h-1.5 w-1.5 rounded-full bg-[#4EE2A4]" />
+                  Rematch started
+                </span>
+                <span className="font-bold text-[#8BE3BD]">Follow the next game &rarr;</span>
+              </Link>
+            )}
+
             {/* Woogles Watch Action Strip OR Post-Game Result Card */}
             {game.status === "done" ? (
               <PostGameCard
@@ -1187,30 +1342,64 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
               <div className="mt-3">
                 {mobileTab === "crowd" && (
                   <div className="flex flex-col gap-2.5">
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-[#9E998E]">
+                      <button
+                        type="button"
+                        onClick={() => setViewerListOpen((v) => !v)}
+                        className="inline-flex min-h-[28px] cursor-pointer items-center gap-1.5 font-bold text-white"
+                      >
+                        <span className="animate-live-breath h-1.5 w-1.5 rounded-full bg-[#E03E52]" />
+                        {game.viewerCount} watching
+                      </button>
+                      {mutedHandles.length > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => setMutedHandles([])}
+                          className="cursor-pointer text-[10px] font-bold text-[#FF8A98]"
+                        >
+                          Clear {mutedHandles.length} mute{mutedHandles.length === 1 ? "" : "s"}
+                        </button>
+                      ) : (
+                        <span>Hidden from players</span>
+                      )}
+                    </div>
+                    {viewerListOpen && (
+                      <div className="rounded-[10px] border border-white/[0.07] bg-[#2E2C28] p-2 text-[11px]">
+                        {game.activeViewers && game.activeViewers.length > 0 ? (
+                          <div className="flex flex-wrap gap-1.5">
+                            {game.activeViewers.map((v) => (
+                              <span
+                                key={v.handle}
+                                className="inline-flex items-center gap-1 rounded-full bg-[#21201D] py-0.5 pl-0.5 pr-2 text-[10.5px] font-semibold text-[#D8D3C8]"
+                              >
+                                <PlayerAvatar src={v.avatarUrl} name={v.name} size={16} />
+                                {v.name}
+                              </span>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-[#8C877D]">No signed-in spectators listed.</p>
+                        )}
+                      </div>
+                    )}
                     <div
                       ref={mobileChatRef}
                       className="max-h-56 space-y-2 overflow-y-auto pr-0.5"
                     >
-                      {game.crowdComments.length === 0 ? (
+                      {visibleCrowd.length === 0 ? (
                         <p className="rounded-[10px] bg-[#2E2C28] p-3 text-center text-xs text-[#9E998E]">
-                          No comments yet — join the discussion below.
+                          {game.crowdComments.length === 0
+                            ? "No comments yet — join the discussion below."
+                            : "All comments are muted. Clear mutes above to see them."}
                         </p>
                       ) : (
-                        game.crowdComments.map((c) => (
-                          <div
+                        visibleCrowd.map((c) => (
+                          <CrowdCommentRow
                             key={c.id}
-                            className="rounded-[11px] border border-white/[0.05] bg-[#2E2C28] px-3 py-2 text-xs"
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <div className="flex items-center gap-1.5">
-                                <PlayerAvatar src={c.avatarUrl} name={c.sender} size={18} />
-                                <span className="font-bold text-white">{c.sender}</span>
-                                <CountryFlag code={c.countryCode} size={11} />
-                              </div>
-                              <span className="text-[10px] text-[#8C877D]">{c.time}</span>
-                            </div>
-                            <p className="mt-1 text-[#D8D3C8]">{c.text}</p>
-                          </div>
+                            comment={c}
+                            muted={mutedHandles.includes(c.handle)}
+                            onToggleMute={() => toggleMute(c.handle)}
+                          />
                         ))
                       )}
                     </div>

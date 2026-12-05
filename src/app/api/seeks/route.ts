@@ -56,9 +56,11 @@ export async function POST(req: NextRequest) {
 
   const dictionary: DictionaryName = body.dictionary === "NWL23" ? "NWL23" : "CSW24";
   const challengeRule =
+    body.challengeRule === "single" ||
     body.challengeRule === "double" ||
     body.challengeRule === "five" ||
-    body.challengeRule === "ten"
+    body.challengeRule === "ten" ||
+    body.challengeRule === "triple"
       ? body.challengeRule
       : "void";
 

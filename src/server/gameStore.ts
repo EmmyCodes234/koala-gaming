@@ -9,7 +9,7 @@ import { computeOvertimeMinutes, OVERTIME_MAX_SEC, OVERTIME_PENALTY_PER_MIN } fr
 import { getRatingBucket, type RatingBucketKey } from "@/lib/gameFormat";
 import { getBotById, KOALA_BOTS } from "@/lib/scrabbleData";
 import { DictionaryName, getAckeeEvaluator, getKwgLexicon } from "./ackeePool";
-import { adjustUserRating, getPrivateUserByHandle, PublicUser } from "./authStore";
+import { adjustUserRating, getPrivateUserByHandle, getUserById, PublicUser } from "./authStore";
 import { convexMutation, convexQuery } from "./convex";
 import { sendKoalaEmailBackground } from "./email/resend";
 import { buildRematchEmail } from "./email/templates";
@@ -92,7 +92,7 @@ export interface StoredGameRecord {
   mode: "bot" | "friend" | "seek" | "arena";
   dictionary: DictionaryName;
   minutesPerSide: number;
-  challengeRule: "void" | "double" | "five" | "ten";
+  challengeRule: "void" | "single" | "double" | "five" | "ten" | "triple";
   rated: boolean;
   status: "waiting" | "live" | "done";
   winnerIndex?: 0 | 1 | "draw";
@@ -128,6 +128,8 @@ export interface StoredGameRecord {
   readySeats?: [boolean, boolean];
   /** Pending mutual abort request from seat 0 or 1. */
   abortRequestedBy?: 0 | 1;
+  /** Last casual time-gift timestamp, throttled to avoid clock abuse. */
+  lastTimeGiftAt?: number;
   /** Ratings have already been applied for this finished game; prevents double Elo. */
   ratedFinalized?: boolean;
   p1RatingBefore?: number;
@@ -182,6 +184,8 @@ export interface ClientGameView {
   playerChat: ChatItem[];
   crowdComments: ChatItem[];
   viewerCount: number;
+  /** Named registered viewers currently watching (watch mode only). */
+  activeViewers?: { handle: string; name: string; avatarUrl: string; countryCode: string }[];
   nextArenaMatchId?: string | null;
   inviteToken?: string;
   overtimeMaxSec?: number;
@@ -264,6 +268,41 @@ function rackPointSum(rack: RackTile[]): number {
 }
 
 const VIEWER_TTL_MS = 25_000;
+
+const VIEWER_PROFILE_TTL_MS = 15_000;
+const viewerProfileCache = new Map<
+  string,
+  {
+    at: number;
+    profiles: { handle: string; name: string; avatarUrl: string; countryCode: string }[];
+  }
+>();
+
+/** Resolve registered spectator identities, cached briefly to avoid per-poll lookups. */
+async function resolveActiveViewerProfiles(
+  game: StoredGameRecord,
+): Promise<{ handle: string; name: string; avatarUrl: string; countryCode: string }[]> {
+  const cached = viewerProfileCache.get(game.id);
+  if (cached && Date.now() - cached.at < VIEWER_PROFILE_TTL_MS) return cached.profiles;
+  const { map } = pruneViewersMap(game.activeViewers);
+  const userIds = Object.keys(map)
+    .filter((k) => k.startsWith("u:"))
+    .map((k) => k.slice(2))
+    .slice(0, 8);
+  const users = await Promise.all(
+    userIds.map((uid) => getUserById(uid).catch(() => null)),
+  );
+  const profiles = users
+    .filter((u): u is PublicUser => Boolean(u))
+    .map((u) => ({
+      handle: u.handle,
+      name: u.fullName,
+      avatarUrl: u.avatarUrl,
+      countryCode: u.countryCode,
+    }));
+  viewerProfileCache.set(game.id, { at: Date.now(), profiles });
+  return profiles;
+}
 
 function pruneViewersMap(
   activeViewers: Record<string, number> | undefined,
@@ -852,6 +891,26 @@ function appendOvertimeNote(notice: string, penalty: number, moverName: string):
   return notice ? `${notice} ${note}` : note;
 }
 
+/** Add a structured system line to both the table feed and the spectator feed. */
+function appendSystemFeed(g: StoredGameRecord, text: string): void {
+  const clean = text.trim().slice(0, 240);
+  if (!clean) return;
+  const id = `sys_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const msg: ChatItem = {
+    id,
+    sender: "Koala",
+    handle: "system",
+    avatarUrl: "",
+    countryCode: "",
+    badge: "System",
+    text: clean,
+    time: nowHHMM(),
+    createdAt: Date.now(),
+  };
+  g.playerChat = [...g.playerChat, msg].slice(-80);
+  g.crowdComments = [...g.crowdComments, { ...msg, id: `${id}_c` }].slice(-80);
+}
+
 function isClockWaitingOnReady(g: StoredGameRecord): boolean {
   if (g.status !== "live") return false;
   if (g.mode !== "friend" && g.mode !== "seek") return false;
@@ -1099,7 +1158,7 @@ export async function createGameRecord(input: {
   minutesPerSide?: number;
   overtimeMaxSec?: number;
   incrementSec?: number;
-  challengeRule?: "void" | "double" | "five" | "ten";
+  challengeRule?: "void" | "single" | "double" | "five" | "ten" | "triple";
   rated?: boolean;
   firstSeatIsBot?: boolean;
   seriesId?: string;
@@ -1116,9 +1175,11 @@ export async function createGameRecord(input: {
   const incRaw = input.incrementSec ?? 0;
   const incrementSec = Number.isFinite(incRaw) ? Math.max(0, Math.min(60, Math.round(incRaw))) : 0;
   const rule =
+    input.challengeRule === "single" ||
     input.challengeRule === "double" ||
     input.challengeRule === "five" ||
-    input.challengeRule === "ten"
+    input.challengeRule === "ten" ||
+    input.challengeRule === "triple"
       ? input.challengeRule
       : "void";
   // Bot games are never rated (prevents rating farming); direct friend games default unrated unless explicitly rated (e.g. rated rematch).
@@ -1408,6 +1469,7 @@ export async function commitPlayerAction(
     | { action: "resign" }
     | { action: "ready" }
     | { action: "abort" }
+    | { action: "gift_time" }
     | { action: "check_timeout" },
 ): Promise<
   | { ok: true; game: StoredGameRecord; notice: string }
@@ -1438,6 +1500,7 @@ async function commitPlayerActionOnce(
     | { action: "resign" }
     | { action: "ready" }
     | { action: "abort" }
+    | { action: "gift_time" }
     | { action: "check_timeout" },
 ): Promise<
   | { ok: true; game: StoredGameRecord; notice: string }
@@ -1481,6 +1544,34 @@ async function commitPlayerActionOnce(
     g = await finalizeRatings(g);
     await putGame(g, expectedUpdatedAt);
     return { ok: true, game: g, notice: g.endReason ?? "Player resigned." };
+  }
+
+  if (body.action === "gift_time") {
+    if (g.rated) {
+      return { ok: false, error: "Time gifts are only available in casual games." };
+    }
+    if (g.status !== "live") {
+      return { ok: false, error: "This game is not live." };
+    }
+    const giver = actorSeat === 0 ? g.playerOne : g.playerTwo;
+    const receiver = actorSeat === 0 ? g.playerTwo : g.playerOne;
+    if (!receiver.userId && !receiver.botId) {
+      return { ok: false, error: "Your opponent has not joined yet." };
+    }
+    const now = Date.now();
+    if (g.lastTimeGiftAt && now - g.lastTimeGiftAt < 30_000) {
+      return { ok: false, error: "You can gift time again in a few seconds." };
+    }
+    receiver.clockSec = Math.min(180 * 60, receiver.clockSec + 15);
+    g.lastTimeGiftAt = now;
+    g.updatedAt = now;
+    appendSystemFeed(g, `${giver.name} gifted +15 seconds to ${receiver.name}.`);
+    await putGame(g, expectedUpdatedAt);
+    return {
+      ok: true,
+      game: g,
+      notice: `You gifted +15 seconds to ${receiver.name}.`,
+    };
   }
 
   if (body.action === "ready") {
@@ -1567,6 +1658,22 @@ async function commitPlayerActionOnce(
       g.lastWordKeys = [];
       g.pendingOutplay = false;
       Object.assign(last, buildSnapshotMeta(g));
+      appendSystemFeed(
+        g,
+        `${challenger.name} challenged ${mover.name}'s play. ${badWords.join(", ")} removed.`,
+      );
+      if (g.challengeRule === "triple") {
+        g.status = "done";
+        g.winnerIndex = actorSeat;
+        g.endReason = `${mover.name} played an invalid word under Triple challenge`;
+        g = await finalizeRatings(g);
+        await putGame(g, expectedUpdatedAt);
+        return {
+          ok: true,
+          game: g,
+          notice: `Challenge upheld! ${badWords.join(", ")} is not in ${g.dictionary}. Triple challenge: ${mover.name} loses.`,
+        };
+      }
       await putGame(g, expectedUpdatedAt);
       return {
         ok: true,
@@ -1578,33 +1685,16 @@ async function commitPlayerActionOnce(
     last.challenged = true;
     last.challengeResult = "denied";
     let msg = `${last.word} is valid in ${g.dictionary}!`;
-    const challengePenalty =
+    const challengeBonus =
       g.challengeRule === "ten" ? 10 : g.challengeRule === "five" ? 5 : 0;
-    if (challengePenalty > 0) {
-      challenger.score = challenger.score - challengePenalty; // penalties may make score negative
-      msg += ` −${challengePenalty} pt penalty.`;
-      // Log the penalty in the move history.
-      g.moves.push({
-        turn: g.turnCount,
-        playerIndex: actorSeat,
-        playerName: challenger.name,
-        playerHandle: challenger.handle,
-        avatarUrl: challenger.avatarUrl,
-        coord: "—",
-        word: `Challenge failed −${challengePenalty}`,
-        hookedWord: `Challenge failed −${challengePenalty}`,
-        rackStr: challenger.rack.map((t) => t.letter).join(""),
-        prevScore: challenger.score + challengePenalty,
-        points: -challengePenalty,
-        totalScore: challenger.score,
-        clockSecAfter: challenger.clockSec,
-        kind: "challenge",
-        challenged: true,
-        challengeResult: "denied",
-        ...buildSnapshotMeta(g),
-        time: nowHHMM(),
-      });
-      g.turnCount += 1;
+    if (challengeBonus > 0) {
+      // Woogles scoring: a valid challenged word earns the mover a 5/10 point bonus,
+      // and the challenger still takes their turn.
+      mover.score += challengeBonus;
+      last.points = (last.points ?? 0) + challengeBonus;
+      last.totalScore = mover.score;
+      last.word = `${last.word} (+${challengeBonus} challenge bonus)`;
+      msg += ` ${mover.name} +${challengeBonus} challenge bonus.`;
     } else if (g.challengeRule === "double") {
       g.turnIndex = last.playerIndex;
       g.turnStartedAt = Date.now();
@@ -1614,7 +1704,22 @@ async function commitPlayerActionOnce(
       if (!g.pendingOutplay && g.mode === "bot" && nextActiveSeat.botId) {
         g = scheduleBotThink(g);
       }
+    } else if (g.challengeRule === "triple") {
+      g.status = "done";
+      g.winnerIndex = last.playerIndex;
+      g.endReason = `${challenger.name} challenged a valid play under Triple challenge`;
+      g.pendingOutplay = false;
+      g.updatedAt = Date.now();
+      appendSystemFeed(g, `${challenger.name} challenged a valid play. Triple challenge: ${challenger.name} loses.`);
+      g = await finalizeRatings(g);
+      await putGame(g, expectedUpdatedAt);
+      return {
+        ok: true,
+        game: g,
+        notice: `${msg} Triple challenge: ${challenger.name} loses.`,
+      };
     }
+    appendSystemFeed(g, msg);
     g.updatedAt = Date.now();
     // If this was a challenge on a final outplay, the play stands -> finish.
     if (g.pendingOutplay) {
@@ -1825,6 +1930,19 @@ async function commitPlayerActionOnce(
         overtimePenalty,
         mover.name,
       );
+      appendSystemFeed(g, `${opp.name} challenged ${mover.name}'s play. ${val.invalidWords.join(", ")} removed.`);
+      if (g.challengeRule === "triple") {
+        g.status = "done";
+        g.winnerIndex = g.turnIndex;
+        g.endReason = `${mover.name} played an invalid word under Triple challenge`;
+        g = await finalizeRatings(g);
+        await putGame(g, expectedUpdatedAt);
+        return {
+          ok: true,
+          game: g,
+          notice: `${notice} Triple challenge: ${mover.name} loses.`,
+        };
+      }
       const nextChallenger = g.turnIndex === 0 ? g.playerOne : g.playerTwo;
       if (g.mode === "bot" && nextChallenger.botId) {
         g = scheduleBotThink(g);
@@ -2056,6 +2174,9 @@ export async function sanitizeGameForViewer(
         ?.id ?? null;
   }
 
+  const activeViewers =
+    mode === "watch" ? await resolveActiveViewerProfiles(game) : undefined;
+
   return {
     id: game.id,
     mode: game.mode,
@@ -2095,6 +2216,7 @@ export async function sanitizeGameForViewer(
     playerChat: mode === "play" ? game.playerChat : [],
     crowdComments: mode === "watch" ? game.crowdComments : [],
     viewerCount: pruneViewersMap(game.activeViewers, now).count,
+    activeViewers,
     nextArenaMatchId,
     inviteToken:
       viewerSeat === 0 && game.mode === "friend" && game.status === "waiting"

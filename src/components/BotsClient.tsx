@@ -9,7 +9,7 @@ import { playTactileCue } from "@/lib/soundEffects";
 import { AppShell, openAuthModal } from "./AppShell";
 import { CountryFlag } from "./CountryFlag";
 import { PlayerAvatar } from "./PlayerAvatar";
-import { ArrowTileIcon, KoalaIcon, TrophyTileIcon } from "./ScrabbleIcons";
+import { ArrowTileIcon, KoalaIcon, StarSquareIcon, TrophyTileIcon } from "./ScrabbleIcons";
 import { ErrorBanner, PageHeader, Panel } from "./lobby/LobbyBits";
 import { TimeControlPicker } from "./lobby/TimeControlPicker";
 import { useGameSetup } from "./lobby/useGameSetup";
@@ -81,14 +81,24 @@ export function BotsClient() {
           title="Play a Koala"
           description="Four house bots, from friendly club play to a genuine endgame test. Pick a level and jump straight onto a board — bot games never touch your rating."
           action={
-            <Link
-              href="/watch"
-              onClick={() => playTactileCue("tick")}
-              className="koala-btn-slate inline-flex min-h-[42px] items-center justify-center gap-2 rounded-[11px] px-4 py-2 text-xs font-bold"
-            >
-              <TrophyTileIcon size={14} className="text-[#F5B800]" />
-              Watch live arena
-            </Link>
+            <div className="flex items-center gap-2">
+              <Link
+                href="/train"
+                onClick={() => playTactileCue("tick")}
+                className="koala-btn-amber inline-flex min-h-[42px] items-center justify-center gap-2 rounded-[11px] px-4 py-2 text-xs font-extrabold"
+              >
+                <StarSquareIcon size={14} />
+                The Forge
+              </Link>
+              <Link
+                href="/watch"
+                onClick={() => playTactileCue("tick")}
+                className="koala-btn-slate inline-flex min-h-[42px] items-center justify-center gap-2 rounded-[11px] px-4 py-2 text-xs font-bold"
+              >
+                <TrophyTileIcon size={14} className="text-[#F5B800]" />
+                Watch live arena
+              </Link>
+            </div>
           }
         />
 
@@ -145,12 +155,15 @@ export function BotsClient() {
 
               <div>
                 <span className="block text-xs font-semibold text-[#9E998E]">Challenge rule</span>
-                <div className="mt-1.5 grid grid-cols-3 rounded-[10px] bg-[#21201D] p-1 text-xs font-bold">
+                <div className="mt-1.5 grid grid-cols-3 gap-0.5 rounded-[10px] bg-[#21201D] p-1 text-xs font-bold">
                   {(
                     [
                       { id: "void", label: "Void" },
+                      { id: "single", label: "Single" },
+                      { id: "double", label: "Double" },
                       { id: "five", label: "+5 pts" },
                       { id: "ten", label: "+10 pts" },
+                      { id: "triple", label: "Triple" },
                     ] as const
                   ).map((rule) => (
                     <button

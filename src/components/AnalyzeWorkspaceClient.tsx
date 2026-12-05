@@ -7,7 +7,11 @@ import type {
   MatchReportResult,
   PositionAnalysisResult,
 } from "@/lib/ackee/analyzer";
+import { LETTER_SCORES } from "@/lib/ackee/constants";
+import { drawBoard, renderBoardCanvas } from "@/lib/boardImage";
+import { downloadBlob, encodeGif, quantizeFrame } from "@/lib/gif";
 import { buildBoardAtPly, exportGameToGcg, parseGcgToGame, type ParsedGcgGame } from "@/lib/gcg";
+import { BONUS_MAP } from "@/lib/scrabbleData";
 import { AnalyzedTurnMove, AnalyzerCard, toAnalyzedTurnMove } from "./AnalyzerCard";
 import { AppShell } from "./AppShell";
 import { GhostBoardTile, LiveGameBoard } from "./LiveGameBoard";
@@ -43,6 +47,15 @@ export function AnalyzeWorkspaceClient() {
   const [report, setReport] = useState<MatchReportResult | null>(null);
   const [reportLoading, setReportLoading] = useState(false);
   const [copiedGcg, setCopiedGcg] = useState(false);
+  const [whatIfOn, setWhatIfOn] = useState(false);
+  const [whatIfAdd, setWhatIfAdd] = useState<Record<string, { letter: string; isBlank?: boolean }>>(
+    {},
+  );
+  const [whatIfRemove, setWhatIfRemove] = useState<string[]>([]);
+  const [brushLetter, setBrushLetter] = useState("A");
+  const [overlay, setOverlay] = useState<"none" | "hooks" | "threats">("none");
+  const [inferOpen, setInferOpen] = useState(false);
+  const [exporting, setExporting] = useState<"png" | "gif" | null>(null);
 
   const reqSeqRef = useRef(0);
   const reportSeqRef = useRef(0);
@@ -60,6 +73,46 @@ export function AnalyzeWorkspaceClient() {
     () => buildBoardAtPly(parsed.moves, clampedPly),
     [parsed.moves, clampedPly],
   );
+
+  const whatIfBoard = useMemo(() => {
+    const base: Record<string, { letter: string; points: number; isBlank?: boolean; locked: boolean }> =
+      { ...boardView.board };
+    for (const key of whatIfRemove) delete base[key];
+    for (const [key, t] of Object.entries(whatIfAdd)) {
+      base[key] = {
+        letter: t.letter,
+        points: t.letter === "?" ? 0 : (LETTER_SCORES[t.letter] ?? 0),
+        isBlank: !!t.isBlank,
+        locked: true,
+      };
+    }
+    return base;
+  }, [boardView.board, whatIfAdd, whatIfRemove]);
+
+  const hookKeys = useMemo(() => {
+    const keys: string[] = [];
+    for (let r = 0; r < 15; r++) {
+      for (let c = 0; c < 15; c++) {
+        const key = `${r},${c}`;
+        if (whatIfBoard[key]) continue;
+        const adjacent =
+          whatIfBoard[`${r - 1},${c}`] ||
+          whatIfBoard[`${r + 1},${c}`] ||
+          whatIfBoard[`${r},${c - 1}`] ||
+          whatIfBoard[`${r},${c + 1}`];
+        if (adjacent) keys.push(key);
+      }
+    }
+    return keys;
+  }, [whatIfBoard]);
+
+  const threatKeys = useMemo(
+    () => hookKeys.filter((key) => Boolean(BONUS_MAP[key]) && BONUS_MAP[key] !== "STAR"),
+    [hookKeys],
+  );
+
+  const overlayKeys =
+    overlay === "hooks" ? hookKeys : overlay === "threats" ? threatKeys : [];
 
   const mvAtPly = clampedPly < totalMoves ? parsed.moves[clampedPly] : null;
   const activeRackStr = rackOverride.trim()
@@ -128,6 +181,11 @@ export function AnalyzeWorkspaceClient() {
         deep: deepMode,
         rack: rackChars,
         moves: parsed.moves,
+        editPlacements: Object.entries(whatIfAdd).map(([key, t]) => {
+          const [r, c] = key.split(",").map(Number);
+          return { r, c, letter: t.letter, isBlank: !!t.isBlank };
+        }),
+        editRemovals: whatIfRemove,
       }),
     })
       .then(async (res) => {
@@ -147,7 +205,7 @@ export function AnalyzeWorkspaceClient() {
       .finally(() => {
         if (reqSeqRef.current === seq) setAnalysisLoading(false);
       });
-  }, [activeRackStr, clampedPly, deepMode, effectiveDict, parsed.moves]);
+  }, [activeRackStr, clampedPly, deepMode, effectiveDict, parsed.moves, whatIfAdd, whatIfRemove]);
 
   // Keyboard ply stepping
   useEffect(() => {
@@ -208,6 +266,79 @@ export function AnalyzeWorkspaceClient() {
     }
   };
 
+  const handleWhatIfClick = (r: number, c: number) => {
+    const key = `${r},${c}`;
+    if (whatIfAdd[key]) {
+      setWhatIfAdd((prev) => {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+      return;
+    }
+    if (boardView.board[key]) {
+      setWhatIfRemove((prev) =>
+        prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key],
+      );
+      return;
+    }
+    const letter = brushLetter.toUpperCase().slice(0, 1) || "A";
+    setWhatIfAdd((prev) => ({
+      ...prev,
+      [key]: { letter, isBlank: letter === "?" },
+    }));
+    setWhatIfRemove((prev) => prev.filter((k) => k !== key));
+  };
+
+  const clearWhatIf = () => {
+    setWhatIfAdd({});
+    setWhatIfRemove([]);
+  };
+
+  const handleExportPng = () => {
+    const canvas = renderBoardCanvas(whatIfBoard, 900, boardView.lastWordKeys);
+    canvas.toBlob((blob) => {
+      if (blob) downloadBlob(blob, `koala-board-turn-${clampedPly}.png`);
+    }, "image/png");
+  };
+
+  const handleExportGif = async () => {
+    if (exporting) return;
+    setExporting("gif");
+    try {
+      const size = 300;
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      const step = Math.max(1, Math.ceil(totalMoves / 60));
+      const frames: { indices: Uint8Array }[] = [];
+      for (let ply = 0; ply <= totalMoves; ply += step) {
+        const view = buildBoardAtPly(parsed.moves, ply);
+        drawBoard(ctx, view.board, size, view.lastWordKeys);
+        const img = ctx.getImageData(0, 0, size, size);
+        frames.push({ indices: quantizeFrame(img.data, size * size) });
+      }
+      if (frames.length === 0) {
+        const view = buildBoardAtPly(parsed.moves, clampedPly);
+        drawBoard(ctx, view.board, size, view.lastWordKeys);
+        const img = ctx.getImageData(0, 0, size, size);
+        frames.push({ indices: quantizeFrame(img.data, size * size) });
+      }
+      const bytes = encodeGif(frames, size, size, 40);
+      const buffer = new Uint8Array(bytes);
+      downloadBlob(new Blob([buffer], { type: "image/gif" }), "koala-game.gif");
+    } finally {
+      setExporting(null);
+    }
+  };
+
+  const moverRack = (activeRackStr || "")
+    .split("")
+    .filter((ch) => ch === "?" || (ch >= "A" && ch <= "Z"))
+    .slice(0, 7);
+
   return (
     <AppShell active="play">
       <div className="mx-auto w-full max-w-[1260px] px-4 pt-4 pb-8 sm:px-6 lg:py-6">
@@ -243,10 +374,155 @@ export function AnalyzeWorkspaceClient() {
 
             <div className="mx-auto w-full max-w-[540px]">
               <LiveGameBoard
-                board={boardView.board}
+                board={whatIfBoard}
                 ghostBoard={activeGhostBoard}
                 lastWordKeys={boardView.lastWordKeys}
+                interactive={whatIfOn}
+                onCellClick={handleWhatIfClick}
+                highlightKeys={overlayKeys}
+                highlightTone={overlay === "threats" ? "amber" : "sky"}
               />
+            </div>
+
+            {/* Lab tools: What-If, overlays, inference, export */}
+            <div className="rounded-[12px] border border-white/[0.08] bg-[#262421] p-3">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setWhatIfOn((v) => !v)}
+                  aria-pressed={whatIfOn}
+                  className={`min-h-[34px] cursor-pointer rounded-[8px] px-2.5 text-[11px] font-bold transition ${
+                    whatIfOn
+                      ? "bg-[#F5B800] text-[#181715]"
+                      : "bg-[#21201D] text-[#D8D3C8] hover:bg-[#33312D]"
+                  }`}
+                >
+                  What-If
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOverlay((v) => (v === "hooks" ? "none" : "hooks"))}
+                  aria-pressed={overlay === "hooks"}
+                  className={`min-h-[34px] cursor-pointer rounded-[8px] px-2.5 text-[11px] font-bold transition ${
+                    overlay === "hooks"
+                      ? "bg-[#3B78A8] text-white"
+                      : "bg-[#21201D] text-[#D8D3C8] hover:bg-[#33312D]"
+                  }`}
+                >
+                  Hooks
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOverlay((v) => (v === "threats" ? "none" : "threats"))}
+                  aria-pressed={overlay === "threats"}
+                  className={`min-h-[34px] cursor-pointer rounded-[8px] px-2.5 text-[11px] font-bold transition ${
+                    overlay === "threats"
+                      ? "bg-[#F5B800] text-[#181715]"
+                      : "bg-[#21201D] text-[#D8D3C8] hover:bg-[#33312D]"
+                  }`}
+                >
+                  Threats
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setInferOpen((v) => !v)}
+                  aria-pressed={inferOpen}
+                  className={`min-h-[34px] cursor-pointer rounded-[8px] px-2.5 text-[11px] font-bold transition ${
+                    inferOpen
+                      ? "bg-[#229968] text-white"
+                      : "bg-[#21201D] text-[#D8D3C8] hover:bg-[#33312D]"
+                  }`}
+                >
+                  Infer
+                </button>
+                <span className="mx-1 h-5 w-px bg-white/10" />
+                <button
+                  type="button"
+                  onClick={handleExportPng}
+                  className="min-h-[34px] cursor-pointer rounded-[8px] border border-white/[0.08] bg-[#21201D] px-2.5 text-[11px] font-bold text-[#D8D3C8] hover:bg-[#33312D]"
+                >
+                  PNG
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleExportGif()}
+                  disabled={exporting === "gif"}
+                  className="min-h-[34px] cursor-pointer rounded-[8px] border border-white/[0.08] bg-[#21201D] px-2.5 text-[11px] font-bold text-[#D8D3C8] hover:bg-[#33312D] disabled:opacity-50"
+                >
+                  {exporting === "gif" ? "Building…" : "GIF"}
+                </button>
+              </div>
+
+              {whatIfOn && (
+                <div className="mt-2.5 flex flex-wrap items-center gap-2 rounded-[9px] bg-[#21201D] px-2.5 py-2 text-[11px] text-[#9E998E]">
+                  <label className="flex items-center gap-1.5 font-semibold">
+                    Brush
+                    <input
+                      value={brushLetter}
+                      onChange={(e) =>
+                        setBrushLetter(e.target.value.toUpperCase().replace(/[^A-Z?]/g, "").slice(0, 1))
+                      }
+                      maxLength={1}
+                      className="h-7 w-9 rounded-[6px] border border-white/[0.1] bg-[#262421] text-center font-mono text-xs font-bold text-white focus:border-[#F5B800] focus:outline-none"
+                    />
+                  </label>
+                  <span className="min-w-0 flex-1">
+                    Click an empty square to place, a tile to remove.
+                  </span>
+                  {(Object.keys(whatIfAdd).length > 0 || whatIfRemove.length > 0) && (
+                    <button
+                      type="button"
+                      onClick={clearWhatIf}
+                      className="cursor-pointer rounded-[6px] bg-[#E03E52]/15 px-2 py-1 text-[10px] font-bold text-[#FF8A98]"
+                    >
+                      Clear edits
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {overlay !== "none" && (
+                <p className="mt-2 text-[10.5px] text-[#8C877D]">
+                  {overlay === "hooks"
+                    ? `${hookKeys.length} hook square${hookKeys.length === 1 ? "" : "s"} (empty squares adjacent to a tile).`
+                    : `${threatKeys.length} premium hook square${threatKeys.length === 1 ? "" : "s"} — likely bingo lanes.`}
+                </p>
+              )}
+
+              {inferOpen && (
+                <div className="mt-2.5 rounded-[9px] border border-[#229968]/25 bg-[#229968]/10 p-2.5">
+                  <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wide text-[#8BE3BD]">
+                    <span>Infer · next mover</span>
+                    <span className="text-[#8C877D]">
+                      {mvAtPly ? (mvAtPly.playerIndex === 1 ? parsed.playerTwo.name : parsed.playerOne.name) : "—"}
+                    </span>
+                  </div>
+                  {moverRack.length > 0 ? (
+                    <div className="mt-1.5 flex flex-wrap gap-1">
+                      {moverRack.map((ch, idx) => (
+                        <span
+                          key={`${ch}-${idx}`}
+                          className="relative flex h-7 w-6 items-center justify-center rounded-[4px] bg-[#F3E4C6] text-[11px] font-extrabold text-[#241A0F]"
+                        >
+                          {ch === "?" ? "" : ch}
+                          {ch !== "?" && (
+                            <span className="absolute right-[2px] bottom-[1px] text-[6px] font-bold text-[#5A4A34]">
+                              {LETTER_SCORES[ch] ?? 0}
+                            </span>
+                          )}
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="mt-1 text-[11px] text-[#8C877D]">
+                      No rack recorded for this turn.
+                    </p>
+                  )}
+                  <p className="mt-1.5 text-[10px] leading-snug text-[#8C877D]">
+                    Inferred from the .gcg transcript. Use it to plan blocks and hooks.
+                  </p>
+                </div>
+              )}
             </div>
 
             {/* Ply Navigation + Rack Override */}

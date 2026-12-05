@@ -251,8 +251,11 @@ export function BotPickerModal({
           columns="grid-cols-3"
           options={[
             { value: "void", label: "Void" },
+            { value: "single", label: "Single" },
+            { value: "double", label: "Double" },
             { value: "five", label: "5 pts" },
             { value: "ten", label: "10 pts" },
+            { value: "triple", label: "Triple" },
           ]}
           onChange={setup.setChallengeRule}
         />
@@ -541,8 +544,11 @@ export function SeekModal({
           columns="grid-cols-3"
           options={[
             { value: "void", label: "Void" },
+            { value: "single", label: "Single" },
+            { value: "double", label: "Double" },
             { value: "five", label: "5 pts" },
             { value: "ten", label: "10 pts" },
+            { value: "triple", label: "Triple" },
           ]}
           onChange={setup.setChallengeRule}
         />

@@ -26,20 +26,20 @@ export function LexiconBadge({ dictionary }: { dictionary: DictionaryChoice }) {
   );
 }
 
-export function RuleLabel({
-  rule,
-}: {
-  rule: ChallengeRule | "double";
-}) {
+export function RuleLabel({ rule }: { rule: ChallengeRule }) {
   return (
     <>
       {rule === "void"
         ? "Void"
-        : rule === "five"
-          ? "+5pt"
-          : rule === "ten"
-            ? "+10pt"
-            : "Lose turn"}
+        : rule === "single"
+          ? "Single"
+          : rule === "double"
+            ? "Double"
+            : rule === "five"
+              ? "+5pt"
+              : rule === "ten"
+                ? "+10pt"
+                : "Triple"}
     </>
   );
 }
