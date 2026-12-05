@@ -80,12 +80,12 @@ export function AccountStrip({
       <PlayerAvatar src={user.avatarUrl} name={user.fullName} size={38} statusDot="online" />
       <div className="min-w-0 leading-tight">
         <div className="flex min-w-0 items-center gap-1.5">
-          <span className="truncate text-sm font-bold text-white sm:text-base">
+          <span className="min-w-0 break-words text-sm font-bold text-white sm:text-base">
             {user.fullName}
           </span>
           <CountryFlag code={user.countryCode} size={15} />
         </div>
-        <div className="mt-0.5 truncate text-[11px] font-semibold text-[#9E998E]">
+        <div className="mt-0.5 break-words text-[11px] font-semibold text-[#9E998E]">
           @{user.handle}
         </div>
       </div>

@@ -320,7 +320,7 @@ export function AppShell({
             </button>
             {!authLoaded ? (
               <div
-                className="h-9 w-[82px] rounded-[9px] bg-white/[0.06]"
+                className="h-9 w-9 rounded-[9px] bg-white/[0.06]"
                 aria-hidden="true"
               />
             ) : user ? (
@@ -361,7 +361,7 @@ export function AppShell({
                 isCurrent ? "bg-[#2B2926] text-white" : "text-[#9E998E]"
               }`}
             >
-              <Icon size={22} />
+              <Icon size={22} className={isCurrent ? "" : "opacity-75"} />
               <span>{label}</span>
             </Link>
           );

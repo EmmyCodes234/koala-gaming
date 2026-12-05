@@ -514,7 +514,7 @@ export function LobbyClient() {
                           />
                           <div className="min-w-0">
                             <div className="flex min-w-0 items-center gap-1.5 text-sm font-bold text-white">
-                              <span className="truncate">vs {ug.playerTwo.name}</span>
+                              <span className="min-w-0 break-words">vs {ug.playerTwo.name}</span>
                               <CountryFlag code={ug.playerTwo.countryCode} size={12} />
                             </div>
                             <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10.5px] tabular-nums text-[#B6B1A6]">
@@ -590,7 +590,7 @@ export function LobbyClient() {
                             <PlayerAvatar src={seek.avatarUrl} name={seek.hostName} size={34} />
                             <div className="min-w-0">
                               <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                                <span className="truncate text-sm font-bold text-white">
+                                <span className="min-w-0 break-words text-sm font-bold text-white">
                                   @{seek.hostHandle}
                                 </span>
                                 <CountryFlag code={seek.countryCode} size={12} />

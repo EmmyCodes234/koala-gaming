@@ -98,7 +98,7 @@ export const AnalyzerCard = memo(function AnalyzerCard({
       {/* Simple Clean Header */}
       <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/[0.06] px-3.5 py-2">
         <div className="flex items-center gap-2">
-          <span className="text-xs font-bold text-white">Analyzer</span>
+          <span className="text-[13px] font-bold text-white">Analyzer</span>
           {endgameSolved && (
             <span className="rounded-[5px] bg-[#229968]/20 px-1.5 py-0.5 text-[9.5px] font-bold text-[#6AD1A3]">
               Endgame PV
@@ -198,7 +198,7 @@ export const AnalyzerCard = memo(function AnalyzerCard({
                       {cand.hookedWord}
                     </span>
                     <span className="text-right font-bold text-[#D4CFC5]">{cand.score}</span>
-                    <span className="truncate text-right text-[#9E998E]">{cand.leave || ""}</span>
+                    <span className="break-words text-right text-[#9E998E]">{cand.leave || ""}</span>
                     <span className="text-right font-bold text-[#87B3D1]">
                       {cand.totalEquity.toFixed(1)}
                     </span>

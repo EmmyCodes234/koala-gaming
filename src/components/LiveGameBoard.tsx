@@ -58,7 +58,7 @@ export const LiveGameBoard = memo(function LiveGameBoard({
 
   return (
     <div
-      className="w-full rounded-[14px] border border-white/[0.08] p-1.5 shadow-[0_18px_42px_rgba(0,0,0,0.4)] sm:p-2"
+      className="w-full rounded-[12px] border border-white/[0.06] p-1.5 shadow-[0_10px_28px_rgba(0,0,0,0.3)] sm:p-2"
       style={{ backgroundColor: theme.frameBg }}
     >
       {/* Column labels A-O */}

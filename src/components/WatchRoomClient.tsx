@@ -85,7 +85,7 @@ function CrowdCommentRow({
             <PlayerAvatar src={comment.avatarUrl} name={comment.sender} size={18} />
           )}
           <span
-            className={`truncate font-bold ${isSystem ? "text-[#F5C642]" : "text-white"}`}
+            className={`break-words font-bold ${isSystem ? "text-[#F5C642]" : "text-white"}`}
           >
             {isSystem ? "Koala" : comment.sender}
           </span>
@@ -1031,8 +1031,10 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                   </div>
                   <div className="mt-2 grid grid-cols-2 gap-1.5 text-center">
                     <div
-                      className={`flex h-7 items-center justify-center rounded-[7px] text-sm font-extrabold text-white tabular-nums ${
-                        idx === 0 ? "bg-[#229968]" : "bg-[#3B78A8]"
+                      className={`flex h-7 items-center justify-center rounded-[7px] text-sm font-extrabold tabular-nums ${
+                        idx === 0
+                          ? "bg-[#229968]/15 text-[#6AD1A3]"
+                          : "bg-[#3B78A8]/15 text-[#87B3D1]"
                       }`}
                     >
                       {score}

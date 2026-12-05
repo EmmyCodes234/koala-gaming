@@ -190,9 +190,9 @@ export function PostGameCard({
           <div className="mt-2 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-[11.5px] text-[#9E998E]">
             <span>New ratings:</span>
             {[p1RatingInfo, p2RatingInfo].map((side, idx) => (
-              <span key={side.name + idx} className="inline-flex items-center gap-1 whitespace-nowrap">
+              <span key={side.name + idx} className="inline-flex items-center gap-1">
                 {idx > 0 && <span className="mr-1 text-white/20">·</span>}
-                <span className="max-w-[110px] truncate text-[#D8D3C8] sm:max-w-[160px]">{side.name}</span>
+                <span className="break-words text-[#D8D3C8]">{side.name}</span>
                 <span className="font-bold text-white">{side.ratingAfter}</span>
                 {!side.isBot && side.ratingDelta !== 0 && (
                   <span

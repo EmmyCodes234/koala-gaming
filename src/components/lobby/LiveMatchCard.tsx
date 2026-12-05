@@ -44,7 +44,7 @@ export function LiveMatchCard({ game }: { game: LobbyWatchCard }) {
             <div key={`${player.handle}-${idx}`} className="flex min-w-0 items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2">
                 <PlayerAvatar src={player.avatarUrl} name={player.name} size={22} />
-                <span className="truncate text-xs font-bold text-white">{player.name}</span>
+                <span className="min-w-0 break-words text-xs font-bold text-white">{player.name}</span>
                 <CountryFlag code={player.countryCode} size={12} />
               </div>
               <span className="shrink-0 text-sm font-extrabold tabular-nums text-[#F5B800]">
@@ -59,7 +59,7 @@ export function LiveMatchCard({ game }: { game: LobbyWatchCard }) {
           <span className="rounded-[5px] bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-[#D8D3C8]">
             {game.minutesPerSide}m
           </span>
-          <span className="truncate text-[10.5px] font-semibold text-[#9E998E]">
+          <span className="break-words text-[10.5px] font-semibold text-[#9E998E]">
             {game.lastMoveWord
               ? `${game.lastMoveWord} +${game.lastMovePoints ?? 0}`
               : "Opening rack"}

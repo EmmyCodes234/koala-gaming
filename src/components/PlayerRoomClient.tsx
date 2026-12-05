@@ -2083,7 +2083,9 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 const activeBorder = isSelf
                   ? "border-[#229968] bg-[#22342C]"
                   : "border-[#3B78A8] bg-[#232D36]";
-                const scoreBg = isSelf ? "bg-[#229968]" : "bg-[#3B78A8]";
+                const scoreTone = isSelf
+                  ? "bg-[#229968]/15 text-[#6AD1A3]"
+                  : "bg-[#3B78A8]/15 text-[#87B3D1]";
                 return (
                   <div
                     key={`mhud-${seat}`}
@@ -2118,7 +2120,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                     </div>
                     <div className="mt-2 grid grid-cols-2 gap-1.5 text-center">
                       <div
-                        className={`flex h-7 items-center justify-center rounded-[7px] text-sm font-extrabold text-white tabular-nums ${scoreBg}`}
+                        className={`flex h-7 items-center justify-center rounded-[7px] text-sm font-extrabold tabular-nums ${scoreTone}`}
                       >
                         {score}
                       </div>
@@ -3082,7 +3084,9 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 const activeBorder = isSelf
                   ? "border-[#229968] bg-[#22342C]"
                   : "border-[#3B78A8] bg-[#232D36]";
-                const scoreBg = isSelf ? "bg-[#229968]" : "bg-[#3B78A8]";
+                const scoreTone = isSelf
+                  ? "bg-[#229968]/15 text-[#6AD1A3]"
+                  : "bg-[#3B78A8]/15 text-[#87B3D1]";
                 return (
                   <div
                     key={`dhud-${seat}`}
@@ -3091,11 +3095,11 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                     }`}
                   >
                     <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
+                      <div className="flex min-w-0 items-center gap-2">
                         <PlayerAvatar src={pl.avatarUrl} name={pl.name} size={28} />
-                        <div className="leading-tight">
-                          <div className="flex items-center gap-1.5 text-xs font-bold text-white">
-                            <span>{pl.name}</span>
+                        <div className="min-w-0 leading-tight">
+                          <div className="flex min-w-0 items-center gap-1.5 text-xs font-bold text-white">
+                            <span className="break-words">{pl.name}</span>
                             <CountryFlag code={pl.countryCode} size={13} />
                             <span className="rounded bg-white/10 px-1 py-0.5 text-[9px] font-bold text-[#C8C3B8]">
                               {turnOrderLabel}
@@ -3141,7 +3145,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                     </div>
 
                     <div className="mt-2 grid grid-cols-2 gap-2 text-center">
-                      <div className={`flex h-9 items-center justify-center rounded-[9px] text-base font-extrabold text-white tabular-nums ${scoreBg}`}>
+                      <div className={`flex h-9 items-center justify-center rounded-[9px] text-base font-extrabold tabular-nums ${scoreTone}`}>
                         {score}
                       </div>
                       <ClockPill
