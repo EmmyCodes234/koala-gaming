@@ -117,6 +117,8 @@ export interface StoredGameRecord {
   lastAutoTickAt: number;
   /** When the current player's clock started; server-authoritative timing. */
   turnStartedAt?: number;
+  /** Max overtime in seconds before losing on time (default 300 = 5 min). */
+  overtimeMaxSec?: number;
   /** Ratings have already been applied for this finished game; prevents double Elo. */
   ratedFinalized?: boolean;
   /** High-entropy invite token for friend/waiting games. */
@@ -167,6 +169,7 @@ export interface ClientGameView {
   viewerCount: number;
   nextArenaMatchId?: string | null;
   inviteToken?: string;
+  overtimeMaxSec?: number;
   seriesId?: string;
   seriesGameNumber?: number;
   rematchGameId?: string;
@@ -741,10 +744,15 @@ async function finalizeRatings(game: StoredGameRecord): Promise<StoredGameRecord
   return game;
 }
 
-function applyOvertimePenalty(mover: SeatPlayer, nextClockSec: number): number {
-  mover.clockSec = Math.max(-OVERTIME_MAX_SEC, nextClockSec);
+/** Returns the per-game overtime cap in seconds, falling back to the global constant. */
+function getOvertimeMaxSec(g: StoredGameRecord): number {
+  return g.overtimeMaxSec ?? OVERTIME_MAX_SEC;
+}
+
+function applyOvertimePenalty(mover: SeatPlayer, nextClockSec: number, overtimeMax: number): number {
+  mover.clockSec = Math.max(-overtimeMax, nextClockSec);
   if (mover.clockSec >= 0) return 0;
-  const totalOverMinutes = computeOvertimeMinutes(mover.clockSec);
+  const totalOverMinutes = computeOvertimeMinutes(mover.clockSec, overtimeMax);
   const prevApplied = mover.overtimeMinutesApplied ?? 0;
   const newlyCharged = Math.max(0, totalOverMinutes - prevApplied);
   if (newlyCharged <= 0) return 0;
@@ -759,13 +767,13 @@ async function endGameOnTimeout(
   timedOutSeat: 0 | 1,
 ): Promise<{ ok: true; game: StoredGameRecord; notice: string }> {
   const now = Date.now();
+  const ot = getOvertimeMaxSec(g);
   const winnerIndex: 0 | 1 = timedOutSeat === 0 ? 1 : 0;
   const timedOutName = timedOutSeat === 0 ? g.playerOne.name : g.playerTwo.name;
   const playerOne = { ...g.playerOne, rack: [...g.playerOne.rack] };
   const playerTwo = { ...g.playerTwo, rack: [...g.playerTwo.rack] };
-  // Show the timed-out seat at the -5m overtime floor rather than stale positive time.
-  if (timedOutSeat === 0) playerOne.clockSec = -OVERTIME_MAX_SEC;
-  else playerTwo.clockSec = -OVERTIME_MAX_SEC;
+  if (timedOutSeat === 0) playerOne.clockSec = -ot;
+  else playerTwo.clockSec = -ot;
   const next: StoredGameRecord = {
     ...g,
     playerOne,
@@ -809,15 +817,15 @@ export async function settleTimeouts(
     }
     const started = g.turnStartedAt ?? g.updatedAt ?? now;
     const elapsed = Math.max(0, Math.floor((now - started) / 1000));
-    if (seat.clockSec - elapsed <= -OVERTIME_MAX_SEC) {
+    const ot = getOvertimeMaxSec(g);
+    if (seat.clockSec - elapsed <= -ot) {
       mutated = true;
       const winnerIndex: 0 | 1 = g.turnIndex === 0 ? 1 : 0;
       const timedOutName = seat.name;
       const playerOne = { ...g.playerOne, rack: [...g.playerOne.rack] };
       const playerTwo = { ...g.playerTwo, rack: [...g.playerTwo.rack] };
-      // Show the timed-out seat at the -5m overtime floor rather than stale positive time.
-      if (g.turnIndex === 0) playerOne.clockSec = -OVERTIME_MAX_SEC;
-      else playerTwo.clockSec = -OVERTIME_MAX_SEC;
+      if (g.turnIndex === 0) playerOne.clockSec = -ot;
+      else playerTwo.clockSec = -ot;
       out.push(
         await finalizeRatings({
           ...g,
@@ -1020,6 +1028,7 @@ export async function createGameRecord(input: {
   botId?: string;
   dictionary?: DictionaryName;
   minutesPerSide?: number;
+  overtimeMaxSec?: number;
   challengeRule?: "void" | "double" | "five" | "ten";
   rated?: boolean;
   firstSeatIsBot?: boolean;
@@ -1031,6 +1040,9 @@ export async function createGameRecord(input: {
   const dict: DictionaryName = input.dictionary ?? "CSW24";
   const minsRaw = input.minutesPerSide ?? 10;
   const mins = Number.isFinite(minsRaw) ? Math.max(1, Math.min(180, Math.round(minsRaw))) : 10;
+  // Overtime cap: 1–30 minutes, default 5. Stored in seconds.
+  const rawOtMin = input.overtimeMaxSec !== undefined ? Math.round(input.overtimeMaxSec / 60) : 5;
+  const overtimeMaxSec = Math.max(60, Math.min(1800, Math.round(Math.max(1, rawOtMin) * 60)));
   const rule =
     input.challengeRule === "double" ||
     input.challengeRule === "five" ||
@@ -1078,6 +1090,7 @@ export async function createGameRecord(input: {
     mode: input.mode,
     dictionary: dict,
     minutesPerSide: mins,
+    overtimeMaxSec,
     challengeRule: rule,
     rated,
     status,
@@ -1124,8 +1137,10 @@ export async function createGameRecord(input: {
   for (const g of creatorActive) {
     if (g.id === record.id) continue;
     if (g.status === "waiting" && g.playerOne.userId === input.creator.id && now - g.createdAt > WAITING_TTL_MS) {
+      // Stale unjoined lobby: safe to drop.
       drop.add(g.id);
-    } else if (g.playerOne.userId === input.creator.id) {
+    } else if (g.status === "waiting" && g.playerOne.userId === input.creator.id) {
+      // Only count/evict waiting games — never evict live or done games.
       remainingActive.push(g);
     }
   }
@@ -1485,14 +1500,15 @@ async function commitPlayerActionOnce(
   const elapsedSec = Math.max(0, Math.floor((Date.now() - turnStartedAt) / 1000));
   const nextClock = mover.clockSec - elapsedSec;
 
-  // Reject a move that arrives after the mover's 5-minute overtime limit has expired.
-  if (g.status === "live" && !mover.botId && nextClock <= -OVERTIME_MAX_SEC) {
+  // Reject a move that arrives after the mover's overtime limit has expired.
+  const gameOt = getOvertimeMaxSec(g);
+  if (g.status === "live" && !mover.botId && nextClock <= -gameOt) {
     const ended = await endGameOnTimeout(g, actorSeat);
     await putGame(ended.game, expectedUpdatedAt);
     return ended;
   }
 
-  const overtimePenalty = mover.botId ? 0 : applyOvertimePenalty(mover, nextClock);
+  const overtimePenalty = mover.botId ? 0 : applyOvertimePenalty(mover, nextClock, gameOt);
   if (mover.botId) {
     mover.clockSec = Math.max(0, nextClock);
   }
@@ -1851,8 +1867,9 @@ export async function sanitizeGameForViewer(
       if (game.turnIndex === 0) p1Clock = Math.max(5, game.playerOne.clockSec - elapsedThinkSec);
       else p2Clock = Math.max(5, game.playerTwo.clockSec - elapsedThinkSec);
     } else if (!activeIsBot) {
-      if (game.turnIndex === 0) p1Clock = Math.max(-OVERTIME_MAX_SEC, game.playerOne.clockSec - humanTurnElapsed);
-      else p2Clock = Math.max(-OVERTIME_MAX_SEC, game.playerTwo.clockSec - humanTurnElapsed);
+      const ot = getOvertimeMaxSec(game);
+      if (game.turnIndex === 0) p1Clock = Math.max(-ot, game.playerOne.clockSec - humanTurnElapsed);
+      else p2Clock = Math.max(-ot, game.playerTwo.clockSec - humanTurnElapsed);
     }
   }
 
@@ -1908,6 +1925,7 @@ export async function sanitizeGameForViewer(
       viewerSeat === 0 && game.mode === "friend" && game.status === "waiting"
         ? game.inviteToken
         : undefined,
+    overtimeMaxSec: game.overtimeMaxSec ?? OVERTIME_MAX_SEC,
     seriesId: game.seriesId,
     seriesGameNumber: game.seriesGameNumber,
     rematchGameId: game.rematchGameId,

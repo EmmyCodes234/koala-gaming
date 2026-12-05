@@ -10,6 +10,7 @@ import { CountryFlag } from "./CountryFlag";
 import { PlayerAvatar } from "./PlayerAvatar";
 import { ArrowTileIcon, KoalaIcon, TrophyTileIcon } from "./ScrabbleIcons";
 import { ErrorBanner, PageHeader, Panel } from "./lobby/LobbyBits";
+import { TimeControlPicker } from "./lobby/TimeControlPicker";
 import { useGameSetup } from "./lobby/useGameSetup";
 import { useLobbyData } from "./lobby/useLobbyData";
 import { startBotGame } from "./lobby/lobbyApi";
@@ -106,27 +107,14 @@ export function BotsClient() {
                 </div>
               </div>
 
-              <div>
-                <span className="block text-xs font-semibold text-[#9E998E]">Clock</span>
-                <div className="mt-1.5 grid grid-cols-3 rounded-[10px] bg-[#21201D] p-1 text-xs font-bold tabular-nums">
-                  {[3, 10, 20].map((minutes) => (
-                    <button
-                      key={minutes}
-                      type="button"
-                      onClick={() => {
-                        playTactileCue("tick");
-                        setup.setMinutes(minutes);
-                      }}
-                      className={`min-h-[36px] cursor-pointer rounded-[8px] py-1.5 transition ${
-                        setup.minutes === minutes
-                          ? "bg-[#383531] text-white"
-                          : "text-[#8C877D] hover:text-white"
-                      }`}
-                    >
-                      {minutes}m
-                    </button>
-                  ))}
-                </div>
+              <div className="sm:col-span-2">
+                <TimeControlPicker
+                  minutes={setup.minutes}
+                  maxOvertimeMin={setup.maxOvertimeMin}
+                  onChangeMinutes={setup.setMinutes}
+                  onChangeMaxOvertimeMin={setup.setMaxOvertimeMin}
+                  showOvertime
+                />
               </div>
 
               <div>

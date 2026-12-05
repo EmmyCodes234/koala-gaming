@@ -1,9 +1,9 @@
-export const OVERTIME_MAX_SEC = 300; // 5 minutes overtime allowance
+export const OVERTIME_MAX_SEC = 300; // default 5 minutes overtime allowance
 export const OVERTIME_PENALTY_PER_MIN = 10; // -10 pts per started minute over 0:00
 
-export function formatClock(sec: number): string {
+export function formatClock(sec: number, overtimeMaxSec: number = OVERTIME_MAX_SEC): string {
   if (sec < 0) {
-    const abs = Math.min(OVERTIME_MAX_SEC, Math.abs(Math.trunc(sec)));
+    const abs = Math.min(overtimeMaxSec, Math.abs(Math.trunc(sec)));
     const m = Math.floor(abs / 60);
     const r = abs % 60;
     return `-${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
@@ -14,8 +14,11 @@ export function formatClock(sec: number): string {
   return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
 }
 
-export function computeOvertimeMinutes(clockSec: number): number {
+export function computeOvertimeMinutes(
+  clockSec: number,
+  overtimeMaxSec: number = OVERTIME_MAX_SEC,
+): number {
   if (clockSec >= 0) return 0;
-  const maxMin = Math.ceil(OVERTIME_MAX_SEC / 60);
+  const maxMin = Math.ceil(overtimeMaxSec / 60);
   return Math.min(maxMin, Math.ceil(Math.abs(clockSec) / 60));
 }

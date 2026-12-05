@@ -88,6 +88,13 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
     lastAnalyzedKeyRef.current = "";
     prevMovesLenRef.current = -1;
     prevChatLenRef.current = -1;
+    // Reset analyzer and series state so the new game never shows stale data
+    setCandidates([]);
+    setAnalysisLoading(false);
+    setHoveredCandIdx(null);
+    setPinnedCandIdx(null);
+    setSeriesStats(null);
+    seriesFetchKeyRef.current = "";
   }, [gameId, initialAnalyze]);
 
   const fetchWatchGame = useCallback(async () => {
@@ -180,15 +187,16 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
     const t = setInterval(() => {
       setGame((prev) => {
         if (!prev || prev.status !== "live") return prev;
+        const ot = prev.overtimeMaxSec ?? OVERTIME_MAX_SEC;
         if (prev.turnIndex === 0) {
           return {
             ...prev,
-            playerOne: { ...prev.playerOne, clockSec: Math.max(-OVERTIME_MAX_SEC, prev.playerOne.clockSec - 1) },
+            playerOne: { ...prev.playerOne, clockSec: Math.max(-ot, prev.playerOne.clockSec - 1) },
           };
         }
         return {
           ...prev,
-          playerTwo: { ...prev.playerTwo, clockSec: Math.max(-OVERTIME_MAX_SEC, prev.playerTwo.clockSec - 1) },
+          playerTwo: { ...prev.playerTwo, clockSec: Math.max(-ot, prev.playerTwo.clockSec - 1) },
         };
       });
     }, 1000);
@@ -796,7 +804,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                       {score}
                     </div>
                     <div className="rounded-[7px] border border-white/[0.08] bg-[#21201D] py-0.5 text-xs font-bold leading-5 text-white">
-                      {formatClock(pl.clockSec)}
+                      {formatClock(pl.clockSec, game.overtimeMaxSec)}
                     </div>
                   </div>
                 </div>
@@ -977,7 +985,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
           <aside className="flex flex-col gap-2.5 lg:col-span-3 lg:min-h-0">
             <div className="hidden shrink-0 rounded-[14px] border border-white/[0.08] bg-[#262421] px-4 py-2.5 lg:block">
               <div className="text-xs font-bold text-white">
-                {game.minutesPerSide}m · Live Watch · {game.dictionary}
+                {game.minutesPerSide}m + {Math.round((game.overtimeMaxSec ?? 300) / 60)}m OT · Live Watch · {game.dictionary}
               </div>
               <div className="mt-0.5 text-[11px] text-[#9E998E]">
                 {game.challengeRule === "void"
@@ -1210,7 +1218,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                         </div>
                         <div className="text-[10px] text-[#8C877D]">
                           {m.playerName}
-                          {m.rackStr ? ` · ${m.rackStr}` : ""} · {formatClock(m.clockSecAfter)}
+                          {m.rackStr ? ` · ${m.rackStr}` : ""} · {formatClock(m.clockSecAfter, game.overtimeMaxSec)}
                         </div>
                       </div>
                     </div>
@@ -1306,7 +1314,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                         {score}
                       </div>
                       <div className="rounded-[9px] border border-white/[0.08] bg-[#21201D] py-1.5 text-sm font-bold text-white">
-                        {formatClock(pl.clockSec)}
+                        {formatClock(pl.clockSec, game.overtimeMaxSec)}
                       </div>
                     </div>
                   </div>

@@ -49,3 +49,17 @@ test("overtime penalty accrues per started minute, capped at 5 minutes", async (
   assert.equal(computeOvertimeMinutes(-300), 5);
   assert.equal(computeOvertimeMinutes(-9999), 5); // capped
 });
+
+test("custom overtime cap is honored by formatting and penalties", async () => {
+  const { formatClock, computeOvertimeMinutes } = await loadClock();
+  // 2-minute (120s) cap
+  assert.equal(formatClock(-90, 120), "-01:30");
+  assert.equal(formatClock(-9999, 120), "-02:00");
+  assert.equal(computeOvertimeMinutes(-60, 120), 1);
+  assert.equal(computeOvertimeMinutes(-120, 120), 2);
+  assert.equal(computeOvertimeMinutes(-500, 120), 2); // capped at 2 started minutes
+  // 10-minute (600s) cap
+  assert.equal(formatClock(-360, 600), "-06:00");
+  assert.equal(computeOvertimeMinutes(-361, 600), 7);
+  assert.equal(computeOvertimeMinutes(-9999, 600), 10);
+});

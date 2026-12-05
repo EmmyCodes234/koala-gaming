@@ -14,6 +14,8 @@ export interface OpenSeekRecord {
   rating: number;
   dictionary: DictionaryName;
   minutesPerSide: number;
+  /** Overtime allowance in minutes (defaults to 5 for legacy seeks). */
+  overtimeMinutes?: number;
   challengeRule: "void" | "double" | "five" | "ten";
   rated: boolean;
   status: "open" | "matched" | "cancelled";
@@ -56,6 +58,7 @@ export async function createOpenSeek(
   options: {
     dictionary: DictionaryName;
     minutesPerSide: number;
+    overtimeMinutes?: number;
     challengeRule: "void" | "double" | "five" | "ten";
     rated: boolean;
     targetUser?: PublicUser | null;
@@ -71,6 +74,7 @@ export async function createOpenSeek(
     rating: pickRating(creator, options.dictionary, options.minutesPerSide),
     dictionary: options.dictionary,
     minutesPerSide: options.minutesPerSide,
+    overtimeMinutes: options.overtimeMinutes,
     challengeRule: options.challengeRule,
     rated: options.rated,
     status: "open",
@@ -132,6 +136,7 @@ export async function acceptOpenSeek(
       opponentUser: acceptor,
       dictionary: seek.dictionary,
       minutesPerSide: seek.minutesPerSide,
+      overtimeMaxSec: (seek.overtimeMinutes ?? 5) * 60,
       challengeRule: seek.challengeRule,
       rated: seek.rated,
     });

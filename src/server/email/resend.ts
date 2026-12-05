@@ -39,21 +39,29 @@ export async function sendKoalaEmail(input: SendEmailInput): Promise<SendEmailRe
   }
 
   try {
-    const res = await fetch(RESEND_ENDPOINT, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from: getFromEmail(),
-        to: [input.to],
-        subject: input.subject,
-        html: input.html,
-        text: input.text,
-        ...(input.replyTo ? { reply_to: input.replyTo } : {}),
-      }),
-    });
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 8_000);
+    let res: Response;
+    try {
+      res = await fetch(RESEND_ENDPOINT, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          from: getFromEmail(),
+          to: [input.to],
+          subject: input.subject,
+          html: input.html,
+          text: input.text,
+          ...(input.replyTo ? { reply_to: input.replyTo } : {}),
+        }),
+        signal: controller.signal,
+      });
+    } finally {
+      clearTimeout(timeoutId);
+    }
 
     const data = (await res.json().catch(() => ({}))) as {
       id?: string;

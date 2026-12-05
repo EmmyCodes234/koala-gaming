@@ -75,6 +75,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     advanceAim?: boolean;
   } | null>(null);
   const [confirmChallenge, setConfirmChallenge] = useState(false);
+  const [confirmResign, setConfirmResign] = useState(false);
   const [rackDrag, setRackDrag] = useState<{ id: string; from: number; over: number } | null>(null);
 
   const [leftTab, setLeftTab] = useState<"players" | "chat" | "notes">("chat");
@@ -120,6 +121,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   const suppressRackClickRef = useRef(false);
   const lastAnalyzedKeyRef = useRef<string>("");
   const analysisReqSeqRef = useRef<number>(0);
+  const notesSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const mySeat: 0 | 1 = game?.viewerSeat === 1 ? 1 : 0;
   const myPlayer = game ? (mySeat === 0 ? game.playerOne : game.playerTwo) : null;
@@ -405,15 +407,16 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     const t = setInterval(() => {
       setGame((prev) => {
         if (!prev || prev.status !== "live") return prev;
+        const ot = prev.overtimeMaxSec ?? OVERTIME_MAX_SEC;
         if (prev.turnIndex === 0) {
           return {
             ...prev,
-            playerOne: { ...prev.playerOne, clockSec: Math.max(-OVERTIME_MAX_SEC, prev.playerOne.clockSec - 1) },
+            playerOne: { ...prev.playerOne, clockSec: Math.max(-ot, prev.playerOne.clockSec - 1) },
           };
         }
         return {
           ...prev,
-          playerTwo: { ...prev.playerTwo, clockSec: Math.max(-OVERTIME_MAX_SEC, prev.playerTwo.clockSec - 1) },
+          playerTwo: { ...prev.playerTwo, clockSec: Math.max(-ot, prev.playerTwo.clockSec - 1) },
         };
       });
     }, 1000);
@@ -432,18 +435,19 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   }, [optionsOpen]);
 
   useEffect(() => {
-    if (!exchangeOpen && !shortcutsOpen && !blankPromptCell && !optionsOpen) return;
+    if (!exchangeOpen && !shortcutsOpen && !blankPromptCell && !optionsOpen && !confirmResign) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setExchangeOpen(false);
         setShortcutsOpen(false);
         setBlankPromptCell(null);
         setOptionsOpen(false);
+        setConfirmResign(false);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [exchangeOpen, shortcutsOpen, blankPromptCell, optionsOpen]);
+  }, [exchangeOpen, shortcutsOpen, blankPromptCell, optionsOpen, confirmResign]);
 
   // Post-game history reconstruction when scrubbing << < > >>
   const replayState = useMemo(() => {
@@ -544,25 +548,29 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   // needs game status, seat, and analyze state rather than "is it my turn".
   const canDraft = !!game && game.status === "live" && isSeatedPlayer && !analyzing;
 
-  // If the opponent occupies a cell we pre-drafted on, cancel that pre-move tile and return it to our rack.
+  // If the opponent occupies a cell we pre-drafted on, cancel that pre-move tile and return it to the rack.
+  // We keep a ref to the current drafted state so we can read it in the effect without
+  // adding `drafted` as a dependency (which would cause infinite loops).
+  const draftedRef = useRef(drafted);
+  draftedRef.current = drafted;
+
   useEffect(() => {
     if (!game) return;
     const board = game.board;
-    setDrafted((prev) => {
-      if (prev.length === 0) return prev;
-      const removed = prev.filter((d) => board[`${d.r},${d.c}`]);
-      if (removed.length === 0) return prev;
-      const kept = prev.filter((d) => !board[`${d.r},${d.c}`]);
-      setLocalRack((rack) => [
-        ...rack,
-        ...removed.map((d) => ({
-          id: d.tileId,
-          letter: d.isBlank ? "?" : d.letter,
-          points: d.isBlank ? 0 : d.points,
-        })),
-      ]);
-      return kept;
-    });
+    const currentDrafted = draftedRef.current;
+    if (currentDrafted.length === 0) return;
+    const removed = currentDrafted.filter((d) => board[`${d.r},${d.c}`]);
+    if (removed.length === 0) return;
+    // Both state updates are issued outside any updater function — safe under StrictMode.
+    setDrafted(currentDrafted.filter((d) => !board[`${d.r},${d.c}`]));
+    setLocalRack((rack) => [
+      ...rack,
+      ...removed.map((d) => ({
+        id: d.tileId,
+        letter: d.isBlank ? "?" : d.letter,
+        points: d.isBlank ? 0 : d.points,
+      })),
+    ]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game?.board]);
 
@@ -1161,6 +1169,12 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   };
 
   const handleResign = async () => {
+    if (!confirmResign) {
+      setOptionsOpen(false);
+      setConfirmResign(true);
+      return;
+    }
+    setConfirmResign(false);
     setOptionsOpen(false);
     try {
       const res = await fetch(`/api/games/${encodeURIComponent(gameId)}`, {
@@ -1458,7 +1472,11 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                     value={notes}
                     onChange={(e) => {
                       setNotes(e.target.value);
-                      window.localStorage.setItem(`koala-notes-${gameId}`, e.target.value);
+                      const val = e.target.value;
+                      if (notesSaveTimerRef.current) clearTimeout(notesSaveTimerRef.current);
+                      notesSaveTimerRef.current = setTimeout(() => {
+                        try { window.localStorage.setItem(`koala-notes-${gameId}`, val); } catch { /* quota */ }
+                      }, 400);
                     }}
                     placeholder="Track anagrams, racks, or setups..."
                     className="flex-1 resize-none rounded-[10px] border border-white/[0.08] bg-[#21201D] p-3 text-xs text-white placeholder:text-[#6E6A61] focus:border-[#F5B800] focus:outline-none"
@@ -1516,7 +1534,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                         {score}
                       </div>
                       <div className="rounded-[7px] border border-white/[0.08] bg-[#21201D] py-0.5 text-xs font-bold leading-5 text-white">
-                        {formatClock(pl.clockSec)}
+                        {formatClock(pl.clockSec, game.overtimeMaxSec)}
                       </div>
                     </div>
                   </div>
@@ -1813,13 +1831,33 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                       Board &amp; sound settings
                     </Link>
                     {game.status === "live" && (
-                      <button
-                        type="button"
-                        onClick={handleResign}
-                        className="w-full cursor-pointer rounded-[8px] px-3 py-2 text-left font-bold text-[#FF7B8B] hover:bg-[#33312D]"
-                      >
-                        Resign match
-                      </button>
+                      confirmResign ? (
+                        <div className="flex items-center gap-1.5 rounded-[8px] bg-[#FF7B8B]/10 px-3 py-2">
+                          <span className="flex-1 text-xs font-semibold text-[#FF7B8B]">Resign this game?</span>
+                          <button
+                            type="button"
+                            onClick={() => void handleResign()}
+                            className="cursor-pointer rounded-[6px] bg-[#FF7B8B] px-2 py-0.5 text-xs font-bold text-[#1A0A0D]"
+                          >
+                            Yes, resign
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmResign(false)}
+                            className="cursor-pointer text-[11px] text-[#9E998E] hover:text-white"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => { setConfirmResign(true); setOptionsOpen(false); }}
+                          className="w-full cursor-pointer rounded-[8px] px-3 py-2 text-left font-bold text-[#FF7B8B] hover:bg-[#33312D]"
+                        >
+                          Resign match
+                        </button>
+                      )
                     )}
                   </div>
                 )}
@@ -1929,7 +1967,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
           <aside className="flex flex-col gap-2.5 lg:col-span-3 lg:min-h-0">
             <div className="hidden shrink-0 rounded-[14px] border border-white/[0.08] bg-[#262421] px-4 py-3 lg:block">
               <div className="text-xs font-bold text-white">
-                {game.minutesPerSide}m · Classic · {game.dictionary}
+                {game.minutesPerSide}m + {Math.round((game.overtimeMaxSec ?? 300) / 60)}m OT · Classic · {game.dictionary}
               </div>
               <div className="mt-0.5 flex items-center justify-between text-[11px] text-[#9E998E]">
                 <span>
@@ -1943,13 +1981,35 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   · {game.rated ? "Rated" : "Casual"}
                 </span>
                 {game.status === "live" && (
-                  <button
-                    type="button"
-                    onClick={handleResign}
-                    className="cursor-pointer font-semibold text-[#9E998E] hover:text-white"
-                  >
-                    Resign
-                  </button>
+                  <>
+                    {confirmResign ? (
+                      <span className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => void handleResign()}
+                          className="cursor-pointer font-bold text-[#FF7B8B] hover:text-white"
+                        >
+                          Confirm resign
+                        </button>
+                        <span className="text-[#9E998E]">·</span>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmResign(false)}
+                          className="cursor-pointer text-[#9E998E] hover:text-white"
+                        >
+                          Cancel
+                        </button>
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmResign(true)}
+                        className="cursor-pointer font-semibold text-[#9E998E] hover:text-white"
+                      >
+                        Resign
+                      </button>
+                    )}
+                  </>
                 )}
               </div>
             </div>
@@ -2142,7 +2202,11 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                     value={notes}
                     onChange={(e) => {
                       setNotes(e.target.value);
-                      window.localStorage.setItem(`koala-notes-${gameId}`, e.target.value);
+                      const val = e.target.value;
+                      if (notesSaveTimerRef.current) clearTimeout(notesSaveTimerRef.current);
+                      notesSaveTimerRef.current = setTimeout(() => {
+                        try { window.localStorage.setItem(`koala-notes-${gameId}`, val); } catch { /* quota */ }
+                      }, 400);
                     }}
                     placeholder="Track words or racks..."
                     className="h-28 w-full resize-none rounded-[10px] border border-white/[0.08] bg-[#21201D] p-2.5 text-xs text-white"
@@ -2208,7 +2272,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                           </div>
                           {detailedLog && (
                             <div className="flex items-center gap-2 text-[10px] text-[#8C877D]">
-                              <span>{formatClock(m.clockSecAfter)}</span>
+                              <span>{formatClock(m.clockSecAfter, game.overtimeMaxSec)}</span>
                               {m.rackStr && <span className="font-mono">{m.rackStr}</span>}
                             </div>
                           )}
@@ -2366,7 +2430,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                         {score}
                       </div>
                       <div className="rounded-[9px] border border-white/[0.08] bg-[#21201D] py-1.5 text-sm font-bold text-white">
-                        {formatClock(pl.clockSec)}
+                        {formatClock(pl.clockSec, game.overtimeMaxSec)}
                       </div>
                     </div>
                   </div>
@@ -2501,13 +2565,49 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   type="button"
                   onClick={() => {
                     setShortcutsOpen(false);
-                    void handleResign();
+                    setConfirmResign(true);
                   }}
                   className="koala-btn-crimson mt-5 w-full cursor-pointer rounded-[10px] py-2 text-xs font-bold"
                 >
                   Resign match
                 </button>
               )}
+            </div>
+          </div>
+        )}
+
+        {/* Resign Confirmation Modal */}
+        {confirmResign && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+            onClick={() => setConfirmResign(false)}
+          >
+            <div
+              className="w-full max-w-[320px] rounded-[18px] border border-white/[0.1] bg-[#262421] p-5 shadow-xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h3 className="text-base font-bold text-white">Resign this game?</h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-[#9E998E]">
+                {game?.rated
+                  ? "This is a rated game — resigning will count as a loss."
+                  : "You will lose this game. This cannot be undone."}
+              </p>
+              <div className="mt-4 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handleResign()}
+                  className="flex-1 cursor-pointer rounded-[10px] bg-[#E03E52] py-2.5 text-xs font-extrabold text-white hover:bg-[#c73144]"
+                >
+                  Yes, resign
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmResign(false)}
+                  className="flex-1 cursor-pointer rounded-[10px] bg-[#33312D] py-2.5 text-xs font-bold text-[#C8C3B8] hover:bg-[#3D3A35]"
+                >
+                  Keep playing
+                </button>
+              </div>
             </div>
           </div>
         )}

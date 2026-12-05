@@ -7,6 +7,7 @@ import type { PublicUser } from "@/server/authStore";
 import { CountryFlag } from "../CountryFlag";
 import { PlayerAvatar } from "../PlayerAvatar";
 import { ArrowTileIcon, KoalaIcon, PlusTileIcon } from "../ScrabbleIcons";
+import { TimeControlPicker } from "./TimeControlPicker";
 import type { GameSetupState } from "./useGameSetup";
 import {
   searchPlayers,
@@ -232,17 +233,15 @@ export function BotPickerModal({
           ]}
           onChange={setup.setDictionary}
         />
-        <OptionGrid<number>
-          label="Clock"
-          value={setup.minutes}
-          columns="grid-cols-3"
-          options={[
-            { value: 3, label: "3m" },
-            { value: 10, label: "10m" },
-            { value: 20, label: "20m" },
-          ]}
-          onChange={setup.setMinutes}
-        />
+        <div className="sm:col-span-2">
+          <TimeControlPicker
+            minutes={setup.minutes}
+            maxOvertimeMin={setup.maxOvertimeMin}
+            onChangeMinutes={setup.setMinutes}
+            onChangeMaxOvertimeMin={setup.setMaxOvertimeMin}
+            showOvertime
+          />
+        </div>
         <OptionGrid<ChallengeRule>
           label="Challenge rule"
           value={setup.challengeRule}
@@ -508,17 +507,12 @@ export function SeekModal({
           ]}
           onChange={setup.setDictionary}
         />
-        <OptionGrid<number>
-          label="Time control"
-          value={setup.minutes}
-          columns="grid-cols-4"
-          options={[
-            { value: 3, label: "3m" },
-            { value: 5, label: "5m" },
-            { value: 10, label: "10m" },
-            { value: 20, label: "20m" },
-          ]}
-          onChange={setup.setMinutes}
+        <TimeControlPicker
+          minutes={setup.minutes}
+          maxOvertimeMin={setup.maxOvertimeMin}
+          onChangeMinutes={setup.setMinutes}
+          onChangeMaxOvertimeMin={setup.setMaxOvertimeMin}
+          showOvertime
         />
         <OptionGrid<ChallengeRule>
           label="Challenge rule"

@@ -7,6 +7,7 @@ import type { ChallengeRule, DictionaryChoice, GameSetup } from "./lobbyApi";
 export interface GameSetupOverrides {
   dictionary?: DictionaryChoice;
   minutes?: number;
+  maxOvertimeMin?: number;
   challengeRule?: ChallengeRule;
   rated?: boolean;
 }
@@ -24,6 +25,7 @@ export function useGameSetup(overrides?: GameSetupOverrides) {
 
   const [dictionary, setDictionary] = useState<DictionaryChoice>(prefs.defaultDictionary);
   const [minutes, setMinutes] = useState<number>(overrides?.minutes ?? prefs.defaultMinutes);
+  const [maxOvertimeMin, setMaxOvertimeMin] = useState<number>(overrides?.maxOvertimeMin ?? 5);
   const [challengeRule, setChallengeRule] = useState<ChallengeRule>(prefs.defaultChallengeRule);
   const [rated, setRated] = useState<boolean>(prefs.defaultRated);
 
@@ -32,16 +34,18 @@ export function useGameSetup(overrides?: GameSetupOverrides) {
     hydratedRef.current = true;
     setDictionary(overridesRef.current?.dictionary ?? prefs.defaultDictionary);
     setMinutes(overridesRef.current?.minutes ?? prefs.defaultMinutes);
+    setMaxOvertimeMin(overridesRef.current?.maxOvertimeMin ?? 5);
     setChallengeRule(overridesRef.current?.challengeRule ?? prefs.defaultChallengeRule);
     setRated(overridesRef.current?.rated ?? prefs.defaultRated);
   }, [prefs, prefsLoaded]);
 
-  const setup: GameSetup = { dictionary, minutes, challengeRule, rated };
+  const setup: GameSetup = { dictionary, minutes, maxOvertimeMin, challengeRule, rated };
 
   return {
     ...setup,
     setDictionary,
     setMinutes,
+    setMaxOvertimeMin,
     setChallengeRule,
     setRated,
   };

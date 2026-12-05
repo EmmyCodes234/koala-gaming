@@ -6,7 +6,7 @@ export type PreferredMinutes = 3 | 5 | 10 | 15 | 30;
 export interface KoalaPreferences {
   // Gameplay & Match Defaults
   defaultDictionary: "CSW24" | "NWL23";
-  defaultMinutes: PreferredMinutes;
+  defaultMinutes: number;
   defaultChallengeRule: "void" | "five" | "ten";
   defaultRated: boolean;
   confirmMoves: boolean;
@@ -49,7 +49,6 @@ export const DEFAULT_PREFERENCES: KoalaPreferences = {
 export const PREFERENCES_STORAGE_KEY = "koala-preferences-v1";
 export const PREFERENCES_EVENT = "koala-preferences-changed";
 
-const VALID_MINUTES = new Set<number>([3, 5, 10, 15, 30]);
 const VALID_THEMES = new Set<string>(["classic", "walnut", "slate", "forest"]);
 const VALID_TILES = new Set<string>(["ivory", "onyx", "maple"]);
 const VALID_VOLUMES = new Set<string>(["soft", "medium", "crisp"]);
@@ -133,8 +132,8 @@ export function sanitizePreferences(raw: unknown): Partial<KoalaPreferences> {
   if (obj.defaultDictionary === "CSW24" || obj.defaultDictionary === "NWL23") {
     out.defaultDictionary = obj.defaultDictionary;
   }
-  if (typeof obj.defaultMinutes === "number" && VALID_MINUTES.has(obj.defaultMinutes)) {
-    out.defaultMinutes = obj.defaultMinutes as PreferredMinutes;
+  if (typeof obj.defaultMinutes === "number" && Number.isInteger(obj.defaultMinutes) && obj.defaultMinutes >= 1 && obj.defaultMinutes <= 180) {
+    out.defaultMinutes = obj.defaultMinutes;
   }
   if (
     obj.defaultChallengeRule === "void" ||

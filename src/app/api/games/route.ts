@@ -40,6 +40,8 @@ export async function POST(req: NextRequest) {
     botId?: unknown;
     dictionary?: unknown;
     minutesPerSide?: unknown;
+    maxOvertimeMin?: unknown;
+    overtimeMinutes?: unknown;
     challengeRule?: unknown;
     rated?: unknown;
     rematchFromGameId?: unknown;
@@ -60,6 +62,12 @@ export async function POST(req: NextRequest) {
 
   const dict: DictionaryName = body.dictionary === "NWL23" ? "NWL23" : "CSW24";
   const mins = safeInteger(body.minutesPerSide, 1, 180, 10);
+  const overtimeMinutes = safeInteger(
+    body.maxOvertimeMin ?? body.overtimeMinutes,
+    1,
+    30,
+    5,
+  );
   const rule =
     body.challengeRule === "double" ||
     body.challengeRule === "five" ||
@@ -78,6 +86,7 @@ export async function POST(req: NextRequest) {
         !s.targetUserId &&
         s.dictionary === dict &&
         s.minutesPerSide === mins &&
+        (s.overtimeMinutes ?? 5) === overtimeMinutes &&
         s.challengeRule === rule &&
         s.rated === wantRated,
     );
@@ -96,6 +105,7 @@ export async function POST(req: NextRequest) {
       botId: autoBot,
       dictionary: dict,
       minutesPerSide: mins,
+      overtimeMaxSec: overtimeMinutes * 60,
       challengeRule: rule,
       rated: false,
     });
@@ -108,6 +118,7 @@ export async function POST(req: NextRequest) {
     botId,
     dictionary: dict,
     minutesPerSide: mins,
+    overtimeMaxSec: overtimeMinutes * 60,
     challengeRule: rule,
     rated: body.rated === true,
   });

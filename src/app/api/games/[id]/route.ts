@@ -136,7 +136,12 @@ export async function POST(
   }
 
   const cronSecret = process.env.BOT_TICK_SECRET;
-  const hasCron = action === "bot_tick" && !!cronSecret && req.headers.get("x-cron-secret") === cronSecret;
+  const incomingCronSecret = req.headers.get("x-cron-secret") ?? "";
+  const hasCron =
+    action === "bot_tick" &&
+    !!cronSecret &&
+    incomingCronSecret.length === cronSecret.length &&
+    crypto.timingSafeEqual(Buffer.from(incomingCronSecret), Buffer.from(cronSecret));
   if (!hasCron && !isSameOriginRequest(req)) {
     return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
   }

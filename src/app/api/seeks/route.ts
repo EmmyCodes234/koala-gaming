@@ -41,6 +41,8 @@ export async function POST(req: NextRequest) {
   let body: {
     dictionary?: unknown;
     minutesPerSide?: unknown;
+    maxOvertimeMin?: unknown;
+    overtimeMinutes?: unknown;
     challengeRule?: unknown;
     rated?: unknown;
     targetHandle?: unknown;
@@ -75,6 +77,7 @@ export async function POST(req: NextRequest) {
   const seek = await createOpenSeek(user, {
     dictionary,
     minutesPerSide: safeInteger(body.minutesPerSide, 1, 180, 10),
+    overtimeMinutes: safeInteger(body.maxOvertimeMin ?? body.overtimeMinutes, 1, 30, 5),
     challengeRule,
     rated: body.rated !== false,
     targetUser,

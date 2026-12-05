@@ -563,6 +563,9 @@ export function LobbyClient() {
                                 <span className="rounded-[5px] bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-[#D8D3C8]">
                                   {seek.minutesPerSide}m
                                 </span>
+                                <span className="rounded-[5px] bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-[#9E998E]">
+                                  +{seek.overtimeMinutes ?? 5}m OT
+                                </span>
                                 <span className="rounded-[5px] bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-semibold text-[#9E998E]">
                                   {seek.challengeRule === "void"
                                     ? "Void"

@@ -8,6 +8,7 @@ export type ChallengeRule = "void" | "five" | "ten";
 export interface GameSetup {
   dictionary: DictionaryChoice;
   minutes: number;
+  maxOvertimeMin: number;
   challengeRule: ChallengeRule;
   rated: boolean;
 }
@@ -46,6 +47,7 @@ export function quickStart(setup: GameSetup) {
     mode: "quick",
     dictionary: setup.dictionary,
     minutesPerSide: setup.minutes,
+    maxOvertimeMin: setup.maxOvertimeMin,
     challengeRule: setup.challengeRule,
     rated: setup.rated,
   });
@@ -57,6 +59,7 @@ export function startBotGame(botId: string, setup: GameSetup) {
     botId,
     dictionary: setup.dictionary,
     minutesPerSide: setup.minutes,
+    maxOvertimeMin: setup.maxOvertimeMin,
     challengeRule: setup.challengeRule,
     rated: setup.rated,
   });
@@ -66,6 +69,7 @@ export function publishOpenTable(setup: GameSetup, targetHandle?: string) {
   return send<{ error?: string }>("/api/seeks", "POST", {
     dictionary: setup.dictionary,
     minutesPerSide: setup.minutes,
+    maxOvertimeMin: setup.maxOvertimeMin,
     challengeRule: setup.challengeRule,
     rated: setup.rated,
     ...(targetHandle ? { targetHandle } : {}),
