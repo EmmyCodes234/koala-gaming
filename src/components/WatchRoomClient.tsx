@@ -840,7 +840,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                   </div>
                   <div className="mt-2 grid grid-cols-2 gap-1.5 text-center">
                     <div
-                      className={`rounded-[7px] py-0.5 text-sm font-extrabold text-white ${
+                      className={`flex h-7 items-center justify-center rounded-[7px] text-sm font-extrabold text-white tabular-nums ${
                         idx === 0 ? "bg-[#229968]" : "bg-[#3B78A8]"
                       }`}
                     >
@@ -950,7 +950,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                   game.nextArenaMatchId ? (
                     <Link
                       href={`/watch/${game.nextArenaMatchId}`}
-                      className="koala-btn-amber whitespace-nowrap rounded-[10px] px-4 py-1.5 text-xs font-extrabold"
+                      className="koala-btn-slate flex min-h-[38px] items-center justify-center whitespace-nowrap rounded-[10px] px-4 text-xs font-bold"
                     >
                       Watch Next &rarr;
                     </Link>
@@ -1393,7 +1393,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                     </div>
                     <div className="mt-2 grid grid-cols-2 gap-2 text-center">
                       <div
-                        className={`rounded-[9px] py-1.5 text-base font-extrabold text-white ${
+                        className={`flex h-9 items-center justify-center rounded-[9px] text-base font-extrabold text-white tabular-nums ${
                           seatIdx === 0 ? "bg-[#229968]" : "bg-[#3B78A8]"
                         }`}
                       >

@@ -8,7 +8,6 @@ import type { ClientGameView } from "@/server/gameStore";
 
 interface RatingSideDisplay {
   name: string;
-  ratingBefore: number;
   ratingAfter: number;
   ratingDelta: number;
   isBot?: boolean;
@@ -54,33 +53,33 @@ export function PostGameCard({
   const p1 = game.playerOne;
   const p2 = game.playerTwo;
 
-  let headline = "";
+  let outcomeTitle = "";
+  let scoreSummary = "";
   if (game.winnerIndex === "draw") {
-    headline = `Draw · ${p1.score}–${p2.score}`;
+    outcomeTitle = "Match drawn";
+    scoreSummary = `${p1.score} – ${p2.score}`;
   } else if (typeof viewerSeat === "number") {
     const myPl = viewerSeat === 0 ? p1 : p2;
     const oppPl = viewerSeat === 0 ? p2 : p1;
-    headline =
+    outcomeTitle = game.winnerIndex === viewerSeat ? "You won" : `${oppPl.name} won`;
+    scoreSummary =
       game.winnerIndex === viewerSeat
-        ? `You win! · ${myPl.score}–${oppPl.score}`
-        : `${oppPl.name} wins · ${oppPl.score}–${myPl.score}`;
+        ? `${myPl.score} – ${oppPl.score}`
+        : `${oppPl.score} – ${myPl.score}`;
   } else {
-    headline =
-      game.winnerIndex === 0
-        ? `${p1.name} wins · ${p1.score}–${p2.score}`
-        : `${p2.name} wins · ${p2.score}–${p1.score}`;
+    outcomeTitle = game.winnerIndex === 0 ? `${p1.name} won` : `${p2.name} won`;
+    scoreSummary =
+      game.winnerIndex === 0 ? `${p1.score} – ${p2.score}` : `${p2.score} – ${p1.score}`;
   }
 
   const p1RatingInfo: RatingSideDisplay = {
     name: p1.name,
-    ratingBefore: game.p1RatingBefore ?? p1.rating,
     ratingAfter: game.p1RatingAfter ?? p1.rating,
     ratingDelta: game.p1RatingDelta ?? 0,
     isBot: !!p1.botId,
   };
   const p2RatingInfo: RatingSideDisplay = {
     name: p2.name,
-    ratingBefore: game.p2RatingBefore ?? p2.rating,
     ratingAfter: game.p2RatingAfter ?? p2.rating,
     ratingDelta: game.p2RatingDelta ?? 0,
     isBot: !!p2.botId,
@@ -117,45 +116,16 @@ export function PostGameCard({
     }
   };
 
-  return (
-    <div className="mt-2.5 w-full max-w-[540px] rounded-[14px] border border-[#F5B800]/30 bg-[#262421] px-4 py-3 text-center tabular-nums lg:w-[min(100%,calc(100dvh-180px))]">
-      <div className="text-sm font-extrabold text-[#F5B800]">
-        {headline}
-        {game.endReason ? (
-          <span className="ml-1.5 font-semibold text-[#D8D3C8]">({game.endReason})</span>
-        ) : null}
-      </div>
-
-      {showRatings && (
-        <div className="mt-1 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-xs text-[#C8C3B8]">
-          <span className="font-semibold text-[#9E998E]">New ratings:</span>
-          {[p1RatingInfo, p2RatingInfo].map((side, idx) => (
-            <span key={side.name + idx} className="inline-flex items-center gap-1">
-              {idx > 0 && <span className="mr-1 text-white/25">·</span>}
-              <span className="font-bold text-white">{side.name}:</span>
-              <span className="font-extrabold text-white">{side.ratingAfter}</span>
-              {!side.isBot && side.ratingDelta !== 0 && (
-                <span
-                  className={`font-bold ${
-                    side.ratingDelta > 0 ? "text-[#4EE2A4]" : "text-[#FF8A98]"
-                  }`}
-                >
-                  ({formatRatingDelta(side.ratingDelta)})
-                </span>
-              )}
-            </span>
-          ))}
-        </div>
-      )}
-
-      {analyzing ? (
-        <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
+  if (analyzing) {
+    return (
+      <div className="mt-2.5 flex w-full max-w-[540px] items-center justify-between gap-2 rounded-[12px] border border-white/[0.08] bg-[#262421] px-3 py-2 tabular-nums lg:w-[min(100%,calc(100dvh-180px))]">
+        <div className="flex flex-1 items-center justify-center gap-1.5 sm:justify-start">
           <button
             type="button"
             onClick={onStepFirst}
             disabled={curPly <= 0}
             aria-label="First turn"
-            className="koala-btn-slate cursor-pointer rounded-[10px] px-3.5 py-1.5 text-xs font-extrabold disabled:opacity-35"
+            className="flex h-9 min-w-[38px] cursor-pointer items-center justify-center rounded-[8px] border border-white/[0.08] bg-[#21201D] px-2.5 text-xs font-extrabold text-[#D8D3C8] transition hover:bg-[#33312D] hover:text-white disabled:opacity-30"
           >
             &laquo;
           </button>
@@ -164,7 +134,7 @@ export function PostGameCard({
             onClick={onStepPrev}
             disabled={curPly <= 0}
             aria-label="Previous turn"
-            className="koala-btn-slate cursor-pointer rounded-[10px] px-4 py-1.5 text-xs font-extrabold disabled:opacity-35"
+            className="flex h-9 min-w-[42px] cursor-pointer items-center justify-center rounded-[8px] border border-white/[0.08] bg-[#21201D] px-3 text-xs font-extrabold text-[#D8D3C8] transition hover:bg-[#33312D] hover:text-white disabled:opacity-30"
           >
             &lsaquo;
           </button>
@@ -173,7 +143,7 @@ export function PostGameCard({
             onClick={onStepNext}
             disabled={curPly >= totalMoves}
             aria-label="Next turn"
-            className="koala-btn-slate cursor-pointer rounded-[10px] px-4 py-1.5 text-xs font-extrabold disabled:opacity-35"
+            className="flex h-9 min-w-[42px] cursor-pointer items-center justify-center rounded-[8px] border border-white/[0.08] bg-[#21201D] px-3 text-xs font-extrabold text-[#D8D3C8] transition hover:bg-[#33312D] hover:text-white disabled:opacity-30"
           >
             &rsaquo;
           </button>
@@ -182,39 +152,73 @@ export function PostGameCard({
             onClick={onStepLast}
             disabled={curPly >= totalMoves}
             aria-label="Final turn"
-            className="koala-btn-slate cursor-pointer rounded-[10px] px-3.5 py-1.5 text-xs font-extrabold disabled:opacity-35"
+            className="flex h-9 min-w-[38px] cursor-pointer items-center justify-center rounded-[8px] border border-white/[0.08] bg-[#21201D] px-2.5 text-xs font-extrabold text-[#D8D3C8] transition hover:bg-[#33312D] hover:text-white disabled:opacity-30"
           >
             &raquo;
           </button>
-          <button
-            type="button"
-            onClick={onExitAnalyze}
-            className="koala-btn-amber ml-1 cursor-pointer rounded-[10px] px-4 py-1.5 text-xs font-extrabold"
-          >
-            Done
-          </button>
         </div>
-      ) : (
-        <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-          <button
-            type="button"
-            onClick={() => downloadGcgFile(game)}
-            className="koala-btn-slate cursor-pointer whitespace-nowrap rounded-[10px] px-3.5 py-1.5 text-xs font-bold"
+        <button
+          type="button"
+          onClick={onExitAnalyze}
+          className="koala-btn-amber h-9 shrink-0 cursor-pointer rounded-[9px] px-4 text-xs font-extrabold"
+        >
+          Done
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-2.5 w-full max-w-[540px] rounded-[14px] border border-white/[0.08] bg-[#262421] p-3.5 tabular-nums sm:px-5 sm:py-4 lg:w-[min(100%,calc(100dvh-180px))]">
+      {/* Calm Result Header */}
+      <div className="text-center">
+        <div className="flex flex-wrap items-baseline justify-center gap-x-2 gap-y-0.5">
+          <span
+            className="text-[15px] font-bold tracking-tight text-white"
+            style={{ fontVariationSettings: '"wght" 760, "ROND" 100' }}
           >
-            Export .gcg
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleShare()}
-            className="koala-btn-slate cursor-pointer whitespace-nowrap rounded-[10px] px-3.5 py-1.5 text-xs font-bold"
-          >
-            {sharedCopied ? "Copied!" : "Share"}
-          </button>
+            {outcomeTitle}
+          </span>
+          <span className="text-sm font-extrabold text-[#F5B800]">{scoreSummary}</span>
+        </div>
+
+        {game.endReason && (
+          <p className="mt-0.5 text-xs leading-snug text-[#9E998E]">{game.endReason}</p>
+        )}
+
+        {showRatings && (
+          <div className="mt-2 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-[11.5px] text-[#9E998E]">
+            <span>New ratings:</span>
+            {[p1RatingInfo, p2RatingInfo].map((side, idx) => (
+              <span key={side.name + idx} className="inline-flex items-center gap-1 whitespace-nowrap">
+                {idx > 0 && <span className="mr-1 text-white/20">·</span>}
+                <span className="max-w-[110px] truncate text-[#D8D3C8] sm:max-w-[160px]">{side.name}</span>
+                <span className="font-bold text-white">{side.ratingAfter}</span>
+                {!side.isBot && side.ratingDelta !== 0 && (
+                  <span
+                    className={`font-semibold ${
+                      side.ratingDelta > 0 ? "text-[#6AD1A3]" : "text-[#E28A95]"
+                    }`}
+                  >
+                    ({formatRatingDelta(side.ratingDelta)})
+                  </span>
+                )}
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Primary Actions: Balanced 2-col on mobile, sleek inline on sm+ */}
+      {(canAnalyze || onRematch || extraAction) && (
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:items-center sm:justify-center">
           {canAnalyze && (
             <button
               type="button"
               onClick={onStartAnalyze}
-              className="koala-btn-amber cursor-pointer whitespace-nowrap rounded-[10px] px-4 py-1.5 text-xs font-extrabold"
+              className={`koala-btn-amber flex min-h-[38px] cursor-pointer items-center justify-center whitespace-nowrap rounded-[10px] px-5 text-xs font-extrabold ${
+                !onRematch && !extraAction ? "col-span-2 sm:col-span-1" : ""
+              }`}
             >
               Analyze
             </button>
@@ -223,20 +227,40 @@ export function PostGameCard({
             <button
               type="button"
               onClick={onRematch}
-              className="koala-btn-emerald cursor-pointer whitespace-nowrap rounded-[10px] px-4 py-1.5 text-xs font-extrabold"
+              className={`koala-btn-slate flex min-h-[38px] cursor-pointer items-center justify-center whitespace-nowrap rounded-[10px] px-5 text-xs font-bold ${
+                !canAnalyze ? "col-span-2 sm:col-span-1" : ""
+              }`}
             >
               {rematchLabel ?? "Rematch"}
             </button>
           )}
           {extraAction}
-          <Link
-            href={exitHref}
-            className="koala-btn-slate whitespace-nowrap rounded-[10px] px-4 py-1.5 text-xs font-bold"
-          >
-            Exit
-          </Link>
         </div>
       )}
+
+      {/* Calm Secondary Utility Row: 3 equal understated buttons on mobile, compact links on sm+ */}
+      <div className="mt-2.5 grid grid-cols-3 gap-1.5 border-t border-white/[0.06] pt-2.5 sm:flex sm:items-center sm:justify-center sm:gap-2">
+        <button
+          type="button"
+          onClick={() => downloadGcgFile(game)}
+          className="flex min-h-[34px] cursor-pointer items-center justify-center whitespace-nowrap rounded-[8px] border border-white/[0.06] bg-[#21201D] px-3 text-[11.5px] font-semibold text-[#C8C3B8] transition hover:bg-[#2E2C28] hover:text-white"
+        >
+          Export .gcg
+        </button>
+        <button
+          type="button"
+          onClick={() => void handleShare()}
+          className="flex min-h-[34px] cursor-pointer items-center justify-center whitespace-nowrap rounded-[8px] border border-white/[0.06] bg-[#21201D] px-3 text-[11.5px] font-semibold text-[#C8C3B8] transition hover:bg-[#2E2C28] hover:text-white"
+        >
+          {sharedCopied ? "Copied!" : "Share"}
+        </button>
+        <Link
+          href={exitHref}
+          className="flex min-h-[34px] items-center justify-center whitespace-nowrap rounded-[8px] border border-white/[0.06] bg-[#21201D] px-3 text-[11.5px] font-semibold text-[#C8C3B8] transition hover:bg-[#2E2C28] hover:text-white"
+        >
+          Exit
+        </Link>
+      </div>
     </div>
   );
 }

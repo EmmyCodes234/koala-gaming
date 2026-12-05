@@ -1745,7 +1745,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                     </div>
                     <div className="mt-2 grid grid-cols-2 gap-1.5 text-center">
                       <div
-                        className={`rounded-[7px] py-0.5 text-sm font-extrabold text-white ${scoreBg}`}
+                        className={`flex h-7 items-center justify-center rounded-[7px] text-sm font-extrabold text-white tabular-nums ${scoreBg}`}
                       >
                         {score}
                       </div>
@@ -1959,14 +1959,14 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   }
                 />
                 {currentUser?.isGuest && (
-                  <div className="mt-2 flex w-full max-w-[540px] flex-wrap items-center justify-between gap-2.5 rounded-[12px] border border-[#229968]/35 bg-[#22342C] px-4 py-2.5 text-xs lg:w-[min(100%,calc(100dvh-180px))]">
-                    <span className="font-semibold text-[#C8EEDF]">
-                      Playing as a guest — claim your Koala handle to keep this game &amp; track ratings.
+                  <div className="mt-2 flex w-full max-w-[540px] flex-col gap-2 rounded-[12px] border border-white/[0.08] bg-[#21201D] px-4 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between lg:w-[min(100%,calc(100dvh-180px))]">
+                    <span className="text-[#C8C3B8]">
+                      Playing as a guest — claim your handle to keep this game &amp; track ratings.
                     </span>
                     <button
                       type="button"
                       onClick={() => openAuthModal("signup")}
-                      className="koala-btn-amber shrink-0 cursor-pointer rounded-[8px] px-3 py-1.5 text-[11px] font-extrabold"
+                      className="koala-btn-slate flex h-8 shrink-0 cursor-pointer items-center justify-center rounded-[8px] px-3 text-[11px] font-bold sm:h-auto sm:py-1.5"
                     >
                       Claim account
                     </button>
@@ -2622,7 +2622,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                     </div>
 
                     <div className="mt-2 grid grid-cols-2 gap-2 text-center">
-                      <div className={`rounded-[9px] py-1.5 text-base font-extrabold text-white ${scoreBg}`}>
+                      <div className={`flex h-9 items-center justify-center rounded-[9px] text-base font-extrabold text-white tabular-nums ${scoreBg}`}>
                         {score}
                       </div>
                       <ClockPill
