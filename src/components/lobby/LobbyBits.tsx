@@ -11,15 +11,10 @@ import { ClockTileIcon, PlusTileIcon } from "../ScrabbleIcons";
 import type { ChallengeRule, DictionaryChoice } from "./lobbyApi";
 
 export function LexiconBadge({ dictionary }: { dictionary: DictionaryChoice }) {
-  const isCsw = dictionary === "CSW24";
   return (
     <span
-      title={isCsw ? "CSW24 — Collins Scrabble Words" : "NWL23 — NASPA Word List"}
-      className={`inline-flex items-center rounded-[6px] px-1.5 py-0.5 text-[10px] font-extrabold tracking-tight ${
-        isCsw
-          ? "bg-[#3B78A8]/20 text-[#9AC6EA] ring-1 ring-[#3B78A8]/35"
-          : "bg-[#F5B800]/15 text-[#F5C642] ring-1 ring-[#F5B800]/30"
-      }`}
+      title={dictionary === "CSW24" ? "CSW24 — Collins Scrabble Words" : "NWL23 — NASPA Word List"}
+      className="inline-flex items-center rounded-[5px] bg-white/[0.06] px-1.5 py-0.5 text-[10.5px] font-bold tracking-tight text-[#C8C3B8]"
     >
       {dictionary}
     </span>
@@ -120,7 +115,7 @@ export function SetupPills({
   onCycleRule: () => void;
 }) {
   return (
-    <div className="flex min-h-[38px] items-center gap-1 rounded-[10px] border border-white/[0.08] bg-[#262421] p-1">
+    <div className="flex min-h-[40px] items-center gap-1 rounded-[10px] border border-white/[0.05] bg-[#262421] p-1">
       <button
         type="button"
         onClick={() => {
@@ -156,7 +151,7 @@ export function ErrorBanner({
 }) {
   if (!message) return null;
   return (
-    <div className="mb-3 flex items-start justify-between gap-3 rounded-[12px] border border-[#E03E52]/35 bg-[#E03E52]/15 px-3.5 py-2.5 text-xs font-semibold text-[#FF8A98]">
+    <div className="mb-4 flex items-start justify-between gap-3 rounded-[12px] border border-[#E03E52]/30 bg-[#E03E52]/12 px-4 py-3 text-[13px] font-semibold text-[#FF8A98]">
       <span className="min-w-0 leading-relaxed">{message}</span>
       <button
         type="button"
@@ -180,15 +175,15 @@ export function PageHeader({
   action?: ReactNode;
 }) {
   return (
-    <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
         <h1
-          className="text-[26px] leading-none font-bold tracking-[-0.02em] text-white sm:text-[32px]"
+          className="text-[28px] leading-none font-bold tracking-[-0.02em] text-white sm:text-[34px]"
           style={{ fontVariationSettings: '"wght" 780, "ROND" 100' }}
         >
           {title}
         </h1>
-        <p className="mt-2 max-w-xl text-xs leading-relaxed text-[#9E998E] sm:text-sm">
+        <p className="mt-2.5 max-w-[560px] text-[13px] leading-relaxed text-[#9E998E] sm:text-sm">
           {description}
         </p>
       </div>
@@ -206,7 +201,7 @@ export function Panel({
 }) {
   return (
     <section
-      className={`overflow-hidden rounded-[14px] border border-white/[0.07] bg-[#262421] ${className}`}
+      className={`overflow-hidden rounded-[16px] border border-white/[0.05] bg-[#262421] ${className}`}
     >
       {children}
     </section>

@@ -341,7 +341,7 @@ export function AnalyzeWorkspaceClient() {
 
   return (
     <AppShell active="play">
-      <div className="mx-auto w-full max-w-[1260px] px-4 pt-4 pb-8 sm:px-6 lg:py-6">
+      <div className="mx-auto w-full max-w-[1240px] px-5 pt-6 pb-12 sm:px-7 sm:pt-8 lg:pb-16">
         <PageHeader
           title="GCG Study & Ackee Lab"
           description="Paste or upload any standard Quackle / Woogles .gcg file to compute full-game accuracy, inspect turns, and run 5-ply simulations."

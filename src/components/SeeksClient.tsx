@@ -9,7 +9,7 @@ import { AppShell, openAuthModal } from "./AppShell";
 import { CountryFlag } from "./CountryFlag";
 import { PlayerAvatar } from "./PlayerAvatar";
 import { PlusTileIcon } from "./ScrabbleIcons";
-import { AccountStrip, ErrorBanner, LexiconBadge, Panel, RuleLabel } from "./lobby/LobbyBits";
+import { AccountStrip, ErrorBanner, Panel, RuleLabel } from "./lobby/LobbyBits";
 import { SkeletonList } from "./skeleton/Skeleton";
 import { SeekModal, type SeekAudience } from "./lobby/LobbyModals";
 import { useGameSetup } from "./lobby/useGameSetup";
@@ -77,7 +77,7 @@ function SeekCard({
   const delta = getEloDelta(myRating, seek.rating);
 
   return (
-    <div className="flex items-start justify-between gap-3 px-4 py-3 transition duration-150 hover:bg-[#33312D]">
+    <div className="flex items-start justify-between gap-3 px-5 py-4 transition duration-150 hover:bg-[#33312D]">
       <div className="flex min-w-0 items-start gap-2.5">
         <PlayerAvatar
           src={seek.avatarUrl}
@@ -86,57 +86,36 @@ function SeekCard({
           statusDot={direct ? "online" : null}
         />
         <div className="min-w-0">
-          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
             <Link
               href={`/u/${encodeURIComponent(seek.hostHandle)}`}
-              className="truncate text-sm font-bold text-white hover:text-[#F5B800]"
+              className="min-w-0 break-words text-[14px] font-bold text-white hover:text-[#F5B800]"
             >
               @{seek.hostHandle}
             </Link>
             <CountryFlag code={seek.countryCode} size={12} />
-            <span className="text-[11px] font-bold tabular-nums text-[#C8C3B8]">
-              {seek.rating}
+            <span className="text-[11.5px] font-bold tabular-nums text-[#8C877D]">
+              · {seek.rating}
             </span>
             {duplicates > 1 ? (
               <span
                 title={`Also open: ${hosts.map((h) => `@${h}`).join(", ")}`}
-                className="rounded-[5px] bg-[#F5B800]/15 px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums text-[#F5C642]"
+                className="text-[11px] font-bold tabular-nums text-[#8C877D]"
               >
-                ×{duplicates}
-              </span>
-            ) : null}
-            {seek.targetHandle ? (
-              <span className="rounded-[5px] bg-[#E03E52]/18 px-1.5 py-0.5 text-[10px] font-bold text-[#FF8A98]">
-                {direct ? "Direct to you" : `Direct → @${seek.targetHandle}`}
-              </span>
-            ) : null}
-            {!mine ? (
-              <span className="hidden rounded-[5px] bg-white/[0.07] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-[#F5B800] sm:inline-block">
-                +{delta.win} / -{delta.loss}
+                · ×{duplicates}
               </span>
             ) : null}
           </div>
-          <div className="mt-1 flex flex-wrap items-center gap-1.5">
-            <LexiconBadge dictionary={seek.dictionary} />
-            <span className="rounded-[5px] bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-[#D8D3C8]">
-              {seek.minutesPerSide}
-              {seek.incrementSec ? `+${seek.incrementSec}` : "m"}
-            </span>
-            <span className="rounded-[5px] bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-[#9E998E]">
-              +{seek.overtimeMinutes ?? 5}m OT
-            </span>
-            <span className="rounded-[5px] bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-semibold text-[#9E998E]">
-              <RuleLabel rule={seek.challengeRule} />
-            </span>
-            <span
-              className={`rounded-[5px] px-1.5 py-0.5 text-[10px] font-bold ${
-                seek.rated
-                  ? "bg-[#229968]/18 text-[#8BE3BD]"
-                  : "bg-white/[0.06] text-[#9E998E]"
-              }`}
-            >
-              {seek.rated ? "Rated" : "Casual"}
-            </span>
+          <div className="mt-1 text-[11.5px] leading-relaxed tabular-nums text-[#9E998E]">
+            {seek.dictionary} · {seek.minutesPerSide}
+            {seek.incrementSec ? `+${seek.incrementSec}` : "m"} · +{seek.overtimeMinutes ?? 5}m OT ·{" "}
+            <RuleLabel rule={seek.challengeRule} /> · {seek.rated ? "Rated" : "Casual"}
+            {seek.targetHandle
+              ? direct
+                ? " · Direct to you"
+                : ` · Direct → @${seek.targetHandle}`
+              : ""}
+            {!mine ? ` · +${delta.win}/-${delta.loss}` : ""}
           </div>
         </div>
       </div>
@@ -187,18 +166,18 @@ function SeekSection({
 }) {
   return (
     <Panel className="min-w-0">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-4 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.05] px-5 py-4">
         <div>
-          <h2 className="text-sm font-bold text-white">{title}</h2>
-          {hint ? <p className="mt-0.5 text-[10.5px] text-[#8C877D]">{hint}</p> : null}
+          <h2 className="text-[15px] font-bold text-white">{title}</h2>
+          {hint ? <p className="mt-0.5 text-[11.5px] text-[#8C877D]">{hint}</p> : null}
         </div>
-        <span className="rounded-[6px] bg-white/[0.06] px-2 py-0.5 text-[10.5px] font-bold tabular-nums text-[#9E998E]">
+        <span className="text-[11.5px] font-bold tabular-nums text-[#8C877D]">
           {groups.reduce((sum, g) => sum + g.duplicates, 0)}
         </span>
       </div>
       <div className="divide-y divide-white/[0.05]">
         {groups.length === 0 ? (
-          <p className="px-4 py-6 text-center text-xs text-[#9E998E]">{empty}</p>
+          <p className="px-5 py-10 text-center text-[13px] text-[#9E998E]">{empty}</p>
         ) : (
           groups.map((group) => (
             <SeekCard
@@ -359,7 +338,7 @@ export function SeeksClient() {
 
   return (
     <AppShell active="seeks">
-      <div className="mx-auto w-full max-w-[1160px] px-4 pt-4 pb-5 sm:px-6 sm:pt-5 lg:pb-10">
+      <div className="mx-auto w-full max-w-[1120px] px-5 pt-6 pb-10 sm:px-7 sm:pt-8 lg:pb-14">
         <div className="mb-4 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
           {ready ? <AccountStrip user={user} /> : <div className="h-10 w-48 rounded-[10px] bg-white/[0.04]" />}
 
@@ -428,11 +407,9 @@ export function SeeksClient() {
         ) : (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
             <div className="flex min-w-0 flex-col gap-4">
-              <Panel className="p-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wide text-[#9E998E]">
-                    Seek filters
-                  </span>
+              <Panel className="p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <span className="text-[11.5px] font-bold text-[#8C877D]">Filters</span>
                   <div className="flex items-center gap-1 rounded-[9px] bg-[#21201D] p-0.5">
                     {(
                       [
@@ -445,7 +422,7 @@ export function SeeksClient() {
                         key={opt.id}
                         type="button"
                         onClick={() => setRatedFilter(opt.id)}
-                        className={`min-h-[32px] cursor-pointer rounded-[7px] px-2.5 text-[11px] font-bold transition ${
+                        className={`min-h-[36px] cursor-pointer rounded-[7px] px-3 text-[11.5px] font-bold transition ${
                           ratedFilter === opt.id
                             ? "bg-[#383531] text-white"
                             : "text-[#8C877D] hover:text-white"
@@ -456,8 +433,8 @@ export function SeeksClient() {
                     ))}
                   </div>
                 </div>
-                <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <label className="flex min-h-[34px] items-center gap-1.5 rounded-[8px] border border-white/[0.08] bg-[#21201D] px-2 text-[11px] font-semibold text-[#9E998E]">
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <label className="flex min-h-[38px] items-center gap-2 rounded-[9px] border border-white/[0.06] bg-[#21201D] px-3 text-[11.5px] font-semibold text-[#9E998E]">
                     Rating
                     <input
                       value={minRating}
@@ -485,7 +462,7 @@ export function SeeksClient() {
                         setMinRating("");
                         setMaxRating("");
                       }}
-                      className="min-h-[34px] cursor-pointer rounded-[8px] border border-white/[0.08] bg-[#21201D] px-2.5 text-[11px] font-semibold text-[#C8C3B8] hover:bg-[#33312D]"
+                      className="min-h-[38px] cursor-pointer rounded-[9px] px-3 text-[11.5px] font-semibold text-[#9E998E] transition hover:text-white"
                     >
                       Clear
                     </button>
@@ -533,9 +510,9 @@ export function SeeksClient() {
                 onCancel={handleCancel}
               />
 
-              <Panel className="p-4 sm:p-5">
-                <h2 className="text-sm font-bold text-white">How seeks work</h2>
-                <ul className="mt-2.5 space-y-2 text-[11.5px] leading-relaxed text-[#B6B1A6]">
+              <Panel className="p-5">
+                <h2 className="text-[15px] font-bold text-white">How seeks work</h2>
+                <ul className="mt-3 space-y-2.5 text-[12.5px] leading-relaxed text-[#B6B1A6]">
                   <li>
                     <span className="font-bold text-[#F5B800]">Open seek</span> — publish your
                     settings and any online player can take the seat.
@@ -551,7 +528,7 @@ export function SeeksClient() {
                 <button
                   type="button"
                   onClick={() => openSetup("anyone")}
-                  className="koala-btn-emerald mt-4 inline-flex min-h-[40px] w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] py-2 text-xs font-extrabold"
+                  className="mt-4 inline-flex min-h-[42px] w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-white/[0.06] py-2.5 text-[12.5px] font-bold text-white transition hover:bg-white/[0.1]"
                 >
                   <PlusTileIcon size={13} />
                   Create a seek

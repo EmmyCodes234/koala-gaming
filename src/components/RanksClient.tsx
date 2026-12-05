@@ -78,7 +78,7 @@ export function RanksClient({ initialScope = "club" }: { initialScope?: Scope })
 
   return (
     <AppShell active="profile">
-      <div className="mx-auto w-full max-w-[1060px] px-4 pt-4 pb-8 sm:px-6 lg:py-6">
+      <div className="mx-auto w-full max-w-[1080px] px-5 pt-6 pb-12 sm:px-7 sm:pt-8 lg:pb-16">
         <PageHeader
           title={scope === "forge" ? "Forge ranks" : "Ranks"}
           description={

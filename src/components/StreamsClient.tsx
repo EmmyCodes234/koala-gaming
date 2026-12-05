@@ -9,7 +9,7 @@ import { PageHeader, Panel } from "./lobby/LobbyBits";
 export function StreamsClient() {
   return (
     <AppShell active="streams">
-      <div className="mx-auto w-full max-w-[960px] px-4 pt-4 pb-8 sm:px-6 sm:pt-5 lg:pb-12">
+      <div className="mx-auto w-full max-w-[980px] px-5 pt-6 pb-12 sm:px-7 sm:pt-8 lg:pb-16">
         <PageHeader
           title="Streams"
           description="Live player broadcasts, commentary, and creator match streams."

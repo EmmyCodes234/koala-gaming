@@ -57,7 +57,7 @@ export function WatchClient() {
   return (
     <AppShell active="watch">
       <LobbyRevisionWatcher onChange={() => void refresh()} />
-      <div className="mx-auto w-full max-w-[1160px] px-4 pt-4 pb-5 sm:px-6 sm:pt-5 lg:pb-10">
+      <div className="mx-auto w-full max-w-[1120px] px-5 pt-6 pb-10 sm:px-7 sm:pt-8 lg:pb-14">
         <PageHeader
           title="Watch live"
           description="Open any board to follow every move in real time. Crowd chat stays separate from the players, and arena bots run around the clock."

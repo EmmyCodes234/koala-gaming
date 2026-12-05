@@ -35,7 +35,7 @@ export function LobbySocialCard({
   const [tab, setTab] = useState<"players" | "chat">("players");
 
   return (
-    <section className="flex min-w-0 flex-col rounded-[14px] border border-white/[0.07] bg-[#262421] p-3.5">
+    <section className="flex min-w-0 flex-col rounded-[16px] border border-white/[0.05] bg-[#262421] p-4">
       <div className="grid grid-cols-2 gap-1 rounded-[10px] bg-[#21201D] p-1 text-xs font-bold">
         <button
           type="button"
@@ -43,9 +43,9 @@ export function LobbySocialCard({
             playTactileCue("tick");
             setTab("players");
           }}
-          className={`min-h-[34px] cursor-pointer rounded-[8px] px-1 py-1.5 transition duration-150 ${
+          className={`min-h-[38px] cursor-pointer rounded-[8px] px-1 py-1.5 transition duration-150 ${
             tab === "players"
-              ? "bg-[#383531] text-white"
+              ? "bg-white/[0.06] text-white"
               : "text-[#9E998E] hover:text-white"
           }`}
         >
@@ -57,8 +57,8 @@ export function LobbySocialCard({
             playTactileCue("tick");
             setTab("chat");
           }}
-          className={`min-h-[34px] cursor-pointer rounded-[8px] px-1 py-1.5 transition duration-150 ${
-            tab === "chat" ? "bg-[#383531] text-white" : "text-[#9E998E] hover:text-white"
+          className={`min-h-[38px] cursor-pointer rounded-[8px] px-1 py-1.5 transition duration-150 ${
+            tab === "chat" ? "bg-white/[0.06] text-white" : "text-[#9E998E] hover:text-white"
           }`}
         >
           Lobby chat
@@ -66,11 +66,11 @@ export function LobbySocialCard({
       </div>
 
       {tab === "players" ? (
-        <div className="mt-3 space-y-2">
+        <div className="mt-2 divide-y divide-white/[0.05]">
           {onlinePlayers.slice(0, 3).map((p) => (
             <div
               key={p.id}
-              className="flex items-center justify-between gap-2 rounded-[11px] border border-white/[0.05] bg-[#2E2C28] px-2.5 py-2 sm:px-3"
+              className="flex items-center justify-between gap-3 px-1 py-3"
             >
               <div className="flex min-w-0 items-center gap-2">
                 <PlayerAvatar
@@ -83,13 +83,13 @@ export function LobbySocialCard({
                   <div className="flex min-w-0 items-center gap-1.5">
                     <Link
                       href={`/u/${encodeURIComponent(p.handle)}`}
-                      className="truncate font-bold text-white hover:text-[#F5B800]"
+                      className="min-w-0 break-words font-bold text-white hover:text-[#F5B800]"
                     >
                       @{p.handle}
                     </Link>
                     <CountryFlag code={p.countryCode} size={12} />
                   </div>
-                  <div className="truncate text-[10.5px] tabular-nums text-[#9E998E]">
+                  <div className="break-words text-[11px] tabular-nums text-[#9E998E]">
                     {p.ratings.cswRapid} · {p.online ? "Online" : "Club member"}
                   </div>
                 </div>
@@ -97,7 +97,7 @@ export function LobbySocialCard({
               <button
                 type="button"
                 onClick={onInvite}
-                className="koala-btn-slate min-h-[32px] shrink-0 cursor-pointer rounded-[8px] px-2.5 py-1 text-[11px] font-bold"
+                className="min-h-[34px] shrink-0 cursor-pointer rounded-[8px] px-2.5 text-[11px] font-bold text-[#9E998E] transition hover:bg-white/[0.05] hover:text-white"
               >
                 Invite
               </button>
@@ -107,23 +107,23 @@ export function LobbySocialCard({
           {KOALA_BOTS.slice(0, onlinePlayers.length >= 2 ? 2 : 4).map((bot) => (
             <div
               key={bot.id}
-              className="flex items-center justify-between gap-2 rounded-[11px] border border-white/[0.05] bg-[#2E2C28] px-2.5 py-2 sm:px-3"
+              className="flex items-center justify-between gap-3 px-1 py-3"
             >
               <div className="flex min-w-0 items-center gap-2">
                 <PlayerAvatar src={bot.avatarUrl} name={bot.name} size={30} statusDot="online" />
                 <div className="min-w-0 text-xs">
                   <div className="flex min-w-0 items-center gap-1.5">
-                    <span className="truncate font-bold text-white">{bot.name}</span>
+                    <span className="min-w-0 break-words font-bold text-white">{bot.name}</span>
                     <CountryFlag code={bot.countryCode} size={12} />
                     <span className="font-semibold tabular-nums text-[#9E998E]">{bot.rating}</span>
                   </div>
-                  <div className="truncate text-[10px] text-[#8C877D]">{bot.tag} Bot</div>
+                  <div className="break-words text-[11px] text-[#8C877D]">{bot.tag} Bot</div>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => onPlayBot(bot)}
-                className="koala-btn-emerald min-h-[32px] shrink-0 cursor-pointer rounded-[8px] px-3 py-1 text-[11px] font-extrabold"
+                className="min-h-[34px] shrink-0 cursor-pointer rounded-[8px] px-2.5 text-[11px] font-bold text-[#6AD1A3] transition hover:bg-white/[0.05] hover:text-white"
               >
                 Play
               </button>
@@ -132,7 +132,7 @@ export function LobbySocialCard({
         </div>
       ) : (
         <div className="mt-3 flex min-h-0 flex-1 flex-col justify-between">
-          <div className="max-h-56 space-y-1.5 overflow-y-auto pr-0.5 sm:max-h-64">
+          <div className="max-h-56 divide-y divide-white/[0.05] overflow-y-auto pr-0.5 sm:max-h-64">
             {lobbyChat.length === 0 ? (
               <p className="rounded-[10px] bg-[#2E2C28] p-3 text-center text-xs text-[#9E998E]">
                 Clubroom chat is quiet — say hello to start a conversation.
@@ -141,12 +141,12 @@ export function LobbySocialCard({
               lobbyChat.map((c) => (
                 <div
                   key={c.id}
-                  className="flex items-start gap-2 rounded-[10px] border border-white/[0.05] bg-[#2E2C28] px-2.5 py-2 text-xs"
+                  className="flex items-start gap-2.5 px-1 py-3 text-xs"
                 >
                   <PlayerAvatar src={c.avatarUrl} name={c.sender} size={22} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
-                      <span className="truncate font-bold text-[#F5B800]">@{c.handle}</span>
+                      <span className="min-w-0 break-words font-bold text-[#F5B800]">@{c.handle}</span>
                       <CountryFlag code={c.countryCode} size={12} />
                       <span className="ml-auto shrink-0 text-[10px] text-[#8C877D]">{c.time}</span>
                     </div>

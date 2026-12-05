@@ -84,7 +84,7 @@ export function PlayerProfileView({
   ];
 
   return (
-    <div className="mx-auto w-full max-w-[1160px] px-4 py-6 sm:px-6 lg:py-8">
+    <div className="mx-auto w-full max-w-[1120px] px-5 py-8 sm:px-7 lg:py-10">
       <section className="grid grid-cols-1 items-start gap-5 md:grid-cols-12">
         <div className="rounded-[18px] border border-white/[0.08] bg-[#262421] p-4 sm:p-6 md:col-span-5">
           <div className="flex flex-col gap-3.5">

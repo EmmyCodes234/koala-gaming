@@ -9,17 +9,10 @@ import { AppShell, openAuthModal } from "./AppShell";
 import { LobbyRevisionWatcher } from "./ConvexRealtime";
 import { CountryFlag } from "./CountryFlag";
 import { PlayerAvatar } from "./PlayerAvatar";
-import {
-  EyeTileIcon,
-  KoalaIcon,
-  PairArrowsIcon,
-  PlusTileIcon,
-} from "./ScrabbleIcons";
 import { SkeletonList } from "./skeleton/Skeleton";
 import {
   AccountStrip,
   ErrorBanner,
-  LexiconBadge,
   Panel,
   RatingPill,
   SetupPills,
@@ -298,7 +291,7 @@ export function LobbyClient() {
   return (
     <AppShell active="play">
       <LobbyRevisionWatcher onChange={() => void refresh()} />
-      <div className="mx-auto w-full max-w-[1160px] px-4 pt-4 pb-5 sm:px-6 sm:pt-5 lg:pb-10">
+      <div className="mx-auto w-full max-w-[1120px] px-5 pt-6 pb-10 sm:px-7 sm:pt-8 lg:pb-14">
         <div className="mb-4 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
           {ready ? <AccountStrip user={user} /> : <div className="h-10 w-48 rounded-[10px] bg-white/[0.04]" />}
 
@@ -315,7 +308,11 @@ export function LobbyClient() {
                 setup.setChallengeRule(order[(idx + 1) % order.length]);
               }}
             />
-            {user ? <RatingPill rating={myRating} gamesPlayed={userGamesPlayed} /> : null}
+            {user ? (
+              <div className="hidden sm:block">
+                <RatingPill rating={myRating} gamesPlayed={userGamesPlayed} />
+              </div>
+            ) : null}
           </div>
         </div>
 
@@ -346,26 +343,28 @@ export function LobbyClient() {
         ) : (
           <>
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
-              <Panel className="flex flex-col justify-between gap-4 p-4 sm:p-5">
+              <Panel className="flex flex-col p-4 sm:p-5 lg:self-start">
                 <div>
-                  <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-start justify-between gap-3">
                     <div>
-                      <h2 className="text-xl font-bold tracking-tight text-white">
+                      <div className="text-[11px] font-bold text-[#8C877D]">Quick match</div>
+                      <h2 className="mt-1 text-[19px] font-bold tracking-tight text-white">
                         Play online
                       </h2>
                     </div>
                     <Link
                       href="/watch"
                       onClick={() => playTactileCue("tick")}
-                      className="inline-flex min-h-[30px] items-center gap-1.5 rounded-[8px] border border-[#E03E52]/35 bg-[#E03E52]/12 px-2 py-1 text-[10.5px] font-bold whitespace-nowrap text-[#FF8A98] transition hover:bg-[#E03E52]/20"
+                      className="mt-0.5 text-[11px] font-semibold text-[#9E998E] transition hover:text-white"
                     >
-                      <span className="animate-live-breath h-1.5 w-1.5 rounded-full bg-[#E03E52]" />
                       {liveWatchGames.length} live
-                      <EyeTileIcon size={11} />
                     </Link>
                   </div>
+                  <p className="mt-2 text-[12px] leading-relaxed text-[#9E998E]">
+                    Paired with an open table when one fits, otherwise a calibrated Koala.
+                  </p>
 
-                  <div className="mt-4 grid grid-cols-3 gap-1.5 tabular-nums">
+                  <div className="mt-5 grid grid-cols-3 gap-1.5 tabular-nums">
                     {[
                       { m: 10, label: "10 min" },
                       { m: 5, label: "5 min" },
@@ -401,101 +400,60 @@ export function LobbyClient() {
                   >
                     <span>Start Game</span>
                   </button>
-                  <p className="mt-2 text-[10.5px] leading-snug text-[#8C877D]">
-                    Pairs you with a matching open table, otherwise a calibrated Koala.
-                  </p>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2">
+                <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11.5px] font-semibold text-[#9E998E]">
                   <button
                     type="button"
                     onClick={() => openSeekSetup("anyone")}
-                    className="koala-btn-slate flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-[10px] px-2 py-2 text-xs font-bold transition duration-100"
+                    className="cursor-pointer transition hover:text-white"
                   >
-                    <PlusTileIcon size={14} className="shrink-0 text-[#87B3D1]" />
-                    <span>Open Table</span>
+                    Open a table
                   </button>
-
-                  <Link
-                    href="/bots"
-                    onClick={() => playTactileCue("tick")}
-                    className="koala-btn-slate flex min-h-[44px] items-center justify-center gap-2 rounded-[10px] px-2 py-2 text-xs font-bold transition duration-100"
-                  >
-                    <KoalaIcon size={14} className="shrink-0 text-[#229968]" />
-                    <span>Play a Koala</span>
-                  </Link>
-
+                  <span className="text-white/20">·</span>
                   <button
                     type="button"
                     disabled={busyAction}
                     onClick={() => openSeekSetup("direct")}
-                    className="koala-btn-slate flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-[10px] px-2 py-2 text-xs font-bold transition duration-100 disabled:opacity-60"
+                    className="cursor-pointer transition hover:text-white disabled:opacity-50"
                   >
-                    <PairArrowsIcon size={14} className="shrink-0 text-[#D99B93]" />
-                    <span>Play a Friend</span>
+                    Play a friend
                   </button>
-
+                  <span className="text-white/20">·</span>
                   <Link
-                    href="/watch"
+                    href="/bots"
                     onClick={() => playTactileCue("tick")}
-                    className="koala-btn-slate flex min-h-[44px] items-center justify-center gap-2 rounded-[10px] px-2 py-2 text-xs font-bold transition duration-100"
+                    className="transition hover:text-white"
                   >
-                    <EyeTileIcon size={14} className="shrink-0 text-[#E03E52]" />
-                    <span>Watch Live</span>
+                    Play a Koala
                   </Link>
                 </div>
               </Panel>
 
               <Panel className="flex min-w-0 flex-col">
-                <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] px-4 py-3">
-                  <h2 className="text-sm font-bold text-white">Your games</h2>
-                  <span className="rounded-[6px] bg-white/[0.06] px-2 py-0.5 text-[10.5px] font-bold tabular-nums text-[#9E998E]">
+                <div className="flex items-center justify-between gap-2 border-b border-white/[0.05] px-5 py-4">
+                  <h2 className="text-[15px] font-bold text-white">Your games</h2>
+                  <span className="text-[11.5px] font-bold tabular-nums text-[#8C877D]">
                     {userActiveGames.length}
                   </span>
                 </div>
 
                 {!user ? (
-                  <div className="flex flex-1 flex-col items-center justify-center gap-3 px-5 py-8 text-center">
-                    <p className="max-w-xs text-xs leading-relaxed text-[#9E998E]">
-                      Sign in to keep your games, ratings and rematches in one place.
+                  <div className="flex flex-1 items-center justify-between gap-3 px-5 py-6">
+                    <p className="text-[12.5px] leading-relaxed text-[#9E998E]">
+                      Sign in to keep your games and ratings.
                     </p>
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => openAuthModal("signin")}
-                        className="koala-btn-slate min-h-[38px] cursor-pointer rounded-[9px] px-3.5 py-1.5 text-xs font-bold"
-                      >
-                        Sign in
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => openAuthModal("signup")}
-                        className="koala-btn-amber min-h-[38px] cursor-pointer rounded-[9px] px-3.5 py-1.5 text-xs font-extrabold"
-                      >
-                        Create account
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => openAuthModal("signin")}
+                      className="shrink-0 text-[11.5px] font-bold text-[#F5B800] transition hover:text-white"
+                    >
+                      Sign in
+                    </button>
                   </div>
                 ) : userActiveGames.length === 0 ? (
-                  <div className="flex flex-1 flex-col items-center justify-center gap-2 px-5 py-8 text-center">
-                    <p className="text-xs font-medium text-[#9E998E]">
-                      No active games yet. Start a quick match or pick a Koala.
-                    </p>
-                    <div className="mt-1 flex flex-wrap justify-center gap-2">
-                      <button
-                        type="button"
-                        onClick={handleQuickStart}
-                        className="koala-btn-emerald min-h-[38px] cursor-pointer rounded-[9px] px-3.5 py-1.5 text-xs font-extrabold"
-                      >
-                        Start Game
-                      </button>
-                      <Link
-                        href="/bots"
-                        className="koala-btn-slate inline-flex min-h-[38px] items-center rounded-[9px] px-3.5 py-1.5 text-xs font-bold"
-                      >
-                        Play a Koala
-                      </Link>
-                    </div>
+                  <div className="flex flex-1 items-center justify-center px-5 py-8 text-center">
+                    <p className="text-[12.5px] text-[#9E998E]">No active games yet.</p>
                   </div>
                 ) : (
                   <div className="max-h-[360px] divide-y divide-white/[0.05] overflow-y-auto">
@@ -504,29 +462,26 @@ export function LobbyClient() {
                         key={ug.id}
                         href={`/game/${ug.id}`}
                         onClick={() => playTactileCue("tick")}
-                        className="flex items-center justify-between gap-3 px-4 py-3 transition duration-150 hover:bg-[#33312D]"
+                        className="flex items-center justify-between gap-3 px-5 py-4 transition duration-150 hover:bg-[#33312D]"
                       >
-                        <div className="flex min-w-0 items-center gap-2.5">
+                        <div className="flex min-w-0 items-center gap-3">
                           <PlayerAvatar
                             src={ug.playerTwo.avatarUrl}
                             name={ug.playerTwo.name}
-                            size={32}
+                            size={34}
                           />
                           <div className="min-w-0">
-                            <div className="flex min-w-0 items-center gap-1.5 text-sm font-bold text-white">
+                            <div className="flex min-w-0 items-center gap-1.5 text-[14px] font-bold text-white">
                               <span className="min-w-0 break-words">vs {ug.playerTwo.name}</span>
                               <CountryFlag code={ug.playerTwo.countryCode} size={12} />
                             </div>
-                            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10.5px] tabular-nums text-[#B6B1A6]">
-                              <LexiconBadge dictionary={ug.dictionary} />
-                              <span>
-                                {ug.playerOne.score}–{ug.playerTwo.score}
-                              </span>
-                              <span>{ug.minutesPerSide}m</span>
+                            <div className="mt-1 text-[11.5px] tabular-nums text-[#9E998E]">
+                              {ug.dictionary} · {ug.playerOne.score}–{ug.playerTwo.score} ·{" "}
+                              {ug.minutesPerSide}m
                             </div>
                           </div>
                         </div>
-                        <span className="koala-btn-amber min-h-[34px] shrink-0 rounded-[9px] px-3 py-1.5 text-xs font-extrabold">
+                        <span className="koala-btn-slate min-h-[34px] shrink-0 rounded-[9px] px-3 py-1.5 text-xs font-bold">
                           Resume
                         </span>
                       </Link>
@@ -538,26 +493,26 @@ export function LobbyClient() {
 
             <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
               <Panel className="min-w-0">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-4 py-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.05] px-5 py-4">
                   <div className="flex items-center gap-2">
-                    <h2 className="text-sm font-bold text-white">Open tables</h2>
-                    <span className="rounded-[6px] bg-white/[0.06] px-2 py-0.5 text-[10.5px] font-bold tabular-nums text-[#9E998E]">
+                    <h2 className="text-[15px] font-bold text-white">Open tables</h2>
+                    <span className="text-[11.5px] font-bold tabular-nums text-[#8C877D]">
                       {openSeeks.length}
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={() => openSeekSetup("anyone")}
-                    className="koala-btn-slate min-h-[34px] cursor-pointer rounded-[8px] px-3 py-1 text-[11px] font-bold"
+                    className="min-h-[34px] cursor-pointer rounded-[9px] px-2.5 text-[11.5px] font-bold text-[#9E998E] transition hover:bg-white/[0.05] hover:text-white"
                   >
-                    + Open Table
+                    Open a table
                   </button>
                 </div>
 
                 <div className="divide-y divide-white/[0.05]">
                   {openSeeks.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center gap-3 px-5 py-8 text-center">
-                      <p className="max-w-sm text-xs leading-relaxed text-[#9E998E]">
+                    <div className="flex flex-col items-center justify-center gap-4 px-6 py-10 text-center">
+                      <p className="max-w-sm text-[13px] leading-relaxed text-[#9E998E]">
                         No open human tables right now. Publish one, or challenge a Koala while
                         you wait.
                       </p>
@@ -584,51 +539,38 @@ export function LobbyClient() {
                       return (
                         <div
                           key={seek.id}
-                          className="group flex items-start justify-between gap-3 px-4 py-3 transition duration-150 hover:bg-[#33312D]"
+                          className="group flex items-start justify-between gap-3 px-5 py-4 transition duration-150 hover:bg-[#33312D]"
                         >
                           <div className="flex min-w-0 items-start gap-2.5">
                             <PlayerAvatar src={seek.avatarUrl} name={seek.hostName} size={34} />
                             <div className="min-w-0">
-                              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                                <span className="min-w-0 break-words text-sm font-bold text-white">
+                              <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
+                                <span className="min-w-0 break-words text-[14px] font-bold text-white">
                                   @{seek.hostHandle}
                                 </span>
                                 <CountryFlag code={seek.countryCode} size={12} />
-                                <span className="text-[11px] font-bold tabular-nums text-[#C8C3B8]">
-                                  {seek.rating}
+                                <span className="text-[11.5px] font-bold tabular-nums text-[#8C877D]">
+                                  · {seek.rating}
                                 </span>
-                                {!isMine ? (
-                                  <span className="hidden rounded-[5px] bg-white/[0.07] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-[#F5B800] sm:inline-block">
-                                    +{delta.win} / -{delta.loss}
-                                  </span>
-                                ) : null}
                               </div>
-                              <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                                <LexiconBadge dictionary={seek.dictionary} />
-                                <span className="rounded-[5px] bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-[#D8D3C8]">
-                                  {seek.minutesPerSide}m
-                                </span>
-                                <span className="rounded-[5px] bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-[#9E998E]">
-                                  +{seek.overtimeMinutes ?? 5}m OT
-                                </span>
-                                <span className="rounded-[5px] bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-semibold text-[#9E998E]">
-                                  {seek.challengeRule === "void"
-                                    ? "Void"
-                                    : seek.challengeRule === "single"
-                                      ? "Single"
-                                      : seek.challengeRule === "double"
-                                        ? "Double"
-                                        : seek.challengeRule === "five"
-                                          ? "+5pt"
-                                          : seek.challengeRule === "ten"
-                                            ? "+10pt"
-                                            : "Triple"}
-                                </span>
-                                {seek.targetHandle ? (
-                                  <span className="rounded-[5px] bg-[#E03E52]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#FF8A98]">
-                                    Direct
-                                  </span>
-                                ) : null}
+                              <div className="mt-1 text-[11.5px] leading-relaxed tabular-nums text-[#9E998E]">
+                                {seek.dictionary} · {seek.minutesPerSide}
+                                {seek.incrementSec ? `+${seek.incrementSec}` : "m"} · +
+                                {seek.overtimeMinutes ?? 5}m OT ·{" "}
+                                {seek.challengeRule === "void"
+                                  ? "Void"
+                                  : seek.challengeRule === "single"
+                                    ? "Single"
+                                    : seek.challengeRule === "double"
+                                      ? "Double"
+                                      : seek.challengeRule === "five"
+                                        ? "+5pt"
+                                        : seek.challengeRule === "ten"
+                                          ? "+10pt"
+                                          : "Triple"}{" "}
+                                · {seek.rated ? "Rated" : "Casual"}
+                                {seek.targetHandle ? ` · Direct → @${seek.targetHandle}` : ""}
+                                {!isMine ? ` · +${delta.win}/-${delta.loss}` : ""}
                               </div>
                             </div>
                           </div>

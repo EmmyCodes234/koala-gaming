@@ -791,7 +791,7 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
 
   return (
     <AppShell active="daily">
-      <div className="mx-auto w-full max-w-[1180px] px-4 pt-4 pb-28 sm:px-6 lg:py-6 lg:pb-8">
+      <div className="mx-auto w-full max-w-[1120px] px-5 pt-6 pb-28 sm:px-7 sm:pt-8 lg:pb-12">
         <PageHeader
           title="The Forge"
           description="Their whole rack is open. Play the winning sequence, and Ackee answers every move. When the game ends, watch the exact line on the board."

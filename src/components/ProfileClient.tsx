@@ -171,7 +171,7 @@ export function ProfileClient() {
   if (!authLoaded) {
     return (
       <AppShell active="profile">
-        <div className="mx-auto max-w-[1040px] px-4 py-6 lg:px-8 lg:py-8">
+        <div className="mx-auto max-w-[1040px] px-5 py-8 lg:px-8 lg:py-10">
           <SkeletonList rows={4} />
         </div>
       </AppShell>
