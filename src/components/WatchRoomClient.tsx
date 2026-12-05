@@ -278,7 +278,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
     const timer = setInterval(() => {
       if (typeof document !== "undefined" && document.hidden) return;
       void fetchWatchGame();
-    }, convexRealtimeEnabled ? 15000 : 2500);
+    }, convexRealtimeEnabled ? 30_000 : 4_000);
     const onVisibilityChange = () => {
       if (typeof document !== "undefined" && !document.hidden) {
         void fetchWatchGame();

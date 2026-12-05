@@ -116,7 +116,7 @@ export function useLobbyData({
   useEffect(() => {
     void refresh(true);
 
-    const interval = pollMs ?? (convexRealtimeEnabled ? 25_000 : 4_000);
+    const interval = pollMs ?? (convexRealtimeEnabled ? 40_000 : 6_000);
     const timer =
       interval > 0
         ? setInterval(() => {

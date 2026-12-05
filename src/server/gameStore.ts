@@ -394,6 +394,7 @@ async function getGameById(id: string): Promise<StoredGameRecord | null> {
 }
 
 async function listArenaGames(): Promise<StoredGameRecord[]> {
+  if (!ARENA_ENABLED) return [];
   return await convexQuery<StoredGameRecord[]>(api.games.listArena, {});
 }
 
@@ -450,7 +451,13 @@ const ARENA_MATCHUPS: {
 
 const ARENA_SLOTS = ARENA_MATCHUPS.map((s) => s.slot);
 const ARENA_LEGACY_IDS = ARENA_MATCHUPS.map((s) => s.aliasId);
-const ARENA_LOBBY_MIN_INTERVAL_MS = 20_000;
+// The arena is a realtime exhibition and the largest database-I/O driver.
+// It stays off unless explicitly enabled. Set KOALA_ARENA_ENABLED=1 to bring it back.
+const ARENA_ENABLED = process.env.KOALA_ARENA_ENABLED === "1";
+const ARENA_LOBBY_MIN_INTERVAL_MS = (() => {
+  const raw = Number(process.env.KOALA_ARENA_SYNC_MS);
+  return Number.isFinite(raw) && raw >= 20_000 ? raw : 300_000;
+})();
 let arenaInFlight: Promise<StoredGameRecord[]> | null = null;
 let lastArenaSyncAt = 0;
 
@@ -1073,6 +1080,7 @@ function pruneGames(games: StoredGameRecord[]): StoredGameRecord[] {
 }
 
 export async function ensureAndAdvanceArenaGames(minIntervalMs = 0): Promise<StoredGameRecord[]> {
+  if (!ARENA_ENABLED) return [];
   const now = Date.now();
   if (minIntervalMs > 0 && now - lastArenaSyncAt < minIntervalMs) {
     return [];
@@ -1307,6 +1315,7 @@ export async function recordGameViewer(
   const alias = ARENA_MATCHUPS.find((s) => s.aliasId === gameId);
   let resolvedId = gameId;
   if (alias) {
+    if (!ARENA_ENABLED) return null;
     const slotGames = await listLiveArenaGames([alias.slot], [alias.aliasId]);
     const resolved =
       resolveArenaGame(slotGames, gameId) ?? resolveArenaGame(await ensureAndAdvanceArenaGames(0), gameId);
@@ -1326,6 +1335,7 @@ export async function getStoredGameById(id: string): Promise<StoredGameRecord | 
   const alias = ARENA_MATCHUPS.find((s) => s.aliasId === id);
   let g: StoredGameRecord | null = null;
   if (alias) {
+    if (!ARENA_ENABLED) return null;
     const slotGames = await listLiveArenaGames([alias.slot], [alias.aliasId]);
     g = resolveArenaGame(slotGames, id);
     if (!g) {
@@ -2452,6 +2462,7 @@ export async function getGameSeriesStats(
 export async function listLobbyGamesSummary(viewerUserId?: string | null) {
   await ensureAndAdvanceArenaGames(ARENA_LOBBY_MIN_INTERVAL_MS);
   let games = await listLiveGames();
+  if (!ARENA_ENABLED) games = games.filter((g) => g.mode !== "arena");
   const before = games.map((g) => g.status);
   const settled = await settleTimeouts(games, Date.now());
   if (settled.mutated) {

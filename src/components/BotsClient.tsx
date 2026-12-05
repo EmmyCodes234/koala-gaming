@@ -285,8 +285,8 @@ export function BotsClient() {
                 <div className="min-w-0">
                   <h3 className="text-sm font-bold text-white">Want a harder test?</h3>
                   <p className="mt-1 text-xs leading-relaxed text-[#9E998E]">
-                    The arena runs Dropbear, Gumleaf and Bramble against each other non-stop. Watch
-                    the boards to study their leaves and endgames before you challenge them.
+                    Watch live tables to study how other players handle leaves and endgames before
+                    you challenge them.
                   </p>
                   <Link
                     href="/watch"

@@ -397,7 +397,7 @@ export const updateViewers = mutation({
     const lastSeen = typeof prevMap[args.viewerKey] === "number" ? (prevMap[args.viewerKey] as number) : 0;
     nextMap[args.viewerKey] = args.now;
     const nextCount = Object.keys(nextMap).length;
-    if (nextCount !== prevCount || args.now - lastSeen >= 10_000) {
+    if (nextCount !== prevCount || args.now - lastSeen >= 60_000) {
       const nextData = clean({
         ...data,
         activeViewers: nextMap,
