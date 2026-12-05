@@ -180,7 +180,7 @@ export function RanksClient() {
                   {stats?.rating ?? 1200}
                 </span>
                 <span className="pb-1 text-[11px] font-bold text-[#8C877D]">
-                  {stats?.solved ?? 0}/{stats?.attempted ?? 0} read
+                  {stats?.solved ?? 0}/{stats?.attempted ?? 0} won
                 </span>
               </div>
               <div className="mt-3 grid grid-cols-2 gap-2">
@@ -200,10 +200,6 @@ export function RanksClient() {
                     {stats && stats.attempted > 0 ? `${weeklyTrainingAccuracy(stats)}%` : "—"}
                   </div>
                 </div>
-              </div>
-              <div className="mt-2 flex items-center justify-between text-[10.5px] text-[#6E6A61]">
-                <span>Exact rack reads</span>
-                <span className="font-bold text-[#87B3D1]">{stats?.exactReads ?? 0}</span>
               </div>
               <Link
                 href="/train"
@@ -247,7 +243,7 @@ export function RanksClient() {
                 registered members, so the table stays honest: play, and you are on it.
               </p>
               <p className="mt-2 text-[11px] leading-relaxed text-[#8C877D]">
-                The Forge rating is separate. It tracks how well you read hard endgames, not how
+                The Forge rating is separate. It tracks how well you win hard endgames, not how
                 often you play.
               </p>
             </div>

@@ -1,188 +1,236 @@
+import crypto from "crypto";
 import {
-  forgeTrainingPuzzle,
-  gradeTrainingAnswer,
-  hashTrainingSeed,
-  trainingPuzzlePayload,
-  type ForgedTrainingPuzzle,
-  type TrainingPuzzlePayload,
-  type TrainingResultPayload,
-} from "@/lib/ackee/training";
+  forgePayloadFromSnapshot,
+  generateForgePuzzle,
+  playPlayerMove,
+  type ForgeGamePayload,
+  type ForgeMoveResult,
+  type ForgePuzzle,
+  type ForgeSnapshot,
+  type ForgeSolution,
+} from "@/lib/ackee/sequence";
 import { getUtcDateKey } from "@/lib/dailyUtils";
 import { getAckeeEvaluator, getKwgLexicon } from "./ackeePool";
 
-interface TrainingCacheEntry {
+export interface ForgeSession {
   id: string;
-  puzzle: ForgedTrainingPuzzle;
+  puzzle: ForgePuzzle;
+  puzzleNumber: number;
   dateKey?: string;
   isDaily: boolean;
-  puzzleNumber: number;
+  current: ForgeSnapshot;
   createdAt: number;
+  updatedAt: number;
 }
 
-interface TrainingCache {
-  entries: Map<string, TrainingCacheEntry>;
+interface ForgeStore {
+  sessions: Map<string, ForgeSession>;
+  dailyPuzzles: Map<string, ForgePuzzle>;
 }
 
-const globalForTraining = globalThis as unknown as {
-  __koalaTrainingCache?: TrainingCache;
-};
+const globalForForge = globalThis as unknown as { __koalaForgeStore?: ForgeStore };
 
-const MAX_CACHE_ENTRIES = 240;
+const MAX_SESSIONS = 400;
+const SESSION_TTL_MS = 1000 * 60 * 60 * 2;
 const TRAINING_EPOCH_MS = Date.UTC(2026, 0, 1);
 
-function getCache(): TrainingCache {
-  if (!globalForTraining.__koalaTrainingCache) {
-    globalForTraining.__koalaTrainingCache = { entries: new Map() };
+function getStore(): ForgeStore {
+  if (!globalForForge.__koalaForgeStore) {
+    globalForForge.__koalaForgeStore = {
+      sessions: new Map(),
+      dailyPuzzles: new Map(),
+    };
   }
-  return globalForTraining.__koalaTrainingCache;
+  return globalForForge.__koalaForgeStore;
 }
 
-function cacheEntry(entry: TrainingCacheEntry): TrainingCacheEntry {
-  const cache = getCache();
-  cache.entries.set(entry.id, entry);
-  if (cache.entries.size > MAX_CACHE_ENTRIES) {
-    for (const [key, value] of cache.entries) {
-      if (value.isDaily) continue; // keep the current daily stable
-      cache.entries.delete(key);
-      break;
-    }
+function hashSeed(input: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
   }
-  return entry;
+  return h >>> 0;
 }
 
-export function getTrainingPuzzleNumber(dateKey: string): number {
+function evictSessions(): void {
+  const store = getStore();
+  const now = Date.now();
+  for (const [id, session] of store.sessions) {
+    if (now - session.updatedAt > SESSION_TTL_MS) store.sessions.delete(id);
+  }
+  while (store.sessions.size > MAX_SESSIONS) {
+    const oldest = store.sessions.keys().next().value;
+    if (!oldest) break;
+    store.sessions.delete(oldest);
+  }
+}
+
+export function getForgePuzzleNumber(dateKey: string): number {
   const [y, m, d] = dateKey.split("-").map(Number);
   const utc = Date.UTC(y || 2026, (m || 1) - 1, d || 1);
   return Math.max(1, Math.floor((utc - TRAINING_EPOCH_MS) / 86_400_000) + 1);
 }
 
-function buildPuzzleEntry(params: {
-  id: string;
-  seed: number;
-  dateKey?: string;
-  isDaily: boolean;
-  puzzleNumber: number;
-  minStars?: number;
-  requireTrap?: boolean;
-}): TrainingCacheEntry | null {
+function buildDailyPuzzle(dateKey: string): ForgePuzzle {
+  const store = getStore();
+  const cached = store.dailyPuzzles.get(dateKey);
+  if (cached) return cached;
+
   const kwg = getKwgLexicon("CSW24");
   const evaluator = getAckeeEvaluator("CSW24", true);
-  const puzzle = forgeTrainingPuzzle({
+  const baseSeed = hashSeed(`koala-forge:${dateKey}`);
+  const startedAt = Date.now();
+  const totalBudgetMs = 18_000;
+
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const remaining = totalBudgetMs - (Date.now() - startedAt);
+    if (remaining < 3_000) break;
+    const puzzle = generateForgePuzzle({
+      kwg,
+      evaluator,
+      seed: (baseSeed + attempt * 0x9e3779b9) >>> 0,
+      minStars: 2,
+      deadlineMs: Math.min(10_000, remaining),
+    });
+    if (puzzle) {
+      store.dailyPuzzles.set(dateKey, puzzle);
+      return puzzle;
+    }
+  }
+
+  // A difficult daily is preferred, but never leave the page empty.
+  const fallbackBudget = Math.max(
+    3_000,
+    Math.min(6_000, totalBudgetMs + 4_000 - (Date.now() - startedAt)),
+  );
+  const fallback = generateForgePuzzle({
     kwg,
     evaluator,
-    seed: params.seed,
-    mode: "read",
-    minStars: params.minStars,
-    requireTrap: params.requireTrap,
+    seed: baseSeed,
+    deadlineMs: fallbackBudget,
   });
-  if (!puzzle) return null;
-
-  return cacheEntry({
-    id: params.id,
-    puzzle,
-    dateKey: params.dateKey,
-    isDaily: params.isDaily,
-    puzzleNumber: params.puzzleNumber,
-    createdAt: Date.now(),
-  });
-}
-
-export function getDailyTrainingEntry(dateKey: string = getUtcDateKey()): TrainingCacheEntry {
-  const id = `daily.${dateKey}`;
-  const cached = getCache().entries.get(id);
-  if (cached) return cached;
-
-  const baseSeed = hashTrainingSeed(`koala-forge:${dateKey}`);
-
-  // The daily should always be a real trap: the biggest score must lose.
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const entry = buildPuzzleEntry({
-      id,
-      seed: (baseSeed + attempt * 0x9e3779b9) >>> 0,
-      dateKey,
-      isDaily: true,
-      puzzleNumber: getTrainingPuzzleNumber(dateKey),
-      requireTrap: true,
-    });
-    if (entry) return entry;
+  if (fallback) {
+    store.dailyPuzzles.set(dateKey, fallback);
+    return fallback;
   }
 
-  // A deterministic fallback keeps a bad day from breaking the daily.
-  const fallback = buildPuzzleEntry({
-    id,
-    seed: hashTrainingSeed(`koala-forge-backup:${dateKey}`),
-    dateKey,
-    isDaily: true,
-    puzzleNumber: getTrainingPuzzleNumber(dateKey),
-  });
-  if (!fallback) {
-    throw new Error("Could not forge the daily puzzle.");
-  }
-  return fallback;
+  throw new Error("Could not forge the daily position.");
 }
 
-export function getPracticeTrainingEntry(
-  rawSeed: number,
-  minStars = 0,
-): TrainingCacheEntry | null {
-  const seed = rawSeed >>> 0;
-  const stars = Math.max(0, Math.min(5, Math.floor(minStars)));
-  const id = `practice.${seed}.${stars}`;
-  const cached = getCache().entries.get(id);
-  if (cached) return cached;
+function buildPracticePuzzle(seed: number, minStars = 0): ForgePuzzle | null {
+  const kwg = getKwgLexicon("CSW24");
+  const evaluator = getAckeeEvaluator("CSW24", true);
 
-  // Try a couple of nearby seeds before giving up on a difficulty request.
-  let attemptSeed = seed;
+  let attemptSeed = seed >>> 0;
   for (let attempt = 0; attempt < 2; attempt++) {
-    const entry = buildPuzzleEntry({
-      id,
+    const puzzle = generateForgePuzzle({
+      kwg,
+      evaluator,
       seed: attemptSeed,
-      isDaily: false,
-      puzzleNumber: 1000 + (attemptSeed % 9000),
-      minStars: stars > 0 ? stars : undefined,
+      minStars: minStars > 0 ? minStars : undefined,
+      deadlineMs: 6_000,
     });
-    if (entry) return entry;
+    if (puzzle) return puzzle;
     attemptSeed = (attemptSeed + 0x9e3779b9) >>> 0;
   }
 
-  // Last resort: any difficulty, so practice never dead-ends.
-  return buildPuzzleEntry({
+  return generateForgePuzzle({ kwg, evaluator, seed, deadlineMs: 6_000 });
+}
+
+export function createForgeSession(params: {
+  mode: "daily" | "practice";
+  seed?: number;
+  minStars?: number;
+}): ForgeSession | null {
+  const { mode, seed, minStars } = params;
+  const dateKey = getUtcDateKey();
+  const isDaily = mode === "daily";
+
+  const puzzle = isDaily
+    ? buildDailyPuzzle(dateKey)
+    : buildPracticePuzzle(seed ?? 0, minStars);
+  if (!puzzle) return null;
+
+  const id = crypto.randomBytes(16).toString("hex");
+  const session: ForgeSession = {
     id,
-    seed,
-    isDaily: false,
-    puzzleNumber: 1000 + (seed % 9000),
+    puzzle,
+    puzzleNumber: isDaily
+      ? getForgePuzzleNumber(dateKey)
+      : 1000 + ((seed ?? 0) >>> 0) % 9000,
+    ...(isDaily ? { dateKey } : {}),
+    isDaily,
+    current: puzzle.initial,
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+  };
+
+  evictSessions();
+  getStore().sessions.set(id, session);
+  return session;
+}
+
+export function getForgeSession(gameId: string): ForgeSession | null {
+  const session = getStore().sessions.get(gameId);
+  if (!session) return null;
+  if (Date.now() - session.updatedAt > SESSION_TTL_MS) {
+    getStore().sessions.delete(gameId);
+    return null;
+  }
+  return session;
+}
+
+export function forgeGamePayload(session: ForgeSession): ForgeGamePayload {
+  return forgePayloadFromSnapshot(session.current, {
+    gameId: session.id,
+    puzzleNumber: session.puzzleNumber,
+    dateKey: session.dateKey,
+    isDaily: session.isDaily,
+    difficulty: session.puzzle.difficulty,
+    brief: session.puzzle.brief,
+    kwg: getKwgLexicon("CSW24"),
   });
 }
 
-export function getTrainingEntryById(id: string): TrainingCacheEntry | null {
-  const dailyMatch = /^daily\.(\d{4}-\d{2}-\d{2})$/.exec(id);
-  if (dailyMatch) {
-    return getDailyTrainingEntry(dailyMatch[1]);
-  }
-  const practiceMatch = /^practice\.(\d{1,10})(?:\.([0-5]))?$/.exec(id);
-  if (practiceMatch) {
-    const seed = Number(practiceMatch[1]);
-    if (!Number.isFinite(seed) || seed < 0 || seed > 0xffffffff) return null;
-    return getPracticeTrainingEntry(seed, practiceMatch[2] ? Number(practiceMatch[2]) : 0);
-  }
-  return null;
-}
+export type ForgePlayOutcome =
+  | { kind: "expired" }
+  | { kind: "illegal"; error: string }
+  | {
+      kind: "ok";
+      game: ForgeGamePayload;
+      events: Extract<ForgeMoveResult, { kind: "ok" }>["events"];
+    };
 
-export function trainingPayload(entry: TrainingCacheEntry): TrainingPuzzlePayload {
-  return trainingPuzzlePayload(entry.puzzle, {
-    id: entry.id,
-    dateKey: entry.dateKey,
-    isDaily: entry.isDaily,
-    puzzleNumber: entry.puzzleNumber,
+export function playForgeSession(
+  gameId: string,
+  tilesPlaced: unknown,
+  pass: boolean,
+): ForgePlayOutcome {
+  const session = getForgeSession(gameId);
+  if (!session) return { kind: "expired" };
+
+  const result = playPlayerMove({
+    snapshot: session.current,
+    kwg: getKwgLexicon("CSW24"),
+    tilesPlaced,
+    pass,
   });
+  if (result.kind === "illegal") {
+    return { kind: "illegal", error: result.error };
+  }
+
+  session.current = result.snapshot;
+  session.updatedAt = Date.now();
+
+  return {
+    kind: "ok",
+    game: forgeGamePayload(session),
+    events: result.events,
+  };
 }
 
-export function gradeTrainingEntry(
-  entry: TrainingCacheEntry,
-  optionKey: string,
-  rackGuess?: unknown,
-): TrainingResultPayload | null {
-  const result = gradeTrainingAnswer(entry.puzzle, optionKey, rackGuess);
-  if (!result) return null;
-  return { ...result, id: entry.id };
+export function forgeSolutionForSession(gameId: string): ForgeSolution | null {
+  const session = getForgeSession(gameId);
+  return session ? session.puzzle.solution : null;
 }

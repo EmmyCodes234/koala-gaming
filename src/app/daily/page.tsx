@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
-import { DailyClient } from "@/components/DailyClient";
+import { ForgeClient } from "@/components/ForgeClient";
 
 export const metadata: Metadata = {
-  title: "Daily Koala Puzzle",
+  title: "The Forge Daily — Koala Endgame Puzzle",
   description:
-    "Solve today's curated CSW24 Scrabble puzzle in 5 tries, compare your play against Ackee engine equity, and build a daily streak.",
+    "A real endgame every day. Their rack is open, you play the sequence, and Ackee answers every move. Lose and watch the winning line on the board.",
 };
 
 export default function DailyPage() {
-  return <DailyClient />;
+  return <ForgeClient initialMode="daily" />;
 }

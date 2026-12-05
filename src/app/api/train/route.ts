@@ -1,72 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getUtcDateKey } from "@/lib/dailyUtils";
 import { getCurrentUser, isSameOriginRequest } from "@/server/httpAuth";
 import { readJsonBody } from "@/server/httpBody";
 import { getClientIp, rateLimit } from "@/server/rateLimit";
 import {
-  getDailyTrainingEntry,
-  getPracticeTrainingEntry,
-  getTrainingEntryById,
-  gradeTrainingEntry,
-  trainingPayload,
+  createForgeSession,
+  forgeGamePayload,
+  forgeSolutionForSession,
+  playForgeSession,
 } from "@/server/trainingPuzzle";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
-export async function GET(req: NextRequest) {
-  const user = await getCurrentUser();
-  const ip = getClientIp(req);
-  const limited = rateLimit(
-    user ? `train-get::${user.id}::${ip}` : `train-get::guest::${ip}`,
-    user ? 12 : 6,
-    60_000,
-  );
-  if (!limited.allowed) {
-    return NextResponse.json(
-      { error: "Too many puzzle requests. Give the forge a moment." },
-      { status: 429 },
-    );
-  }
-
-  const mode = req.nextUrl.searchParams.get("mode") === "practice" ? "practice" : "daily";
-  const dateKey = getUtcDateKey();
-  const minStars = readStars(req.nextUrl.searchParams.get("stars"));
-
-  try {
-    const entry =
-      mode === "practice"
-        ? getPracticeTrainingEntry(
-            readSeed(req.nextUrl.searchParams.get("seed")),
-            minStars,
-          )
-        : getDailyTrainingEntry(dateKey);
-
-    if (!entry) {
-      return NextResponse.json(
-        { error: "The forge could not build this position. Try another seed." },
-        { status: 503 },
-      );
-    }
-
-    return NextResponse.json(
-      { puzzle: trainingPayload(entry) },
-      { headers: { "Cache-Control": "no-store" } },
-    );
-  } catch {
-    return NextResponse.json(
-      { error: "The forge is busy. Try again in a moment." },
-      { status: 503 },
-    );
-  }
-}
-
 function readSeed(raw: string | null): number {
-  if (!raw) {
-    // A fresh practice puzzle when the client did not ask for a specific one.
-    return (Math.floor(Math.random() * 0xffffffff) ^ Date.now()) >>> 0;
-  }
+  if (!raw) return (Math.floor(Math.random() * 0xffffffff) ^ Date.now()) >>> 0;
   const parsed = Number(raw);
   if (!Number.isFinite(parsed)) return 0;
   return Math.floor(parsed) >>> 0;
@@ -78,6 +26,45 @@ function readStars(raw: string | null): number {
   return Math.max(0, Math.min(5, Math.floor(parsed)));
 }
 
+export async function GET(req: NextRequest) {
+  const user = await getCurrentUser();
+  const ip = getClientIp(req);
+  const limited = rateLimit(
+    user ? `forge-get::${user.id}::${ip}` : `forge-get::guest::${ip}`,
+    user ? 12 : 6,
+    60_000,
+  );
+  if (!limited.allowed) {
+    return NextResponse.json(
+      { error: "Too many puzzle requests. Give the forge a moment." },
+      { status: 429 },
+    );
+  }
+
+  const mode = req.nextUrl.searchParams.get("mode") === "practice" ? "practice" : "daily";
+  const seed = readSeed(req.nextUrl.searchParams.get("seed"));
+  const minStars = readStars(req.nextUrl.searchParams.get("stars"));
+
+  try {
+    const session = createForgeSession({ mode, seed, minStars });
+    if (!session) {
+      return NextResponse.json(
+        { error: "The forge could not build this position. Try another seed." },
+        { status: 503 },
+      );
+    }
+    return NextResponse.json(
+      { game: forgeGamePayload(session) },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  } catch {
+    return NextResponse.json(
+      { error: "The forge is busy. Try again in a moment." },
+      { status: 503 },
+    );
+  }
+}
+
 export async function POST(req: NextRequest) {
   if (!isSameOriginRequest(req)) {
     return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
@@ -86,55 +73,67 @@ export async function POST(req: NextRequest) {
   const user = await getCurrentUser();
   const ip = getClientIp(req);
   const limited = rateLimit(
-    user ? `train-post::${user.id}::${ip}` : `train-post::guest::${ip}`,
-    user ? 40 : 20,
+    user ? `forge-post::${user.id}::${ip}` : `forge-post::guest::${ip}`,
+    user ? 60 : 30,
     60_000,
   );
   if (!limited.allowed) {
     return NextResponse.json(
-      { error: "Too many answers. Slow down and read the board." },
+      { error: "Too many moves. Slow down and read the board." },
       { status: 429 },
     );
   }
 
-  let body: { id?: string; optionKey?: string; rackGuess?: unknown } = {};
+  let body: {
+    gameId?: string;
+    action?: string;
+    tilesPlaced?: unknown;
+  } = {};
   try {
     body =
-      (await readJsonBody<{ id?: string; optionKey?: string; rackGuess?: unknown }>(
-        req,
-        8_000,
-      )) ?? {};
+      (await readJsonBody<{
+        gameId?: string;
+        action?: string;
+        tilesPlaced?: unknown;
+      }>(req, 12_000)) ?? {};
   } catch {
-    return NextResponse.json({ error: "Invalid answer." }, { status: 400 });
+    return NextResponse.json({ error: "Invalid move." }, { status: 400 });
   }
 
-  const id = typeof body.id === "string" ? body.id : "";
-  const optionKey = typeof body.optionKey === "string" ? body.optionKey : "";
-  if (!id || !optionKey) {
-    return NextResponse.json({ error: "Pick a play first." }, { status: 400 });
+  const gameId = typeof body.gameId === "string" ? body.gameId : "";
+  if (!gameId) {
+    return NextResponse.json({ error: "Start a position first." }, { status: 400 });
   }
 
-  try {
-    const entry = getTrainingEntryById(id);
-    if (!entry) {
+  if (body.action === "solution") {
+    const solution = forgeSolutionForSession(gameId);
+    if (!solution) {
       return NextResponse.json(
-        { error: "That puzzle has expired. Load a fresh one." },
+        { error: "That position has expired. Start a fresh one." },
         { status: 404 },
       );
     }
+    return NextResponse.json({ solution }, { headers: { "Cache-Control": "no-store" } });
+  }
 
-    const result = gradeTrainingEntry(entry, optionKey, body.rackGuess);
-    if (!result) {
-      return NextResponse.json(
-        { error: "That play is not part of this puzzle." },
-        { status: 400 },
-      );
-    }
-    return NextResponse.json({ result }, { headers: { "Cache-Control": "no-store" } });
-  } catch {
+  const pass = body.action === "pass";
+  if (!pass && !Array.isArray(body.tilesPlaced)) {
+    return NextResponse.json({ error: "Place a move first, or pass." }, { status: 400 });
+  }
+
+  const outcome = playForgeSession(gameId, body.tilesPlaced, pass);
+  if (outcome.kind === "expired") {
     return NextResponse.json(
-      { error: "That puzzle has expired. Load a fresh one." },
-      { status: 503 },
+      { error: "That position has expired. Start a fresh one." },
+      { status: 404 },
     );
   }
+  if (outcome.kind === "illegal") {
+    return NextResponse.json({ error: outcome.error }, { status: 400 });
+  }
+
+  return NextResponse.json(
+    { game: outcome.game, events: outcome.events },
+    { headers: { "Cache-Control": "no-store" } },
+  );
 }
