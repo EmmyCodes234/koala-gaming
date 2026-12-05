@@ -24,7 +24,7 @@ export function MatchReportCard({
   const tp = report.turningPoint;
 
   return (
-    <div className="rounded-[12px] border border-white/[0.08] bg-[#262421] p-3 tabular-nums">
+    <div className="rounded-[16px] border border-white/[0.05] bg-[#262421] p-4 tabular-nums">
       <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] pb-2">
         <span className="text-[13px] font-bold text-white">Match Report</span>
         <span className="text-[10.5px] text-[#8C877D]">

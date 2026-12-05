@@ -763,12 +763,12 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
     <AppShell active="watch" compact lockDesktopHeight>
       {realtimeWatcher}
       <div className="h-full overflow-y-auto pb-16 lg:overflow-hidden lg:pb-0">
-        <main className="mx-auto grid w-full max-w-[1320px] grid-cols-1 gap-3 p-3 lg:h-full lg:grid-cols-12 lg:gap-4 lg:p-4">
+        <main className="mx-auto grid w-full max-w-[1280px] grid-cols-1 gap-4 p-4 lg:h-full lg:grid-cols-12 lg:gap-5 lg:p-5">
           {/* ================= LEFT COLUMN (Desktop): Back + Players/Crowd Chat + Bottom Analyzer Card ================= */}
-          <aside className="hidden flex-col gap-2.5 lg:col-span-3 lg:flex lg:min-h-0 lg:overflow-y-auto lg:pr-1">
+          <aside className="hidden flex-col gap-3.5 lg:col-span-3 lg:flex lg:min-h-0 lg:overflow-y-auto lg:pr-1">
             <Link
               href="/watch"
-              className="flex shrink-0 items-center justify-between rounded-[14px] border border-white/[0.08] bg-[#262421] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-[#33312D]"
+              className="flex shrink-0 items-center justify-between rounded-[16px] border border-white/[0.05] bg-[#262421] px-4 py-3 text-[12.5px] font-bold text-white transition hover:bg-[#33312D]"
             >
               <span className="inline-flex items-center gap-2">
                 <ArrowTileIcon size={15} direction="left" />
@@ -779,14 +779,14 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
               </span>
             </Link>
 
-            <div className="flex min-h-0 flex-1 flex-col rounded-[14px] border border-white/[0.08] bg-[#262421]">
-              <div className="grid shrink-0 grid-cols-2 border-b border-white/[0.07] text-xs font-bold">
+            <div className="flex min-h-0 flex-1 flex-col rounded-[16px] border border-white/[0.05] bg-[#262421]">
+              <div className="grid shrink-0 grid-cols-2 border-b border-white/[0.05] text-[12.5px] font-bold">
                 <button
                   type="button"
                   onClick={() => setLeftTab("players")}
-                  className={`cursor-pointer border-b-2 py-2.5 uppercase tracking-wider transition ${
+                  className={`cursor-pointer border-b-2 py-3 transition ${
                     leftTab === "players"
-                      ? "border-[#E03E52] text-white"
+                      ? "border-white/40 text-white"
                       : "border-transparent text-[#8C877D] hover:text-white"
                   }`}
                 >
@@ -795,9 +795,9 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                 <button
                   type="button"
                   onClick={() => setLeftTab("crowd")}
-                  className={`cursor-pointer border-b-2 py-2.5 uppercase tracking-wider transition ${
+                  className={`cursor-pointer border-b-2 py-3 transition ${
                     leftTab === "crowd"
-                      ? "border-[#E03E52] text-white"
+                      ? "border-white/40 text-white"
                       : "border-transparent text-[#8C877D] hover:text-white"
                   }`}
                 >
@@ -862,7 +862,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
 
                   {viewerListOpen && (
                     <div className="mb-1.5 shrink-0 rounded-[10px] border border-white/[0.07] bg-[#2E2C28] p-2 text-[11px]">
-                      <div className="mb-1 font-bold uppercase tracking-wide text-[#8C877D]">
+                      <div className="mb-1 text-[11.5px] font-bold text-[#8C877D]">
                         In the crowd
                       </div>
                       {game.activeViewers && game.activeViewers.length > 0 ? (
@@ -998,7 +998,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                   className={`flex flex-col justify-between rounded-[12px] border p-2.5 ${
                     viewState.activeSeat === idx && game.status === "live" && !viewState.isHistorical
                       ? "border-[#229968] bg-[#22342C]"
-                      : "border-white/[0.08] bg-[#262421]"
+                      : "border-white/[0.05] bg-[#262421]"
                   }`}
                 >
                   <div>
@@ -1232,7 +1232,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
           </section>
 
           {/* ================= RIGHT COLUMN: Match Info + Turn Log + Bag + Stacked Scores ================= */}
-          <aside className="flex flex-col gap-2.5 lg:col-span-3 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
+          <aside className="flex flex-col gap-3.5 lg:col-span-3 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
             <div className="hidden shrink-0 space-y-2 lg:block">
               <GameInfoStrip
                 dictionary={game.dictionary}
@@ -1251,7 +1251,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                 (seriesStats.totalGames > 0 ||
                   Boolean(game.seriesId) ||
                   (game.seriesGameNumber ?? 1) > 1) && (
-                  <div className="rounded-[12px] border border-white/[0.08] bg-[#262421] px-4 py-2 text-[11px] tabular-nums">
+                  <div className="rounded-[12px] border border-white/[0.05] bg-[#262421] px-4 py-2 text-[11px] tabular-nums">
                     <span className="font-bold text-[#9E998E]">
                       {game.seriesId || (game.seriesGameNumber ?? 1) > 1
                         ? `Series #${game.seriesGameNumber ?? 1}: `
@@ -1313,7 +1313,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
             )}
 
             {/* Mobile Tabs (Crowd | Moves | Bag) */}
-            <div className="rounded-[14px] border border-white/[0.08] bg-[#262421] p-3 lg:hidden">
+            <div className="rounded-[16px] border border-white/[0.05] bg-[#262421] p-3 lg:hidden">
               <div className="grid grid-cols-3 gap-1 rounded-[10px] bg-[#21201D] p-1 text-[10.5px] font-bold">
                 {(
                   [
@@ -1510,7 +1510,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
             </div>
 
             {/* Desktop Turn Log */}
-            <div className="hidden min-h-0 flex-1 flex-col rounded-[14px] border border-white/[0.08] bg-[#262421] lg:flex">
+            <div className="hidden min-h-0 flex-1 flex-col rounded-[16px] border border-white/[0.05] bg-[#262421] lg:flex">
               <div className="flex shrink-0 items-center justify-between border-b border-white/[0.06] px-4 py-2.5">
                 <span className="text-xs font-bold text-white">
                   {viewState.isHistorical ? `Turn ${viewState.ply} of ${totalMoves}` : `Turn ${game.turnCount}`}
@@ -1557,7 +1557,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
             </div>
 
             {/* Desktop Physical Tile Bag Tracker */}
-            <div className="hidden shrink-0 rounded-[14px] border border-white/[0.08] bg-[#262421] p-3.5 lg:block">
+            <div className="hidden shrink-0 rounded-[16px] border border-white/[0.05] bg-[#262421] p-3.5 lg:block">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold tabular-nums text-white">
                   {bagDisplay.count} tiles in bag
@@ -1608,8 +1608,8 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                 return (
                   <div
                     key={`${pl.handle}-${seatIdx}`}
-                    className={`rounded-[14px] border p-3 ${
-                      active ? "border-[#229968] bg-[#22342C]" : "border-white/[0.08] bg-[#262421]"
+                    className={`rounded-[16px] border p-3 ${
+                      active ? "border-[#229968] bg-[#22342C]" : "border-white/[0.05] bg-[#262421]"
                     }`}
                   >
                     <div className="flex items-center justify-between">

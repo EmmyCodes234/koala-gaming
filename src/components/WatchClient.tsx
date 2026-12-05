@@ -62,25 +62,25 @@ export function WatchClient() {
           title="Watch live"
           description="Open any board to follow every move in real time. Crowd chat stays separate from the players, and arena bots run around the clock."
           action={
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <Link
                 href="/analyze"
                 onClick={() => playTactileCue("tick")}
-                className="koala-btn-slate inline-flex min-h-[42px] items-center justify-center rounded-[11px] px-3.5 py-2 text-xs font-bold"
+                className="text-[11.5px] font-semibold text-[#9E998E] transition hover:text-white"
               >
                 Import .gcg
               </Link>
               <Link
                 href="/streams"
                 onClick={() => playTactileCue("tick")}
-                className="koala-btn-slate inline-flex min-h-[42px] items-center justify-center rounded-[11px] px-3.5 py-2 text-xs font-bold"
+                className="text-[11.5px] font-semibold text-[#9E998E] transition hover:text-white"
               >
                 Streams
               </Link>
               <Link
                 href="/play"
                 onClick={() => playTactileCue("start")}
-                className="koala-btn-amber inline-flex min-h-[42px] items-center justify-center gap-2 rounded-[11px] px-4 py-2 text-xs font-extrabold"
+                className="koala-btn-amber inline-flex min-h-[42px] items-center justify-center gap-2 rounded-[10px] px-4 text-xs font-extrabold"
               >
                 <PlusTileIcon size={14} />
                 Play a game
@@ -90,7 +90,7 @@ export function WatchClient() {
         />
 
         <div className="mb-4 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="inline-flex w-fit items-center gap-0.5 rounded-[10px] bg-[#21201D] p-1">
             {filters.map((item) => {
               const active = filter === item.id;
               return (
@@ -101,16 +101,14 @@ export function WatchClient() {
                     playTactileCue("tick");
                     setFilter(item.id);
                   }}
-                  className={`inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-[9px] border px-3 py-1.5 text-[11px] font-bold transition ${
-                    active
-                      ? "border-[#F5B800]/50 bg-[#F5B800]/15 text-[#F5C642]"
-                      : "border-white/[0.08] bg-[#262421] text-[#9E998E] hover:text-white"
+                  className={`inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-[8px] px-3 text-[11.5px] font-bold transition ${
+                    active ? "bg-white/[0.06] text-white" : "text-[#9E998E] hover:text-white"
                   }`}
                 >
                   {item.label}
                   <span
-                    className={`rounded-[5px] px-1.5 py-0.5 text-[10px] tabular-nums ${
-                      active ? "bg-[#F5B800]/20 text-[#F5B800]" : "bg-white/[0.06] text-[#8C877D]"
+                    className={`text-[10.5px] tabular-nums ${
+                      active ? "text-white/60" : "text-[#6E6A61]"
                     }`}
                   >
                     {item.count}
@@ -127,13 +125,13 @@ export function WatchClient() {
         </div>
 
         {!ready ? (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
             {Array.from({ length: 3 }).map((_, idx) => (
               <WatchSkeletonCard key={idx} />
             ))}
           </div>
         ) : shown.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-[16px] border border-white/[0.07] bg-[#262421] px-6 py-12 text-center">
+          <div className="flex flex-col items-center justify-center rounded-[16px] border border-white/[0.05] bg-[#262421] px-6 py-16 text-center">
             <span className="flex h-12 w-12 items-center justify-center rounded-[14px] bg-[#33312D] text-[#E03E52]">
               <EyeTileIcon size={24} />
             </span>
@@ -144,7 +142,7 @@ export function WatchClient() {
                   ? "No human tables are live"
                   : "No live games right now"}
             </h2>
-            <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-[#9E998E]">
+            <p className="mt-2 max-w-sm text-[13px] leading-relaxed text-[#9E998E]">
               Start a match and this page will pick it up automatically. The arena bots also play
               continuously in the background.
             </p>
@@ -165,7 +163,7 @@ export function WatchClient() {
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
             {shown.map((game) => (
               <LiveMatchCard key={game.id} game={game} />
             ))}
