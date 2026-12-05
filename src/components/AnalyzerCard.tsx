@@ -96,7 +96,7 @@ export const AnalyzerCard = memo(function AnalyzerCard({
           <span className="absolute left-0 top-0 bottom-0 w-[3px] bg-[#F5B800]" aria-hidden="true" />
           <div className="flex min-w-0 items-center gap-2">
             <span className="shrink-0 font-bold text-[#F5B800]">{playedMove.coord}</span>
-            <span className="truncate font-bold text-white">{playedMove.hookedWord}</span>
+            <span className="break-words font-bold text-white">{playedMove.hookedWord}</span>
             <span className="shrink-0 text-[#9E998E] font-sans text-[9.5px] uppercase tracking-wide">played</span>
           </div>
           <span className="shrink-0 font-bold text-[#F5B800]">+{playedMove.points}</span>
@@ -129,7 +129,7 @@ export const AnalyzerCard = memo(function AnalyzerCard({
                   onMouseLeave={() => onHover(null)}
                   onClick={() => onSelect(idx)}
                   title={isPlayed ? "Your played move" : undefined}
-                  className={`relative grid w-full cursor-pointer grid-cols-[32px_minmax(0,1fr)_28px_54px_46px] items-center gap-1 rounded-[7px] py-1 pl-3.5 pr-1.5 text-left ${
+                  className={`relative grid w-full cursor-pointer grid-cols-[28px_minmax(0,1fr)_26px_46px_42px] items-center gap-1 rounded-[7px] py-1 pl-3.5 pr-1.5 text-left text-[11px] sm:grid-cols-[32px_minmax(0,1fr)_28px_54px_46px] sm:text-[11.5px] ${
                     active
                       ? "bg-[#326F9E]/40 text-white ring-1 ring-[#87B3D1]/50"
                       : isPlayed
@@ -147,9 +147,11 @@ export const AnalyzerCard = memo(function AnalyzerCard({
                   <span className={isPlayed ? "font-bold text-[#F5B800]" : "text-[#9E998E]"}>
                     {cand.coord}
                   </span>
-                  <span className="truncate font-bold text-white">{cand.hookedWord}</span>
+                  <span className="break-words font-bold leading-snug text-white">
+                    {cand.hookedWord}
+                  </span>
                   <span className="text-right font-bold text-[#D4CFC5]">{cand.score}</span>
-                  <span className="truncate text-right text-[#9E998E]">{cand.leave || ""}</span>
+                  <span className="text-right text-[#9E998E]">{cand.leave || ""}</span>
                   <span className="text-right font-bold text-[#87B3D1]">
                     {cand.totalEquity.toFixed(2)}
                   </span>

@@ -18,8 +18,9 @@ import { useAuth } from "./AuthProvider";
 import { GameRevisionWatcher, convexRealtimeEnabled } from "./ConvexRealtime";
 import { CountryFlag } from "./CountryFlag";
 import { GhostBoardTile, LiveGameBoard } from "./LiveGameBoard";
+import { MoveLogList } from "./MoveLogList";
 import { PlayerAvatar } from "./PlayerAvatar";
-import { ArrowTileIcon, KoalaIcon, StarSquareIcon } from "./ScrabbleIcons";
+import { ArrowTileIcon, KoalaIcon } from "./ScrabbleIcons";
 import { SkeletonRoomInner } from "./skeleton/Skeleton";
 
 function groupAlphabetical(letters: string[]): string[] {
@@ -57,6 +58,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
   const [commentText, setCommentText] = useState("");
   const [leftTab, setLeftTab] = useState<"players" | "crowd">("crowd");
   const [mobileTab, setMobileTab] = useState<"crowd" | "moves" | "bag">("crowd");
+  const [detailedLog, setDetailedLog] = useState(true);
   const [unreadCrowd, setUnreadCrowd] = useState(false);
 
   // Explicit Woogles Analyzer mode toggle: off by default in Live Watch, opened via "Analyze" and exited via "Done"
@@ -772,30 +774,41 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
               ].map(({ pl, score, idx }) => (
                 <div
                   key={`${pl.handle}-${idx}`}
-                  className={`rounded-[12px] border p-2 ${
+                  className={`flex flex-col justify-between rounded-[12px] border p-2.5 ${
                     viewState.activeSeat === idx && game.status === "live" && !viewState.isHistorical
                       ? "border-[#229968] bg-[#22342C]"
                       : "border-white/[0.08] bg-[#262421]"
                   }`}
                 >
-                  <div className="flex items-center gap-2">
-                    <PlayerAvatar src={pl.avatarUrl} name={pl.name} size={26} />
-                    <div className="min-w-0 leading-tight">
-                      <div className="flex items-center gap-1 text-[11.5px] font-bold text-white">
-                        <span className="truncate">{pl.name}</span>
-                        <CountryFlag code={pl.countryCode} size={12} />
-                      </div>
-                      <div className="text-[10px] text-[#9E998E]">
-                        {game.isBotThinking &&
-                        game.turnIndex === idx &&
-                        game.status === "live" &&
-                        !viewState.isHistorical
-                          ? "Thinking…"
-                          : pl.rating}
+                  <div>
+                    <div className="flex items-start gap-2">
+                      <PlayerAvatar src={pl.avatarUrl} name={pl.name} size={24} />
+                      <div className="min-w-0 flex-1 text-[12px] font-bold leading-snug text-white">
+                        <span className="break-words">{pl.name}</span>
+                        <CountryFlag
+                          code={pl.countryCode}
+                          size={12}
+                          className="ml-1 inline-block align-middle"
+                        />
                       </div>
                     </div>
+                    <div className="mt-1 flex items-center gap-1.5 text-[10.5px] font-medium text-[#9E998E]">
+                      {game.isBotThinking &&
+                      game.turnIndex === idx &&
+                      game.status === "live" &&
+                      !viewState.isHistorical ? (
+                        <>
+                          <span className="animate-live-breath h-1.5 w-1.5 shrink-0 rounded-full bg-[#4EE2A4]" />
+                          <span className="font-bold text-[#4EE2A4]">Thinking…</span>
+                        </>
+                      ) : (
+                        <span>
+                          {idx === 0 ? "1st" : "2nd"} · {pl.rating}
+                        </span>
+                      )}
+                    </div>
                   </div>
-                  <div className="mt-1.5 grid grid-cols-2 gap-1.5 text-center">
+                  <div className="mt-2 grid grid-cols-2 gap-1.5 text-center">
                     <div
                       className={`rounded-[7px] py-0.5 text-sm font-extrabold text-white ${
                         idx === 0 ? "bg-[#229968]" : "bg-[#3B78A8]"
@@ -803,7 +816,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                     >
                       {score}
                     </div>
-                    <div className="rounded-[7px] border border-white/[0.08] bg-[#21201D] py-0.5 text-xs font-bold leading-5 text-white">
+                    <div className="whitespace-nowrap rounded-[7px] border border-white/[0.08] bg-[#21201D] py-0.5 text-xs font-bold leading-5 text-white">
                       {formatClock(pl.clockSec, game.overtimeMaxSec)}
                     </div>
                   </div>
@@ -861,7 +874,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
               const tileClass = tileStyleClassName(prefs.tileStyle);
               return (
                 <div className="mt-2 flex w-full max-w-[540px] flex-col items-center gap-1.5 lg:w-[min(100%,calc(100dvh-168px))]">
-                  <div className="flex items-center gap-2 text-[11px]">
+                  <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center text-[11px]">
                     <PlayerAvatar src={activePlayer.avatarUrl} name={activePlayer.name} size={18} />
                     <span className="font-bold text-white">{activePlayer.name}&apos;s rack</span>
                     {isThinking && (
@@ -873,7 +886,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                         onClick={() =>
                           void updatePrefs({ showArenaRacks: !prefs.showArenaRacks }, Boolean(currentUser))
                         }
-                        className="cursor-pointer rounded-[6px] border border-white/[0.1] bg-[#21201D] px-2 py-0.5 text-[10px] font-bold text-[#C8C3B8] hover:text-white"
+                        className="cursor-pointer whitespace-nowrap rounded-[6px] border border-white/[0.1] bg-[#21201D] px-2 py-0.5 text-[10px] font-bold text-[#C8C3B8] hover:text-white"
                       >
                         {prefs.showArenaRacks ? "Hide racks" : "Show racks"}
                       </button>
@@ -1051,7 +1064,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                       setMobileTab(t.id);
                       if (t.id === "crowd") setUnreadCrowd(false);
                     }}
-                    className={`relative cursor-pointer rounded-[8px] py-1.5 ${
+                    className={`relative cursor-pointer whitespace-nowrap rounded-[8px] px-1 py-1.5 ${
                       mobileTab === t.id ? "bg-[#383531] text-white" : "text-[#8C877D]"
                     }`}
                   >
@@ -1141,27 +1154,40 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                   </div>
                 )}
                 {mobileTab === "moves" && (
-                  <div ref={mobileMovesRef} className="max-h-44 space-y-1.5 overflow-y-auto tabular-nums">
-                    {game.moves.map((m, idx) => (
+                  <div>
+                    <div className="mb-2 flex items-center justify-between border-b border-white/[0.06] px-1 pb-2">
+                      <span className="text-xs font-bold text-white">
+                        {viewState.isHistorical
+                          ? `Turn ${viewState.ply} of ${totalMoves}`
+                          : `Turn ${game.turnCount}`}
+                      </span>
                       <button
-                        key={m.turn}
                         type="button"
-                        onClick={() => {
-                          setAnalyzing(true);
-                          setViewPly(idx + 1);
-                        }}
-                        className={`flex w-full cursor-pointer items-center justify-between rounded-[10px] px-3 py-2 text-left text-xs text-white ${
-                          analyzing && viewState.ply === idx + 1
-                            ? "bg-[#383531] ring-1 ring-[#F5B800]"
-                            : "bg-[#2E2C28]"
-                        }`}
+                        onClick={() => setDetailedLog((v) => !v)}
+                        className="cursor-pointer text-[11px] font-bold text-[#87B3D1] hover:underline"
                       >
-                        <span>
-                          #{m.turn} <strong>{m.playerName}</strong> · {m.hookedWord}
-                        </span>
-                        <span className="font-bold text-[#4EE2A4]">+{m.points}</span>
+                        {detailedLog ? "Detailed" : "Compact"}
                       </button>
-                    ))}
+                    </div>
+                    <div
+                      ref={mobileMovesRef}
+                      className="max-h-64 space-y-1.5 overflow-y-auto tabular-nums"
+                    >
+                      <MoveLogList
+                        moves={game.moves}
+                        detailed={detailedLog}
+                        showPlayerName
+                        overtimeMaxSec={game.overtimeMaxSec}
+                        analyzing={analyzing}
+                        curPly={viewState.ply}
+                        interactive
+                        emptyText="Waiting for first word."
+                        onSelectMove={(ply) => {
+                          setAnalyzing(true);
+                          setViewPly(ply);
+                        }}
+                      />
+                    </div>
                   </div>
                 )}
                 {mobileTab === "bag" && (
@@ -1180,9 +1206,13 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                 <span className="text-xs font-bold text-white">
                   {viewState.isHistorical ? `Turn ${viewState.ply} of ${totalMoves}` : `Turn ${game.turnCount}`}
                 </span>
-                <span className="text-[11px] font-medium text-[#9E998E]">
-                  {totalMoves} plays
-                </span>
+                <button
+                  type="button"
+                  onClick={() => setDetailedLog((v) => !v)}
+                  className="cursor-pointer text-[11px] font-bold text-[#87B3D1] hover:underline"
+                >
+                  {detailedLog ? "Detailed" : "Compact"}
+                </button>
               </div>
 
               <div
@@ -1190,44 +1220,20 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                 className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-3 tabular-nums"
                 style={{ scrollbarGutter: "stable" }}
               >
-                {game.moves.map((m, idx) => (
-                  <button
-                    key={m.turn}
-                    type="button"
-                    onClick={() => {
-                      setAnalyzing(true);
-                      setViewPly(idx + 1);
-                    }}
-                    className={`flex w-full cursor-pointer items-center justify-between rounded-[10px] px-2 py-2 text-left text-xs transition ${
-                      analyzing && viewState.ply === idx + 1
-                        ? "bg-[#383531] ring-1 ring-[#F5B800]/70"
-                        : "hover:bg-[#33312D]"
-                    }`}
-                  >
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <PlayerAvatar src={m.avatarUrl} name={m.playerName} size={28} />
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-mono text-[11px] font-bold text-[#9E998E]">
-                            {m.coord}
-                          </span>
-                          <span className="truncate font-extrabold text-white">
-                            {m.hookedWord}
-                          </span>
-                          {m.points >= 50 && <StarSquareIcon size={11} className="text-[#F5B800]" />}
-                        </div>
-                        <div className="text-[10px] text-[#8C877D]">
-                          {m.playerName}
-                          {m.rackStr ? ` · ${m.rackStr}` : ""} · {formatClock(m.clockSecAfter, game.overtimeMaxSec)}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="shrink-0 text-right">
-                      <div className="text-[11px] font-bold text-[#4EE2A4]">+{m.points}</div>
-                      <div className="text-xs font-extrabold text-white">{m.totalScore}</div>
-                    </div>
-                  </button>
-                ))}
+                <MoveLogList
+                  moves={game.moves}
+                  detailed={detailedLog}
+                  showPlayerName
+                  overtimeMaxSec={game.overtimeMaxSec}
+                  analyzing={analyzing}
+                  curPly={viewState.ply}
+                  interactive
+                  emptyText="Waiting for first word."
+                  onSelectMove={(ply) => {
+                    setAnalyzing(true);
+                    setViewPly(ply);
+                  }}
+                />
               </div>
             </div>
 

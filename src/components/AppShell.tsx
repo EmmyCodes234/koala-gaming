@@ -295,7 +295,7 @@ export function AppShell({
           >
             <NavKoalaLogo3D size={24} className="shrink-0 sm:hidden" />
             <NavKoalaLogo3D size={26} className="hidden shrink-0 sm:block" />
-            <span className="truncate">Koala.</span>
+            <span className="whitespace-nowrap">Koala.</span>
           </Link>
 
           <div className="flex min-w-0 shrink-0 items-center gap-1.5">
