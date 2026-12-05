@@ -426,21 +426,28 @@ export function AppShell({
                         statusDot={p.online ? "online" : null}
                       />
                       <div>
-                        <div className="flex items-center gap-1.5 text-xs font-bold text-white">
+                        <Link
+                          href={`/u/${encodeURIComponent(p.handle)}`}
+                          onClick={() => setFriendsDrawerOpen(false)}
+                          className="flex items-center gap-1.5 text-xs font-bold text-white hover:text-[#F5B800]"
+                        >
                           <span>@{p.handle}</span>
                           <CountryFlag code={p.countryCode} size={13} />
-                        </div>
+                        </Link>
                         <div className="text-[11px] tabular-nums text-[#9E998E]">
                           {p.ratings.cswRapid}
                         </div>
                       </div>
                     </div>
                     <Link
-                      href="/play"
-                      onClick={() => setFriendsDrawerOpen(false)}
-                      className="koala-btn-slate rounded-[8px] px-3 py-1 text-[11px] font-bold"
+                      href={`/play?challenge=${encodeURIComponent(p.handle)}`}
+                      onClick={() => {
+                        playTactileCue("tick");
+                        setFriendsDrawerOpen(false);
+                      }}
+                      className="koala-btn-amber rounded-[8px] px-3 py-1 text-[11px] font-extrabold"
                     >
-                      Lobby
+                      Challenge
                     </Link>
                   </div>
                 ))

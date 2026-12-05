@@ -13,7 +13,12 @@ export async function GET(req: NextRequest) {
 
   if (q.length >= 2) {
     const exact = await getUserByHandle(q);
-    if (exact && exact.id !== user?.id) {
+    if (
+      exact &&
+      exact.id !== user?.id &&
+      !exact.isGuest &&
+      !exact.handle.toLowerCase().startsWith("guest_")
+    ) {
       players.push(exact);
       seen.add(exact.id);
     }

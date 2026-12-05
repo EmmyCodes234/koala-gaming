@@ -9,8 +9,10 @@ import { computeOvertimeMinutes, OVERTIME_MAX_SEC, OVERTIME_PENALTY_PER_MIN } fr
 import { getRatingBucket, type RatingBucketKey } from "@/lib/gameFormat";
 import { getBotById, KOALA_BOTS } from "@/lib/scrabbleData";
 import { DictionaryName, getAckeeEvaluator, getKwgLexicon } from "./ackeePool";
-import { adjustUserRating, PublicUser } from "./authStore";
+import { adjustUserRating, getPrivateUserByHandle, PublicUser } from "./authStore";
 import { convexMutation, convexQuery } from "./convex";
+import { sendKoalaEmailBackground } from "./email/resend";
+import { buildRematchEmail } from "./email/templates";
 
 export interface RackTile {
   id: string;
@@ -120,6 +122,12 @@ export interface StoredGameRecord {
   turnStartedAt?: number;
   /** Max overtime in seconds before losing on time (default 300 = 5 min). */
   overtimeMaxSec?: number;
+  /** Per-turn time increment in seconds (0–60). */
+  incrementSec?: number;
+  /** Ready handshake state for 2-player human matches before Turn 1 clock starts. */
+  readySeats?: [boolean, boolean];
+  /** Pending mutual abort request from seat 0 or 1. */
+  abortRequestedBy?: 0 | 1;
   /** Ratings have already been applied for this finished game; prevents double Elo. */
   ratedFinalized?: boolean;
   p1RatingBefore?: number;
@@ -177,6 +185,9 @@ export interface ClientGameView {
   nextArenaMatchId?: string | null;
   inviteToken?: string;
   overtimeMaxSec?: number;
+  incrementSec?: number;
+  readySeats?: [boolean, boolean];
+  abortRequestedBy?: 0 | 1;
   p1RatingBefore?: number;
   p1RatingAfter?: number;
   p1RatingDelta?: number;
@@ -695,6 +706,14 @@ async function applyBotMoveInternal(game: StoredGameRecord): Promise<StoredGameR
     return await finishByPasses(next);
   }
 
+  if ((next.incrementSec ?? 0) > 0) {
+    nextMover.clockSec = Math.min(180 * 60, nextMover.clockSec + (next.incrementSec ?? 0));
+    const lastEntry = next.moves[next.moves.length - 1];
+    if (lastEntry && lastEntry.playerIndex === activeSeatIdx) {
+      lastEntry.clockSecAfter = nextMover.clockSec;
+    }
+  }
+
   next.turnIndex = activeSeatIdx === 0 ? 1 : 0;
   next.turnCount += 1;
   next.turnStartedAt = now;
@@ -833,7 +852,18 @@ function appendOvertimeNote(notice: string, penalty: number, moverName: string):
   return notice ? `${notice} ${note}` : note;
 }
 
-/** Read-time check: a player whose 5-minute overtime allowance has expired loses on time. */
+function isClockWaitingOnReady(g: StoredGameRecord): boolean {
+  if (g.status !== "live") return false;
+  if (g.mode !== "friend" && g.mode !== "seek") return false;
+  if (g.moves.length > 0) return false;
+  return Boolean(g.readySeats && (!g.readySeats[0] || !gameSeatsReady(g)));
+}
+
+function gameSeatsReady(g: StoredGameRecord): boolean {
+  return Boolean(g.readySeats?.[0] && g.readySeats?.[1]);
+}
+
+/** Read-time check: a player whose overtime allowance has expired loses on time. */
 export async function settleTimeouts(
   games: StoredGameRecord[],
   now: number,
@@ -841,7 +871,7 @@ export async function settleTimeouts(
   let mutated = false;
   const out: StoredGameRecord[] = [];
   for (const g of games) {
-    if (g.status !== "live") {
+    if (g.status !== "live" || isClockWaitingOnReady(g)) {
       out.push(g);
       continue;
     }
@@ -853,6 +883,7 @@ export async function settleTimeouts(
     const started = g.turnStartedAt ?? g.updatedAt ?? now;
     const elapsed = Math.max(0, Math.floor((now - started) / 1000));
     const ot = getOvertimeMaxSec(g);
+    const otMin = Math.round(ot / 60);
     if (seat.clockSec - elapsed <= -ot) {
       mutated = true;
       const winnerIndex: 0 | 1 = g.turnIndex === 0 ? 1 : 0;
@@ -868,7 +899,10 @@ export async function settleTimeouts(
           playerTwo,
           status: "done" as const,
           winnerIndex,
-          endReason: `${timedOutName} lost on time after 5m overtime.`,
+          endReason:
+            otMin > 0
+              ? `${timedOutName} timed out after ${otMin}m overtime.`
+              : `${timedOutName} ran out of time.`,
           updatedAt: now,
           turnStartedAt: undefined,
           botThinkUntil: null,
@@ -1064,6 +1098,7 @@ export async function createGameRecord(input: {
   dictionary?: DictionaryName;
   minutesPerSide?: number;
   overtimeMaxSec?: number;
+  incrementSec?: number;
   challengeRule?: "void" | "double" | "five" | "ten";
   rated?: boolean;
   firstSeatIsBot?: boolean;
@@ -1078,6 +1113,8 @@ export async function createGameRecord(input: {
   // Overtime cap: 1–30 minutes, default 5. Stored in seconds.
   const rawOtMin = input.overtimeMaxSec !== undefined ? Math.round(input.overtimeMaxSec / 60) : 5;
   const overtimeMaxSec = Math.max(60, Math.min(1800, Math.round(Math.max(1, rawOtMin) * 60)));
+  const incRaw = input.incrementSec ?? 0;
+  const incrementSec = Number.isFinite(incRaw) ? Math.max(0, Math.min(60, Math.round(incRaw))) : 0;
   const rule =
     input.challengeRule === "double" ||
     input.challengeRule === "five" ||
@@ -1126,6 +1163,8 @@ export async function createGameRecord(input: {
     dictionary: dict,
     minutesPerSide: mins,
     overtimeMaxSec,
+    incrementSec,
+    readySeats: input.mode === "friend" || input.mode === "seek" ? [false, false] : [true, true],
     challengeRule: rule,
     rated,
     status,
@@ -1319,6 +1358,9 @@ export async function joinWaitingGame(
     if (g.status !== "waiting") {
       return { ok: false, error: "This board already has two players.", status: 409 };
     }
+    if (g.rated && joiner.isGuest) {
+      return { ok: false, error: "Create a free account to join rated friend matches.", status: 401 };
+    }
     const isInvitedRematchTarget = g.rematchTargetUserId === joiner.id;
     if (g.inviteToken && !isInvitedRematchTarget && g.inviteToken !== inviteToken) {
       return { ok: false, error: "Invalid or missing friend invite token.", status: 403 };
@@ -1335,6 +1377,7 @@ export async function joinWaitingGame(
     const updated: StoredGameRecord = {
       ...g,
       status: "live",
+      readySeats: [false, false],
       updatedAt: now,
       turnStartedAt: now,
       playerOne: nextP1,
@@ -1362,7 +1405,10 @@ export async function commitPlayerAction(
     | { action: "pass"; clockSec?: number }
     | { action: "swap"; tileIds: string[]; clockSec?: number }
     | { action: "challenge" }
-    | { action: "resign" },
+    | { action: "resign" }
+    | { action: "ready" }
+    | { action: "abort" }
+    | { action: "check_timeout" },
 ): Promise<
   | { ok: true; game: StoredGameRecord; notice: string }
   | { ok: false; error: string }
@@ -1389,7 +1435,10 @@ async function commitPlayerActionOnce(
     | { action: "pass"; clockSec?: number }
     | { action: "swap"; tileIds: string[]; clockSec?: number }
     | { action: "challenge" }
-    | { action: "resign" },
+    | { action: "resign" }
+    | { action: "ready" }
+    | { action: "abort" }
+    | { action: "check_timeout" },
 ): Promise<
   | { ok: true; game: StoredGameRecord; notice: string }
   | { ok: false; error: string }
@@ -1432,6 +1481,60 @@ async function commitPlayerActionOnce(
     g = await finalizeRatings(g);
     await putGame(g, expectedUpdatedAt);
     return { ok: true, game: g, notice: g.endReason ?? "Player resigned." };
+  }
+
+  if (body.action === "ready") {
+    const seats: [boolean, boolean] = g.readySeats ? [...g.readySeats] : [true, true];
+    const wasReady = seats[0] && seats[1];
+    seats[actorSeat] = true;
+    g.readySeats = seats;
+    const now = Date.now();
+    if (!wasReady && seats[0] && seats[1]) {
+      g.turnStartedAt = now;
+    }
+    g.updatedAt = now;
+    await putGame(g, expectedUpdatedAt);
+    return {
+      ok: true,
+      game: g,
+      notice: seats[0] && seats[1] ? "Both players ready — clocks running." : "",
+    };
+  }
+
+  if (body.action === "check_timeout") {
+    const settled = await settleTimeouts([g], Date.now());
+    if (settled.mutated) {
+      const finished = settled.games[0];
+      await putGame(finished, expectedUpdatedAt);
+      return { ok: true, game: finished, notice: finished.endReason ?? "Time." };
+    }
+    return { ok: true, game: g, notice: "" };
+  }
+
+  if (body.action === "abort") {
+    const playCount = g.moves.filter((m) => m.kind === "play").length;
+    if (playCount > 6) {
+      return { ok: false, error: "Games past 6 plays can only be resigned." };
+    }
+    const actorName = actorSeat === 0 ? g.playerOne.name : g.playerTwo.name;
+    const canInstantAbort =
+      g.mode === "bot" ||
+      playCount < 2 ||
+      (g.abortRequestedBy !== undefined && g.abortRequestedBy !== actorSeat);
+    if (!canInstantAbort) {
+      g.abortRequestedBy = actorSeat;
+      g.updatedAt = Date.now();
+      await putGame(g, expectedUpdatedAt);
+      return { ok: true, game: g, notice: `${actorName} requested to abort the game.` };
+    }
+    g.status = "done";
+    g.winnerIndex = "draw";
+    g.abortRequestedBy = undefined;
+    g.endReason =
+      g.mode === "bot" || playCount < 2 ? "Game aborted" : "Game aborted by mutual agreement";
+    g.updatedAt = Date.now();
+    await putGame(g, expectedUpdatedAt);
+    return { ok: true, game: g, notice: g.endReason };
   }
 
   if (body.action === "challenge") {
@@ -1530,10 +1633,17 @@ async function commitPlayerActionOnce(
   const mover = actorSeat === 0 ? g.playerOne : g.playerTwo;
   const opp = actorSeat === 0 ? g.playerTwo : g.playerOne;
 
-  // Server-authoritative clock with 5-minute overtime (-10 pts/min). Client-supplied clockSec is ignored.
+  // Server-authoritative clock with increment & overtime (-10 pts/min). Client-supplied clockSec is ignored.
+  const waitingOnReady = isClockWaitingOnReady(g);
   const turnStartedAt = g.turnStartedAt ?? g.updatedAt ?? Date.now();
-  const elapsedSec = Math.max(0, Math.floor((Date.now() - turnStartedAt) / 1000));
+  const elapsedSec = waitingOnReady
+    ? 0
+    : Math.max(0, Math.floor((Date.now() - turnStartedAt) / 1000));
   const nextClock = mover.clockSec - elapsedSec;
+
+  // Opening a play clears any pending abort offer and confirms both clocks are running.
+  g.readySeats = [true, true];
+  g.abortRequestedBy = undefined;
 
   // Reject a move that arrives after the mover's overtime limit has expired.
   const gameOt = getOvertimeMaxSec(g);
@@ -1815,6 +1925,14 @@ async function commitPlayerActionOnce(
 
   notice = appendOvertimeNote(notice, overtimePenalty, mover.name);
 
+  if ((g.incrementSec ?? 0) > 0 && g.status === "live") {
+    mover.clockSec = Math.min(180 * 60, mover.clockSec + (g.incrementSec ?? 0));
+    const latest = g.moves[g.moves.length - 1];
+    if (latest && latest.playerIndex === actorSeat) {
+      latest.clockSecAfter = mover.clockSec;
+    }
+  }
+
   g.turnIndex = actorSeat === 0 ? 1 : 0;
   g.turnCount += 1;
   g.updatedAt = Date.now();
@@ -1910,8 +2028,9 @@ export async function sanitizeGameForViewer(
   // Server-authoritative clock: the active seat's clock is reduced by elapsed turn time.
   const activeSeat = game.turnIndex === 0 ? game.playerOne : game.playerTwo;
   const activeIsBot = !!activeSeat.botId;
+  const pausedForReady = isClockWaitingOnReady(game);
   const humanTurnElapsed =
-    game.status === "live" && !activeIsBot && game.turnStartedAt
+    game.status === "live" && !activeIsBot && !pausedForReady && game.turnStartedAt
       ? Math.max(0, Math.floor((now - game.turnStartedAt) / 1000))
       : 0;
 
@@ -1982,6 +2101,9 @@ export async function sanitizeGameForViewer(
         ? game.inviteToken
         : undefined,
     overtimeMaxSec: game.overtimeMaxSec ?? OVERTIME_MAX_SEC,
+    incrementSec: game.incrementSec ?? 0,
+    readySeats: game.readySeats,
+    abortRequestedBy: game.abortRequestedBy,
     p1RatingBefore: game.p1RatingBefore,
     p1RatingAfter: game.p1RatingAfter,
     p1RatingDelta: game.p1RatingDelta,
@@ -2025,6 +2147,8 @@ export async function createOrJoinRematch(
       botId,
       dictionary: prev.dictionary,
       minutesPerSide: prev.minutesPerSide,
+      overtimeMaxSec: prev.overtimeMaxSec,
+      incrementSec: prev.incrementSec,
       challengeRule: prev.challengeRule,
       rated: false,
       firstSeatIsBot: !prev.playerOne.botId,
@@ -2061,8 +2185,10 @@ export async function createOrJoinRematch(
     creator: actor,
     dictionary: prev.dictionary,
     minutesPerSide: prev.minutesPerSide,
+    overtimeMaxSec: prev.overtimeMaxSec,
+    incrementSec: prev.incrementSec,
     challengeRule: prev.challengeRule,
-    rated: prev.rated,
+    rated: actor.isGuest ? false : prev.rated,
     seriesId,
     seriesGameNumber: nextNum,
     swapSeatsOnJoin: isP1,
@@ -2076,6 +2202,34 @@ export async function createOrJoinRematch(
     rematchGameId: rec.id,
     updatedAt: Date.now(),
   }).catch(() => null);
+
+  if (opponentSeat.handle && opponentSeat.userId) {
+    const privateOpponent = await getPrivateUserByHandle(opponentSeat.handle).catch(() => null);
+    if (
+      privateOpponent &&
+      !privateOpponent.isGuest &&
+      privateOpponent.email &&
+      privateOpponent.preferences?.emailNotifications !== false
+    ) {
+      const mail = buildRematchEmail({
+        recipientHandle: opponentSeat.handle,
+        challengerHandle: actor.handle,
+        challengerName: actor.fullName,
+        gameId: rec.id,
+        inviteToken: rec.inviteToken,
+        dictionary: prev.dictionary,
+        minutesPerSide: prev.minutesPerSide,
+        rated: rec.rated,
+        seriesGameNumber: nextNum,
+      });
+      sendKoalaEmailBackground({
+        to: privateOpponent.email,
+        subject: mail.subject,
+        html: mail.html,
+        text: mail.text,
+      });
+    }
+  }
 
   return { ok: true, gameId: rec.id, inviteToken: rec.inviteToken };
 }
@@ -2440,6 +2594,7 @@ export interface UserGameHistoryItem {
   dictionary: DictionaryName;
   minutesPerSide: number;
   overtimeMaxSec: number;
+  incrementSec: number;
   challengeRule: StoredGameRecord["challengeRule"];
   rated: boolean;
   result: "win" | "loss" | "draw";
@@ -2463,6 +2618,55 @@ export interface UserGameHistoryItem {
 }
 
 /** Finished (non-arena) games for a player, newest first, for profile review. */
+export async function migrateGuestGames(
+  guestUserId: string,
+  registeredUser: PublicUser,
+): Promise<void> {
+  const games = await listUserGames(guestUserId);
+  for (const g of games) {
+    let changed = false;
+    const nextP1 = { ...g.playerOne };
+    const nextP2 = { ...g.playerTwo };
+    if (nextP1.userId === guestUserId) {
+      nextP1.userId = registeredUser.id;
+      nextP1.name = registeredUser.fullName;
+      nextP1.handle = registeredUser.handle;
+      nextP1.avatarUrl = registeredUser.avatarUrl;
+      nextP1.countryCode = registeredUser.countryCode;
+      changed = true;
+    }
+    if (nextP2.userId === guestUserId) {
+      nextP2.userId = registeredUser.id;
+      nextP2.name = registeredUser.fullName;
+      nextP2.handle = registeredUser.handle;
+      nextP2.avatarUrl = registeredUser.avatarUrl;
+      nextP2.countryCode = registeredUser.countryCode;
+      changed = true;
+    }
+    if (!changed) continue;
+    const nextMoves = g.moves.map((m) =>
+      (m.playerIndex === 0 && g.playerOne.userId === guestUserId) ||
+      (m.playerIndex === 1 && g.playerTwo.userId === guestUserId)
+        ? {
+            ...m,
+            playerName: registeredUser.fullName,
+            playerHandle: registeredUser.handle,
+            avatarUrl: registeredUser.avatarUrl,
+          }
+        : m,
+    );
+    await putGame(
+      {
+        ...g,
+        playerOne: nextP1,
+        playerTwo: nextP2,
+        moves: nextMoves,
+      },
+      g.updatedAt,
+    ).catch(() => null);
+  }
+}
+
 export async function listUserGameHistory(
   userId: string,
   limit = 40,
@@ -2499,6 +2703,7 @@ export async function listUserGameHistory(
         dictionary: g.dictionary,
         minutesPerSide: g.minutesPerSide,
         overtimeMaxSec: g.overtimeMaxSec ?? OVERTIME_MAX_SEC,
+        incrementSec: g.incrementSec ?? 0,
         challengeRule: g.challengeRule,
         rated: g.rated,
         result,

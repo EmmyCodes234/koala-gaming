@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { KOALA_BOTS, type KoalaBot } from "@/lib/scrabbleData";
 import { playTactileCue } from "@/lib/soundEffects";
@@ -80,7 +81,12 @@ export function LobbySocialCard({
                 />
                 <div className="min-w-0 text-xs">
                   <div className="flex min-w-0 items-center gap-1.5">
-                    <span className="truncate font-bold text-white">@{p.handle}</span>
+                    <Link
+                      href={`/u/${encodeURIComponent(p.handle)}`}
+                      className="truncate font-bold text-white hover:text-[#F5B800]"
+                    >
+                      @{p.handle}
+                    </Link>
                     <CountryFlag code={p.countryCode} size={12} />
                   </div>
                   <div className="truncate text-[10.5px] tabular-nums text-[#9E998E]">
@@ -151,7 +157,7 @@ export function LobbySocialCard({
             )}
           </div>
 
-          {user ? (
+          {user && !user.isGuest ? (
             <form onSubmit={onSendChat} className="mt-2.5 flex gap-1.5">
               <input
                 type="text"

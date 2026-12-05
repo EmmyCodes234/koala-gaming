@@ -8,6 +8,7 @@ export type ChallengeRule = "void" | "five" | "ten";
 export interface GameSetup {
   dictionary: DictionaryChoice;
   minutes: number;
+  incrementSec: number;
   maxOvertimeMin: number;
   challengeRule: ChallengeRule;
   rated: boolean;
@@ -42,11 +43,28 @@ async function send<T>(
   }
 }
 
+export async function ensureGuestSession() {
+  return send<{ user?: PublicUser; error?: string }>("/api/auth/guest", "POST", {});
+}
+
+export function createFriendInviteTable(setup: GameSetup) {
+  return send<{ gameId?: string; inviteToken?: string; error?: string }>("/api/games", "POST", {
+    mode: "friend",
+    dictionary: setup.dictionary,
+    minutesPerSide: setup.minutes,
+    incrementSec: setup.incrementSec,
+    maxOvertimeMin: setup.maxOvertimeMin,
+    challengeRule: setup.challengeRule,
+    rated: false,
+  });
+}
+
 export function quickStart(setup: GameSetup) {
   return send<{ gameId?: string; error?: string }>("/api/games", "POST", {
     mode: "quick",
     dictionary: setup.dictionary,
     minutesPerSide: setup.minutes,
+    incrementSec: setup.incrementSec,
     maxOvertimeMin: setup.maxOvertimeMin,
     challengeRule: setup.challengeRule,
     rated: setup.rated,
@@ -59,6 +77,7 @@ export function startBotGame(botId: string, setup: GameSetup) {
     botId,
     dictionary: setup.dictionary,
     minutesPerSide: setup.minutes,
+    incrementSec: setup.incrementSec,
     maxOvertimeMin: setup.maxOvertimeMin,
     challengeRule: setup.challengeRule,
     rated: setup.rated,
@@ -69,6 +88,7 @@ export function publishOpenTable(setup: GameSetup, targetHandle?: string) {
   return send<{ error?: string }>("/api/seeks", "POST", {
     dictionary: setup.dictionary,
     minutesPerSide: setup.minutes,
+    incrementSec: setup.incrementSec,
     maxOvertimeMin: setup.maxOvertimeMin,
     challengeRule: setup.challengeRule,
     rated: setup.rated,

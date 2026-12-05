@@ -22,27 +22,31 @@ export function getOvertimeMinutes(overtimeMaxSec?: number): number {
   return Math.max(0, Math.round(sec / 60));
 }
 
-/** Woogles-style match info headline, e.g. "Rapid 10/5 · Classic · CSW24". */
+/** Woogles-style match info headline, e.g. "Rapid 10/5 · Classic · CSW24" or "Rapid 10+5/5 · Classic · CSW24". */
 export function formatGameFormatLine(opts: {
   dictionary: DictionaryName | string;
   minutesPerSide: number;
   overtimeMaxSec?: number;
+  incrementSec?: number;
   variant?: string;
 }): string {
   const bracket = getSpeedBracketLabel(opts.minutesPerSide);
   const otMin = getOvertimeMinutes(opts.overtimeMaxSec);
+  const inc = opts.incrementSec && opts.incrementSec > 0 ? `+${opts.incrementSec}` : "";
   const variant = opts.variant ?? "Classic";
-  return `${bracket} ${opts.minutesPerSide}/${otMin} · ${variant} · ${opts.dictionary}`;
+  return `${bracket} ${opts.minutesPerSide}${inc}/${otMin} · ${variant} · ${opts.dictionary}`;
 }
 
 export function formatCompactFormatTag(opts: {
   dictionary: DictionaryName | string;
   minutesPerSide: number;
   overtimeMaxSec?: number;
+  incrementSec?: number;
 }): string {
   const bracket = getSpeedBracketLabel(opts.minutesPerSide);
   const otMin = getOvertimeMinutes(opts.overtimeMaxSec);
-  return `${opts.dictionary} · ${bracket} ${opts.minutesPerSide}/${otMin}`;
+  const inc = opts.incrementSec && opts.incrementSec > 0 ? `+${opts.incrementSec}` : "";
+  return `${opts.dictionary} · ${bracket} ${opts.minutesPerSide}${inc}/${otMin}`;
 }
 
 export function formatChallengeRuleLabel(rule: string): string {

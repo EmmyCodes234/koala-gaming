@@ -13,7 +13,7 @@ import { ErrorBanner, PageHeader, Panel } from "./lobby/LobbyBits";
 import { TimeControlPicker } from "./lobby/TimeControlPicker";
 import { useGameSetup } from "./lobby/useGameSetup";
 import { useLobbyData } from "./lobby/useLobbyData";
-import { startBotGame } from "./lobby/lobbyApi";
+import { ensureGuestSession, startBotGame } from "./lobby/lobbyApi";
 
 export function BotsClient() {
   const router = useRouter();
@@ -30,13 +30,18 @@ export function BotsClient() {
   const [error, setError] = useState<string | null>(null);
 
   const challenge = async (bot: KoalaBot) => {
-    if (!user) {
-      openAuthModal("signup");
-      return;
-    }
     playTactileCue("start");
     setError(null);
     setBusyBotId(bot.id);
+    if (!user) {
+      const guestRes = await ensureGuestSession();
+      if (!guestRes.ok) {
+        setBusyBotId(null);
+        openAuthModal("signup");
+        return;
+      }
+      window.dispatchEvent(new CustomEvent("koala-auth-changed", { detail: guestRes.data.user }));
+    }
     const result = await startBotGame(bot.id, setup);
     setBusyBotId(null);
     if (!result.ok) {
@@ -110,9 +115,12 @@ export function BotsClient() {
               <div className="sm:col-span-2">
                 <TimeControlPicker
                   minutes={setup.minutes}
+                  incrementSec={setup.incrementSec}
                   maxOvertimeMin={setup.maxOvertimeMin}
                   onChangeMinutes={setup.setMinutes}
+                  onChangeIncrementSec={setup.setIncrementSec}
                   onChangeMaxOvertimeMin={setup.setMaxOvertimeMin}
+                  showIncrement
                   showOvertime
                 />
               </div>

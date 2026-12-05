@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AnalysisCandidate, PositionAnalysisResult } from "@/lib/ackee/analyzer";
 import { LETTER_SCORES, TilePlacement } from "@/lib/ackee/constants";
-import { formatClock, OVERTIME_MAX_SEC } from "@/lib/clock";
+import { isLowTimeClock, OVERTIME_MAX_SEC } from "@/lib/clock";
 import { LETTER_POINTS, VOWELS } from "@/lib/scrabbleData";
 import { tileStyleClassName } from "@/lib/preferences";
 import { playGameSound, playTactileCue } from "@/lib/soundEffects";
@@ -13,10 +13,13 @@ import { useKoalaPreferences } from "@/lib/useKoalaPreferences";
 import type { BoardMap, ClientGameView, HeadToHeadSummary, RackTile } from "@/server/gameStore";
 import { AnalyzedTurnMove, AnalyzerCard, toAnalyzedTurnMove } from "./AnalyzerCard";
 import { AppShell, openAuthModal } from "./AppShell";
+import { useAuth } from "./AuthProvider";
+import { ClockPill } from "./ClockPill";
 import { GameRevisionWatcher, convexRealtimeEnabled } from "./ConvexRealtime";
 import { CountryFlag } from "./CountryFlag";
 import { GameInfoStrip } from "./GameInfoStrip";
 import { GhostBoardTile, LiveGameBoard } from "./LiveGameBoard";
+import { ensureGuestSession } from "./lobby/lobbyApi";
 import { MoveLogList } from "./MoveLogList";
 import { PlayerAvatar } from "./PlayerAvatar";
 import { PostGameCard } from "./PostGameCard";
@@ -123,6 +126,14 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     active: boolean;
   } | null>(null);
   const suppressRackClickRef = useRef(false);
+  const { user: currentUser } = useAuth();
+  const [isOffline, setIsOffline] = useState(false);
+  const [syncDegraded, setSyncDegraded] = useState(false);
+  const [joiningAsGuest, setJoiningAsGuest] = useState(false);
+  const pollErrorsRef = useRef(0);
+  const readySentGameRef = useRef<string>("");
+  const lowTimeSoundRef = useRef<string>("");
+  const timeoutCheckRef = useRef<string>("");
   const lastAnalyzedKeyRef = useRef<string>("");
   const analysisReqSeqRef = useRef<number>(0);
   const notesSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -133,6 +144,24 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   const isMyTurn = !!game && game.status === "live" && game.turnIndex === mySeat;
   // Spectators can't draft; seated players can pre-place tiles even when it's not their turn.
   const isSeatedPlayer = !!game && (game.viewerSeat === 0 || game.viewerSeat === 1);
+
+  // Track browser connectivity for live sync banner
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    setIsOffline(!window.navigator.onLine);
+    const goOffline = () => setIsOffline(true);
+    const goOnline = () => {
+      setIsOffline(false);
+      pollErrorsRef.current = 0;
+      setSyncDegraded(false);
+    };
+    window.addEventListener("offline", goOffline);
+    window.addEventListener("online", goOnline);
+    return () => {
+      window.removeEventListener("offline", goOffline);
+      window.removeEventListener("online", goOnline);
+    };
+  }, []);
 
   // Load saved local notes per match
   useEffect(() => {
@@ -185,6 +214,8 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
         }
 
         if (!next) return;
+        pollErrorsRef.current = 0;
+        setSyncDegraded(false);
         setAuthGateMsg(null);
         setGame((prev) => {
           if (prev) {
@@ -194,7 +225,10 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               prev.turnCount === next.turnCount &&
               prev.moves.length === next.moves.length &&
               prev.playerChat.length === next.playerChat.length &&
-              prev.isBotThinking === next.isBotThinking;
+              prev.isBotThinking === next.isBotThinking &&
+              prev.abortRequestedBy === next.abortRequestedBy &&
+              Boolean(prev.readySeats?.[0]) === Boolean(next.readySeats?.[0]) &&
+              Boolean(prev.readySeats?.[1]) === Boolean(next.readySeats?.[1]);
             if (unchanged) return prev;
           }
           const nextMy = next.viewerSeat === 1 ? next.playerTwo : next.playerOne;
@@ -211,7 +245,14 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
             prev &&
             prev.turnCount === next.turnCount &&
             prev.moves.length === next.moves.length &&
-            prev.status === next.status
+            prev.status === next.status &&
+            !(
+              prev.readySeats &&
+              next.readySeats &&
+              (!prev.readySeats[0] || !prev.readySeats[1]) &&
+              next.readySeats[0] &&
+              next.readySeats[1]
+            )
           ) {
             return {
               ...next,
@@ -222,7 +263,8 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
           return next;
         });
       } catch {
-        // ignore transient errors
+        pollErrorsRef.current += 1;
+        if (pollErrorsRef.current >= 2) setSyncDegraded(true);
       }
     },
     [gameId, inviteToken],
@@ -405,9 +447,86 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     setPinnedCandIdx((prev) => (prev === idx ? null : idx));
   }, []);
 
-  // Local 1-second active clock display countdown
+  const pausedForReady =
+    !!game &&
+    game.status === "live" &&
+    (game.mode === "friend" || game.mode === "seek") &&
+    game.moves.length === 0 &&
+    Boolean(game.readySeats && (!game.readySeats[0] || !game.readySeats[1]));
+  const activeClockSec = game
+    ? game.turnIndex === 0
+      ? game.playerOne.clockSec
+      : game.playerTwo.clockSec
+    : 600;
+  const activeSeatObj = game ? (game.turnIndex === 0 ? game.playerOne : game.playerTwo) : null;
+  const useFastClockTick =
+    !!game &&
+    game.status === "live" &&
+    !pausedForReady &&
+    activeClockSec < 10 &&
+    activeClockSec > -(game.overtimeMaxSec ?? OVERTIME_MAX_SEC);
+
+  // Signal pre-game clock readiness once both players enter 2-player live matches
   useEffect(() => {
-    if (!game || game.status !== "live") return;
+    if (!game || game.status !== "live" || !isSeatedPlayer) return;
+    if (game.mode !== "friend" && game.mode !== "seek") return;
+    if (game.moves.length > 0 || game.readySeats?.[mySeat]) return;
+    const key = `${game.id}:${mySeat}`;
+    if (readySentGameRef.current === key) return;
+    readySentGameRef.current = key;
+    void fetch(`/api/games/${encodeURIComponent(gameId)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "ready" }),
+    })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const data = (await res.json()) as { game?: ClientGameView };
+        if (data.game) setGame(data.game);
+      })
+      .catch(() => {
+        readySentGameRef.current = "";
+      });
+  }, [game?.id, game?.status, game?.mode, game?.moves.length, game?.readySeats, isSeatedPlayer, mySeat, gameId]);
+
+  // Trigger subtle low-time audio warning once per turn when entering threshold
+  useEffect(() => {
+    if (!game || game.status !== "live" || pausedForReady || !isMyTurn) return;
+    if (!isLowTimeClock(activeClockSec, game.minutesPerSide)) return;
+    const key = `${game.id}:${game.turnCount}`;
+    if (lowTimeSoundRef.current === key) return;
+    lowTimeSoundRef.current = key;
+    playGameSound("lowTime");
+  }, [game?.id, game?.status, game?.turnCount, game?.minutesPerSide, pausedForReady, isMyTurn, activeClockSec]);
+
+  // Trigger server-side timeout settlement immediately when an active human clock hits overtime limit
+  useEffect(() => {
+    if (!game || game.status !== "live" || pausedForReady || !activeSeatObj || activeSeatObj.botId) {
+      return;
+    }
+    const ot = game.overtimeMaxSec ?? OVERTIME_MAX_SEC;
+    if (activeClockSec > -ot) return;
+    const key = `${game.id}:${game.turnCount}`;
+    if (timeoutCheckRef.current === key) return;
+    timeoutCheckRef.current = key;
+    void fetch(`/api/games/${encodeURIComponent(gameId)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "check_timeout" }),
+    })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const data = (await res.json()) as { game?: ClientGameView };
+        if (data.game) setGame(data.game);
+      })
+      .catch(() => {});
+  }, [game?.id, game?.status, game?.turnCount, game?.overtimeMaxSec, pausedForReady, activeSeatObj, activeClockSec, gameId]);
+
+  // Local active clock countdown (100ms below 10s; paused during initial ready handshake)
+  useEffect(() => {
+    if (!game || game.status !== "live" || pausedForReady) return;
+    const step = useFastClockTick ? 0.1 : 1;
+    const ms = useFastClockTick ? 100 : 1000;
     const t = setInterval(() => {
       setGame((prev) => {
         if (!prev || prev.status !== "live") return prev;
@@ -415,17 +534,23 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
         if (prev.turnIndex === 0) {
           return {
             ...prev,
-            playerOne: { ...prev.playerOne, clockSec: Math.max(-ot, prev.playerOne.clockSec - 1) },
+            playerOne: {
+              ...prev.playerOne,
+              clockSec: Math.max(-ot, Number((prev.playerOne.clockSec - step).toFixed(1))),
+            },
           };
         }
         return {
           ...prev,
-          playerTwo: { ...prev.playerTwo, clockSec: Math.max(-ot, prev.playerTwo.clockSec - 1) },
+          playerTwo: {
+            ...prev.playerTwo,
+            clockSec: Math.max(-ot, Number((prev.playerTwo.clockSec - step).toFixed(1))),
+          },
         };
       });
-    }, 1000);
+    }, ms);
     return () => clearInterval(t);
-  }, [game?.status, game?.turnIndex]);
+  }, [game?.status, game?.turnIndex, pausedForReady, useFastClockTick]);
 
   // Close Options menu on outside click + Escape closes open modals
   useEffect(() => {
@@ -1196,6 +1321,38 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     }
   };
 
+  const handleAbort = async () => {
+    setOptionsOpen(false);
+    setShortcutsOpen(false);
+    try {
+      const res = await fetch(`/api/games/${encodeURIComponent(gameId)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "abort" }),
+      });
+      const data = (await res.json()) as { game?: ClientGameView; notice?: string; error?: string };
+      if (data.game) {
+        setGame(data.game);
+      }
+      if (data.notice) setNotice(data.notice);
+      else if (data.error) setNotice(data.error);
+    } catch {
+      setNotice("Network error sending abort.");
+    }
+  };
+
+  const handleJoinInviteAsGuest = async () => {
+    setJoiningAsGuest(true);
+    const guestRes = await ensureGuestSession();
+    setJoiningAsGuest(false);
+    if (!guestRes.ok) {
+      openAuthModal("signup");
+      return;
+    }
+    window.dispatchEvent(new CustomEvent("koala-auth-changed", { detail: guestRes.data.user }));
+    await fetchGame(true);
+  };
+
   const handleRematch = async () => {
     if (!game) return;
     try {
@@ -1270,6 +1427,16 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 {authGateMsg} Guests can watch any live game and use the position Analyzer, while playing requires a Koala account.
               </p>
               <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+                {isInviteJoin && (
+                  <button
+                    type="button"
+                    disabled={joiningAsGuest}
+                    onClick={() => void handleJoinInviteAsGuest()}
+                    className="koala-btn-emerald cursor-pointer rounded-[10px] px-4 py-2 text-xs font-extrabold disabled:opacity-60"
+                  >
+                    {joiningAsGuest ? "Joining…" : "Join as Guest"}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => openAuthModal("signup")}
@@ -1504,6 +1671,38 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
 
           {/* ================= CENTER COLUMN: Mobile Top HUD -> Board -> Rack -> Action Bar ================= */}
           <section className="flex flex-col items-center justify-start lg:col-span-6 lg:min-h-0 lg:justify-center">
+            {(isOffline || syncDegraded) && (
+              <div className="mb-2 flex w-full max-w-[540px] items-center justify-center gap-2 rounded-[10px] border border-[#E03E52]/40 bg-[#E03E52]/15 px-3 py-1.5 text-center text-[11px] font-bold text-[#FF8A98] lg:w-[min(100%,calc(100dvh-180px))]">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-[#E03E52]" />
+                <span>
+                  {isOffline ? "You appear offline — reconnecting…" : "Reconnecting to live table…"}
+                </span>
+              </div>
+            )}
+
+            {pausedForReady && (
+              <div className="mb-2 w-full max-w-[540px] rounded-[10px] border border-[#87B3D1]/35 bg-[#232D36] px-3 py-1.5 text-center text-[11px] font-bold text-[#87B3D1] lg:w-[min(100%,calc(100dvh-180px))]">
+                Waiting for both players to load — Turn 1 clock starts automatically once ready.
+              </div>
+            )}
+
+            {game.status === "live" &&
+              game.abortRequestedBy !== undefined &&
+              game.abortRequestedBy !== mySeat && (
+                <div className="mb-2 flex w-full max-w-[540px] flex-wrap items-center justify-between gap-2 rounded-[11px] border border-[#F5B800]/45 bg-[#383121] px-3.5 py-2 text-xs lg:w-[min(100%,calc(100dvh-180px))]">
+                  <span className="font-bold text-[#F5B800]">
+                    {oppPlayer.name} offered to abort the match.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void handleAbort()}
+                    className="koala-btn-amber cursor-pointer rounded-[8px] px-3 py-1 text-[11px] font-extrabold"
+                  >
+                    Accept Abort
+                  </button>
+                </div>
+              )}
+
             {/* MOBILE TOP HUD (Turn-order: 1st player Left, 2nd player Right) */}
             <div className="mb-2 grid w-full max-w-[540px] grid-cols-2 gap-2 tabular-nums lg:hidden">
               {orderedHudSeats.map(({ seat, player: pl, score, isSelf, turnOrderLabel }) => {
@@ -1550,11 +1749,14 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                       >
                         {score}
                       </div>
-                      <div className="whitespace-nowrap rounded-[7px] border border-white/[0.08] bg-[#21201D] py-0.5 text-xs font-bold leading-5 text-white">
-                        {game.status === "done"
-                          ? "--:--"
-                          : formatClock(pl.clockSec, game.overtimeMaxSec)}
-                      </div>
+                      <ClockPill
+                        clockSec={pl.clockSec}
+                        minutesPerSide={game.minutesPerSide}
+                        overtimeMaxSec={game.overtimeMaxSec}
+                        isDone={game.status === "done"}
+                        isActive={isTurn && !pausedForReady}
+                        compact
+                      />
                     </div>
                   </div>
                 );
@@ -1737,24 +1939,40 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
 
             {/* Action Bar: Live Play controls OR Woogles-style Post-Game Result Card + Actions */}
             {game.status === "done" ? (
-              <PostGameCard
-                game={game}
-                viewerSeat={mySeat}
-                analyzing={analyzing}
-                curPly={curPly}
-                totalMoves={totalMoves}
-                exitHref="/play"
-                onStartAnalyze={startAnalyzeMode}
-                onStepFirst={() => setViewPly(0)}
-                onStepPrev={() => setViewPly(Math.max(0, curPly - 1))}
-                onStepNext={() => setViewPly(Math.min(totalMoves, curPly + 1))}
-                onStepLast={() => setViewPly(totalMoves)}
-                onExitAnalyze={exitAnalyzeMode}
-                onRematch={handleRematch}
-                rematchLabel={
-                  game.mode !== "bot" && game.rematchGameId ? "Accept Rematch →" : "Rematch"
-                }
-              />
+              <>
+                <PostGameCard
+                  game={game}
+                  viewerSeat={mySeat}
+                  analyzing={analyzing}
+                  curPly={curPly}
+                  totalMoves={totalMoves}
+                  exitHref="/play"
+                  onStartAnalyze={startAnalyzeMode}
+                  onStepFirst={() => setViewPly(0)}
+                  onStepPrev={() => setViewPly(Math.max(0, curPly - 1))}
+                  onStepNext={() => setViewPly(Math.min(totalMoves, curPly + 1))}
+                  onStepLast={() => setViewPly(totalMoves)}
+                  onExitAnalyze={exitAnalyzeMode}
+                  onRematch={handleRematch}
+                  rematchLabel={
+                    game.mode !== "bot" && game.rematchGameId ? "Accept Rematch →" : "Rematch"
+                  }
+                />
+                {currentUser?.isGuest && (
+                  <div className="mt-2 flex w-full max-w-[540px] flex-wrap items-center justify-between gap-2.5 rounded-[12px] border border-[#229968]/35 bg-[#22342C] px-4 py-2.5 text-xs lg:w-[min(100%,calc(100dvh-180px))]">
+                    <span className="font-semibold text-[#C8EEDF]">
+                      Playing as a guest — claim your Koala handle to keep this game &amp; track ratings.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => openAuthModal("signup")}
+                      className="koala-btn-amber shrink-0 cursor-pointer rounded-[8px] px-3 py-1.5 text-[11px] font-extrabold"
+                    >
+                      Claim account
+                    </button>
+                  </div>
+                )}
+              </>
             ) : (
               <>
                 {/* Desktop 5-Button Action Strip: Options | Pass | Challenge | Exchange | Play */}
@@ -1786,6 +2004,19 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                     >
                       Board &amp; sound settings
                     </Link>
+                    {game.status === "live" &&
+                      game.moves.filter((m) => m.kind === "play").length <= 6 && (
+                        <button
+                          type="button"
+                          onClick={() => void handleAbort()}
+                          className="w-full cursor-pointer rounded-[8px] px-3 py-2 text-left font-bold text-[#F5B800] hover:bg-[#33312D]"
+                        >
+                          {game.mode === "bot" ||
+                          game.moves.filter((m) => m.kind === "play").length < 2
+                            ? "Abort game"
+                            : "Offer abort"}
+                        </button>
+                      )}
                     {game.status === "live" && (
                       confirmResign ? (
                         <div className="flex items-center gap-1.5 rounded-[8px] bg-[#FF7B8B]/10 px-3 py-2">
@@ -1940,6 +2171,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 dictionary={game.dictionary}
                 minutesPerSide={game.minutesPerSide}
                 overtimeMaxSec={game.overtimeMaxSec}
+                incrementSec={game.incrementSec}
                 challengeRule={game.challengeRule}
                 rated={game.rated}
                 trailing={
@@ -1982,6 +2214,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 dictionary={game.dictionary}
                 minutesPerSide={game.minutesPerSide}
                 overtimeMaxSec={game.overtimeMaxSec}
+                incrementSec={game.incrementSec}
                 challengeRule={game.challengeRule}
                 rated={game.rated}
               />
@@ -2351,14 +2584,24 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                           </div>
                           <div className="text-[10px] text-[#9E998E]">
                             {pl.rating} · @{pl.handle}
-                            {isSelf && (
+                            {isSelf ? (
                               <>
                                 {" · "}
                                 <Link href="/profile" className="font-semibold text-[#87B3D1] hover:underline">
                                   View profile
                                 </Link>
                               </>
-                            )}
+                            ) : !pl.botId && !pl.handle.startsWith("guest_") ? (
+                              <>
+                                {" · "}
+                                <Link
+                                  href={`/u/${encodeURIComponent(pl.handle)}`}
+                                  className="font-semibold text-[#87B3D1] hover:underline"
+                                >
+                                  View profile
+                                </Link>
+                              </>
+                            ) : null}
                           </div>
                         </div>
                       </div>
@@ -2382,11 +2625,13 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                       <div className={`rounded-[9px] py-1.5 text-base font-extrabold text-white ${scoreBg}`}>
                         {score}
                       </div>
-                      <div className="rounded-[9px] border border-white/[0.08] bg-[#21201D] py-1.5 text-sm font-bold text-white">
-                        {game.status === "done"
-                          ? "--:--"
-                          : formatClock(pl.clockSec, game.overtimeMaxSec)}
-                      </div>
+                      <ClockPill
+                        clockSec={pl.clockSec}
+                        minutesPerSide={game.minutesPerSide}
+                        overtimeMaxSec={game.overtimeMaxSec}
+                        isDone={game.status === "done"}
+                        isActive={isTurn && !pausedForReady}
+                      />
                     </div>
                   </div>
                 );
@@ -2523,6 +2768,19 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 >
                   Board &amp; sound settings
                 </Link>
+                {game.status === "live" &&
+                  game.moves.filter((m) => m.kind === "play").length <= 6 && (
+                    <button
+                      type="button"
+                      onClick={() => void handleAbort()}
+                      className="koala-btn-amber w-full cursor-pointer rounded-[10px] py-2 text-xs font-bold"
+                    >
+                      {game.mode === "bot" ||
+                      game.moves.filter((m) => m.kind === "play").length < 2
+                        ? "Abort game"
+                        : "Offer abort"}
+                    </button>
+                  )}
                 {game.status === "live" && (
                   <button
                     type="button"

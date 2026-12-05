@@ -8,15 +8,21 @@ const QUICK_PICKS = [3, 5, 10, 20, 25] as const;
 export function TimeControlPicker({
   minutes,
   maxOvertimeMin,
+  incrementSec = 0,
   onChangeMinutes,
   onChangeMaxOvertimeMin,
+  onChangeIncrementSec,
   showOvertime = false,
+  showIncrement = false,
 }: {
   minutes: number;
   maxOvertimeMin: number;
+  incrementSec?: number;
   onChangeMinutes: (m: number) => void;
   onChangeMaxOvertimeMin: (m: number) => void;
+  onChangeIncrementSec?: (s: number) => void;
   showOvertime?: boolean;
+  showIncrement?: boolean;
 }) {
   const [customInput, setCustomInput] = useState("");
   const [customFocused, setCustomFocused] = useState(false);
@@ -129,6 +135,38 @@ export function TimeControlPicker({
         </div>
         <p className="mt-1 text-[10px] text-[#6E6A61]">1–180 minutes per side</p>
       </div>
+
+      {/* Per-move increment (optional) */}
+      {showIncrement && onChangeIncrementSec && (
+        <div>
+          <span className="block text-xs font-semibold text-[#9E998E]">Increment per turn</span>
+          <div className="mt-1.5 flex flex-wrap items-center gap-1">
+            {[0, 3, 5, 10, 15].map((s) => {
+              const active = incrementSec === s;
+              return (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => {
+                    playTactileCue("tick");
+                    onChangeIncrementSec(s);
+                  }}
+                  className={`min-h-[34px] min-w-[40px] cursor-pointer rounded-[8px] px-2.5 py-1 text-xs font-bold transition ${
+                    active
+                      ? "bg-[#383531] text-white ring-1 ring-[#F5B800]/50"
+                      : "bg-[#21201D] text-[#8C877D] hover:text-white"
+                  }`}
+                >
+                  +{s}s
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-1 text-[10px] text-[#6E6A61]">
+            Seconds added after each completed turn
+          </p>
+        </div>
+      )}
 
       {/* Max overtime (optional) */}
       {showOvertime && (

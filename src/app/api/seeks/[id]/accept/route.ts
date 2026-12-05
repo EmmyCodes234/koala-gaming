@@ -11,8 +11,15 @@ export async function POST(
     return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
   }
   const user = await getCurrentUser();
-  if (!user) {
-    return NextResponse.json({ error: "Sign in to join an open table." }, { status: 401 });
+  if (!user || user.isGuest) {
+    return NextResponse.json(
+      {
+        error: user?.isGuest
+          ? "Create a free account to join rated open seeks."
+          : "Sign in to join an open table.",
+      },
+      { status: 401 },
+    );
   }
 
   const ip = getClientIp(req);

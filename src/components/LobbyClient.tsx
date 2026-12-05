@@ -30,6 +30,8 @@ import { useGameSetup } from "./lobby/useGameSetup";
 import { useLobbyData } from "./lobby/useLobbyData";
 import {
   cancelOpenTable,
+  createFriendInviteTable,
+  ensureGuestSession,
   joinOpenTable,
   publishOpenTable,
   quickStart,
@@ -48,6 +50,7 @@ export function LobbyClient() {
   const router = useRouter();
   const params = useSearchParams();
   const minuteParam = Number(params.get("minutes"));
+  const challengeParam = (params.get("challenge") ?? "").trim().replace(/^@/, "");
   const overrideMinutes = [3, 5, 10, 20].includes(minuteParam) ? minuteParam : undefined;
   const legacySection = params.get("section") ?? params.get("tab");
   const legacyBotMode = params.get("mode") === "bot";
@@ -58,6 +61,13 @@ export function LobbyClient() {
     else if (legacySection === "streams" || legacySection === "events") router.replace("/streams");
     else if (legacyBotMode) router.replace("/bots");
   }, [legacySection, legacyBotMode, router]);
+
+  useEffect(() => {
+    if (challengeParam.length >= 2) {
+      setSeekAudience("direct");
+      setSeekModalOpen(true);
+    }
+  }, [challengeParam]);
 
   const {
     user,
@@ -101,7 +111,7 @@ export function LobbyClient() {
 
   const openSeekSetup = (audience: SeekAudience) => {
     playTactileCue("tick");
-    if (!user) {
+    if (!user && audience === "anyone") {
       openAuthModal("signup");
       return;
     }
@@ -111,13 +121,18 @@ export function LobbyClient() {
   };
 
   const handleQuickStart = async () => {
-    if (!user) {
-      openAuthModal("signup");
-      return;
-    }
     playTactileCue("start");
     setBusyAction(true);
     setActionError(null);
+    if (!user) {
+      const guestRes = await ensureGuestSession();
+      if (!guestRes.ok) {
+        setBusyAction(false);
+        openAuthModal("signup");
+        return;
+      }
+      window.dispatchEvent(new CustomEvent("koala-auth-changed", { detail: guestRes.data.user }));
+    }
     const result = await quickStart(setup);
     setBusyAction(false);
     if (!result.ok) {
@@ -133,14 +148,19 @@ export function LobbyClient() {
   };
 
   const handleStartBot = async (bot: KoalaBot) => {
-    if (!user) {
-      setBotModalOpen(false);
-      openAuthModal("signup");
-      return;
-    }
     playTactileCue("start");
     setBusyAction(true);
     setActionError(null);
+    if (!user) {
+      const guestRes = await ensureGuestSession();
+      if (!guestRes.ok) {
+        setBusyAction(false);
+        setBotModalOpen(false);
+        openAuthModal("signup");
+        return;
+      }
+      window.dispatchEvent(new CustomEvent("koala-auth-changed", { detail: guestRes.data.user }));
+    }
     const result = await startBotGame(bot.id, setup);
     setBusyAction(false);
     if (!result.ok) {
@@ -157,8 +177,41 @@ export function LobbyClient() {
     else setActionError(result.data.error ?? "Could not start bot game.");
   };
 
-  const handleCreateSeek = async (targetHandle?: string) => {
+  const handleCreateInviteLink = async () => {
+    playTactileCue("start");
+    setBusyAction(true);
+    setActionError(null);
     if (!user) {
+      const guestRes = await ensureGuestSession();
+      if (!guestRes.ok) {
+        setBusyAction(false);
+        setSeekModalOpen(false);
+        openAuthModal("signup");
+        return;
+      }
+      window.dispatchEvent(new CustomEvent("koala-auth-changed", { detail: guestRes.data.user }));
+    }
+    const result = await createFriendInviteTable(setup);
+    setBusyAction(false);
+    if (!result.ok || !result.data.gameId) {
+      setActionError(!result.ok ? result.error : (result.data.error ?? "Could not create friend table."));
+      return;
+    }
+    const path = `/game/${result.data.gameId}?join=1${
+      result.data.inviteToken ? `&invite=${encodeURIComponent(result.data.inviteToken)}` : ""
+    }`;
+    const url = typeof window !== "undefined" ? `${window.location.origin}${path}` : path;
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      // ignore clipboard denial
+    }
+    setSeekModalOpen(false);
+    router.push(`/game/${result.data.gameId}`);
+  };
+
+  const handleCreateSeek = async (targetHandle?: string) => {
+    if (!user || user.isGuest) {
       setSeekModalOpen(false);
       openAuthModal("signup");
       return;
@@ -187,7 +240,7 @@ export function LobbyClient() {
   };
 
   const handleJoinSeek = async (seekId: string) => {
-    if (!user) {
+    if (!user || user.isGuest) {
       openAuthModal("signup");
       return;
     }
@@ -220,8 +273,8 @@ export function LobbyClient() {
     event.preventDefault();
     const text = chatInput.trim();
     if (!text) return;
-    if (!user) {
-      openAuthModal("signin");
+    if (!user || user.isGuest) {
+      openAuthModal(user?.isGuest ? "signup" : "signin");
       return;
     }
     setChatInput("");
@@ -236,10 +289,6 @@ export function LobbyClient() {
   };
 
   const handleSocialBot = (bot: KoalaBot) => {
-    if (!user) {
-      openAuthModal("signup");
-      return;
-    }
     setSelectedBot(bot);
     setBotModalOpen(true);
   };
@@ -640,6 +689,7 @@ export function LobbyClient() {
       <SeekModal
         open={seekModalOpen}
         initialAudience={seekAudience}
+        initialTargetHandle={challengeParam}
         setup={setup}
         busy={busyAction}
         user={user}
@@ -649,6 +699,7 @@ export function LobbyClient() {
           setActionError(null);
         }}
         onCreate={(targetHandle) => void handleCreateSeek(targetHandle)}
+        onCreateInviteLink={() => void handleCreateInviteLink()}
       />
     </AppShell>
   );

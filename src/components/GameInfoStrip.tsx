@@ -7,6 +7,7 @@ export function GameInfoStrip({
   dictionary,
   minutesPerSide,
   overtimeMaxSec,
+  incrementSec,
   challengeRule,
   rated,
   compactMobile = false,
@@ -15,6 +16,7 @@ export function GameInfoStrip({
   dictionary: string;
   minutesPerSide: number;
   overtimeMaxSec?: number;
+  incrementSec?: number;
   challengeRule: string;
   rated: boolean;
   compactMobile?: boolean;
@@ -34,6 +36,7 @@ export function GameInfoStrip({
             dictionary,
             minutesPerSide,
             overtimeMaxSec,
+            incrementSec,
             variant: "Classic",
           })}
         </div>

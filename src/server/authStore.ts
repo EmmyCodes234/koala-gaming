@@ -32,6 +32,7 @@ export interface StoredUser {
     cswBlitz: number;
     nwlRapid: number;
   };
+  isGuest?: boolean;
   createdAt: number;
   lastSeenAt: number;
   preferences?: Partial<KoalaPreferences>;
@@ -46,6 +47,7 @@ export interface PublicUser {
   bio: string;
   ratings: StoredUser["ratings"];
   online: boolean;
+  isGuest?: boolean;
 }
 
 /** The currently authenticated user, who may see their own private fields. */
@@ -155,6 +157,7 @@ export function toPublicUser(u: StoredUser): PublicUser {
     bio: u.bio,
     ratings: u.ratings,
     online: Date.now() - u.lastSeenAt < 1000 * 60 * 5,
+    ...(u.isGuest ? { isGuest: true } : {}),
   };
 }
 
@@ -174,7 +177,7 @@ export function validateHandleFormat(handle: string): { ok: true; clean: string 
   if (!/^[a-zA-Z0-9_]+$/.test(clean)) {
     return { ok: false, reason: "Only letters, numbers, and underscores allowed." };
   }
-  if (RESERVED_HANDLES.has(clean.toLowerCase())) {
+  if (RESERVED_HANDLES.has(clean.toLowerCase()) || clean.toLowerCase().startsWith("guest_")) {
     return { ok: false, reason: "This handle is reserved." };
   }
   return { ok: true, clean };
@@ -280,6 +283,44 @@ export async function createUserAccount(input: {
     ok: true,
     user: toPublicUser(user),
     token: await signSessionToken(user.id),
+  };
+}
+
+/** Issue an ephemeral guest player record so visitors can enter bot or friend boards in 1 tap. */
+export async function createGuestAccount(): Promise<{ user: PublicUser; token: string }> {
+  const now = Date.now();
+  const short = crypto.randomBytes(3).toString("hex");
+  const handle = `guest_${short}`;
+  const id = `usr_guest_${now}_${short}`;
+  const salt = crypto.randomBytes(16).toString("hex");
+  const randomPw = crypto.randomBytes(24).toString("hex");
+
+  const guest: StoredUser = {
+    id,
+    handle,
+    handleLower: handle,
+    fullName: `Guest #${short.toUpperCase().slice(0, 4)}`,
+    email: `${id}@guest.koalas.lol`,
+    countryCode: "UN",
+    avatarUrl: getDefaultAvatarUrl(handle),
+    bio: "Playing as a guest on Koala.",
+    passwordSalt: salt,
+    passwordHash: await hashPassword(randomPw, salt),
+    ratings: {
+      cswRapid: 1500,
+      cswRegular: 1500,
+      cswBlitz: 1500,
+      nwlRapid: 1500,
+    },
+    isGuest: true,
+    createdAt: now,
+    lastSeenAt: now,
+  };
+
+  await convexMutation(api.users.create, { user: guest });
+  return {
+    user: toPublicUser(guest),
+    token: await signSessionToken(guest.id),
   };
 }
 
@@ -657,9 +698,12 @@ export async function adjustUserRating(
 }
 
 export async function listRegisteredPlayers(excludeUserId?: string): Promise<PublicUser[]> {
-  return await convexPublicQuery<PublicUser[]>(api.users.listRegistered, {
+  const rows = await convexPublicQuery<PublicUser[]>(api.users.listRegistered, {
     excludeId: excludeUserId,
-    limit: 20,
+    limit: 30,
     now: Date.now(),
   });
+  return rows
+    .filter((u) => !u.isGuest && !u.handle.toLowerCase().startsWith("guest_"))
+    .slice(0, 20);
 }

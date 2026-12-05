@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createUserAccount } from "@/server/authStore";
+import { createUserAccount, revokeSessionToken, SESSION_COOKIE_NAME } from "@/server/authStore";
 import { sendKoalaEmailBackground } from "@/server/email/resend";
 import { buildWelcomeEmail } from "@/server/email/templates";
-import { attachSessionCookie, isHttpsRequest, isSameOriginRequest } from "@/server/httpAuth";
+import { migrateGuestGames } from "@/server/gameStore";
+import { attachSessionCookie, getCurrentUser, isHttpsRequest, isSameOriginRequest } from "@/server/httpAuth";
 import { getClientIp, rateLimit } from "@/server/rateLimit";
 import { BodyTooLargeError, InvalidJsonError, readJsonBody } from "@/server/httpBody";
 
@@ -33,6 +34,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Passwords do not match." }, { status: 400 });
     }
 
+    const existingViewer = await getCurrentUser().catch(() => null);
+
     const res = await createUserAccount({
       handle: body.handle ?? "",
       fullName: body.fullName ?? "",
@@ -43,6 +46,12 @@ export async function POST(req: NextRequest) {
 
     if (!res.ok) {
       return NextResponse.json({ error: res.error }, { status: 400 });
+    }
+
+    if (existingViewer?.isGuest) {
+      await migrateGuestGames(existingViewer.id, res.user).catch(() => null);
+      const oldToken = req.cookies.get(SESSION_COOKIE_NAME)?.value;
+      await revokeSessionToken(oldToken).catch(() => null);
     }
 
     const cleanEmail = (body.email ?? "").trim().toLowerCase();

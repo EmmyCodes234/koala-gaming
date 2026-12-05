@@ -16,8 +16,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
   }
   const user = await getCurrentUser();
-  if (!user) {
-    return NextResponse.json({ error: "Sign in to chat in the clubroom." }, { status: 401 });
+  if (!user || user.isGuest) {
+    return NextResponse.json(
+      {
+        error: user?.isGuest
+          ? "Create a free account to chat in the clubroom."
+          : "Sign in to chat in the clubroom.",
+      },
+      { status: 401 },
+    );
   }
 
   const ip = getClientIp(req);

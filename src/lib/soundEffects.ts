@@ -1,7 +1,7 @@
 const SOUND_STORAGE_KEY = "koala-sound-v1";
 const PREFERENCES_STORAGE_KEY = "koala-preferences-v1";
 
-export type GameSound = "gameStart" | "challengeUpheld" | "challengeDenied" | "bingo";
+export type GameSound = "gameStart" | "challengeUpheld" | "challengeDenied" | "bingo" | "lowTime";
 type TactileCue = "tick" | "tile" | "start";
 
 /**
@@ -324,6 +324,18 @@ export function playGameSound(kind: GameSound): void {
         duration: 0.38,
         type: "sine",
         gain: 0.04,
+      });
+      return;
+    }
+
+    if (kind === "lowTime") {
+      tone(ctx, master, {
+        freq: 880,
+        endFreq: 660,
+        start: now,
+        duration: 0.08,
+        type: "triangle",
+        gain: 0.055,
       });
       return;
     }

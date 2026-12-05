@@ -28,8 +28,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
   }
   const user = await getCurrentUser();
-  if (!user) {
-    return NextResponse.json({ error: "Sign in to open a table." }, { status: 401 });
+  if (!user || user.isGuest) {
+    return NextResponse.json({ error: "Create an account to publish or join open seeks." }, { status: 401 });
   }
 
   const ip = getClientIp(req);
@@ -41,6 +41,7 @@ export async function POST(req: NextRequest) {
   let body: {
     dictionary?: unknown;
     minutesPerSide?: unknown;
+    incrementSec?: unknown;
     maxOvertimeMin?: unknown;
     overtimeMinutes?: unknown;
     challengeRule?: unknown;
@@ -77,6 +78,7 @@ export async function POST(req: NextRequest) {
   const seek = await createOpenSeek(user, {
     dictionary,
     minutesPerSide: safeInteger(body.minutesPerSide, 1, 180, 10),
+    incrementSec: safeInteger(body.incrementSec, 0, 60, 0),
     overtimeMinutes: safeInteger(body.maxOvertimeMin ?? body.overtimeMinutes, 1, 30, 5),
     challengeRule,
     rated: body.rated !== false,

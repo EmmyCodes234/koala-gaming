@@ -319,3 +319,57 @@ export function buildSecurityAlertEmail(params: {
     text,
   };
 }
+
+export function buildRematchEmail(params: {
+  recipientHandle: string;
+  challengerHandle: string;
+  challengerName: string;
+  gameId: string;
+  inviteToken?: string;
+  dictionary: "CSW24" | "NWL23";
+  minutesPerSide: number;
+  rated: boolean;
+  seriesGameNumber: number;
+}): { subject: string; html: string; text: string } {
+  const baseUrl = getPublicSiteUrl();
+  const joinUrl = `${baseUrl}/game/${encodeURIComponent(params.gameId)}?join=1${
+    params.inviteToken ? `&invite=${encodeURIComponent(params.inviteToken)}` : ""
+  }`;
+  const kindLabel = params.rated ? "Rated" : "Casual";
+
+  const html = renderEmailShell({
+    preheader: `${params.challengerName} wants Game ${params.seriesGameNumber} (${params.dictionary} · ${params.minutesPerSide}m).`,
+    bannerPath: "/email/banner-challenge.png",
+    bannerAlt: "Koala rematch invite banner",
+    headline: `@${params.challengerHandle} wants a rematch`,
+    bodyHtml: `
+      <p style="margin:0 0 14px 0;">
+        Hey @${escapeHtml(params.recipientHandle)}, <strong>${escapeHtml(params.challengerName)}</strong> just opened <strong>Game ${params.seriesGameNumber}</strong> of your rematch series on Koala.
+      </p>
+      <div style="display:inline-block;padding:10px 14px;border-radius:10px;background-color:#FAF8F3;border:1px solid #E7E4DC;font-size:13px;font-weight:700;color:#141413;">
+        ${escapeHtml(params.dictionary)} &middot; ${params.minutesPerSide} min per side &middot; ${kindLabel}
+      </div>
+    `,
+    ctaLabel: `Play Game ${params.seriesGameNumber}`,
+    ctaUrl: joinUrl,
+    ctaTone: "gold",
+    footnote: "Your starting seats automatically swap on the rematch board.",
+  });
+
+  const text = [
+    `Hey @${params.recipientHandle},`,
+    "",
+    `${params.challengerName} (@${params.challengerHandle}) opened Game ${params.seriesGameNumber} of your rematch series on Koala:`,
+    `${params.dictionary} · ${params.minutesPerSide} min per side · ${kindLabel}`,
+    "",
+    `Join the rematch board: ${joinUrl}`,
+    "",
+    "— Koala (koalas.lol)",
+  ].join("\n");
+
+  return {
+    subject: `@${params.challengerHandle} wants a rematch (Game ${params.seriesGameNumber})`,
+    html,
+    text,
+  };
+}

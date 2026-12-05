@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { playTactileCue } from "@/lib/soundEffects";
@@ -53,7 +54,12 @@ function SeekCard({
         />
         <div className="min-w-0">
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-            <span className="truncate text-sm font-bold text-white">@{seek.hostHandle}</span>
+            <Link
+              href={`/u/${encodeURIComponent(seek.hostHandle)}`}
+              className="truncate text-sm font-bold text-white hover:text-[#F5B800]"
+            >
+              @{seek.hostHandle}
+            </Link>
             <CountryFlag code={seek.countryCode} size={12} />
             <span className="text-[11px] font-bold tabular-nums text-[#C8C3B8]">
               {seek.rating}
@@ -72,7 +78,8 @@ function SeekCard({
           <div className="mt-1 flex flex-wrap items-center gap-1.5">
             <LexiconBadge dictionary={seek.dictionary} />
             <span className="rounded-[5px] bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-[#D8D3C8]">
-              {seek.minutesPerSide}m
+              {seek.minutesPerSide}
+              {seek.incrementSec ? `+${seek.incrementSec}` : "m"}
             </span>
             <span className="rounded-[5px] bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-[#9E998E]">
               +{seek.overtimeMinutes ?? 5}m OT
@@ -197,7 +204,7 @@ export function SeeksClient() {
 
   const openSetup = (next: SeekAudience) => {
     playTactileCue("tick");
-    if (!user) {
+    if (!user || user.isGuest) {
       openAuthModal("signup");
       return;
     }
@@ -236,7 +243,7 @@ export function SeeksClient() {
   };
 
   const handleJoin = async (seekId: string) => {
-    if (!user) {
+    if (!user || user.isGuest) {
       openAuthModal("signup");
       return;
     }

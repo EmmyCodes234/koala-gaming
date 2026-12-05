@@ -236,9 +236,12 @@ export function BotPickerModal({
         <div className="sm:col-span-2">
           <TimeControlPicker
             minutes={setup.minutes}
+            incrementSec={setup.incrementSec}
             maxOvertimeMin={setup.maxOvertimeMin}
             onChangeMinutes={setup.setMinutes}
+            onChangeIncrementSec={setup.setIncrementSec}
             onChangeMaxOvertimeMin={setup.setMaxOvertimeMin}
+            showIncrement
             showOvertime
           />
         </div>
@@ -278,21 +281,25 @@ export function BotPickerModal({
 export function SeekModal({
   open,
   initialAudience = "anyone",
+  initialTargetHandle,
   setup,
   busy,
   user,
   error,
   onClose,
   onCreate,
+  onCreateInviteLink,
 }: {
   open: boolean;
   initialAudience?: SeekAudience;
+  initialTargetHandle?: string;
   setup: GameSetupState;
   busy: boolean;
-  user: unknown;
+  user: PublicUser | null;
   error: string | null;
   onClose: () => void;
   onCreate: (targetHandle?: string) => void;
+  onCreateInviteLink?: () => void;
 }) {
   const [audience, setAudience] = useState<SeekAudience>(initialAudience);
   const [query, setQuery] = useState("");
@@ -304,11 +311,22 @@ export function SeekModal({
   useEffect(() => {
     if (!open) return;
     setAudience(initialAudience);
-    setQuery("");
+    const cleanTarget = (initialTargetHandle ?? "").trim().replace(/^@/, "");
+    setQuery(cleanTarget);
     setResults([]);
     setSelected(null);
     setSearchError(null);
-  }, [open, initialAudience]);
+    if (cleanTarget.length >= 2 && initialAudience === "direct") {
+      void searchPlayers(cleanTarget).then((res) => {
+        if (res.ok && res.players.length > 0) {
+          const exact =
+            res.players.find((p) => p.handle.toLowerCase() === cleanTarget.toLowerCase()) ??
+            res.players[0];
+          setSelected(exact);
+        }
+      });
+    }
+  }, [open, initialAudience, initialTargetHandle]);
 
   useEffect(() => {
     if (!open || audience !== "direct") return;
@@ -509,9 +527,12 @@ export function SeekModal({
         />
         <TimeControlPicker
           minutes={setup.minutes}
+          incrementSec={setup.incrementSec}
           maxOvertimeMin={setup.maxOvertimeMin}
           onChangeMinutes={setup.setMinutes}
+          onChangeIncrementSec={setup.setIncrementSec}
           onChangeMaxOvertimeMin={setup.setMaxOvertimeMin}
+          showIncrement
           showOvertime
         />
         <OptionGrid<ChallengeRule>
@@ -532,25 +553,39 @@ export function SeekModal({
         <p className="mt-2 text-[11px] font-semibold text-[#FF8A98]">{searchError}</p>
       ) : null}
 
-      <button
-        type="button"
-        disabled={busy}
-        onClick={handleSubmit}
-        className="koala-btn-emerald mt-5 inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-[12px] py-3 text-sm font-extrabold disabled:opacity-60"
-      >
-        <span>
-          {busy
-            ? "Publishing…"
-            : !user
-              ? "Sign up to create a seek"
-              : isDirect
-                ? selected
-                  ? `Challenge @${selected.handle}`
-                  : "Choose a player"
-                : "Publish open seek"}
-        </span>
-        <ArrowTileIcon size={15} direction="right" />
-      </button>
+      <div className="mt-5 space-y-2">
+        {isDirect && onCreateInviteLink && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onCreateInviteLink}
+            className="koala-btn-amber inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-[12px] py-2.5 text-xs font-extrabold disabled:opacity-60"
+          >
+            <span>{busy ? "Creating board…" : "Create & Copy Instant Invite Link"}</span>
+            <ArrowTileIcon size={14} direction="right" />
+          </button>
+        )}
+
+        <button
+          type="button"
+          disabled={busy}
+          onClick={handleSubmit}
+          className="koala-btn-emerald inline-flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-[12px] py-3 text-sm font-extrabold disabled:opacity-60"
+        >
+          <span>
+            {busy
+              ? "Publishing…"
+              : !user || user.isGuest
+                ? "Sign up to challenge rated"
+                : isDirect
+                  ? selected
+                    ? `Challenge @${selected.handle}`
+                    : "Choose a player"
+                  : "Publish open seek"}
+          </span>
+          <ArrowTileIcon size={15} direction="right" />
+        </button>
+      </div>
     </ModalShell>
   );
 }

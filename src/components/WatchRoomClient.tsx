@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AnalysisCandidate, PositionAnalysisResult } from "@/lib/ackee/analyzer";
 import { LETTER_SCORES } from "@/lib/ackee/constants";
-import { formatClock, OVERTIME_MAX_SEC } from "@/lib/clock";
+import { OVERTIME_MAX_SEC } from "@/lib/clock";
 import { VOWELS } from "@/lib/scrabbleData";
 import { tileStyleClassName } from "@/lib/preferences";
 import { playGameSound, playTactileCue } from "@/lib/soundEffects";
@@ -15,6 +15,7 @@ import type { BoardMap, ClientGameView, HeadToHeadSummary, RackTile } from "@/se
 import { AnalyzedTurnMove, AnalyzerCard, toAnalyzedTurnMove } from "./AnalyzerCard";
 import { AppShell, openAuthModal } from "./AppShell";
 import { useAuth } from "./AuthProvider";
+import { ClockPill } from "./ClockPill";
 import { GameRevisionWatcher, convexRealtimeEnabled } from "./ConvexRealtime";
 import { CountryFlag } from "./CountryFlag";
 import { GameInfoStrip } from "./GameInfoStrip";
@@ -186,9 +187,29 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
     return () => clearTimeout(t);
   }, [game?.status, game?.isBotThinking, game?.botThinkUntil, fetchWatchGame]);
 
-  // Live 1-second active clock countdown
+  // Live active clock countdown (100ms precision below 10s; paused during initial ready handshake)
+  const watchPausedForReady =
+    !!game &&
+    game.status === "live" &&
+    (game.mode === "friend" || game.mode === "seek") &&
+    game.moves.length === 0 &&
+    Boolean(game.readySeats && (!game.readySeats[0] || !game.readySeats[1]));
+  const watchActiveClock = game
+    ? game.turnIndex === 0
+      ? game.playerOne.clockSec
+      : game.playerTwo.clockSec
+    : 600;
+  const watchFastTick =
+    !!game &&
+    game.status === "live" &&
+    !watchPausedForReady &&
+    watchActiveClock < 10 &&
+    watchActiveClock > -(game.overtimeMaxSec ?? OVERTIME_MAX_SEC);
+
   useEffect(() => {
-    if (!game || game.status !== "live") return;
+    if (!game || game.status !== "live" || watchPausedForReady) return;
+    const step = watchFastTick ? 0.1 : 1;
+    const ms = watchFastTick ? 100 : 1000;
     const t = setInterval(() => {
       setGame((prev) => {
         if (!prev || prev.status !== "live") return prev;
@@ -196,17 +217,23 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
         if (prev.turnIndex === 0) {
           return {
             ...prev,
-            playerOne: { ...prev.playerOne, clockSec: Math.max(-ot, prev.playerOne.clockSec - 1) },
+            playerOne: {
+              ...prev.playerOne,
+              clockSec: Math.max(-ot, Number((prev.playerOne.clockSec - step).toFixed(1))),
+            },
           };
         }
         return {
           ...prev,
-          playerTwo: { ...prev.playerTwo, clockSec: Math.max(-ot, prev.playerTwo.clockSec - 1) },
+          playerTwo: {
+            ...prev.playerTwo,
+            clockSec: Math.max(-ot, Number((prev.playerTwo.clockSec - step).toFixed(1))),
+          },
         };
       });
-    }, 1000);
+    }, ms);
     return () => clearInterval(t);
-  }, [game?.status, game?.turnIndex]);
+  }, [game?.status, game?.turnIndex, watchPausedForReady, watchFastTick]);
 
   // Auto-scroll Move Log ONLY when new moves arrive while on Live
   useEffect(() => {
@@ -515,8 +542,8 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
 
   const postCrowdComment = async (text: string) => {
     if (!text.trim()) return;
-    if (!currentUser) {
-      openAuthModal("signin");
+    if (!currentUser || currentUser.isGuest) {
+      openAuthModal(currentUser?.isGuest ? "signup" : "signin");
       return;
     }
     const clean = text.trim();
@@ -704,7 +731,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                     )}
                   </div>
 
-                  {currentUser ? (
+                  {currentUser && !currentUser.isGuest ? (
                     <form
                       onSubmit={(e) => {
                         e.preventDefault();
@@ -819,11 +846,14 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                     >
                       {score}
                     </div>
-                    <div className="whitespace-nowrap rounded-[7px] border border-white/[0.08] bg-[#21201D] py-0.5 text-xs font-bold leading-5 text-white">
-                      {game.status === "done"
-                        ? "--:--"
-                        : formatClock(pl.clockSec, game.overtimeMaxSec)}
-                    </div>
+                    <ClockPill
+                      clockSec={pl.clockSec}
+                      minutesPerSide={game.minutesPerSide}
+                      overtimeMaxSec={game.overtimeMaxSec}
+                      isDone={game.status === "done"}
+                      isActive={game.status === "live" && game.turnIndex === idx && !watchPausedForReady}
+                      compact
+                    />
                   </div>
                 </div>
               ))}
@@ -1001,6 +1031,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                 dictionary={game.dictionary}
                 minutesPerSide={game.minutesPerSide}
                 overtimeMaxSec={game.overtimeMaxSec}
+                incrementSec={game.incrementSec}
                 challengeRule={game.challengeRule}
                 rated={game.rated}
                 trailing={
@@ -1038,6 +1069,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                 dictionary={game.dictionary}
                 minutesPerSide={game.minutesPerSide}
                 overtimeMaxSec={game.overtimeMaxSec}
+                incrementSec={game.incrementSec}
                 challengeRule={game.challengeRule}
                 rated={game.rated}
                 trailing={
@@ -1121,7 +1153,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                         ))
                       )}
                     </div>
-                    {currentUser ? (
+                    {currentUser && !currentUser.isGuest ? (
                       <form
                         onSubmit={(e) => {
                           e.preventDefault();
@@ -1336,7 +1368,20 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                             <span>{pl.name}</span>
                             <CountryFlag code={pl.countryCode} size={13} />
                           </div>
-                          <div className="text-[10px] text-[#9E998E]">{pl.rating}</div>
+                          <div className="text-[10px] text-[#9E998E]">
+                            {pl.rating}
+                            {!pl.botId && !pl.handle.startsWith("guest_") && (
+                              <>
+                                {" · "}
+                                <Link
+                                  href={`/u/${encodeURIComponent(pl.handle)}`}
+                                  className="font-semibold text-[#87B3D1] hover:underline"
+                                >
+                                  View profile
+                                </Link>
+                              </>
+                            )}
+                          </div>
                         </div>
                       </div>
                       {active && (
@@ -1354,11 +1399,13 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                       >
                         {score}
                       </div>
-                      <div className="rounded-[9px] border border-white/[0.08] bg-[#21201D] py-1.5 text-sm font-bold text-white">
-                        {game.status === "done"
-                          ? "--:--"
-                          : formatClock(pl.clockSec, game.overtimeMaxSec)}
-                      </div>
+                      <ClockPill
+                        clockSec={pl.clockSec}
+                        minutesPerSide={game.minutesPerSide}
+                        overtimeMaxSec={game.overtimeMaxSec}
+                        isDone={game.status === "done"}
+                        isActive={active && !watchPausedForReady}
+                      />
                     </div>
                   </div>
                 );

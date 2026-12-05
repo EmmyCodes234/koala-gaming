@@ -17,6 +17,9 @@ import { consumeMatchedSeek } from "@/server/seekStore";
 const VIEWER_COOKIE_NAME = "koala_vid";
 const KNOWN_ACTIONS = new Set([
   "join",
+  "ready",
+  "abort",
+  "check_timeout",
   "play",
   "pass",
   "swap",
@@ -185,9 +188,14 @@ export async function POST(
   }
 
   if (action === "player_chat" || action === "crowd_chat") {
-    if (!user) {
+    if (!user || (action === "crowd_chat" && user.isGuest)) {
       return NextResponse.json(
-        { error: "Sign in or create an account to chat." },
+        {
+          error:
+            user?.isGuest
+              ? "Create a free Koala account to chat in public rooms."
+              : "Sign in or create an account to chat.",
+        },
         { status: 401 },
       );
     }
