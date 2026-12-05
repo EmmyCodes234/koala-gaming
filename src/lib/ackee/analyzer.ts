@@ -245,7 +245,7 @@ export function analyzePositionDeep(params: {
   let completedIters = 0;
 
   for (let it = 0; it < iterations; it++) {
-    if (performance.now() > simDeadline) break;
+    if (it > 0 && performance.now() > simDeadline) break;
     const shuffledUnseen = deterministicShuffle(unseen, 7919 + it * 104729);
     const oppRack = shuffledUnseen.slice(0, Math.min(7, shuffledUnseen.length));
     const bagAfterOpp = shuffledUnseen.slice(oppRack.length);

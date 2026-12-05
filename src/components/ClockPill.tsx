@@ -24,7 +24,7 @@ export function ClockPill({
           compact ? "h-7 rounded-[7px] text-xs" : "h-9 rounded-[9px] text-sm"
         }`}
       >
-        --:--
+        Final
       </div>
     );
   }

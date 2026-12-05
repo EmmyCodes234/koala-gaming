@@ -38,7 +38,7 @@ export function MatchReportCard({
             key={p.name + idx}
             className="rounded-[9px] border border-white/[0.06] bg-[#21201D] px-2.5 py-2"
           >
-            <div className="truncate text-[11px] font-bold text-white">{p.name}</div>
+            <div className="break-words text-[11px] font-bold leading-snug text-white">{p.name}</div>
             <div className="mt-1 flex items-baseline justify-between gap-1">
               <span className="text-sm font-extrabold text-[#F5B800]">{p.accuracyPct}%</span>
               <span className="text-[10.5px] font-semibold text-[#D8D3C8]">
@@ -67,7 +67,7 @@ export function MatchReportCard({
           onClick={() => onJumpToPly(tp.ply)}
           className="mt-2 flex w-full cursor-pointer items-center justify-between gap-2 rounded-[8px] border border-white/[0.06] bg-[#21201D] px-2.5 py-1.5 text-left text-[11px] transition hover:bg-[#2E2C28]"
         >
-          <span className="min-w-0 truncate text-[#C8C3B8]">
+          <span className="min-w-0 flex-1 break-words text-left leading-snug text-[#C8C3B8]">
             <span className="font-bold text-white">Turning point (T{tp.turnNumber}):</span>{" "}
             {tp.playerName} played {tp.playedWord} ({tp.playedPoints}), best was{" "}
             <span className="font-bold text-[#6AD1A3]">

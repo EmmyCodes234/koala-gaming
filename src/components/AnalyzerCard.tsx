@@ -87,9 +87,14 @@ export const AnalyzerCard = memo(function AnalyzerCard({
   onSelect: (idx: number) => void;
 }) {
   const matchedIdx = playedMove ? candidates.findIndex((c) => sameCandidatePlay(c, playedMove)) : -1;
+  const isEmpty = !loading && candidates.length === 0;
 
   return (
-    <div className="flex h-[216px] shrink-0 flex-col rounded-[14px] border border-white/[0.08] bg-[#262421] lg:h-[244px]">
+    <div
+      className={`flex shrink-0 flex-col rounded-[14px] border border-white/[0.08] bg-[#262421] ${
+        isEmpty ? "min-h-[112px]" : "h-[216px] lg:h-[244px]"
+      }`}
+    >
       {/* Simple Clean Header */}
       <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/[0.06] px-3.5 py-2">
         <div className="flex items-center gap-2">

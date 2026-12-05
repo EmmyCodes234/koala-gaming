@@ -765,7 +765,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
       <div className="h-full overflow-y-auto pb-16 lg:overflow-hidden lg:pb-0">
         <main className="mx-auto grid w-full max-w-[1320px] grid-cols-1 gap-3 p-3 lg:h-full lg:grid-cols-12 lg:gap-4 lg:p-4">
           {/* ================= LEFT COLUMN (Desktop): Back + Players/Crowd Chat + Bottom Analyzer Card ================= */}
-          <aside className="hidden flex-col gap-2.5 lg:col-span-3 lg:flex lg:min-h-0">
+          <aside className="hidden flex-col gap-2.5 lg:col-span-3 lg:flex lg:min-h-0 lg:overflow-y-auto lg:pr-1">
             <Link
               href="/watch"
               className="flex shrink-0 items-center justify-between rounded-[14px] border border-white/[0.08] bg-[#262421] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-[#33312D]"
@@ -815,11 +815,11 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                       key={`${pl.handle}-${idx}`}
                       className="flex items-center justify-between rounded-[11px] bg-[#2E2C28] p-2.5"
                     >
-                      <div className="flex items-center gap-2.5">
+                      <div className="flex min-w-0 items-center gap-2.5">
                         <PlayerAvatar src={pl.avatarUrl} name={pl.name} size={30} />
-                        <div>
-                          <div className="flex items-center gap-1.5 font-bold text-white">
-                            <span>{pl.name}</span>
+                        <div className="min-w-0">
+                          <div className="flex min-w-0 items-center gap-1.5 font-bold text-white">
+                            <span className="break-words">{pl.name}</span>
                             <CountryFlag code={pl.countryCode} size={13} />
                           </div>
                           <div className="text-[11px] tabular-nums text-[#9E998E]">
@@ -827,7 +827,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                           </div>
                         </div>
                       </div>
-                      <span className="tabular-nums font-extrabold text-white">{score}</span>
+                      <span className="shrink-0 tabular-nums font-extrabold text-white">{score}</span>
                     </div>
                   ))}
                   <div className="rounded-[11px] border border-white/[0.07] p-2.5 text-[11px] text-[#9E998E]">
@@ -1230,7 +1230,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
           </section>
 
           {/* ================= RIGHT COLUMN: Match Info + Turn Log + Bag + Stacked Scores ================= */}
-          <aside className="flex flex-col gap-2.5 lg:col-span-3 lg:min-h-0">
+          <aside className="flex flex-col gap-2.5 lg:col-span-3 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
             <div className="hidden shrink-0 space-y-2 lg:block">
               <GameInfoStrip
                 dictionary={game.dictionary}
@@ -1464,14 +1464,14 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                           onClick={() => setLogColumns((c) => (c === 1 ? 2 : 1))}
                           className="cursor-pointer text-[#9E998E] hover:text-white"
                         >
-                          {logColumns === 1 ? "1 col" : "2 col"}
+                          {logColumns === 1 ? "2 cols" : "1 col"}
                         </button>
                         <button
                           type="button"
                           onClick={() => setDetailedLog((v) => !v)}
                           className="cursor-pointer text-[#87B3D1] hover:underline"
                         >
-                          {detailedLog ? "Detailed" : "Compact"}
+                          {detailedLog ? "Compact" : "Detailed"}
                         </button>
                       </div>
                     </div>
@@ -1519,14 +1519,14 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                     onClick={() => setLogColumns((c) => (c === 1 ? 2 : 1))}
                     className="cursor-pointer text-[#9E998E] hover:text-white"
                   >
-                    {logColumns === 1 ? "1 col" : "2 col"}
+                    {logColumns === 1 ? "2 cols" : "1 col"}
                   </button>
                   <button
                     type="button"
                     onClick={() => setDetailedLog((v) => !v)}
                     className="cursor-pointer text-[#87B3D1] hover:underline"
                   >
-                    {detailedLog ? "Detailed" : "Compact"}
+                    {detailedLog ? "Compact" : "Detailed"}
                   </button>
                 </div>
               </div>
@@ -1611,11 +1611,11 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                     }`}
                   >
                     <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
+                      <div className="flex min-w-0 items-center gap-2">
                         <PlayerAvatar src={pl.avatarUrl} name={pl.name} size={28} />
-                        <div className="leading-tight">
-                          <div className="flex items-center gap-1.5 text-xs font-bold text-white">
-                            <span>{pl.name}</span>
+                        <div className="min-w-0 leading-tight">
+                          <div className="flex min-w-0 items-center gap-1.5 text-xs font-bold text-white">
+                            <span className="break-words">{pl.name}</span>
                             <CountryFlag code={pl.countryCode} size={13} />
                           </div>
                           <div className="text-[10px] text-[#9E998E]">

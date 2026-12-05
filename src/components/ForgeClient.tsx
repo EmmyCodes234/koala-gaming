@@ -791,17 +791,17 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
 
   return (
     <AppShell active="daily">
-      <div className="mx-auto w-full max-w-[1180px] px-4 pt-4 pb-8 sm:px-6 lg:py-6">
+      <div className="mx-auto w-full max-w-[1180px] px-4 pt-4 pb-28 sm:px-6 lg:py-6 lg:pb-8">
         <PageHeader
           title="The Forge"
           description="Their whole rack is open. Play the winning sequence, and Ackee answers every move. When the game ends, watch the exact line on the board."
         />
 
-        <div className="mb-4 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="inline-flex w-full max-w-[360px] rounded-[12px] border border-white/[0.08] bg-[#21201D] p-1 sm:w-auto">
+        <div className="mb-4 flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between">
+          <div className="inline-flex w-full max-w-[360px] rounded-[12px] border border-white/[0.08] bg-[#21201D] p-1">
             <Link
               href="/daily"
-              className={`min-h-[36px] flex-1 rounded-[9px] px-3 text-center text-xs font-extrabold leading-[36px] transition ${
+              className={`flex min-h-[36px] flex-1 items-center justify-center whitespace-nowrap rounded-[9px] px-2 text-center text-xs font-extrabold transition ${
                 initialMode === "daily"
                   ? "bg-[#F5B800] text-[#181715]"
                   : "text-[#C8C3B8] hover:bg-[#2E2C28] hover:text-white"
@@ -811,7 +811,7 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
             </Link>
             <Link
               href="/train"
-              className={`min-h-[36px] flex-1 rounded-[9px] px-3 text-center text-xs font-extrabold leading-[36px] transition ${
+              className={`flex min-h-[36px] flex-1 items-center justify-center whitespace-nowrap rounded-[9px] px-2 text-center text-xs font-extrabold transition ${
                 initialMode === "practice"
                   ? "bg-[#F5B800] text-[#181715]"
                   : "text-[#C8C3B8] hover:bg-[#2E2C28] hover:text-white"
@@ -822,7 +822,7 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
           </div>
 
           {initialMode === "practice" && (
-            <div className="flex items-center gap-1.5 overflow-x-auto">
+            <div className="flex flex-wrap items-center gap-1.5">
               <span className="shrink-0 text-[11px] font-bold text-[#8C877D]">Level</span>
               {[
                 { stars: 0, label: "Any" },
@@ -855,7 +855,7 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="text-xs font-bold text-white">How to play</div>
-                <ol className="mt-1.5 grid gap-1 text-[11px] leading-relaxed text-[#A9A499] sm:grid-cols-3 sm:gap-3">
+                <ol className="mt-1.5 grid gap-1 text-[11px] leading-relaxed text-[#A9A499] md:grid-cols-3 md:gap-3">
                   <li>
                     <span className="font-extrabold text-[#F5B800]">1.</span> Their rack is
                     open. Read the tiles.
@@ -1137,16 +1137,21 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
                               : feedback ?? "Build your play on the board."}
                     </div>
                   </div>
-                  <span className="shrink-0 text-lg font-extrabold tabular-nums text-white">
-                    {diffLabel(youScoreForDisplay - themScoreForDisplay)}
-                  </span>
+                  <div className="shrink-0 text-right">
+                    <div className="text-[9px] font-bold tracking-wide text-[#6E6A61] uppercase">
+                      Spread
+                    </div>
+                    <div className="text-lg font-extrabold tabular-nums text-white">
+                      {diffLabel(youScoreForDisplay - themScoreForDisplay)}
+                    </div>
+                  </div>
                 </div>
 
                 {!solutionOpen && game.status === "playing" && !gaveUp && (
                   <>
                     {drafted.length > 0 && (
                       <div
-                        className={`mt-2 rounded-[9px] border px-2.5 py-1.5 text-[11px] font-bold ${
+                        className={`mt-2 hidden rounded-[9px] border px-2.5 py-1.5 text-[11px] font-bold lg:block ${
                           livePreview?.ok
                             ? "border-[#229968]/35 bg-[#229968]/10 text-[#6AD1A3]"
                             : livePreview
@@ -1161,7 +1166,7 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
                             : "Checking your play…"}
                       </div>
                     )}
-                    <div className="mt-2 grid grid-cols-[1fr_auto] gap-2">
+                    <div className="mt-2 hidden grid-cols-[1fr_auto] gap-2 lg:grid">
                       <button
                         type="button"
                         onClick={() => void submitMove()}
@@ -1190,7 +1195,7 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
                       </button>
                     </div>
                     {!game.hasMoves && (
-                      <p className="mt-1.5 text-[10.5px] text-[#8C877D]">
+                      <p className="mt-1.5 hidden text-[10.5px] text-[#8C877D] lg:block">
                         No legal play from this rack. Pass and let Ackee move.
                       </p>
                     )}
@@ -1405,6 +1410,72 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
             </div>
           </div>
         ) : null}
+
+        {game && game.status === "playing" && !solutionOpen && !gaveUp && (
+          <div className="fixed right-0 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] left-0 z-30 border-t border-white/[0.08] bg-[#21201D]/95 px-3 py-2 backdrop-blur-md lg:hidden">
+            <div className="mx-auto flex max-w-[540px] items-center gap-1.5">
+              <div className="min-w-0 flex-1">
+                <div
+                  className={`break-words text-[10px] font-bold leading-tight ${
+                    livePreview?.ok
+                      ? "text-[#6AD1A3]"
+                      : livePreview
+                        ? "text-[#FF8A98]"
+                        : "text-[#8C877D]"
+                  }`}
+                >
+                  {!game.hasMoves
+                    ? "No legal play — pass."
+                    : livePreview?.ok
+                      ? `${livePreview.coord} ${livePreview.word} +${livePreview.score}`
+                      : livePreview
+                        ? livePreview.error
+                        : drafted.length > 0
+                          ? "Checking…"
+                          : "Tap a tile, then a square."}
+                </div>
+                <div className="text-[9px] text-[#6E6A61]">
+                  {drafted.length} placed
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleRecall}
+                disabled={drafted.length === 0 || submitting}
+                aria-label="Recall tiles"
+                className="koala-btn-slate flex h-10 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[9px] disabled:opacity-30"
+              >
+                <ArrowTileIcon size={15} direction="down" />
+              </button>
+              <button
+                type="button"
+                onClick={() => void passMove()}
+                disabled={submitting || !yourTurn}
+                className="koala-btn-slate h-10 shrink-0 cursor-pointer rounded-[9px] px-2.5 text-[10.5px] font-bold disabled:opacity-40"
+              >
+                Pass
+              </button>
+              <button
+                type="button"
+                onClick={() => void submitMove()}
+                disabled={
+                  submitting ||
+                  !yourTurn ||
+                  drafted.length === 0 ||
+                  !game.hasMoves ||
+                  (livePreview !== null && !livePreview.ok)
+                }
+                className="koala-btn-emerald h-10 min-w-[86px] shrink-0 cursor-pointer rounded-[9px] px-3 text-[10.5px] font-extrabold disabled:opacity-40"
+              >
+                {submitting
+                  ? "Replying…"
+                  : livePreview?.ok
+                    ? `Play +${livePreview.score}`
+                    : "Play"}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </AppShell>
   );
@@ -1493,13 +1564,16 @@ function DifficultyBadge({ stars, label }: { stars: number; label: string }) {
 function MoveLog({ log }: { log: ForgeMoveLogEntry[] }) {
   const recent = log.slice(-10);
   return (
-    <details className="rounded-[14px] border border-white/[0.08] bg-[#21201D]">
+    <details className="group rounded-[14px] border border-white/[0.08] bg-[#21201D]">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2.5">
         <span className="text-[10.5px] font-bold tracking-wide text-[#8C877D] uppercase">
           Game log
         </span>
         <span className="text-[10px] text-[#6E6A61]">
-          {log.length} {log.length === 1 ? "move" : "moves"}
+          {log.length} {log.length === 1 ? "move" : "moves"}{" "}
+          <span aria-hidden="true" className="inline-block transition group-open:rotate-180">
+            ⌄
+          </span>
         </span>
       </summary>
       <div className="border-t border-white/[0.06] p-2">
