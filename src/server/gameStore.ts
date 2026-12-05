@@ -451,12 +451,11 @@ const ARENA_MATCHUPS: {
 
 const ARENA_SLOTS = ARENA_MATCHUPS.map((s) => s.slot);
 const ARENA_LEGACY_IDS = ARENA_MATCHUPS.map((s) => s.aliasId);
-// The arena is a realtime exhibition and the largest database-I/O driver.
-// It stays off unless explicitly enabled. Set KOALA_ARENA_ENABLED=1 to bring it back.
-const ARENA_ENABLED = process.env.KOALA_ARENA_ENABLED === "1";
+// The arena is on by default. Set KOALA_ARENA_ENABLED=0 to pause it.
+const ARENA_ENABLED = process.env.KOALA_ARENA_ENABLED !== "0";
 const ARENA_LOBBY_MIN_INTERVAL_MS = (() => {
   const raw = Number(process.env.KOALA_ARENA_SYNC_MS);
-  return Number.isFinite(raw) && raw >= 20_000 ? raw : 300_000;
+  return Number.isFinite(raw) && raw >= 5_000 ? raw : 20_000;
 })();
 let arenaInFlight: Promise<StoredGameRecord[]> | null = null;
 let lastArenaSyncAt = 0;

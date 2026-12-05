@@ -382,7 +382,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     const timer = setInterval(() => {
       if (typeof document !== "undefined" && document.hidden) return;
       void fetchGame(false);
-    }, convexRealtimeEnabled ? 30000 : 4000);
+    }, convexRealtimeEnabled ? 20000 : 2500);
     const onVisibilityChange = () => {
       if (typeof document !== "undefined" && !document.hidden) {
         void fetchGame(false);
