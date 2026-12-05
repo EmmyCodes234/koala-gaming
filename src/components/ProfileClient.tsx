@@ -218,7 +218,13 @@ export function ProfileClient() {
   }
 
   const headerActions = (
-    <div className="grid grid-cols-3 gap-2">
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <Link
+        href="/ranks"
+        className="flex min-h-[34px] items-center justify-center rounded-[8px] bg-[#33312D] px-2.5 py-1.5 text-[11px] font-bold whitespace-nowrap text-[#F5B800] hover:bg-[#3D3A35]"
+      >
+        Ranks
+      </Link>
       <Link
         href="/analyze"
         className="flex min-h-[34px] items-center justify-center rounded-[8px] bg-[#33312D] px-2.5 py-1.5 text-[11px] font-bold whitespace-nowrap text-[#87B3D1] hover:bg-[#3D3A35]"

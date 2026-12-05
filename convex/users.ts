@@ -15,6 +15,11 @@ function publicUser(u: AnyUser, now: number) {
     ratings: u.ratings,
     online:
       typeof u.lastSeenAt === "number" && now > 0 ? now - (u.lastSeenAt as number) < 1000 * 60 * 5 : false,
+    forgeRating: typeof u.forgeRating === "number" ? u.forgeRating : undefined,
+    forgeSolved: typeof u.forgeSolved === "number" ? u.forgeSolved : undefined,
+    forgeAttempted: typeof u.forgeAttempted === "number" ? u.forgeAttempted : undefined,
+    forgeStreak: typeof u.forgeStreak === "number" ? u.forgeStreak : undefined,
+    forgeBestStreak: typeof u.forgeBestStreak === "number" ? u.forgeBestStreak : undefined,
   };
 }
 

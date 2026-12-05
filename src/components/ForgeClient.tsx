@@ -6,6 +6,7 @@ import type { TilePlacement } from "@/lib/ackee/constants";
 import type {
   ForgeGamePayload,
   ForgeMoveLogEntry,
+  ForgePreview,
   ForgeRackTile,
   ForgeSolution,
   ForgeStep,
@@ -26,17 +27,18 @@ import { AppShell, openAuthModal } from "./AppShell";
 import { useAuth } from "./AuthProvider";
 import { LiveGameBoard } from "./LiveGameBoard";
 import {
+  ArrowTileIcon,
   BoardGridIcon,
   EyeTileIcon,
   RackIcon,
-  StarSquareIcon,
+  ShuffleTileIcon,
   TileBagIcon,
   TrophyTileIcon,
 } from "./ScrabbleIcons";
 import { PageHeader } from "./lobby/LobbyBits";
 
 type ForgeMode = "daily" | "practice";
-type DraftTile = TilePlacement & { tileId: string };
+type DraftTile = TilePlacement & { tileId: string; points: number };
 type AimCell = { r: number; c: number; dir: "H" | "V" };
 
 const STARS = ["", "★", "★★", "★★★", "★★★★", "★★★★★"];
@@ -46,15 +48,17 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
   const [prefs] = useKoalaPreferences();
   const [practiceStars, setPracticeStars] = useState(0);
   const [game, setGame] = useState<ForgeGamePayload | null>(null);
-  const [draft, setDraft] = useState<Record<string, DraftTile>>({});
-  const [rackOrder, setRackOrder] = useState<ForgeRackTile[]>([]);
+  const [drafted, setDrafted] = useState<DraftTile[]>([]);
+  const [localRack, setLocalRack] = useState<ForgeRackTile[]>([]);
   const [selectedRackId, setSelectedRackId] = useState<string | null>(null);
   const [aimCell, setAimCell] = useState<AimCell | null>(null);
   const [blankPrompt, setBlankPrompt] = useState<{
     r: number;
     c: number;
     tileId: string;
+    advanceAim?: boolean;
   } | null>(null);
+  const [livePreview, setLivePreview] = useState<ForgePreview | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -67,14 +71,53 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
   const [solutionPlaying, setSolutionPlaying] = useState(false);
   const [gaveUp, setGaveUp] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [showHow, setShowHow] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
   const requestSeq = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
   const recordedRef = useRef(false);
+  const aimClickRef = useRef({ r: -1, c: -1, clicks: 0 });
+  const previewSeqRef = useRef(0);
 
   useEffect(() => {
     setStats(loadTrainingStats());
   }, []);
+
+  useEffect(() => {
+    try {
+      setShowGuide(window.localStorage.getItem("koala-forge-guide-v1") !== "dismissed");
+    } catch {
+      setShowGuide(true);
+    }
+  }, []);
+
+  const dismissGuide = useCallback(() => {
+    setShowGuide(false);
+    try {
+      window.localStorage.setItem("koala-forge-guide-v1", "dismissed");
+    } catch {
+      // ignore storage failure
+    }
+  }, []);
+
+  const reportForgeResult = useCallback(
+    (params: {
+      won: boolean;
+      stars: number;
+      puzzleNumber: number;
+      dateKey?: string;
+      isDaily: boolean;
+    }) => {
+      if (!user || user.isGuest) return;
+      void fetch("/api/forge/result", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(params),
+      }).catch(() => {
+        // The local result is already saved; the global table can catch up later.
+      });
+    },
+    [user],
+  );
 
   const loadGame = useCallback(
     async (mode: ForgeMode, stars = 0) => {
@@ -88,15 +131,18 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
       setError(null);
       setFeedback(null);
       setGame(null);
-      setDraft({});
+      setDrafted([]);
+      setLocalRack([]);
       setSelectedRackId(null);
       setAimCell(null);
       setBlankPrompt(null);
+      setLivePreview(null);
       setSolution(null);
       setSolutionOpen(false);
       setSolutionIndex(0);
       setSolutionPlaying(false);
       setGaveUp(false);
+      aimClickRef.current = { r: -1, c: -1, clicks: 0 };
       recordedRef.current = false;
 
       try {
@@ -119,7 +165,7 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
           return;
         }
         setGame(data.game);
-        setRackOrder(data.game.youRack);
+        setLocalRack(data.game.youRack);
         setStats(loadTrainingStats());
       } catch (err) {
         if (seq !== requestSeq.current) return;
@@ -141,16 +187,11 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
     void loadGame(initialMode, practiceStars);
   }, [initialMode, practiceStars, loadGame]);
 
-  const usedTileIds = useMemo(
-    () => new Set(Object.values(draft).map((tile) => tile.tileId)),
-    [draft],
-  );
-
   const mergedBoard = useMemo<BoardMap>(() => {
     if (!game) return {};
     const out: BoardMap = { ...(game.board as BoardMap) };
-    for (const [key, tile] of Object.entries(draft)) {
-      out[key] = {
+    for (const tile of drafted) {
+      out[`${tile.r},${tile.c}`] = {
         letter: tile.letter,
         points: tile.isBlank ? 0 : (LETTER_POINTS[tile.letter] ?? 1),
         isBlank: tile.isBlank,
@@ -158,7 +199,7 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
       };
     }
     return out;
-  }, [game, draft]);
+  }, [game, drafted]);
 
   const yourTurn = game?.status === "playing" && game.turn === "you";
   const placementActive = yourTurn && !solutionOpen && !gaveUp && !submitting;
@@ -219,7 +260,7 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
         letter,
         points: LETTER_POINTS[letter.toUpperCase()] ?? 0,
       }))
-    : rackOrder;
+    : localRack;
   const themRackForDisplay = solutionOpen
     ? solutionThemRack
     : (game?.themRack ?? []);
@@ -244,106 +285,125 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
   /* Placement                                                           */
   /* ------------------------------------------------------------------ */
 
+  const isCellOccupied = useCallback(
+    (r: number, c: number) =>
+      Boolean(
+        game?.board[`${r},${c}`] ||
+          drafted.some((tile) => tile.r === r && tile.c === c),
+      ),
+    [game, drafted],
+  );
+
   const advanceAimFrom = useCallback(
-    (r: number, c: number, dir: "H" | "V", extraKey?: string) => {
+    (r: number, c: number, dir: "H" | "V") => {
       if (!game) return;
-      let nr = r;
-      let nc = c;
-      while (true) {
+      let nr = dir === "H" ? r : r + 1;
+      let nc = dir === "H" ? c + 1 : c;
+      while (
+        nr < 15 &&
+        nc < 15 &&
+        (game.board[`${nr},${nc}`] ||
+          drafted.some((tile) => tile.r === nr && tile.c === nc))
+      ) {
         if (dir === "H") nc += 1;
         else nr += 1;
-        if (nr >= 15 || nc >= 15) {
-          setAimCell(null);
-          return;
-        }
-        const key = `${nr},${nc}`;
-        if (!game.board[key] && !draft[key] && key !== extraKey) {
-          setAimCell({ r: nr, c: nc, dir });
-          return;
-        }
       }
+      setAimCell(nr < 15 && nc < 15 ? { r: nr, c: nc, dir } : null);
     },
-    [game, draft],
+    [game, drafted],
   );
 
   const placeRackTileAt = useCallback(
-    (tile: ForgeRackTile, r: number, c: number, chosenBlankLetter?: string) => {
-      if (!game || !placementActive) return;
-      const key = `${r},${c}`;
-      if (game.board[key] || draft[key]) return;
-      const tileIsBlank = tile.letter === "?";
-      if (tileIsBlank && !chosenBlankLetter) {
-        setBlankPrompt({ r, c, tileId: tile.id });
+    (
+      tile: ForgeRackTile,
+      r: number,
+      c: number,
+      chosenLetter?: string,
+      advanceAim = false,
+      dir: "H" | "V" = "H",
+    ) => {
+      if (!game || !placementActive || isCellOccupied(r, c)) return;
+      if (tile.letter === "?" && !chosenLetter) {
+        setBlankPrompt({ r, c, tileId: tile.id, advanceAim });
         return;
       }
       playTactileCue("tile");
       setFeedback(null);
-      setDraft((prev) => ({
+      const isBlank = tile.letter === "?";
+      const letter = (chosenLetter ?? tile.letter).toUpperCase();
+      setLocalRack((prev) => prev.filter((item) => item.id !== tile.id));
+      setDrafted((prev) => [
         ...prev,
-        [key]: {
+        {
           r,
           c,
-          letter: (chosenBlankLetter ?? tile.letter).toUpperCase(),
-          isBlank: tileIsBlank,
+          letter,
+          points: isBlank ? 0 : tile.points,
+          isBlank,
           tileId: tile.id,
         },
-      }));
+      ]);
       setSelectedRackId(null);
-      if (aimCell && aimCell.r === r && aimCell.c === c) {
-        advanceAimFrom(r, c, aimCell.dir, key);
-      }
+      if (advanceAim) advanceAimFrom(r, c, dir);
     },
-    [game, placementActive, draft, aimCell, advanceAimFrom],
+    [game, placementActive, isCellOccupied, advanceAimFrom],
   );
 
-  const removeDraftAt = useCallback((key: string) => {
-    setFeedback(null);
-    setDraft((prev) => {
-      if (!prev[key]) return prev;
-      const next = { ...prev };
-      delete next[key];
-      return next;
-    });
-  }, []);
-
-  const handleBoardCellClick = useCallback(
+  const handleCellClick = useCallback(
     (r: number, c: number) => {
       if (!game || !placementActive) return;
       setFeedback(null);
-      const key = `${r},${c}`;
-      if (draft[key]) {
+
+      const existingIndex = drafted.findIndex((tile) => tile.r === r && tile.c === c);
+      if (existingIndex !== -1) {
+        const removed = drafted[existingIndex];
         playTactileCue("tick");
-        removeDraftAt(key);
+        setDrafted((prev) => prev.filter((_, index) => index !== existingIndex));
+        setLocalRack((prev) => [
+          ...prev,
+          {
+            id: removed.tileId,
+            letter: removed.isBlank ? "?" : removed.letter,
+            points: removed.isBlank ? 0 : removed.points,
+          },
+        ]);
+        setAimCell((prev) => ({ r, c, dir: prev?.dir ?? "H" }));
         return;
       }
-      if (game.board[key]) return;
+
+      if (game.board[`${r},${c}`]) return;
 
       if (selectedRackId) {
-        const tile = rackOrder.find(
-          (item) => item.id === selectedRackId && !usedTileIds.has(item.id),
-        );
+        const tile = localRack.find((item) => item.id === selectedRackId);
         if (tile) {
           placeRackTileAt(tile, r, c);
           return;
         }
       }
 
+      playTactileCue("tick");
+      const last = aimClickRef.current;
+      const sameCell = last.r === r && last.c === c;
+      const clicks = sameCell ? last.clicks + 1 : 1;
+      aimClickRef.current = { r, c, clicks };
+      if (sameCell && clicks >= 3) {
+        aimClickRef.current = { r: -1, c: -1, clicks: 0 };
+        setAimCell(null);
+        return;
+      }
       setAimCell((prev) => {
         if (prev && prev.r === r && prev.c === c) {
-          if (prev.dir === "H") return { r, c, dir: "V" };
-          return null;
+          return { r, c, dir: prev.dir === "H" ? "V" : "H" };
         }
-        return { r, c, dir: "H" };
+        return { r, c, dir: prev?.dir ?? "H" };
       });
     },
     [
       game,
       placementActive,
-      draft,
-      removeDraftAt,
+      drafted,
       selectedRackId,
-      rackOrder,
-      usedTileIds,
+      localRack,
       placeRackTileAt,
     ],
   );
@@ -351,71 +411,81 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
   const handleRackTileClick = useCallback(
     (tile: ForgeRackTile) => {
       if (!game || !placementActive) return;
-      if (usedTileIds.has(tile.id)) {
-        const entry = Object.entries(draft).find(([, value]) => value.tileId === tile.id);
-        if (entry) {
-          playTactileCue("tick");
-          removeDraftAt(entry[0]);
-        }
+      if (aimCell) {
+        placeRackTileAt(tile, aimCell.r, aimCell.c, undefined, true, aimCell.dir);
         return;
       }
-      playTactileCue("tick");
+      playTactileCue("tile");
       setFeedback(null);
       setSelectedRackId((prev) => (prev === tile.id ? null : tile.id));
     },
-    [game, placementActive, usedTileIds, draft, removeDraftAt],
+    [game, placementActive, aimCell, placeRackTileAt],
   );
 
   const handleBoardDrop = useCallback(
     (r: number, c: number, e: React.DragEvent<HTMLButtonElement>) => {
-      if (!game || !placementActive) return;
+      if (!game || !placementActive || isCellOccupied(r, c)) return;
       e.preventDefault();
-      const rackId = e.dataTransfer.getData("text/koala-tile-id");
-      if (rackId) {
-        const tile = rackOrder.find(
-          (item) => item.id === rackId && !usedTileIds.has(item.id),
-        );
+      const rackTileId = e.dataTransfer.getData("koala-rack-id");
+      const draftFromKey = e.dataTransfer.getData("koala-draft-key");
+
+      if (rackTileId) {
+        const tile = localRack.find((item) => item.id === rackTileId);
         if (tile) placeRackTileAt(tile, r, c);
         return;
       }
-      const oldKey = e.dataTransfer.getData("text/koala-draft-key");
-      if (oldKey && draft[oldKey]) {
-        const key = `${r},${c}`;
-        if (game.board[key] || draft[key]) return;
+
+      if (draftFromKey) {
+        const [sourceRow, sourceCol] = draftFromKey.split(",").map(Number);
+        setDrafted((prev) =>
+          prev.map((tile) =>
+            tile.r === sourceRow && tile.c === sourceCol ? { ...tile, r, c } : tile,
+          ),
+        );
         playTactileCue("tile");
         setFeedback(null);
-        setDraft((prev) => {
-          const old = prev[oldKey];
-          if (!old) return prev;
-          const next = { ...prev };
-          delete next[oldKey];
-          next[key] = { ...old, r, c };
-          return next;
-        });
       }
     },
-    [game, placementActive, rackOrder, usedTileIds, draft, placeRackTileAt],
+    [game, placementActive, isCellOccupied, localRack, placeRackTileAt],
   );
 
   const handleDraftDragStart = useCallback(
     (key: string, e: React.DragEvent<HTMLButtonElement>) => {
-      e.dataTransfer.setData("text/koala-draft-key", key);
+      e.dataTransfer.setData("koala-draft-key", key);
     },
     [],
   );
 
-  const handleClear = useCallback(() => {
-    playTactileCue("tick");
-    setDraft({});
-    setSelectedRackId(null);
-    setAimCell(null);
-    setBlankPrompt(null);
-    setFeedback(null);
+  const handleReorderRack = useCallback((sourceIndex: number, targetIndex: number) => {
+    setLocalRack((prev) => {
+      const next = [...prev];
+      const [moved] = next.splice(sourceIndex, 1);
+      next.splice(targetIndex, 0, moved);
+      return next;
+    });
   }, []);
 
-  const handleShuffle = useCallback(() => {
+  const handleRecall = useCallback(() => {
+    setSelectedRackId(null);
+    setAimCell(null);
+    setLivePreview(null);
+    if (drafted.length === 0) return;
     playTactileCue("tick");
-    setRackOrder((prev) => {
+    setLocalRack((prev) => [
+      ...prev,
+      ...drafted.map((tile) => ({
+        id: tile.tileId,
+        letter: tile.isBlank ? "?" : tile.letter,
+        points: tile.isBlank ? 0 : tile.points,
+      })),
+    ]);
+    setDrafted([]);
+    setFeedback(null);
+  }, [drafted]);
+
+  const handleShuffle = useCallback(() => {
+    playTactileCue("tile");
+    setLocalRack((prev) => {
       const next = [...prev];
       for (let i = next.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
@@ -427,6 +497,52 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
     });
   }, []);
 
+  useEffect(() => {
+    previewSeqRef.current += 1;
+    const seq = previewSeqRef.current;
+    if (!game || !placementActive || drafted.length === 0) {
+      setLivePreview(null);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch("/api/train", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            gameId: game.gameId,
+            action: "preview",
+            tilesPlaced: drafted.map((tile) => ({
+              r: tile.r,
+              c: tile.c,
+              letter: tile.letter,
+              isBlank: tile.isBlank,
+            })),
+          }),
+          signal: controller.signal,
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          preview?: ForgePreview;
+          error?: string;
+        };
+        if (seq !== previewSeqRef.current) return;
+        if (res.ok && data.preview) setLivePreview(data.preview);
+        else
+          setLivePreview({
+            ok: false,
+            error: data.error ?? "That is not a legal play yet.",
+          });
+      } catch {
+        // Aborted or transient network error.
+      }
+    }, 120);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [game, placementActive, drafted]);
+
   /* ------------------------------------------------------------------ */
   /* Game moves                                                          */
   /* ------------------------------------------------------------------ */
@@ -434,12 +550,14 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
   const finishGame = useCallback(
     (nextGame: ForgeGamePayload) => {
       setGame(nextGame);
-      setRackOrder(nextGame.youRack);
-      setDraft({});
+      setLocalRack(nextGame.youRack);
+      setDrafted([]);
       setSelectedRackId(null);
       setAimCell(null);
       setBlankPrompt(null);
+      setLivePreview(null);
       setFeedback(null);
+      aimClickRef.current = { r: -1, c: -1, clicks: 0 };
 
       if (nextGame.status === "playing") return;
       if (recordedRef.current) return;
@@ -456,15 +574,22 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
       });
       saveTrainingStats(next);
       setStats(next);
+      reportForgeResult({
+        won: nextGame.status === "won",
+        stars: nextGame.difficulty.stars,
+        puzzleNumber: nextGame.puzzleNumber,
+        dateKey: nextGame.dateKey,
+        isDaily: nextGame.isDaily,
+      });
       if (nextGame.status === "won") playGameSound("bingo");
       else playTactileCue("tick");
     },
-    [],
+    [reportForgeResult],
   );
 
   const submitMove = useCallback(async () => {
     if (!game || !yourTurn || submitting) return;
-    const tilesPlaced = Object.values(draft).map(({ r, c, letter, isBlank }) => ({
+    const tilesPlaced = drafted.map(({ r, c, letter, isBlank }) => ({
       r,
       c,
       letter,
@@ -507,7 +632,7 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
     } finally {
       setSubmitting(false);
     }
-  }, [game, yourTurn, submitting, draft, finishGame]);
+  }, [game, yourTurn, submitting, drafted, finishGame]);
 
   const passMove = useCallback(async () => {
     if (!game || !yourTurn || submitting) return;
@@ -551,7 +676,8 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
       setSolutionOpen(true);
       setSolutionIndex(-1);
       setSolutionPlaying(autoPlay && next.steps.length > 0);
-      setDraft({});
+      setDrafted([]);
+      setLivePreview(null);
       setSelectedRackId(null);
       setAimCell(null);
       setBlankPrompt(null);
@@ -607,9 +733,16 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
       });
       saveTrainingStats(next);
       setStats(next);
+      reportForgeResult({
+        won: false,
+        stars: game.difficulty.stars,
+        puzzleNumber: game.puzzleNumber,
+        dateKey: game.dateKey,
+        isDaily: game.isDaily,
+      });
     }
     void loadSolution(game.gameId, true);
-  }, [game, loadSolution]);
+  }, [game, loadSolution, reportForgeResult]);
 
   useEffect(() => {
     if (!solutionPlaying || !solution) return;
@@ -662,24 +795,6 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
         <PageHeader
           title="The Forge"
           description="Their whole rack is open. Play the winning sequence, and Ackee answers every move. When the game ends, watch the exact line on the board."
-          action={
-            <div className="flex items-center gap-2">
-              <Link
-                href="/ranks"
-                className="koala-btn-slate inline-flex min-h-[38px] items-center gap-1.5 rounded-[10px] px-3 text-xs font-bold"
-              >
-                <TrophyTileIcon size={15} />
-                Ranks
-              </Link>
-              <Link
-                href={initialMode === "daily" ? "/train" : "/daily"}
-                className="koala-btn-slate inline-flex min-h-[38px] items-center gap-1.5 rounded-[10px] px-3 text-xs font-bold"
-              >
-                <StarSquareIcon size={14} className="text-[#F5B800]" />
-                {initialMode === "daily" ? "Practice" : "Today"}
-              </Link>
-            </div>
-          }
         />
 
         <div className="mb-4 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
@@ -735,6 +850,37 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
           )}
         </div>
 
+        {showGuide && (
+          <div className="mb-3 rounded-[14px] border border-[#87B3D1]/20 bg-[#21201D] px-3.5 py-3">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-white">How to play</div>
+                <ol className="mt-1.5 grid gap-1 text-[11px] leading-relaxed text-[#A9A499] sm:grid-cols-3 sm:gap-3">
+                  <li>
+                    <span className="font-extrabold text-[#F5B800]">1.</span> Their rack is
+                    open. Read the tiles.
+                  </li>
+                  <li>
+                    <span className="font-extrabold text-[#F5B800]">2.</span> Tap a tile, then a
+                    square. Drag works too.
+                  </li>
+                  <li>
+                    <span className="font-extrabold text-[#F5B800]">3.</span> Play the move.
+                    Ackee answers. Lose and watch the winning line.
+                  </li>
+                </ol>
+              </div>
+              <button
+                type="button"
+                onClick={dismissGuide}
+                className="min-h-[30px] shrink-0 cursor-pointer rounded-[8px] border border-white/[0.08] bg-[#2E2C28] px-2.5 text-[10.5px] font-bold text-[#C8C3B8] hover:text-white"
+              >
+                Got it
+              </button>
+            </div>
+          </div>
+        )}
+
         {loading ? (
           <ForgeLoading />
         ) : error ? (
@@ -767,17 +913,8 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
                 {placementActive && (
                   <div className="mb-1.5 flex items-center justify-between gap-2 rounded-[9px] border border-[#87B3D1]/25 bg-[#3B78A8]/10 px-2.5 py-1.5">
                     <span className="text-[10.5px] font-bold text-[#87B3D1]">
-                      Your move — tap a tile, then a square. Drag works too.
+                      Place your tiles: tap a tile, then a square. Drag works too.
                     </span>
-                    {Object.keys(draft).length > 0 && (
-                      <button
-                        type="button"
-                        onClick={handleClear}
-                        className="shrink-0 text-[10px] font-bold text-[#C8C3B8] hover:text-white"
-                      >
-                        Clear
-                      </button>
-                    )}
                   </div>
                 )}
                 <LiveGameBoard
@@ -785,7 +922,7 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
                   ghostBoard={{}}
                   aimCell={placementActive ? aimCell : null}
                   interactive={placementActive}
-                  onCellClick={handleBoardCellClick}
+                  onCellClick={handleCellClick}
                   onTileDrop={handleBoardDrop}
                   onDraftDragStart={handleDraftDragStart}
                   highlightKeys={lastWordKeys}
@@ -799,65 +936,79 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
                     <RackIcon size={14} />
                     {solutionOpen ? "Their line — your rack" : "Your rack"}
                   </div>
-                  <div className="flex items-center gap-1.5">
-                    {placementActive && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={handleClear}
-                          disabled={Object.keys(draft).length === 0}
-                          className="min-h-[26px] cursor-pointer rounded-[7px] border border-white/[0.08] bg-[#2E2C28] px-2 text-[10px] font-bold text-[#C8C3B8] disabled:opacity-30"
-                        >
-                          Clear
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handleShuffle}
-                          className="min-h-[26px] cursor-pointer rounded-[7px] border border-white/[0.08] bg-[#2E2C28] px-2 text-[10px] font-bold text-[#C8C3B8]"
-                        >
-                          Shuffle
-                        </button>
-                      </>
-                    )}
-                    <span className="text-[10.5px] text-[#6E6A61]">
-                      {rackForDisplay.length} tiles
-                    </span>
-                  </div>
+                  <span className="text-[10.5px] text-[#6E6A61]">
+                    {rackForDisplay.length} tiles
+                  </span>
                 </div>
-                <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                  {rackForDisplay.map((tile) => {
-                    const used = !solutionOpen && usedTileIds.has(tile.id);
-                    const selected = selectedRackId === tile.id;
-                    return (
-                      <button
-                        key={tile.id}
-                        type="button"
-                        disabled={!placementActive}
-                        draggable={placementActive && !used}
-                        onDragStart={(e) =>
-                          e.dataTransfer.setData("text/koala-tile-id", tile.id)
-                        }
-                        onClick={() => handleRackTileClick(tile)}
-                        aria-pressed={selected}
-                        className={`relative flex h-9 w-9 items-center justify-center rounded-[8px] text-sm font-extrabold sm:h-10 sm:w-10 sm:text-base ${
-                          used
-                            ? "border border-dashed border-white/15 bg-transparent opacity-30"
-                            : `${tileSurfaceClass} ${selected ? "-translate-y-1 ring-2 ring-[#F5B800]" : ""}`
-                        } ${placementActive ? "cursor-pointer" : "cursor-default"}`}
-                      >
-                        {!used && (
-                          <>
-                            <span className="leading-none">
-                              {tile.letter === "?" ? "?" : tile.letter}
-                            </span>
-                            <span className="absolute right-1 bottom-0.5 text-[8px] font-extrabold opacity-70">
+
+                <div className="mt-2 flex items-center justify-between gap-1.5">
+                  <button
+                    type="button"
+                    onClick={handleRecall}
+                    disabled={!placementActive || drafted.length === 0}
+                    aria-label="Recall tiles"
+                    title="Recall drafted tiles"
+                    className="koala-btn-slate flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[10px] disabled:opacity-30 sm:h-10 sm:w-10"
+                  >
+                    <ArrowTileIcon size={16} direction="down" />
+                  </button>
+
+                  <div className="flex min-w-0 flex-1 items-center justify-center gap-1 sm:gap-1.5">
+                    {rackForDisplay.map((tile, index) => {
+                      const selected = selectedRackId === tile.id;
+                      return (
+                        <button
+                          key={tile.id}
+                          type="button"
+                          disabled={!placementActive}
+                          draggable={placementActive}
+                          onDragStart={(e) => {
+                            e.dataTransfer.setData("koala-rack-id", tile.id);
+                            e.dataTransfer.setData("koala-rack-idx", String(index));
+                          }}
+                          onDragOver={(e) => e.preventDefault()}
+                          onDrop={(e) => {
+                            const source = e.dataTransfer.getData("koala-rack-idx");
+                            if (source === "") return;
+                            const sourceIndex = Number(source);
+                            if (!Number.isNaN(sourceIndex) && sourceIndex !== index) {
+                              handleReorderRack(sourceIndex, index);
+                            }
+                          }}
+                          onClick={() => handleRackTileClick(tile)}
+                          aria-pressed={selected}
+                          style={{ touchAction: "pan-y" }}
+                          className={`${tileSurfaceClass} relative flex aspect-square flex-1 max-w-[44px] select-none items-center justify-center rounded-[10px] text-sm font-extrabold transition duration-150 sm:text-base ${
+                            selected
+                              ? "-translate-y-1.5 ring-2 ring-[#F5B800]"
+                              : placementActive
+                                ? "cursor-pointer hover:-translate-y-0.5"
+                                : "cursor-default"
+                          }`}
+                        >
+                          <span className="leading-none">
+                            {tile.letter === "?" ? "" : tile.letter}
+                          </span>
+                          {tile.letter !== "?" && (
+                            <span className="absolute right-[3px] bottom-[2px] text-[7px] font-bold leading-none tabular-nums opacity-65 sm:text-[8px]">
                               {tile.points}
                             </span>
-                          </>
-                        )}
-                      </button>
-                    );
-                  })}
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleShuffle}
+                    disabled={!placementActive}
+                    aria-label="Shuffle rack"
+                    title="Shuffle rack"
+                    className="koala-btn-slate flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[10px] disabled:opacity-30 sm:h-10 sm:w-10"
+                  >
+                    <ShuffleTileIcon size={16} />
+                  </button>
                 </div>
 
                 {blankPrompt && placementActive && (
@@ -871,12 +1022,21 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
                           key={letter}
                           type="button"
                           onClick={() => {
-                            const tile = rackOrder.find(
+                            const tile = localRack.find(
                               (item) => item.id === blankPrompt.tileId,
                             );
                             const position = blankPrompt;
                             setBlankPrompt(null);
-                            if (tile) placeRackTileAt(tile, position.r, position.c, letter);
+                            if (tile) {
+                              placeRackTileAt(
+                                tile,
+                                position.r,
+                                position.c,
+                                letter,
+                                Boolean(position.advanceAim),
+                                aimCell?.dir ?? "H",
+                              );
+                            }
                           }}
                           className="h-7 cursor-pointer rounded-[6px] bg-[#21201D] text-[11px] font-extrabold text-white hover:bg-[#F5B800] hover:text-[#181715]"
                         >
@@ -984,6 +1144,23 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
 
                 {!solutionOpen && game.status === "playing" && !gaveUp && (
                   <>
+                    {drafted.length > 0 && (
+                      <div
+                        className={`mt-2 rounded-[9px] border px-2.5 py-1.5 text-[11px] font-bold ${
+                          livePreview?.ok
+                            ? "border-[#229968]/35 bg-[#229968]/10 text-[#6AD1A3]"
+                            : livePreview
+                              ? "border-[#E03E52]/30 bg-[#E03E52]/8 text-[#FF8A98]"
+                              : "border-white/[0.07] bg-[#21201D] text-[#8C877D]"
+                        }`}
+                      >
+                        {livePreview?.ok
+                          ? `${livePreview.coord} ${livePreview.word} +${livePreview.score}${livePreview.isBingo ? " · BINGO" : ""}`
+                          : livePreview
+                            ? livePreview.error
+                            : "Checking your play…"}
+                      </div>
+                    )}
                     <div className="mt-2 grid grid-cols-[1fr_auto] gap-2">
                       <button
                         type="button"
@@ -991,12 +1168,17 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
                         disabled={
                           submitting ||
                           !yourTurn ||
-                          Object.keys(draft).length === 0 ||
-                          !game.hasMoves
+                          drafted.length === 0 ||
+                          !game.hasMoves ||
+                          (livePreview !== null && !livePreview.ok)
                         }
                         className="koala-btn-emerald min-h-[44px] cursor-pointer rounded-[10px] px-4 text-sm font-extrabold disabled:cursor-not-allowed disabled:opacity-40"
                       >
-                        {submitting ? "Ackee is replying…" : "Play move"}
+                        {submitting
+                          ? "Ackee is replying…"
+                          : livePreview?.ok
+                            ? `Play ${livePreview.word} (+${livePreview.score})`
+                            : "Play move"}
                       </button>
                       <button
                         type="button"
@@ -1205,7 +1387,6 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
 
               <MoveLog log={game.moveLog} />
               <StatsCard stats={stats} accuracy={accuracy} />
-              <HowItWorks open={showHow} setOpen={setShowHow} />
 
               {!user && (
                 <div className="rounded-[14px] border border-white/[0.08] bg-[#21201D] px-4 py-3 text-xs text-[#C8C3B8]">
@@ -1312,45 +1493,49 @@ function DifficultyBadge({ stars, label }: { stars: number; label: string }) {
 function MoveLog({ log }: { log: ForgeMoveLogEntry[] }) {
   const recent = log.slice(-10);
   return (
-    <div className="rounded-[14px] border border-white/[0.08] bg-[#21201D] p-3">
-      <div className="mb-1.5 flex items-center justify-between">
+    <details className="rounded-[14px] border border-white/[0.08] bg-[#21201D]">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2.5">
         <span className="text-[10.5px] font-bold tracking-wide text-[#8C877D] uppercase">
-          The game
+          Game log
         </span>
-        <span className="text-[10px] text-[#6E6A61]">{log.length} moves</span>
-      </div>
-      {recent.length === 0 ? (
-        <p className="py-3 text-center text-[11px] text-[#6E6A61]">
-          Your move starts the sequence.
-        </p>
-      ) : (
-        <div className="max-h-[170px] space-y-1 overflow-y-auto">
-          {recent.map((entry) => (
-            <div
-              key={entry.n}
-              className="grid grid-cols-[42px_1fr_auto] items-center gap-1.5 rounded-[7px] px-1.5 py-1 text-[11px]"
-            >
-              <span
-                className={`rounded-[5px] px-1 py-px text-center text-[8.5px] font-extrabold uppercase ${
-                  entry.side === "you"
-                    ? "bg-[#F5B800]/15 text-[#F5B800]"
-                    : "bg-[#3B78A8]/20 text-[#87B3D1]"
-                }`}
+        <span className="text-[10px] text-[#6E6A61]">
+          {log.length} {log.length === 1 ? "move" : "moves"}
+        </span>
+      </summary>
+      <div className="border-t border-white/[0.06] p-2">
+        {recent.length === 0 ? (
+          <p className="py-3 text-center text-[11px] text-[#6E6A61]">
+            Your move starts the sequence.
+          </p>
+        ) : (
+          <div className="max-h-[170px] space-y-1 overflow-y-auto">
+            {recent.map((entry) => (
+              <div
+                key={entry.n}
+                className="grid grid-cols-[42px_1fr_auto] items-center gap-1.5 rounded-[7px] px-1.5 py-1 text-[11px]"
               >
-                {entry.side === "you" ? "You" : "Ackee"}
-              </span>
-              <span className="min-w-0 truncate font-bold text-white">
-                <span className="mr-1 text-[9px] font-bold text-[#6E6A61]">{entry.coord}</span>
-                {entry.kind === "pass" ? "PASS" : stripHooks(entry.word)}
-              </span>
-              <span className="font-bold tabular-nums text-[#D8D3C8]">
-                {entry.score ? `+${entry.score}` : "—"}
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
+                <span
+                  className={`rounded-[5px] px-1 py-px text-center text-[8.5px] font-extrabold uppercase ${
+                    entry.side === "you"
+                      ? "bg-[#F5B800]/15 text-[#F5B800]"
+                      : "bg-[#3B78A8]/20 text-[#87B3D1]"
+                  }`}
+                >
+                  {entry.side === "you" ? "You" : "Ackee"}
+                </span>
+                <span className="min-w-0 truncate font-bold text-white">
+                  <span className="mr-1 text-[9px] font-bold text-[#6E6A61]">{entry.coord}</span>
+                  {entry.kind === "pass" ? "PASS" : stripHooks(entry.word)}
+                </span>
+                <span className="font-bold tabular-nums text-[#D8D3C8]">
+                  {entry.score ? `+${entry.score}` : "—"}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </details>
   );
 }
 
@@ -1387,8 +1572,14 @@ function StatsCard({
       </div>
       <p className="mt-2 text-[10.5px] leading-relaxed text-[#6E6A61]">
         Beating harder endgames moves your rating more. The daily counts once; practice counts
-        every game.
+        every game. Signed-in results also feed the global Forge table.
       </p>
+      <Link
+        href="/ranks?scope=forge"
+        className="mt-2 inline-flex text-[10.5px] font-bold text-[#87B3D1] hover:text-white"
+      >
+        Forge ranks →
+      </Link>
     </div>
   );
 }
@@ -1398,48 +1589,6 @@ function MiniStat({ label, value }: { label: string; value: string }) {
     <div className="rounded-[9px] border border-white/[0.06] bg-[#262421] px-2 py-1.5 text-center">
       <div className="text-[9px] font-bold tracking-wide text-[#6E6A61] uppercase">{label}</div>
       <div className="text-[13px] font-extrabold tabular-nums text-white">{value}</div>
-    </div>
-  );
-}
-
-function HowItWorks({
-  open,
-  setOpen,
-}: {
-  open: boolean;
-  setOpen: (open: boolean) => void;
-}) {
-  return (
-    <div className="rounded-[14px] border border-white/[0.08] bg-[#21201D]">
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        className="flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-2 px-3.5 text-left"
-      >
-        <span className="text-xs font-bold text-white">How this works</span>
-        <span className="text-[11px] font-bold text-[#8C877D]">{open ? "Hide" : "Show"}</span>
-      </button>
-      {open && (
-        <div className="space-y-2 border-t border-white/[0.06] px-3.5 py-3 text-[11.5px] leading-relaxed text-[#A9A499]">
-          <p>
-            <span className="font-bold text-white">Their rack is open.</span> This is the real
-            table read: you know every tile they hold. The puzzle is the sequence, not a guess.
-          </p>
-          <p>
-            <span className="font-bold text-white">You play, Ackee answers.</span> Keep going
-            until the game is over. Every reply is chosen from the endgame, not a script.
-          </p>
-          <p>
-            <span className="font-bold text-white">Lose and watch the line.</span> The winning
-            sequence is replayed on the board, move by move, so you can see exactly where it
-            turned.
-          </p>
-          <p>
-            <span className="font-bold text-white">The daily counts once.</span> Replays are for
-            review. Practice positions are unlimited.
-          </p>
-        </div>
-      )}
     </div>
   );
 }

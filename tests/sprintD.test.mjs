@@ -76,6 +76,22 @@ test("A player's move is validated and Ackee replies immediately", async () => {
   const firstPlayerStep = puzzle.solution.steps.find((step) => step.side === "you");
   assert.ok(firstPlayerStep);
 
+  const preview = sequence.previewForgePlacement({
+    snapshot: puzzle.initial,
+    kwg,
+    tilesPlaced: firstPlayerStep.tilesPlaced,
+  });
+  assert.equal(preview.ok, true);
+  assert.equal(preview.score, firstPlayerStep.score);
+  assert.ok(preview.word.length >= 2);
+
+  const badPreview = sequence.previewForgePlacement({
+    snapshot: puzzle.initial,
+    kwg,
+    tilesPlaced: [{ r: 0, c: 0, letter: "Z", isBlank: false }],
+  });
+  assert.equal(badPreview.ok, false);
+
   const result = sequence.playPlayerMove({
     snapshot: puzzle.initial,
     kwg,

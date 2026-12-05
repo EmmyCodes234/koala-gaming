@@ -498,6 +498,46 @@ function applyAckeeReply(
 /* Playing a player's move                                             */
 /* ------------------------------------------------------------------ */
 
+export type ForgePreview =
+  | {
+      ok: true;
+      word: string;
+      coord: string;
+      score: number;
+      isBingo: boolean;
+    }
+  | { ok: false; error: string };
+
+export function previewForgePlacement(params: {
+  snapshot: ForgeSnapshot;
+  kwg: KwgLexicon;
+  tilesPlaced: unknown;
+}): ForgePreview {
+  const { snapshot, kwg, tilesPlaced } = params;
+  if (snapshot.status !== "playing") {
+    return { ok: false, error: "This game is already over." };
+  }
+  if (snapshot.turn !== "you") {
+    return { ok: false, error: "It is Ackee's turn." };
+  }
+  const placements = normalizePlacements(tilesPlaced);
+  if (placements.length === 0) {
+    return { ok: false, error: "Place a tile on the board." };
+  }
+  const moves = legalMovesFor(snapshot.board, snapshot.youRack, kwg);
+  const matched = moves.find((move) => samePlacementSet(move.tilesPlaced, placements));
+  if (!matched) {
+    return { ok: false, error: "That is not a legal play yet. Check the board and your tiles." };
+  }
+  return {
+    ok: true,
+    word: matched.hookedWord.replace(/[()]/g, ""),
+    coord: matched.coord,
+    score: matched.score,
+    isBingo: matched.tilesPlaced.length === 7,
+  };
+}
+
 export function playPlayerMove(params: {
   snapshot: ForgeSnapshot;
   kwg: KwgLexicon;

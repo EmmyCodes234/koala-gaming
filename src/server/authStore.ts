@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import { api } from "../../convex/_generated/api";
 import { COUNTRIES, getDefaultAvatarUrl } from "@/lib/countries";
-import { advanceDailyStreak } from "@/lib/dailyUtils";
+import { advanceDailyStreak, getPrevUtcDateKey } from "@/lib/dailyUtils";
 import { KoalaPreferences, mergePreferences, sanitizePreferences } from "@/lib/preferences";
 import { convexMutation, convexPublicQuery, convexQuery } from "./convex";
 
@@ -38,6 +38,14 @@ export interface StoredUser {
   dailyBestStreak?: number;
   dailyLastSolvedDate?: string;
   dailySolvedDates?: string[];
+  forgeRating?: number;
+  forgeSolved?: number;
+  forgeAttempted?: number;
+  forgeStreak?: number;
+  forgeBestStreak?: number;
+  forgeLastDailySolved?: string;
+  forgeLastDailyDate?: string;
+  forgeLastDailyWon?: boolean;
   createdAt: number;
   lastSeenAt: number;
   preferences?: Partial<KoalaPreferences>;
@@ -56,6 +64,11 @@ export interface PublicUser {
   dailyStreak?: number;
   dailyBestStreak?: number;
   dailyLastSolvedDate?: string;
+  forgeRating?: number;
+  forgeSolved?: number;
+  forgeAttempted?: number;
+  forgeStreak?: number;
+  forgeBestStreak?: number;
 }
 
 /** The currently authenticated user, who may see their own private fields. */
@@ -169,6 +182,11 @@ export function toPublicUser(u: StoredUser): PublicUser {
     ...(typeof u.dailyStreak === "number" ? { dailyStreak: u.dailyStreak } : {}),
     ...(typeof u.dailyBestStreak === "number" ? { dailyBestStreak: u.dailyBestStreak } : {}),
     ...(u.dailyLastSolvedDate ? { dailyLastSolvedDate: u.dailyLastSolvedDate } : {}),
+    ...(typeof u.forgeRating === "number" ? { forgeRating: u.forgeRating } : {}),
+    ...(typeof u.forgeSolved === "number" ? { forgeSolved: u.forgeSolved } : {}),
+    ...(typeof u.forgeAttempted === "number" ? { forgeAttempted: u.forgeAttempted } : {}),
+    ...(typeof u.forgeStreak === "number" ? { forgeStreak: u.forgeStreak } : {}),
+    ...(typeof u.forgeBestStreak === "number" ? { forgeBestStreak: u.forgeBestStreak } : {}),
   };
 }
 
@@ -741,6 +759,106 @@ export async function adjustUserRating(
     minutesPerSide,
     newRating,
   });
+}
+
+export async function recordUserForgeResult(
+  userId: string,
+  params: {
+    won: boolean;
+    stars: number;
+    dateKey?: string;
+    isDaily: boolean;
+  },
+): Promise<{
+  rating: number;
+  solved: number;
+  attempted: number;
+  streak: number;
+  bestStreak: number;
+} | null> {
+  const user = await convexQuery<StoredUser | null>(api.users.getPrivate, { id: userId });
+  if (!user) return null;
+
+  if (params.isDaily && params.dateKey && user.forgeLastDailyDate === params.dateKey) {
+    return {
+      rating: user.forgeRating ?? 1200,
+      solved: user.forgeSolved ?? 0,
+      attempted: user.forgeAttempted ?? 0,
+      streak: user.forgeStreak ?? 0,
+      bestStreak: user.forgeBestStreak ?? 0,
+    };
+  }
+
+  const currentRating = user.forgeRating ?? 1200;
+  const stars = Math.max(1, Math.min(5, Math.floor(params.stars)));
+  const puzzleRating = 1050 + stars * 190;
+  const expected = 1 / (1 + Math.pow(10, (puzzleRating - currentRating) / 400));
+  const rating = Math.max(
+    800,
+    Math.min(2400, Math.round(currentRating + 28 * ((params.won ? 1 : 0) - expected))),
+  );
+
+  let streak = user.forgeStreak ?? 0;
+  let bestStreak = user.forgeBestStreak ?? 0;
+  let lastDailySolved = user.forgeLastDailySolved;
+
+  if (params.isDaily && params.dateKey) {
+    if (params.won && lastDailySolved !== params.dateKey) {
+      const advanced = advanceDailyStreak({
+        currentStreak: streak,
+        bestStreak,
+        lastSolvedDate: lastDailySolved,
+        dateKey: params.dateKey,
+      });
+      streak = advanced.dailyStreak;
+      bestStreak = advanced.dailyBestStreak;
+      lastDailySolved = advanced.dailyLastSolvedDate;
+    } else if (!params.won && lastDailySolved === getPrevUtcDateKey(params.dateKey)) {
+      streak = 0;
+    }
+  }
+  bestStreak = Math.max(bestStreak, streak);
+
+  const solved = (user.forgeSolved ?? 0) + (params.won ? 1 : 0);
+  const attempted = (user.forgeAttempted ?? 0) + 1;
+
+  await convexMutation(api.users.update, {
+    id: userId,
+    patch: {
+      forgeRating: rating,
+      forgeSolved: solved,
+      forgeAttempted: attempted,
+      forgeStreak: streak,
+      forgeBestStreak: bestStreak,
+      ...(lastDailySolved ? { forgeLastDailySolved: lastDailySolved } : {}),
+      ...(params.isDaily && params.dateKey
+        ? {
+            forgeLastDailyDate: params.dateKey,
+            forgeLastDailyWon: params.won,
+          }
+        : {}),
+      lastSeenAt: Date.now(),
+    },
+  });
+
+  return { rating, solved, attempted, streak, bestStreak };
+}
+
+export async function listForgeRankedPlayers(limit = 50): Promise<PublicUser[]> {
+  const take = Math.max(1, Math.min(50, Math.floor(limit)));
+  const rows = await convexPublicQuery<PublicUser[]>(api.users.listRegistered, {
+    limit: take,
+    now: Date.now(),
+  });
+  return rows
+    .filter(
+      (u) =>
+        !u.isGuest &&
+        !u.handle.toLowerCase().startsWith("guest_") &&
+        typeof u.forgeRating === "number",
+    )
+    .sort((a, b) => (b.forgeRating ?? 0) - (a.forgeRating ?? 0))
+    .slice(0, take);
 }
 
 export async function listRegisteredPlayers(excludeUserId?: string): Promise<PublicUser[]> {

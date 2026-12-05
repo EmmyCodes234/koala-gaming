@@ -3,8 +3,10 @@ import {
   forgePayloadFromSnapshot,
   generateForgePuzzle,
   playPlayerMove,
+  previewForgePlacement,
   type ForgeGamePayload,
   type ForgeMoveResult,
+  type ForgePreview,
   type ForgePuzzle,
   type ForgeSnapshot,
   type ForgeSolution,
@@ -191,6 +193,26 @@ export function forgeGamePayload(session: ForgeSession): ForgeGamePayload {
     brief: session.puzzle.brief,
     kwg: getKwgLexicon("CSW24"),
   });
+}
+
+export type ForgePreviewOutcome =
+  | { kind: "expired" }
+  | { kind: "ok"; preview: ForgePreview };
+
+export function previewForgeSession(
+  gameId: string,
+  tilesPlaced: unknown,
+): ForgePreviewOutcome {
+  const session = getForgeSession(gameId);
+  if (!session) return { kind: "expired" };
+  return {
+    kind: "ok",
+    preview: previewForgePlacement({
+      snapshot: session.current,
+      kwg: getKwgLexicon("CSW24"),
+      tilesPlaced,
+    }),
+  };
 }
 
 export type ForgePlayOutcome =

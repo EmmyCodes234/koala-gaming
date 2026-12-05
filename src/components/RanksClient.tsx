@@ -13,6 +13,7 @@ import { TrophyTileIcon, StarSquareIcon } from "./ScrabbleIcons";
 import { PageHeader } from "./lobby/LobbyBits";
 
 type Category = "cswRapid" | "cswRegular" | "cswBlitz" | "nwlRapid";
+type Scope = "club" | "forge";
 type RankedPlayer = PublicUser & { rank: number; rating: number };
 
 const CATEGORY_LABELS: { id: Category; label: string; short: string }[] = [
@@ -22,8 +23,9 @@ const CATEGORY_LABELS: { id: Category; label: string; short: string }[] = [
   { id: "nwlRapid", label: "Rapid", short: "North America" },
 ];
 
-export function RanksClient() {
+export function RanksClient({ initialScope = "club" }: { initialScope?: Scope }) {
   const { user } = useAuth();
+  const [scope, setScope] = useState<Scope>(initialScope);
   const [category, setCategory] = useState<Category>("cswRapid");
   const [players, setPlayers] = useState<RankedPlayer[]>([]);
   const [you, setYou] = useState<RankedPlayer | null>(null);
@@ -35,11 +37,12 @@ export function RanksClient() {
     setStats(loadTrainingStats());
   }, []);
 
-  const load = useCallback(async (nextCategory: Category) => {
+  const load = useCallback(async (nextScope: Scope, nextCategory: Category) => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/api/ranks?category=${nextCategory}`, { cache: "no-store" });
+      const params = new URLSearchParams({ scope: nextScope, category: nextCategory });
+      const res = await fetch(`/api/ranks?${params.toString()}`, { cache: "no-store" });
       const data = (await res.json().catch(() => ({}))) as {
         players?: RankedPlayer[];
         you?: RankedPlayer | null;
@@ -63,19 +66,26 @@ export function RanksClient() {
   }, []);
 
   useEffect(() => {
-    void load(category);
-  }, [category, load]);
+    void load(scope, category);
+  }, [scope, category, load]);
 
   const podium = players.slice(0, 3);
   const rest = players.slice(3);
-  const activeLabel = CATEGORY_LABELS.find((item) => item.id === category);
+  const activeLabel =
+    scope === "forge"
+      ? { label: "Forge", short: "Endgame rating" }
+      : CATEGORY_LABELS.find((item) => item.id === category);
 
   return (
     <AppShell active="profile">
       <div className="mx-auto w-full max-w-[1060px] px-4 pt-4 pb-8 sm:px-6 lg:py-6">
         <PageHeader
-          title="Ranks"
-          description="The clubhouse table, sorted by live ratings. Recently active members only — quiet accounts fall off the board until their next game."
+          title={scope === "forge" ? "Forge ranks" : "Ranks"}
+          description={
+            scope === "forge"
+              ? "The endgame table. Every rated Forge position counts — daily and practice. Recently active members only."
+              : "The clubhouse table, sorted by live ratings. Recently active members only — quiet accounts fall off the board until their next game."
+          }
           action={
             <Link
               href="/train"
@@ -87,34 +97,61 @@ export function RanksClient() {
           }
         />
 
-        <div className="mb-4 flex items-center gap-1.5 overflow-x-auto rounded-[12px] border border-white/[0.08] bg-[#21201D] p-1">
-          {CATEGORY_LABELS.map((item) => (
+        <div className="mb-2.5 inline-flex rounded-[12px] border border-white/[0.08] bg-[#21201D] p-1">
+          {(
+            [
+              { id: "club" as const, label: "Clubhouse" },
+              { id: "forge" as const, label: "Forge" },
+            ]
+          ).map((tab) => (
             <button
-              key={item.id}
+              key={tab.id}
               type="button"
               onClick={() => {
                 playTactileCue("tick");
-                setCategory(item.id);
+                setScope(tab.id);
               }}
-              className={`min-h-[38px] shrink-0 cursor-pointer rounded-[9px] px-3 text-left transition ${
-                category === item.id
+              className={`min-h-[36px] cursor-pointer rounded-[9px] px-3 text-xs font-extrabold transition ${
+                scope === tab.id
                   ? "bg-[#F5B800] text-[#181715]"
                   : "text-[#C8C3B8] hover:bg-[#2E2C28] hover:text-white"
               }`}
             >
-              <span className="block text-[11.5px] font-extrabold leading-tight">
-                {item.label}
-              </span>
-              <span
-                className={`block text-[9px] font-bold leading-tight ${
-                  category === item.id ? "text-[#181715]/70" : "text-[#6E6A61]"
-                }`}
-              >
-                {item.short}
-              </span>
+              {tab.label}
             </button>
           ))}
         </div>
+
+        {scope === "club" && (
+          <div className="mb-4 flex items-center gap-1.5 overflow-x-auto rounded-[12px] border border-white/[0.08] bg-[#21201D] p-1">
+            {CATEGORY_LABELS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  playTactileCue("tick");
+                  setCategory(item.id);
+                }}
+                className={`min-h-[38px] shrink-0 cursor-pointer rounded-[9px] px-3 text-left transition ${
+                  category === item.id
+                    ? "bg-[#F5B800] text-[#181715]"
+                    : "text-[#C8C3B8] hover:bg-[#2E2C28] hover:text-white"
+                }`}
+              >
+                <span className="block text-[11.5px] font-extrabold leading-tight">
+                  {item.label}
+                </span>
+                <span
+                  className={`block text-[9px] font-bold leading-tight ${
+                    category === item.id ? "text-[#181715]/70" : "text-[#6E6A61]"
+                  }`}
+                >
+                  {item.short}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
           <div className="lg:col-span-8">
@@ -127,7 +164,7 @@ export function RanksClient() {
                 <p className="text-sm font-bold text-[#FF8A98]">{error}</p>
                 <button
                   type="button"
-                  onClick={() => void load(category)}
+                  onClick={() => void load(scope, category)}
                   className="koala-btn-slate mt-3 h-9 cursor-pointer rounded-[9px] px-4 text-xs font-bold"
                 >
                   Try again
@@ -135,8 +172,9 @@ export function RanksClient() {
               </div>
             ) : players.length === 0 ? (
               <div className="rounded-[16px] border border-white/[0.08] bg-[#262421] p-6 text-center text-xs text-[#8C877D]">
-                No registered players have played recently. Open a seek and put the first name on
-                the board.
+                {scope === "forge"
+                  ? "No rated Forge games yet. Play a position and put the first name on the board."
+                  : "No registered players have played recently. Open a seek and put the first name on the board."}
               </div>
             ) : (
               <>
@@ -218,7 +256,7 @@ export function RanksClient() {
               <div className="rounded-[14px] border border-[#229968]/30 bg-[#229968]/8 p-3.5">
                 <div className="flex items-center justify-between">
                   <span className="text-[10.5px] font-bold tracking-wide text-[#6AD1A3] uppercase">
-                    Your clubhouse rank
+                    {scope === "forge" ? "Your Forge rank" : "Your clubhouse rank"}
                   </span>
                   <TrophyTileIcon size={16} className="text-[#4EE2A4]" />
                 </div>

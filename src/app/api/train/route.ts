@@ -7,6 +7,7 @@ import {
   forgeGamePayload,
   forgeSolutionForSession,
   playForgeSession,
+  previewForgeSession,
 } from "@/server/trainingPuzzle";
 
 export const runtime = "nodejs";
@@ -114,6 +115,23 @@ export async function POST(req: NextRequest) {
       );
     }
     return NextResponse.json({ solution }, { headers: { "Cache-Control": "no-store" } });
+  }
+
+  if (body.action === "preview") {
+    if (!Array.isArray(body.tilesPlaced)) {
+      return NextResponse.json({ error: "Place a tile first." }, { status: 400 });
+    }
+    const outcome = previewForgeSession(gameId, body.tilesPlaced);
+    if (outcome.kind === "expired") {
+      return NextResponse.json(
+        { error: "That position has expired. Start a fresh one." },
+        { status: 404 },
+      );
+    }
+    return NextResponse.json(
+      { preview: outcome.preview },
+      { headers: { "Cache-Control": "no-store" } },
+    );
   }
 
   const pass = body.action === "pass";
