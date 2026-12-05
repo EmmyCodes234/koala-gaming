@@ -15,9 +15,11 @@ import { AnalyzedTurnMove, AnalyzerCard, toAnalyzedTurnMove } from "./AnalyzerCa
 import { AppShell, openAuthModal } from "./AppShell";
 import { GameRevisionWatcher, convexRealtimeEnabled } from "./ConvexRealtime";
 import { CountryFlag } from "./CountryFlag";
+import { GameInfoStrip } from "./GameInfoStrip";
 import { GhostBoardTile, LiveGameBoard } from "./LiveGameBoard";
 import { MoveLogList } from "./MoveLogList";
 import { PlayerAvatar } from "./PlayerAvatar";
+import { PostGameCard } from "./PostGameCard";
 import {
   ArrowTileIcon,
   PlusTileIcon,
@@ -82,6 +84,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   const [leftTab, setLeftTab] = useState<"players" | "chat" | "notes">("chat");
   const [mobileTab, setMobileTab] = useState<"moves" | "bag" | "chat" | "notes">("moves");
   const [detailedLog, setDetailedLog] = useState(true);
+  const [logColumns, setLogColumns] = useState<1 | 2>(1);
   const [chatText, setChatText] = useState("");
   const [unreadChat, setUnreadChat] = useState(false);
   const [notes, setNotes] = useState("");
@@ -1548,7 +1551,9 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                         {score}
                       </div>
                       <div className="whitespace-nowrap rounded-[7px] border border-white/[0.08] bg-[#21201D] py-0.5 text-xs font-bold leading-5 text-white">
-                        {formatClock(pl.clockSec, game.overtimeMaxSec)}
+                        {game.status === "done"
+                          ? "--:--"
+                          : formatClock(pl.clockSec, game.overtimeMaxSec)}
                       </div>
                     </div>
                   </div>
@@ -1604,23 +1609,6 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 >
                   {inviteCopied ? "Copied!" : "Copy invite"}
                 </button>
-              </div>
-            )}
-
-            {game.status === "done" && (
-              <div className="mb-2 flex w-full max-w-[540px] flex-col gap-0.5 rounded-[12px] border border-[#F5B800]/30 bg-[#2D2921] px-3.5 py-2 text-xs tabular-nums sm:flex-row sm:items-center sm:justify-between sm:gap-2 lg:w-[min(100%,calc(100dvh-180px))]">
-                <span className="font-extrabold text-[#F5B800]">
-                  {game.winnerIndex === "draw"
-                    ? `Draw! · ${myPlayer.score}–${oppPlayer.score}`
-                    : game.winnerIndex === mySeat
-                      ? `You won! · ${myPlayer.score}–${oppPlayer.score}`
-                      : `${oppPlayer.name} won · ${oppPlayer.score}–${myPlayer.score}`}
-                </span>
-                {game.endReason && (
-                  <span className="text-[11px] leading-snug text-[#C8C3B8] sm:text-right">
-                    {game.endReason}
-                  </span>
-                )}
               </div>
             )}
 
@@ -1747,78 +1735,26 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               </button>
             </div>
 
-            {/* Action Bar: Live Play controls OR Woogles Post-Game [Analyze|Rematch|Exit] -> [<< < > >> Done] */}
+            {/* Action Bar: Live Play controls OR Woogles-style Post-Game Result Card + Actions */}
             {game.status === "done" ? (
-              analyzing ? (
-                <div className="mt-2.5 flex w-full max-w-[540px] items-center justify-center gap-2 lg:w-[min(100%,calc(100dvh-180px))]">
-                  <button
-                    type="button"
-                    onClick={() => setViewPly(0)}
-                    disabled={curPly <= 0}
-                    aria-label="First turn"
-                    className="koala-btn-slate cursor-pointer rounded-[10px] px-3.5 py-2 text-xs font-extrabold disabled:opacity-35"
-                  >
-                    &laquo;
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setViewPly(Math.max(0, curPly - 1))}
-                    disabled={curPly <= 0}
-                    aria-label="Previous turn"
-                    className="koala-btn-slate cursor-pointer rounded-[10px] px-4 py-2 text-xs font-extrabold disabled:opacity-35"
-                  >
-                    &lsaquo;
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setViewPly(Math.min(totalMoves, curPly + 1))}
-                    disabled={curPly >= totalMoves}
-                    aria-label="Next turn"
-                    className="koala-btn-slate cursor-pointer rounded-[10px] px-4 py-2 text-xs font-extrabold disabled:opacity-35"
-                  >
-                    &rsaquo;
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setViewPly(totalMoves)}
-                    disabled={curPly >= totalMoves}
-                    aria-label="Final turn"
-                    className="koala-btn-slate cursor-pointer rounded-[10px] px-3.5 py-2 text-xs font-extrabold disabled:opacity-35"
-                  >
-                    &raquo;
-                  </button>
-                  <button
-                    type="button"
-                    onClick={exitAnalyzeMode}
-                    className="koala-btn-amber ml-2 cursor-pointer rounded-[10px] px-5 py-2 text-xs font-extrabold"
-                  >
-                    Done
-                  </button>
-                </div>
-              ) : (
-                <div className="mt-2.5 flex w-full max-w-[540px] flex-wrap items-center justify-center gap-2 lg:w-[min(100%,calc(100dvh-180px))]">
-                  <button
-                    type="button"
-                    onClick={startAnalyzeMode}
-                    className="koala-btn-amber cursor-pointer whitespace-nowrap rounded-[11px] px-5 py-2 text-xs font-extrabold sm:px-6"
-                  >
-                    Analyze
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleRematch}
-                    className="koala-btn-emerald cursor-pointer whitespace-nowrap rounded-[11px] px-4 py-2 text-xs font-extrabold sm:px-5"
-                  >
-                    {game.mode !== "bot" && game.rematchGameId ? "Accept Rematch →" : "Rematch"}
-                  </button>
-                  <Link
-                    href="/play"
-                    className="koala-btn-slate whitespace-nowrap rounded-[11px] px-5 py-2 text-xs font-bold"
-                  >
-                    Exit
-                  </Link>
-                </div>
-              )
+              <PostGameCard
+                game={game}
+                viewerSeat={mySeat}
+                analyzing={analyzing}
+                curPly={curPly}
+                totalMoves={totalMoves}
+                exitHref="/play"
+                onStartAnalyze={startAnalyzeMode}
+                onStepFirst={() => setViewPly(0)}
+                onStepPrev={() => setViewPly(Math.max(0, curPly - 1))}
+                onStepNext={() => setViewPly(Math.min(totalMoves, curPly + 1))}
+                onStepLast={() => setViewPly(totalMoves)}
+                onExitAnalyze={exitAnalyzeMode}
+                onRematch={handleRematch}
+                rematchLabel={
+                  game.mode !== "bot" && game.rematchGameId ? "Accept Rematch →" : "Rematch"
+                }
+              />
             ) : (
               <>
                 {/* Desktop 5-Button Action Strip: Options | Pass | Challenge | Exchange | Play */}
@@ -1999,25 +1935,17 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
 
           {/* ================= RIGHT COLUMN (Desktop) + MOBILE BELOW-BOARD DECK ================= */}
           <aside className="flex flex-col gap-2.5 lg:col-span-3 lg:min-h-0">
-            <div className="hidden shrink-0 rounded-[14px] border border-white/[0.08] bg-[#262421] px-4 py-3 lg:block">
-              <div className="text-xs font-bold text-white">
-                {game.minutesPerSide}m + {Math.round((game.overtimeMaxSec ?? 300) / 60)}m OT · Classic · {game.dictionary}
-              </div>
-              <div className="mt-0.5 flex items-center justify-between text-[11px] text-[#9E998E]">
-                <span>
-                  {game.challengeRule === "void"
-                    ? "Void challenge"
-                    : game.challengeRule === "five"
-                      ? "+5pt challenge"
-                      : game.challengeRule === "ten"
-                        ? "+10pt challenge"
-                        : "Lose turn challenge"}{" "}
-                  · {game.rated ? "Rated" : "Casual"}
-                </span>
-                {game.status === "live" && (
-                  <>
-                    {confirmResign ? (
-                      <span className="flex items-center gap-1.5">
+            <div className="hidden shrink-0 lg:block">
+              <GameInfoStrip
+                dictionary={game.dictionary}
+                minutesPerSide={game.minutesPerSide}
+                overtimeMaxSec={game.overtimeMaxSec}
+                challengeRule={game.challengeRule}
+                rated={game.rated}
+                trailing={
+                  game.status === "live" ? (
+                    confirmResign ? (
+                      <span className="flex items-center gap-1.5 text-[11px]">
                         <button
                           type="button"
                           onClick={() => void handleResign()}
@@ -2038,14 +1966,25 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                       <button
                         type="button"
                         onClick={() => setConfirmResign(true)}
-                        className="cursor-pointer font-semibold text-[#9E998E] hover:text-white"
+                        className="cursor-pointer text-[11px] font-semibold text-[#9E998E] hover:text-white"
                       >
                         Resign
                       </button>
-                    )}
-                  </>
-                )}
-              </div>
+                    )
+                  ) : null
+                }
+              />
+            </div>
+
+            <div className="mx-auto w-full max-w-[540px] lg:hidden">
+              <GameInfoStrip
+                compactMobile
+                dictionary={game.dictionary}
+                minutesPerSide={game.minutesPerSide}
+                overtimeMaxSec={game.overtimeMaxSec}
+                challengeRule={game.challengeRule}
+                rated={game.rated}
+              />
             </div>
 
             {/* Mobile Bag + Back + Tabs */}
@@ -2150,13 +2089,22 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                           ? `Turn ${replayState.ply} of ${totalMoves}`
                           : `Turn ${game.turnCount}`}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => setDetailedLog((v) => !v)}
-                        className="cursor-pointer text-[11px] font-bold text-[#87B3D1] hover:underline"
-                      >
-                        {detailedLog ? "Detailed" : "Compact"}
-                      </button>
+                      <div className="flex items-center gap-2.5 text-[11px] font-bold">
+                        <button
+                          type="button"
+                          onClick={() => setLogColumns((c) => (c === 1 ? 2 : 1))}
+                          className="cursor-pointer text-[#9E998E] hover:text-white"
+                        >
+                          {logColumns === 1 ? "1 col" : "2 col"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDetailedLog((v) => !v)}
+                          className="cursor-pointer text-[#87B3D1] hover:underline"
+                        >
+                          {detailedLog ? "Detailed" : "Compact"}
+                        </button>
+                      </div>
                     </div>
                     <div
                       ref={mobileMovesRef}
@@ -2165,6 +2113,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                       <MoveLogList
                         moves={game.moves}
                         detailed={detailedLog}
+                        columns={logColumns}
                         overtimeMaxSec={game.overtimeMaxSec}
                         analyzing={analyzing}
                         curPly={curPly}
@@ -2247,13 +2196,22 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 <span className="text-xs font-bold text-white">
                   {analyzing && replayState ? `Turn ${replayState.ply} of ${totalMoves}` : `Turn ${game.turnCount}`}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setDetailedLog((v) => !v)}
-                  className="cursor-pointer text-[11px] font-bold text-[#87B3D1] hover:underline"
-                >
-                  {detailedLog ? "Detailed" : "Compact"}
-                </button>
+                <div className="flex items-center gap-2.5 text-[11px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setLogColumns((c) => (c === 1 ? 2 : 1))}
+                    className="cursor-pointer text-[#9E998E] hover:text-white"
+                  >
+                    {logColumns === 1 ? "1 col" : "2 col"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDetailedLog((v) => !v)}
+                    className="cursor-pointer text-[#87B3D1] hover:underline"
+                  >
+                    {detailedLog ? "Detailed" : "Compact"}
+                  </button>
+                </div>
               </div>
 
               <div
@@ -2264,6 +2222,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 <MoveLogList
                   moves={game.moves}
                   detailed={detailedLog}
+                  columns={logColumns}
                   overtimeMaxSec={game.overtimeMaxSec}
                   analyzing={analyzing}
                   curPly={curPly}
@@ -2392,6 +2351,14 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                           </div>
                           <div className="text-[10px] text-[#9E998E]">
                             {pl.rating} · @{pl.handle}
+                            {isSelf && (
+                              <>
+                                {" · "}
+                                <Link href="/profile" className="font-semibold text-[#87B3D1] hover:underline">
+                                  View profile
+                                </Link>
+                              </>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -2416,7 +2383,9 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                         {score}
                       </div>
                       <div className="rounded-[9px] border border-white/[0.08] bg-[#21201D] py-1.5 text-sm font-bold text-white">
-                        {formatClock(pl.clockSec, game.overtimeMaxSec)}
+                        {game.status === "done"
+                          ? "--:--"
+                          : formatClock(pl.clockSec, game.overtimeMaxSec)}
                       </div>
                     </div>
                   </div>

@@ -6,6 +6,7 @@ import { chooseAckeeBotMove, estimateBotThinkMs } from "@/lib/ackee/search";
 import { validateHumanPlacement } from "@/lib/ackee/validator";
 import { getDefaultAvatarUrl } from "@/lib/countries";
 import { computeOvertimeMinutes, OVERTIME_MAX_SEC, OVERTIME_PENALTY_PER_MIN } from "@/lib/clock";
+import { getRatingBucket, type RatingBucketKey } from "@/lib/gameFormat";
 import { getBotById, KOALA_BOTS } from "@/lib/scrabbleData";
 import { DictionaryName, getAckeeEvaluator, getKwgLexicon } from "./ackeePool";
 import { adjustUserRating, PublicUser } from "./authStore";
@@ -41,7 +42,7 @@ export interface MoveLogItem {
   points: number;
   totalScore: number;
   clockSecAfter: number;
-  kind: "play" | "swap" | "pass" | "challenge";
+  kind: "play" | "swap" | "pass" | "challenge" | "overtime";
   tilesPlaced?: TilePlacement[];
   wordsFormed?: string[];
   invalidWords?: string[];
@@ -121,6 +122,12 @@ export interface StoredGameRecord {
   overtimeMaxSec?: number;
   /** Ratings have already been applied for this finished game; prevents double Elo. */
   ratedFinalized?: boolean;
+  p1RatingBefore?: number;
+  p1RatingAfter?: number;
+  p1RatingDelta?: number;
+  p2RatingBefore?: number;
+  p2RatingAfter?: number;
+  p2RatingDelta?: number;
   /** High-entropy invite token for friend/waiting games. */
   inviteToken?: string;
   /** Final outplay awaiting the opponent's challenge window. */
@@ -170,6 +177,12 @@ export interface ClientGameView {
   nextArenaMatchId?: string | null;
   inviteToken?: string;
   overtimeMaxSec?: number;
+  p1RatingBefore?: number;
+  p1RatingAfter?: number;
+  p1RatingDelta?: number;
+  p2RatingBefore?: number;
+  p2RatingAfter?: number;
+  p2RatingDelta?: number;
   seriesId?: string;
   seriesGameNumber?: number;
   rematchGameId?: string;
@@ -709,37 +722,55 @@ async function finishByPasses(game: StoredGameRecord): Promise<StoredGameRecord>
 async function finalizeRatings(game: StoredGameRecord): Promise<StoredGameRecord> {
   if (!game.rated || game.mode === "arena") return game;
   if (game.ratedFinalized) return game;
+  game.p1RatingBefore = game.playerOne.rating;
+  game.p2RatingBefore = game.playerTwo.rating;
   // Never adjust Elo if zero tile plays occurred (e.g. instant resign/abort).
   if (!game.moves.some((m) => m.kind === "play")) {
+    game.p1RatingAfter = game.playerOne.rating;
+    game.p1RatingDelta = 0;
+    game.p2RatingAfter = game.playerTwo.rating;
+    game.p2RatingDelta = 0;
     game.ratedFinalized = true;
     return game;
   }
   game.ratedFinalized = true;
   if (game.playerOne.userId) {
-    const delta = computeEloChange(
+    const rawDelta = computeEloChange(
       game.playerOne.rating,
       game.playerTwo.rating,
       game.winnerIndex === 0 ? 1 : game.winnerIndex === "draw" ? 0.5 : 0,
     );
+    const after = Math.max(800, Math.min(2800, Math.round(game.playerOne.rating + rawDelta)));
+    game.p1RatingAfter = after;
+    game.p1RatingDelta = after - game.playerOne.rating;
     await adjustUserRating(
       game.playerOne.userId,
       game.dictionary,
       game.minutesPerSide,
-      game.playerOne.rating + delta,
+      after,
     );
+  } else {
+    game.p1RatingAfter = game.playerOne.rating;
+    game.p1RatingDelta = 0;
   }
   if (game.playerTwo.userId) {
-    const delta = computeEloChange(
+    const rawDelta = computeEloChange(
       game.playerTwo.rating,
       game.playerOne.rating,
       game.winnerIndex === 1 ? 1 : game.winnerIndex === "draw" ? 0.5 : 0,
     );
+    const after = Math.max(800, Math.min(2800, Math.round(game.playerTwo.rating + rawDelta)));
+    game.p2RatingAfter = after;
+    game.p2RatingDelta = after - game.playerTwo.rating;
     await adjustUserRating(
       game.playerTwo.userId,
       game.dictionary,
       game.minutesPerSide,
-      game.playerTwo.rating + delta,
+      after,
     );
+  } else {
+    game.p2RatingAfter = game.playerTwo.rating;
+    game.p2RatingDelta = 0;
   }
   return game;
 }
@@ -774,13 +805,17 @@ async function endGameOnTimeout(
   const playerTwo = { ...g.playerTwo, rack: [...g.playerTwo.rack] };
   if (timedOutSeat === 0) playerOne.clockSec = -ot;
   else playerTwo.clockSec = -ot;
+  const otMin = Math.round(ot / 60);
   const next: StoredGameRecord = {
     ...g,
     playerOne,
     playerTwo,
     status: "done",
     winnerIndex,
-    endReason: `${timedOutName} lost on time after 5m overtime.`,
+    endReason:
+      otMin > 0
+        ? `${timedOutName} timed out after ${otMin}m overtime.`
+        : `${timedOutName} ran out of time.`,
     updatedAt: now,
     turnStartedAt: undefined,
     botThinkUntil: null,
@@ -1508,12 +1543,33 @@ async function commitPlayerActionOnce(
     return ended;
   }
 
+  const preOvertimeScore = mover.score;
+  const preRackStr = mover.rack.map((t) => t.letter).join("");
   const overtimePenalty = mover.botId ? 0 : applyOvertimePenalty(mover, nextClock, gameOt);
   if (mover.botId) {
     mover.clockSec = Math.max(0, nextClock);
   }
+  if (overtimePenalty > 0) {
+    g.moves.push({
+      turn: g.turnCount,
+      playerIndex: actorSeat,
+      playerName: mover.name,
+      playerHandle: mover.handle,
+      avatarUrl: mover.avatarUrl,
+      coord: "—",
+      word: "Overtime",
+      hookedWord: "Overtime",
+      rackStr: preRackStr,
+      prevScore: preOvertimeScore,
+      points: -overtimePenalty,
+      totalScore: mover.score,
+      clockSecAfter: mover.clockSec,
+      kind: "overtime",
+      ...buildSnapshotMeta(g),
+      time: nowHHMM(),
+    });
+  }
   const prevScore = mover.score;
-  const preRackStr = mover.rack.map((t) => t.letter).join("");
 
   // Final-move challenge window.
   if (g.pendingOutplay) {
@@ -1926,6 +1982,12 @@ export async function sanitizeGameForViewer(
         ? game.inviteToken
         : undefined,
     overtimeMaxSec: game.overtimeMaxSec ?? OVERTIME_MAX_SEC,
+    p1RatingBefore: game.p1RatingBefore,
+    p1RatingAfter: game.p1RatingAfter,
+    p1RatingDelta: game.p1RatingDelta,
+    p2RatingBefore: game.p2RatingBefore,
+    p2RatingAfter: game.p2RatingAfter,
+    p2RatingDelta: game.p2RatingDelta,
     seriesId: game.seriesId,
     seriesGameNumber: game.seriesGameNumber,
     rematchGameId: game.rematchGameId,
@@ -2215,17 +2277,161 @@ export async function listLobbyGamesSummary(viewerUserId?: string | null) {
   };
 }
 
-export async function computeUserStats(userId: string) {
-  return await convexQuery<{
-    gamesPlayed: number;
-    activeGames: number;
-    gamesWon: number;
-    pointsScored: number;
-    bingosPlayed: number;
-    highGame: number;
-    bestPlay: number;
-    averageGame: number;
-  }>(api.games.userStats, { userId });
+export interface RatingBucketStats {
+  gamesPlayed: number;
+  averageGame: number;
+  averagePlay: number;
+  highGame: number;
+  bestPlay: number;
+  bingos: number;
+  lastUpdatedAt: number | null;
+}
+
+export interface UserStatsSummary {
+  gamesPlayed: number;
+  activeGames: number;
+  gamesWon: number;
+  pointsScored: number;
+  bingosPlayed: number;
+  phoniesPlayed: number;
+  challengesWon: number;
+  highGame: number;
+  bestPlay: number;
+  averageGame: number;
+  bucketStats: Record<RatingBucketKey, RatingBucketStats>;
+}
+
+function emptyBucketStats(): RatingBucketStats {
+  return {
+    gamesPlayed: 0,
+    averageGame: 0,
+    averagePlay: 0,
+    highGame: 0,
+    bestPlay: 0,
+    bingos: 0,
+    lastUpdatedAt: null,
+  };
+}
+
+/** Pure career & per-bucket stat aggregator (testable without database round-trips). */
+export function aggregateUserCareerStats(userId: string, games: StoredGameRecord[]): UserStatsSummary {
+  const seen = new Set<string>();
+  let gamesPlayed = 0;
+  let activeGames = 0;
+  let gamesWon = 0;
+  let pointsScored = 0;
+  let bingosPlayed = 0;
+  let phoniesPlayed = 0;
+  let challengesWon = 0;
+  let highGame = 0;
+  let bestPlay = 0;
+
+  const bucketAcc: Record<
+    RatingBucketKey,
+    {
+      gamesPlayed: number;
+      pointsScored: number;
+      playPoints: number;
+      playCount: number;
+      highGame: number;
+      bestPlay: number;
+      bingos: number;
+      lastUpdatedAt: number | null;
+    }
+  > = {
+    cswRapid: { gamesPlayed: 0, pointsScored: 0, playPoints: 0, playCount: 0, highGame: 0, bestPlay: 0, bingos: 0, lastUpdatedAt: null },
+    cswRegular: { gamesPlayed: 0, pointsScored: 0, playPoints: 0, playCount: 0, highGame: 0, bestPlay: 0, bingos: 0, lastUpdatedAt: null },
+    cswBlitz: { gamesPlayed: 0, pointsScored: 0, playPoints: 0, playCount: 0, highGame: 0, bestPlay: 0, bingos: 0, lastUpdatedAt: null },
+    nwlRapid: { gamesPlayed: 0, pointsScored: 0, playPoints: 0, playCount: 0, highGame: 0, bestPlay: 0, bingos: 0, lastUpdatedAt: null },
+  };
+
+  for (const g of games) {
+    if (g.mode === "arena" || seen.has(g.id)) continue;
+    seen.add(g.id);
+    const isP1 = g.playerOne.userId === userId;
+    const isP2 = g.playerTwo.userId === userId;
+    if (!isP1 && !isP2) continue;
+
+    if (g.status === "live") {
+      activeGames += 1;
+      continue;
+    }
+    if (g.status !== "done") continue;
+
+    gamesPlayed += 1;
+    const myIdx: 0 | 1 = isP1 ? 0 : 1;
+    const mySeat = isP1 ? g.playerOne : g.playerTwo;
+    const myScore = typeof mySeat.score === "number" ? mySeat.score : 0;
+    if (g.winnerIndex === myIdx) gamesWon += 1;
+    pointsScored += myScore;
+    if (myScore > highGame) highGame = myScore;
+
+    const bucketKey = getRatingBucket(g.dictionary, g.minutesPerSide);
+    const b = bucketAcc[bucketKey];
+    b.gamesPlayed += 1;
+    b.pointsScored += myScore;
+    if (myScore > b.highGame) b.highGame = myScore;
+    if (b.lastUpdatedAt === null || g.updatedAt > b.lastUpdatedAt) {
+      b.lastUpdatedAt = g.updatedAt;
+    }
+
+    for (const m of g.moves ?? []) {
+      const isUpheldChallenge = m.challenged && m.challengeResult === "upheld";
+      if (isUpheldChallenge) {
+        if (m.playerIndex === myIdx) phoniesPlayed += 1;
+        else challengesWon += 1;
+      }
+      if (m.playerIndex === myIdx && m.kind === "play" && !isUpheldChallenge) {
+        const pts = typeof m.points === "number" ? m.points : 0;
+        b.playPoints += pts;
+        b.playCount += 1;
+        if (pts > bestPlay) bestPlay = pts;
+        if (pts > b.bestPlay) b.bestPlay = pts;
+        if (Array.isArray(m.tilesPlaced) && m.tilesPlaced.length >= 7) {
+          bingosPlayed += 1;
+          b.bingos += 1;
+        }
+      }
+    }
+  }
+
+  const bucketStats: Record<RatingBucketKey, RatingBucketStats> = {
+    cswRapid: emptyBucketStats(),
+    cswRegular: emptyBucketStats(),
+    cswBlitz: emptyBucketStats(),
+    nwlRapid: emptyBucketStats(),
+  };
+  for (const key of Object.keys(bucketAcc) as RatingBucketKey[]) {
+    const a = bucketAcc[key];
+    bucketStats[key] = {
+      gamesPlayed: a.gamesPlayed,
+      averageGame: a.gamesPlayed > 0 ? Math.round(a.pointsScored / a.gamesPlayed) : 0,
+      averagePlay: a.playCount > 0 ? Math.round(a.playPoints / a.playCount) : 0,
+      highGame: a.highGame,
+      bestPlay: a.bestPlay,
+      bingos: a.bingos,
+      lastUpdatedAt: a.lastUpdatedAt,
+    };
+  }
+
+  return {
+    gamesPlayed,
+    activeGames,
+    gamesWon,
+    pointsScored,
+    bingosPlayed,
+    phoniesPlayed,
+    challengesWon,
+    highGame,
+    bestPlay,
+    averageGame: gamesPlayed > 0 ? Math.round(pointsScored / gamesPlayed) : 0,
+    bucketStats,
+  };
+}
+
+export async function computeUserStats(userId: string): Promise<UserStatsSummary> {
+  const games = await listUserGames(userId);
+  return aggregateUserCareerStats(userId, games);
 }
 
 export interface UserGameHistoryItem {
@@ -2233,11 +2439,17 @@ export interface UserGameHistoryItem {
   mode: StoredGameRecord["mode"];
   dictionary: DictionaryName;
   minutesPerSide: number;
+  overtimeMaxSec: number;
   challengeRule: StoredGameRecord["challengeRule"];
   rated: boolean;
   result: "win" | "loss" | "draw";
   myScore: number;
   opponentScore: number;
+  viewerWentFirst: boolean;
+  ratingDelta?: number;
+  ratingAfter?: number;
+  seriesId?: string;
+  seriesGameNumber?: number;
   opponent: {
     name: string;
     handle: string;
@@ -2268,6 +2480,8 @@ export async function listUserGameHistory(
       const me = isP1 ? g.playerOne : g.playerTwo;
       const opponent = isP1 ? g.playerTwo : g.playerOne;
       const mySeat = isP1 ? 0 : 1;
+      const ratingDelta = isP1 ? g.p1RatingDelta : g.p2RatingDelta;
+      const ratingAfter = isP1 ? g.p1RatingAfter : g.p2RatingAfter;
 
       let result: UserGameHistoryItem["result"];
       if (g.winnerIndex === "draw") {
@@ -2284,11 +2498,17 @@ export async function listUserGameHistory(
         mode: g.mode,
         dictionary: g.dictionary,
         minutesPerSide: g.minutesPerSide,
+        overtimeMaxSec: g.overtimeMaxSec ?? OVERTIME_MAX_SEC,
         challengeRule: g.challengeRule,
         rated: g.rated,
         result,
         myScore: me.score,
         opponentScore: opponent.score,
+        viewerWentFirst: isP1,
+        ratingDelta,
+        ratingAfter,
+        seriesId: g.seriesId,
+        seriesGameNumber: g.seriesGameNumber,
         opponent: {
           name: opponent.name,
           handle: opponent.handle,

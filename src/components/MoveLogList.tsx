@@ -9,6 +9,7 @@ import { StarSquareIcon } from "./ScrabbleIcons";
 export interface MoveLogListProps {
   moves: MoveLogItem[];
   detailed?: boolean;
+  columns?: 1 | 2;
   showPlayerName?: boolean;
   overtimeMaxSec?: number;
   analyzing?: boolean;
@@ -21,6 +22,7 @@ export interface MoveLogListProps {
 export const MoveLogList = memo(function MoveLogList({
   moves,
   detailed = true,
+  columns = 1,
   showPlayerName = false,
   overtimeMaxSec = OVERTIME_MAX_SEC,
   analyzing = false,
@@ -33,13 +35,80 @@ export const MoveLogList = memo(function MoveLogList({
     return <p className="p-2 text-xs text-[#8C877D]">{emptyText}</p>;
   }
 
+  if (columns === 2) {
+    return (
+      <div className="grid grid-cols-2 gap-1.5">
+        {moves.map((m, idx) => {
+          const isActive = analyzing && curPly === idx + 1;
+          const isOvertime = m.kind === "overtime";
+          const isNegative = m.points < 0;
+          return (
+            <button
+              key={`${m.turn}-${m.kind}-${idx}`}
+              type="button"
+              disabled={!interactive}
+              onClick={() => {
+                if (!interactive || !onSelectMove) return;
+                onSelectMove(idx + 1);
+              }}
+              className={`${
+                m.playerIndex === 0 ? "col-start-1" : "col-start-2"
+              } flex items-center justify-between gap-1.5 rounded-[9px] border border-white/[0.06] bg-[#2E2C28]/70 px-2 py-1.5 text-left text-[11px] transition ${
+                isActive
+                  ? "bg-[#383531] ring-1 ring-[#F5B800]/75"
+                  : interactive
+                    ? "cursor-pointer hover:bg-[#33312D]"
+                    : "cursor-default"
+              }`}
+            >
+              <div className="min-w-0 flex-1">
+                <div className="flex items-baseline gap-1">
+                  {!isOvertime && m.coord && m.coord !== "—" && (
+                    <span className="shrink-0 font-mono text-[10px] font-bold text-[#9E998E]">
+                      {m.coord}
+                    </span>
+                  )}
+                  <span
+                    className={`break-words font-extrabold ${
+                      isOvertime ? "text-[#FF8A98]" : "text-white"
+                    }`}
+                  >
+                    {m.hookedWord}
+                  </span>
+                </div>
+                {detailed && (
+                  <div className="text-[9.5px] text-[#8C877D]">
+                    {formatClock(m.clockSecAfter, overtimeMaxSec)}
+                    {m.rackStr ? ` · ${m.rackStr}` : ""}
+                  </div>
+                )}
+              </div>
+              <div className="shrink-0 text-right tabular-nums">
+                <div
+                  className={`text-[10px] font-bold ${
+                    isNegative ? "text-[#FF8A98]" : "text-[#4EE2A4]"
+                  }`}
+                >
+                  {isNegative ? `-${Math.abs(m.points)}` : `+${m.points}`}
+                </div>
+                <div className="text-[11px] font-extrabold text-white">{m.totalScore}</div>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
+
   return (
     <>
       {moves.map((m, idx) => {
         const isActive = analyzing && curPly === idx + 1;
+        const isOvertime = m.kind === "overtime";
+        const isNegative = m.points < 0;
         return (
           <button
-            key={m.turn}
+            key={`${m.turn}-${m.kind}-${idx}`}
             type="button"
             disabled={!interactive}
             onClick={() => {
@@ -58,10 +127,20 @@ export const MoveLogList = memo(function MoveLogList({
               <PlayerAvatar src={m.avatarUrl} name={m.playerName} size={28} />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-                  <span className="shrink-0 font-mono text-[11px] font-bold text-[#9E998E]">
-                    {m.coord}
-                  </span>
-                  <span className="break-words font-extrabold text-white">
+                  {isOvertime ? (
+                    <span className="shrink-0 font-mono text-[11px] font-bold text-[#FF8A98]">
+                      {formatClock(m.clockSecAfter, overtimeMaxSec)}
+                    </span>
+                  ) : (
+                    <span className="shrink-0 font-mono text-[11px] font-bold text-[#9E998E]">
+                      {m.coord}
+                    </span>
+                  )}
+                  <span
+                    className={`break-words font-extrabold ${
+                      isOvertime ? "text-[#FF8A98]" : "text-white"
+                    }`}
+                  >
                     {m.hookedWord}
                   </span>
                   {m.points >= 50 && (
@@ -73,20 +152,25 @@ export const MoveLogList = memo(function MoveLogList({
                     {showPlayerName && (
                       <span className="font-semibold text-[#A9A397]">{m.playerName}</span>
                     )}
-                    <span className="whitespace-nowrap">
-                      {formatClock(m.clockSecAfter, overtimeMaxSec)}
-                    </span>
-                    {m.rackStr && (
-                      <span className="font-mono tracking-wide">{m.rackStr}</span>
+                    {!isOvertime && (
+                      <span className="whitespace-nowrap">
+                        {formatClock(m.clockSecAfter, overtimeMaxSec)}
+                      </span>
                     )}
+                    {m.rackStr && <span className="font-mono tracking-wide">{m.rackStr}</span>}
                   </div>
                 )}
               </div>
             </div>
 
             <div className="shrink-0 text-right tabular-nums">
-              <div className="whitespace-nowrap text-[10.5px] font-bold text-[#4EE2A4]">
-                <span className="mr-1 text-[#8C877D]">{m.prevScore}</span>+{m.points}
+              <div
+                className={`whitespace-nowrap text-[10.5px] font-bold ${
+                  isNegative ? "text-[#FF8A98]" : "text-[#4EE2A4]"
+                }`}
+              >
+                <span className="mr-1 text-[#8C877D]">{m.prevScore}</span>
+                {isNegative ? `-${Math.abs(m.points)}` : `+${m.points}`}
               </div>
               <div className="text-xs font-extrabold text-white">{m.totalScore}</div>
             </div>

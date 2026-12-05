@@ -9,8 +9,10 @@ import {
   useRef,
   useState,
 } from "react";
+import type { RatingBucketKey } from "@/lib/gameFormat";
 import { saveLocalPreferences } from "@/lib/useKoalaPreferences";
 import type { PrivateUser, PublicUser } from "@/server/authStore";
+import type { RatingBucketStats } from "@/server/gameStore";
 
 export interface AuthStatsSummary {
   gamesPlayed: number;
@@ -18,9 +20,12 @@ export interface AuthStatsSummary {
   gamesWon?: number;
   pointsScored?: number;
   bingosPlayed?: number;
+  phoniesPlayed?: number;
+  challengesWon?: number;
   highGame?: number;
   bestPlay?: number;
   averageGame?: number;
+  bucketStats?: Record<RatingBucketKey, RatingBucketStats>;
 }
 
 interface AuthContextValue {

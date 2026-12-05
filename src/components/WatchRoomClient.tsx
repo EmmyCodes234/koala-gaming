@@ -17,9 +17,11 @@ import { AppShell, openAuthModal } from "./AppShell";
 import { useAuth } from "./AuthProvider";
 import { GameRevisionWatcher, convexRealtimeEnabled } from "./ConvexRealtime";
 import { CountryFlag } from "./CountryFlag";
+import { GameInfoStrip } from "./GameInfoStrip";
 import { GhostBoardTile, LiveGameBoard } from "./LiveGameBoard";
 import { MoveLogList } from "./MoveLogList";
 import { PlayerAvatar } from "./PlayerAvatar";
+import { PostGameCard } from "./PostGameCard";
 import { ArrowTileIcon, KoalaIcon } from "./ScrabbleIcons";
 import { SkeletonRoomInner } from "./skeleton/Skeleton";
 
@@ -59,6 +61,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
   const [leftTab, setLeftTab] = useState<"players" | "crowd">("crowd");
   const [mobileTab, setMobileTab] = useState<"crowd" | "moves" | "bag">("crowd");
   const [detailedLog, setDetailedLog] = useState(true);
+  const [logColumns, setLogColumns] = useState<1 | 2>(1);
   const [unreadCrowd, setUnreadCrowd] = useState(false);
 
   // Explicit Woogles Analyzer mode toggle: off by default in Live Watch, opened via "Analyze" and exited via "Done"
@@ -817,43 +820,14 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                       {score}
                     </div>
                     <div className="whitespace-nowrap rounded-[7px] border border-white/[0.08] bg-[#21201D] py-0.5 text-xs font-bold leading-5 text-white">
-                      {formatClock(pl.clockSec, game.overtimeMaxSec)}
+                      {game.status === "done"
+                        ? "--:--"
+                        : formatClock(pl.clockSec, game.overtimeMaxSec)}
                     </div>
                   </div>
                 </div>
               ))}
             </div>
-
-            {game.status === "done" && (
-              <div className="mb-2 flex w-full max-w-[540px] flex-wrap items-center justify-between gap-2 rounded-[12px] border border-[#F5B800]/35 bg-[#2D2921] px-3 py-2 text-xs tabular-nums lg:w-[min(100%,calc(100dvh-168px))]">
-                <span className="font-extrabold text-[#F5B800]">
-                  {game.winnerIndex === "draw"
-                    ? `Draw! · ${game.playerOne.score}–${game.playerTwo.score}`
-                    : game.winnerIndex === 0
-                      ? `${game.playerOne.name} won · ${game.playerOne.score}–${game.playerTwo.score}`
-                      : `${game.playerTwo.name} won · ${game.playerTwo.score}–${game.playerOne.score}`}
-                </span>
-                <div className="flex items-center gap-1.5">
-                  {!analyzing && (
-                    <button
-                      type="button"
-                      onClick={enterAnalyzer}
-                      className="koala-btn-slate cursor-pointer rounded-[8px] px-2.5 py-1 text-[11px] font-bold"
-                    >
-                      Analyze Game
-                    </button>
-                  )}
-                  {game.nextArenaMatchId && (
-                    <Link
-                      href={`/watch/${game.nextArenaMatchId}`}
-                      className="koala-btn-amber rounded-[8px] px-3 py-1 text-[11px] font-extrabold"
-                    >
-                      Watch Next &rarr;
-                    </Link>
-                  )}
-                </div>
-              </div>
-            )}
 
             <div className="relative w-full max-w-[540px] lg:w-[min(100%,calc(100dvh-168px))]">
               <LiveGameBoard
@@ -926,8 +900,34 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
               );
             })()}
 
-            {/* Woogles Watch Action Strip: [ Analyze | Exit ] by default, swaps to [ << < > >> | Done ] when Analyzing */}
-            {analyzing ? (
+            {/* Woogles Watch Action Strip OR Post-Game Result Card */}
+            {game.status === "done" ? (
+              <PostGameCard
+                game={game}
+                viewerSeat="spectator"
+                analyzing={analyzing}
+                curPly={curPly}
+                totalMoves={totalMoves}
+                canAnalyze={game.status === "done" || game.mode === "arena" || game.mode === "bot"}
+                exitHref="/watch"
+                onStartAnalyze={enterAnalyzer}
+                onStepFirst={stepFirst}
+                onStepPrev={stepPrev}
+                onStepNext={stepNext}
+                onStepLast={stepLive}
+                onExitAnalyze={exitAnalyzer}
+                extraAction={
+                  game.nextArenaMatchId ? (
+                    <Link
+                      href={`/watch/${game.nextArenaMatchId}`}
+                      className="koala-btn-amber whitespace-nowrap rounded-[10px] px-4 py-1.5 text-xs font-extrabold"
+                    >
+                      Watch Next &rarr;
+                    </Link>
+                  ) : null
+                }
+              />
+            ) : analyzing ? (
               <div className="mt-2.5 flex items-center justify-center gap-1.5 tabular-nums">
                 <button
                   type="button"
@@ -975,7 +975,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
               </div>
             ) : (
               <div className="mt-2.5 flex items-center justify-center gap-2.5">
-                {(game.status === "done" || game.mode === "arena" || game.mode === "bot") && (
+                {(game.mode === "arena" || game.mode === "bot") && (
                   <button
                     type="button"
                     onClick={enterAnalyzer}
@@ -996,25 +996,24 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
 
           {/* ================= RIGHT COLUMN: Match Info + Turn Log + Bag + Stacked Scores ================= */}
           <aside className="flex flex-col gap-2.5 lg:col-span-3 lg:min-h-0">
-            <div className="hidden shrink-0 rounded-[14px] border border-white/[0.08] bg-[#262421] px-4 py-2.5 lg:block">
-              <div className="text-xs font-bold text-white">
-                {game.minutesPerSide}m + {Math.round((game.overtimeMaxSec ?? 300) / 60)}m OT · Live Watch · {game.dictionary}
-              </div>
-              <div className="mt-0.5 text-[11px] text-[#9E998E]">
-                {game.challengeRule === "void"
-                  ? "Void challenge"
-                  : game.challengeRule === "five"
-                    ? "+5pt challenge"
-                    : game.challengeRule === "ten"
-                      ? "+10pt challenge"
-                      : "Lose turn challenge"}{" "}
-                · {game.viewerCount} watching
-              </div>
+            <div className="hidden shrink-0 space-y-2 lg:block">
+              <GameInfoStrip
+                dictionary={game.dictionary}
+                minutesPerSide={game.minutesPerSide}
+                overtimeMaxSec={game.overtimeMaxSec}
+                challengeRule={game.challengeRule}
+                rated={game.rated}
+                trailing={
+                  <span className="text-[11px] font-semibold text-[#9E998E]">
+                    {game.viewerCount} watching
+                  </span>
+                }
+              />
               {seriesStats &&
                 (seriesStats.totalGames > 0 ||
                   Boolean(game.seriesId) ||
                   (game.seriesGameNumber ?? 1) > 1) && (
-                  <div className="mt-2 border-t border-white/[0.07] pt-1.5 text-[11px] tabular-nums">
+                  <div className="rounded-[12px] border border-white/[0.08] bg-[#262421] px-4 py-2 text-[11px] tabular-nums">
                     <span className="font-bold text-[#9E998E]">
                       {game.seriesId || (game.seriesGameNumber ?? 1) > 1
                         ? `Series #${game.seriesGameNumber ?? 1}: `
@@ -1031,6 +1030,22 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                     </span>
                   </div>
                 )}
+            </div>
+
+            <div className="mx-auto w-full max-w-[540px] lg:hidden">
+              <GameInfoStrip
+                compactMobile
+                dictionary={game.dictionary}
+                minutesPerSide={game.minutesPerSide}
+                overtimeMaxSec={game.overtimeMaxSec}
+                challengeRule={game.challengeRule}
+                rated={game.rated}
+                trailing={
+                  <span className="text-[10.5px] font-semibold text-[#9E998E]">
+                    {game.viewerCount} watching
+                  </span>
+                }
+              />
             </div>
 
             {analyzing && (
@@ -1161,13 +1176,22 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                           ? `Turn ${viewState.ply} of ${totalMoves}`
                           : `Turn ${game.turnCount}`}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => setDetailedLog((v) => !v)}
-                        className="cursor-pointer text-[11px] font-bold text-[#87B3D1] hover:underline"
-                      >
-                        {detailedLog ? "Detailed" : "Compact"}
-                      </button>
+                      <div className="flex items-center gap-2.5 text-[11px] font-bold">
+                        <button
+                          type="button"
+                          onClick={() => setLogColumns((c) => (c === 1 ? 2 : 1))}
+                          className="cursor-pointer text-[#9E998E] hover:text-white"
+                        >
+                          {logColumns === 1 ? "1 col" : "2 col"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDetailedLog((v) => !v)}
+                          className="cursor-pointer text-[#87B3D1] hover:underline"
+                        >
+                          {detailedLog ? "Detailed" : "Compact"}
+                        </button>
+                      </div>
                     </div>
                     <div
                       ref={mobileMovesRef}
@@ -1176,6 +1200,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                       <MoveLogList
                         moves={game.moves}
                         detailed={detailedLog}
+                        columns={logColumns}
                         showPlayerName
                         overtimeMaxSec={game.overtimeMaxSec}
                         analyzing={analyzing}
@@ -1206,13 +1231,22 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                 <span className="text-xs font-bold text-white">
                   {viewState.isHistorical ? `Turn ${viewState.ply} of ${totalMoves}` : `Turn ${game.turnCount}`}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setDetailedLog((v) => !v)}
-                  className="cursor-pointer text-[11px] font-bold text-[#87B3D1] hover:underline"
-                >
-                  {detailedLog ? "Detailed" : "Compact"}
-                </button>
+                <div className="flex items-center gap-2.5 text-[11px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setLogColumns((c) => (c === 1 ? 2 : 1))}
+                    className="cursor-pointer text-[#9E998E] hover:text-white"
+                  >
+                    {logColumns === 1 ? "1 col" : "2 col"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDetailedLog((v) => !v)}
+                    className="cursor-pointer text-[#87B3D1] hover:underline"
+                  >
+                    {detailedLog ? "Detailed" : "Compact"}
+                  </button>
+                </div>
               </div>
 
               <div
@@ -1223,6 +1257,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                 <MoveLogList
                   moves={game.moves}
                   detailed={detailedLog}
+                  columns={logColumns}
                   showPlayerName
                   overtimeMaxSec={game.overtimeMaxSec}
                   analyzing={analyzing}
@@ -1320,7 +1355,9 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                         {score}
                       </div>
                       <div className="rounded-[9px] border border-white/[0.08] bg-[#21201D] py-1.5 text-sm font-bold text-white">
-                        {formatClock(pl.clockSec, game.overtimeMaxSec)}
+                        {game.status === "done"
+                          ? "--:--"
+                          : formatClock(pl.clockSec, game.overtimeMaxSec)}
                       </div>
                     </div>
                   </div>

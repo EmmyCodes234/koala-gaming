@@ -6,7 +6,7 @@ export interface AnalyzedTurnMove {
   word: string;
   hookedWord: string;
   points: number;
-  kind: "play" | "swap" | "pass" | "challenge";
+  kind: "play" | "swap" | "pass" | "challenge" | "overtime";
   tilesPlaced?: { r: number; c: number; letter: string; isBlank?: boolean }[];
 }
 
@@ -16,7 +16,7 @@ export interface PlayedTurnSource {
   word: string;
   hookedWord: string;
   points: number;
-  kind: "play" | "swap" | "pass" | "challenge";
+  kind: "play" | "swap" | "pass" | "challenge" | "overtime";
   tilesPlaced?: { r: number; c: number; letter: string; isBlank?: boolean }[];
 }
 
@@ -99,7 +99,9 @@ export const AnalyzerCard = memo(function AnalyzerCard({
             <span className="break-words font-bold text-white">{playedMove.hookedWord}</span>
             <span className="shrink-0 text-[#9E998E] font-sans text-[9.5px] uppercase tracking-wide">played</span>
           </div>
-          <span className="shrink-0 font-bold text-[#F5B800]">+{playedMove.points}</span>
+          <span className="shrink-0 font-bold text-[#F5B800]">
+            {playedMove.points >= 0 ? `+${playedMove.points}` : playedMove.points}
+          </span>
         </div>
       )}
 

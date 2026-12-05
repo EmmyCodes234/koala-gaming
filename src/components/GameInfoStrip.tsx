@@ -1,0 +1,47 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { formatChallengeRuleLabel, formatGameFormatLine } from "@/lib/gameFormat";
+
+export function GameInfoStrip({
+  dictionary,
+  minutesPerSide,
+  overtimeMaxSec,
+  challengeRule,
+  rated,
+  compactMobile = false,
+  trailing,
+}: {
+  dictionary: string;
+  minutesPerSide: number;
+  overtimeMaxSec?: number;
+  challengeRule: string;
+  rated: boolean;
+  compactMobile?: boolean;
+  trailing?: ReactNode;
+}) {
+  return (
+    <div
+      className={
+        compactMobile
+          ? "flex w-full max-w-[540px] flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-[11px] border border-white/[0.08] bg-[#262421] px-3.5 py-2"
+          : "rounded-[14px] border border-white/[0.08] bg-[#262421] px-4 py-3"
+      }
+    >
+      <div className="min-w-0">
+        <div className="text-xs font-bold text-white tabular-nums">
+          {formatGameFormatLine({
+            dictionary,
+            minutesPerSide,
+            overtimeMaxSec,
+            variant: "Classic",
+          })}
+        </div>
+        <div className="mt-0.5 text-[11px] text-[#9E998E]">
+          {formatChallengeRuleLabel(challengeRule)} · {rated ? "Rated" : "Casual"}
+        </div>
+      </div>
+      {trailing && <div className="shrink-0">{trailing}</div>}
+    </div>
+  );
+}
