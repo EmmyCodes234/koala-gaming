@@ -106,6 +106,7 @@ export function solveEndgameWithPv(
   oppRack: string[],
   maxDepth = 4,
   deadlineMs = 80,
+  rootWidth = 18,
 ): EndgameSolution | null {
   const startMs = performance.now();
   const tt = new Map<
@@ -123,7 +124,7 @@ export function solveEndgameWithPv(
     return sig;
   }
 
-  function orderedMoves(b: Board, r: string[]): AckeeCandidateMove[] {
+  function orderedMoves(b: Board, r: string[], width = 18): AckeeCandidateMove[] {
     const moves = new KwgMoveGenerator(b, kwg).generateAllMoves(r);
     moves.sort((a, bMove) => {
       const aOut = a.tilesPlaced.length === r.length ? 1 : 0;
@@ -132,7 +133,7 @@ export function solveEndgameWithPv(
       return bMove.score - a.score;
     });
     const outPlays = moves.filter((m) => m.tilesPlaced.length === r.length);
-    const others = moves.filter((m) => m.tilesPlaced.length < r.length).slice(0, 18);
+    const others = moves.filter((m) => m.tilesPlaced.length < r.length).slice(0, width);
     return [...outPlays, ...others];
   }
 
@@ -211,7 +212,7 @@ export function solveEndgameWithPv(
     return maxEval;
   }
 
-  const rootMoves = orderedMoves(board, myRack);
+  const rootMoves = orderedMoves(board, myRack, rootWidth);
   if (rootMoves.length === 0) return null;
 
   let bestScore = -Infinity;
@@ -265,17 +266,6 @@ export function solveEndgameWithPv(
   };
 }
 
-function solveEndgame(
-  kwg: KwgLexicon,
-  board: Board,
-  myRack: string[],
-  oppRack: string[],
-  maxDepth = 4,
-  deadlineMs = 80,
-): AckeeCandidateMove | null {
-  return solveEndgameWithPv(kwg, board, myRack, oppRack, maxDepth, deadlineMs)?.bestMove ?? null;
-}
-
 /**
  * Computes realistic human-like think time (ms) calibrated to bot tier & board complexity.
  * Clamped safely so bots never waste or exceed remaining clock.
@@ -297,17 +287,17 @@ export function estimateBotThinkMs(params: {
     minMs = 4500;
     maxMs = 7500;
   } else if (botId === "dozey") {
-    minMs = 1500;
-    maxMs = 2800;
+    minMs = 1600;
+    maxMs = 3000;
   } else if (botId === "bramble") {
-    minMs = 2200;
-    maxMs = 4200;
+    minMs = 2400;
+    maxMs = 4500;
   } else if (botId === "gumleaf") {
-    minMs = 3200;
-    maxMs = 5800;
+    minMs = 3600;
+    maxMs = 6200;
   } else if (botId === "dropbear") {
-    minMs = 4200;
-    maxMs = bagCount <= 14 || moveCount >= 14 ? 8000 : 6800;
+    minMs = 5000;
+    maxMs = bagCount <= 14 || moveCount >= 14 ? 9000 : 7600;
   }
 
   const raw = Math.round(minMs + jitter * (maxMs - minMs));
@@ -315,9 +305,315 @@ export function estimateBotThinkMs(params: {
   return Math.min(raw, maxSafe);
 }
 
+interface BotScoredMove extends AckeeCandidateMove {
+  leave: string;
+  leaveEquity: number;
+  totalEquity: number;
+  isBingo: boolean;
+}
+
+function scoreBotMoves(
+  moves: AckeeCandidateMove[],
+  rack: string[],
+  evaluator: Evaluator,
+): BotScoredMove[] {
+  const scored = moves.map((move) => {
+    const leave = evaluator.getRemainingLeave(rack, move.tilesPlaced);
+    const leaveEquity = evaluator.calculateLeaveEquity(leave);
+    return {
+      ...move,
+      leave: leave.join(""),
+      leaveEquity,
+      totalEquity: Number((move.score + leaveEquity).toFixed(2)),
+      isBingo: move.tilesPlaced.length === 7,
+    };
+  });
+  scored.sort((a, b) => b.totalEquity - a.totalEquity || b.score - a.score);
+  return scored;
+}
+
+function bestOpponentResponse(
+  board: Board,
+  oppRack: string[],
+  kwg: KwgLexicon,
+  evaluator: Evaluator,
+): { move: AckeeCandidateMove | null; value: number; bingo: boolean } {
+  if (oppRack.length === 0) return { move: null, value: 0, bingo: false };
+  const moves = new KwgMoveGenerator(board, kwg).generateAllMoves(oppRack);
+  if (moves.length === 0) return { move: null, value: 0, bingo: false };
+  moves.sort((a, b) => b.score - a.score);
+
+  let best: AckeeCandidateMove | null = null;
+  let bestValue = -Infinity;
+  let bingo = false;
+  for (const move of moves) {
+    if (move.tilesPlaced.length === 7) bingo = true;
+  }
+  for (const move of moves.slice(0, 60)) {
+    const leave = evaluator.getRemainingLeave(oppRack, move.tilesPlaced);
+    const value = move.score + evaluator.calculateLeaveEquity(leave) * 0.55;
+    if (value > bestValue) {
+      bestValue = value;
+      best = move;
+    }
+  }
+  return { move: best, value: best ? bestValue : 0, bingo };
+}
+
+const THREAT_TILE_WEIGHTS: Record<string, number> = {
+  "?": 130,
+  S: 100,
+  E: 72,
+  R: 64,
+  T: 58,
+  A: 52,
+  I: 46,
+  O: 40,
+  N: 36,
+  L: 32,
+  D: 28,
+  C: 26,
+  H: 24,
+  M: 22,
+  P: 20,
+  U: 18,
+  G: 16,
+  B: 14,
+  F: 12,
+  W: 12,
+  Y: 10,
+  V: 8,
+  K: 8,
+  J: 6,
+  X: 6,
+  Z: 6,
+  Q: 4,
+};
+
+function weightedThreatSample(pool: string[], size = 7): string[] {
+  const copy = [...pool];
+  const out: string[] = [];
+  while (out.length < size && copy.length > 0) {
+    let total = 0;
+    for (const ch of copy) total += THREAT_TILE_WEIGHTS[ch] ?? 10;
+    let roll = Math.random() * total;
+    let index = 0;
+    for (; index < copy.length; index++) {
+      roll -= THREAT_TILE_WEIGHTS[copy[index]] ?? 10;
+      if (roll <= 0) break;
+    }
+    index = Math.min(index, copy.length - 1);
+    out.push(copy[index]);
+    copy.splice(index, 1);
+  }
+  return out;
+}
+
+function buildOpponentSamples(
+  bag: string[],
+  oppRack: string[],
+  count: number,
+  useActualRack: boolean,
+): string[][] {
+  const unseen = [...bag, ...oppRack];
+  const samples: string[][] = [];
+  const seen = new Set<string>();
+  const add = (rack: string[]) => {
+    if (rack.length === 0) return;
+    const key = [...rack].sort().join("");
+    if (seen.has(key)) return;
+    seen.add(key);
+    samples.push(rack);
+  };
+
+  if (useActualRack && oppRack.length > 0) add([...oppRack]);
+  if (unseen.length > 0) {
+    add(weightedThreatSample(unseen, Math.min(7, unseen.length)));
+    add(weightedThreatSample(unseen, Math.min(7, unseen.length)));
+  }
+  while (samples.length < count && unseen.length > 0) {
+    add(sampleRack(unseen, Math.min(7, unseen.length)));
+  }
+  return samples.slice(0, count);
+}
+
+function drawSamples(pool: string[], count: number, samples: number): string[][] {
+  if (count <= 0 || pool.length === 0 || samples <= 0) return [[]];
+  const out: string[][] = [];
+  for (let i = 0; i < samples; i++) {
+    const copy = [...pool];
+    const draw: string[] = [];
+    for (let j = 0; j < count && copy.length > 0; j++) {
+      const index = Math.floor(Math.random() * copy.length);
+      draw.push(copy[index]);
+      copy.splice(index, 1);
+    }
+    out.push(draw);
+  }
+  return out;
+}
+
+function bestFollowupValue(
+  board: Board,
+  rack: string[],
+  kwg: KwgLexicon,
+  evaluator: Evaluator,
+): number {
+  if (rack.length === 0) return 0;
+  const moves = new KwgMoveGenerator(board, kwg).generateAllMoves(rack);
+  if (moves.length === 0) return 0;
+  moves.sort((a, b) => b.score - a.score);
+  let best = -Infinity;
+  for (const move of moves.slice(0, 40)) {
+    const leave = evaluator.getRemainingLeave(rack, move.tilesPlaced);
+    const value = move.score + evaluator.calculateLeaveEquity(leave);
+    if (value > best) best = value;
+  }
+  return best === -Infinity ? 0 : best;
+}
+
+function evaluateCandidateDeep(params: {
+  boardBefore: Board;
+  boardAfter: Board;
+  candidate: BotScoredMove;
+  botRack: string[];
+  oppSamples: string[][];
+  bag: string[];
+  kwg: KwgLexicon;
+  evaluator: Evaluator;
+  scoreSpread: number;
+  baselineOpp: number;
+  followUp: boolean;
+  deadline: number;
+  fdi: FloaterDangerEvaluator;
+  deadZone: AsymmetricDeadZoneEvaluator;
+}): number {
+  const {
+    boardBefore,
+    boardAfter,
+    candidate,
+    botRack,
+    oppSamples,
+    bag,
+    kwg,
+    evaluator,
+    scoreSpread,
+    baselineOpp,
+    followUp,
+    deadline,
+    fdi,
+    deadZone,
+  } = params;
+
+  const ourLeave = evaluator.getRemainingLeave(botRack, candidate.tilesPlaced);
+  const oppValues: number[] = [];
+  let oppBingo = false;
+  let followSum = 0;
+  let followCount = 0;
+  const staysAhead = scoreSpread > 30;
+  const isBehind = scoreSpread < -30;
+
+  const draws = followUp
+    ? drawSamples(bag, Math.min(Math.max(0, 7 - ourLeave.length), bag.length), 2)
+    : [[]];
+
+  for (const sample of oppSamples) {
+    if (performance.now() > deadline) break;
+    const opp = bestOpponentResponse(boardAfter, sample, kwg, evaluator);
+    oppValues.push(opp.value);
+    if (opp.bingo) oppBingo = true;
+    if (followUp && opp.move) {
+      const b2 = applyTiles(boardAfter, opp.move.tilesPlaced);
+      for (const draw of draws) {
+        const nextRack = [...ourLeave, ...draw];
+        followSum += bestFollowupValue(b2, nextRack, kwg, evaluator);
+        followCount += 1;
+      }
+    }
+  }
+
+  const oppWorst = oppValues.length > 0 ? Math.max(...oppValues) : 0;
+  const oppAverage =
+    oppValues.length > 0
+      ? oppValues.reduce((sum, value) => sum + value, 0) / oppValues.length
+      : 0;
+  const oppScore = 0.65 * oppWorst + 0.35 * oppAverage;
+  const followAverage = followCount
+    ? followSum / followCount
+    : evaluator.calculateLeaveEquity(ourLeave) * 1.1;
+
+  const danger = fdi.evaluateDanger(
+    boardAfter,
+    candidate.tilesPlaced,
+    candidate.score,
+    scoreSpread,
+  );
+  const deadZoneBonus = deadZone.evaluateAsymmetricEquity(
+    boardBefore,
+    boardAfter,
+    scoreSpread,
+    bag.length + (oppSamples[0]?.length ?? 0),
+  );
+  const bingoBonus = candidate.isBingo ? (isBehind ? 16 : 7) : 0;
+  const blockWeight = staysAhead ? 0.72 : 0.5;
+  const blockBonus = Math.max(0, baselineOpp - oppScore) * blockWeight;
+  const oppWeight = staysAhead ? 0.8 : isBehind ? 0.45 : 0.62;
+  const bagDepletion =
+    bag.length > 0 && bag.length <= 6 && candidate.tilesPlaced.length > bag.length
+      ? 6
+      : 0;
+
+  let value =
+    candidate.totalEquity +
+    followAverage * 0.55 +
+    bingoBonus +
+    blockBonus +
+    bagDepletion +
+    deadZoneBonus -
+    oppScore * oppWeight -
+    Math.min(danger * (staysAhead ? 0.38 : 0.22), 8);
+
+  if (oppBingo && !candidate.isBingo) value -= 38;
+  if (oppBingo && candidate.isBingo) value -= 8;
+  return value;
+}
+
+function chooseDozeyMove(scored: BotScoredMove[]): BotDecision {
+  const pool = scored.filter((move) => move.word.length >= 3).slice(0, 12);
+  if (pool.length === 0) return { kind: "play", move: scored[0] };
+
+  const bingo = pool.find((move) => move.isBingo);
+  if (bingo && Math.random() < 0.65) return { kind: "play", move: bingo };
+
+  const weights = [0.42, 0.23, 0.14, 0.09, 0.06, 0.03, 0.02, 0.01];
+  const roll = Math.random();
+  let cumulative = 0;
+  let picked = pool[0];
+  for (let i = 0; i < pool.length; i++) {
+    cumulative += weights[i] ?? 0;
+    if (roll <= cumulative) {
+      picked = pool[i];
+      break;
+    }
+  }
+
+  const badLeave = (move: BotScoredMove) =>
+    (move.leave.includes("Q") && !move.leave.includes("U")) ||
+    (move.leave.length >= 4 && !/[AEIOU]/.test(move.leave)) ||
+    (move.leave.length >= 4 && !/[BCDFGHJKLMNPQRSTVWXYZ?]/.test(move.leave));
+  const safe = pool.slice(0, 5).find((move) => !badLeave(move));
+  return { kind: "play", move: safe ?? picked };
+}
+
 /**
- * Unified Ackee Bot Decision Runner calibrated to Koala's 4 bots.
- * Runs deep B2 + CRN Monte Carlo / endgame solver search inside the bot's turn budget.
+ * Ackee bot decision runner.
+ *
+ * Each tier has a distinct brain:
+ * - Dozey: improved club casual — top words with occasional human-shaped mistakes.
+ * - Bramble: tight club player — leave equity, lane blocking, floater danger.
+ * - Gumleaf: tournament player — KLV leaves, bingo awareness, sampled replies.
+ * - Dropbear: boss — full table read, adversarial reply sampling, 3-ply lines,
+ *   bingo blocking, bag management, and an exact endgame solver.
  */
 export function chooseAckeeBotMove(params: {
   botId: string;
@@ -328,20 +624,41 @@ export function chooseAckeeBotMove(params: {
   oppRack: string[];
   bag: string[];
   scoreSpread: number;
+  deadlineMs?: number;
 }): BotDecision {
-  const { botId, board, kwg, evaluator, botRack, oppRack, bag, scoreSpread } = params;
+  const {
+    botId,
+    board,
+    kwg,
+    evaluator,
+    botRack,
+    oppRack,
+    bag,
+    scoreSpread,
+    deadlineMs = 1200,
+  } = params;
+  const deadline = performance.now() + deadlineMs;
 
-  // Deep deterministic endgame solver for Dropbear & Gumleaf when bag is empty
-  if (bag.length === 0 && (botId === "dropbear" || botId === "gumleaf")) {
-    const solved = solveEndgame(
+  // Exact endgames. Dropbear solves deep, Gumleaf clean, Bramble shallow.
+  if (bag.length === 0 && (botId === "dropbear" || botId === "gumleaf" || botId === "bramble")) {
+    const depth = botId === "dropbear" ? 14 : botId === "gumleaf" ? 10 : 6;
+    const budget = Math.max(
+      60,
+      Math.min(
+        botId === "dropbear" ? 1600 : botId === "gumleaf" ? 600 : 180,
+        deadline - performance.now(),
+      ),
+    );
+    const solved = solveEndgameWithPv(
       kwg,
       board,
       botRack,
       oppRack,
-      botId === "dropbear" ? 6 : 4,
-      botId === "dropbear" ? 600 : 250,
+      depth,
+      budget,
+      botId === "dropbear" ? 30 : 20,
     );
-    if (solved) return { kind: "play", move: solved };
+    if (solved?.bestMove) return { kind: "play", move: solved.bestMove };
   }
 
   const rawMoves = new KwgMoveGenerator(board, kwg).generateAllMoves(botRack);
@@ -350,123 +667,127 @@ export function chooseAckeeBotMove(params: {
     return { kind: "pass" };
   }
 
-  // Dozey (1050): friendly club beginner, prefers short 2-5 letter everyday words (~30th pct)
-  if (botId === "dozey") {
-    const natural = rawMoves.filter((m) => m.word.length <= 5 && m.tilesPlaced.length <= 5);
-    const pool = natural.length > 0 ? natural : rawMoves;
-    const asc = [...pool].sort((a, b) => a.score - b.score);
-    const pickIdx = Math.min(asc.length - 1, Math.floor(asc.length * 0.35));
-    return { kind: "play", move: asc[pickIdx] };
-  }
+  const scored = scoreBotMoves(rawMoves, botRack, evaluator);
 
-  // Evaluate candidate plays using Evaluator (heuristic for Bramble fallback, exact KLV2 for Gumleaf/Dropbear)
-  const scored = rawMoves.slice(0, 60).map((m) => {
-    const leave = evaluator.getRemainingLeave(botRack, m.tilesPlaced);
-    const leaveEquity = evaluator.calculateLeaveEquity(leave);
-    return {
-      ...m,
-      leave: leave.join(""),
-      leaveEquity,
-      totalEquity: Number((m.score + leaveEquity).toFixed(2)),
-    };
-  });
-  scored.sort((a, b) => (b.totalEquity ?? b.score) - (a.totalEquity ?? a.score));
+  if (botId === "dozey") {
+    return chooseDozeyMove(scored);
+  }
 
   const fdi = new FloaterDangerEvaluator();
-
-  // Bramble (1450): steady defensive player, penalizes exposed 3W floaters on top 10 moves
-  if (botId === "bramble") {
-    const topSlice = scored.slice(0, 10).map((m) => {
-      const b1 = applyTiles(board, m.tilesPlaced);
-      const danger = fdi.evaluateDanger(b1, m.tilesPlaced, m.score, scoreSpread);
-      return { m, eq: (m.totalEquity ?? m.score) - danger * 0.5 };
-    });
-    topSlice.sort((a, b) => b.eq - a.eq);
-    // Pick between #1 and #2 with small club-level variance when not a bingo
-    const top = topSlice[0].m;
-    if (top.score >= 45 || topSlice.length < 2) return { kind: "play", move: top };
-    return { kind: "play", move: Math.random() < 0.78 ? top : topSlice[1].m };
-  }
-
-  // Exchange check for Gumleaf & Dropbear
-  const bestStatic = scored[0];
-  const ex = evaluateExchange(botRack, bestStatic, bestStatic.totalEquity ?? bestStatic.score, bag.length);
-  if (ex) return { kind: "swap", tiles: ex };
-
-  // Gumleaf (1850): KLV2 exact leaves + 5-sample 2-ply counter check
-  if (botId === "gumleaf") {
-    const unseenPool = [...bag, ...oppRack];
-    const samples = unseenPool.length >= 7 ? 5 : 2;
-    const sampleDraws = Array.from({ length: samples }, () =>
-      unseenPool.length > 0 ? sampleRack(unseenPool, Math.min(7, unseenPool.length)) : [],
-    );
-
-    const topBeam = scored.slice(0, 8).map((m) => {
-      const b1 = applyTiles(board, m.tilesPlaced);
-      const danger = fdi.evaluateDanger(b1, m.tilesPlaced, m.score, scoreSpread);
-      let oppSum = 0;
-      for (const oppSample of sampleDraws) {
-        if (oppSample.length > 0) {
-          const oppMoves = new KwgMoveGenerator(b1, kwg).generateAllMoves(oppSample);
-          if (oppMoves.length > 0) oppSum += oppMoves[0].score;
-        }
-      }
-      const avgOpp = oppSum / samples;
-      const oppPenalty = Math.max(0, (avgOpp - 28) * 0.14);
-      return { m, eq: (m.totalEquity ?? m.score) - oppPenalty - Math.min(danger * 0.25, 4) };
-    });
-    topBeam.sort((a, b) => b.eq - a.eq);
-    return { kind: "play", move: topBeam[0].m };
-  }
-
-  // Dropbear (2150): Championship Deep 2-Ply B2 + CRN Monte Carlo Search + FDI + Asymmetric DeadZone
-  const unseenPool = [...bag, ...oppRack];
   const deadZone = new AsymmetricDeadZoneEvaluator();
-  const beamWidth = Math.min(10, scored.length);
-  const samples = unseenPool.length >= 7 ? 8 : Math.max(1, Math.min(4, unseenPool.length));
-  const leadFactor = Math.max(0.12, Math.min(0.45, 0.22 + scoreSpread / 300));
-  const sampleDraws = Array.from({ length: samples }, () =>
-    unseenPool.length > 0 ? sampleRack(unseenPool, Math.min(7, unseenPool.length)) : [],
-  );
+  const baseline = bestOpponentResponse(board, oppRack, kwg, evaluator);
 
-  let bestMove = scored[0];
-  let bestB2 = -Infinity;
-
-  for (let i = 0; i < beamWidth; i++) {
-    const cand = scored[i];
-    const b1 = applyTiles(board, cand.tilesPlaced);
-    const danger = fdi.evaluateDanger(b1, cand.tilesPlaced, cand.score, scoreSpread);
-
-    // Pre-endgame out-play / bag-depletion bonus when 1 <= bag <= 5
-    const remLen = Math.max(0, botRack.length - cand.tilesPlaced.length);
-    const bagDepletionBonus =
-      bag.length > 0 && bag.length <= 5 && cand.tilesPlaced.length > bag.length && remLen <= 3
-        ? 4.5
-        : 0;
-
-    let oppSum = 0;
-    for (const oppSample of sampleDraws) {
-      if (oppSample.length > 0) {
-        const oppMoves = new KwgMoveGenerator(b1, kwg).generateAllMoves(oppSample);
-        if (oppMoves.length > 0) oppSum += oppMoves[0].score;
+  if (botId === "bramble") {
+    const top = scored.slice(0, 10);
+    const oppSamples = buildOpponentSamples(bag, oppRack, 2, false);
+    let best = top[0];
+    let bestValue = -Infinity;
+    for (const candidate of top) {
+      if (performance.now() > deadline) break;
+      const boardAfter = applyTiles(board, candidate.tilesPlaced);
+      let opponentWorst = 0;
+      for (const sample of oppSamples) {
+        const response = bestOpponentResponse(boardAfter, sample, kwg, evaluator);
+        if (response.value > opponentWorst) opponentWorst = response.value;
+      }
+      const danger = fdi.evaluateDanger(
+        boardAfter,
+        candidate.tilesPlaced,
+        candidate.score,
+        scoreSpread,
+      );
+      const blockBonus = Math.max(0, baseline.value - opponentWorst) * 0.35;
+      const value =
+        candidate.totalEquity -
+        opponentWorst * 0.35 -
+        danger * 0.5 +
+        blockBonus;
+      if (value > bestValue) {
+        bestValue = value;
+        best = candidate;
       }
     }
-    const avgOpp = oppSum / samples;
-    const oppThreatPenalty = Math.max(0, (avgOpp - 26) * leadFactor);
-    const cappedDanger = Math.min(danger * 0.15, 5.0);
-    const dzMod = deadZone.evaluateAsymmetricEquity(board, b1, scoreSpread, unseenPool.length);
-
-    const b2Score =
-      (cand.totalEquity ?? cand.score) +
-      bagDepletionBonus +
-      dzMod -
-      oppThreatPenalty -
-      cappedDanger;
-    if (b2Score > bestB2) {
-      bestB2 = b2Score;
-      bestMove = cand;
-    }
+    return { kind: "play", move: best };
   }
 
-  return { kind: "play", move: bestMove };
+  const exchange = evaluateExchange(
+    botRack,
+    scored[0],
+    scored[0].totalEquity,
+    bag.length,
+  );
+  if (exchange && !scored.some((move) => move.isBingo)) {
+    return { kind: "swap", tiles: exchange };
+  }
+
+  if (botId === "gumleaf") {
+    const top = scored.slice(0, 8);
+    const oppSamples = buildOpponentSamples(bag, oppRack, 4, false);
+    let best = top[0];
+    let bestValue = -Infinity;
+    for (const candidate of top) {
+      if (performance.now() > deadline) break;
+      const boardAfter = applyTiles(board, candidate.tilesPlaced);
+      const value = evaluateCandidateDeep({
+        boardBefore: board,
+        boardAfter,
+        candidate,
+        botRack,
+        oppSamples,
+        bag,
+        kwg,
+        evaluator,
+        scoreSpread,
+        baselineOpp: baseline.value,
+        followUp: false,
+        deadline,
+        fdi,
+        deadZone,
+      });
+      if (value > bestValue) {
+        bestValue = value;
+        best = candidate;
+      }
+    }
+    return { kind: "play", move: best };
+  }
+
+  // Dropbear: the full table read.
+  const candidates = new Map<string, BotScoredMove>();
+  for (const move of scored.slice(0, 12)) candidates.set(move.key, move);
+  for (const move of scored.filter((item) => item.isBingo)) candidates.set(move.key, move);
+  for (const move of [...scored].sort((a, b) => b.score - a.score).slice(0, 6)) {
+    candidates.set(move.key, move);
+  }
+  const list = [...candidates.values()];
+  const oppSamples = buildOpponentSamples(bag, oppRack, 5, true);
+
+  let best = list[0];
+  let bestValue = -Infinity;
+  for (let i = 0; i < list.length; i++) {
+    if (performance.now() > deadline) break;
+    const candidate = list[i];
+    const boardAfter = applyTiles(board, candidate.tilesPlaced);
+    const value = evaluateCandidateDeep({
+      boardBefore: board,
+      boardAfter,
+      candidate,
+      botRack,
+      oppSamples,
+      bag,
+      kwg,
+      evaluator,
+      scoreSpread,
+      baselineOpp: baseline.value,
+      followUp: i < 5,
+      deadline,
+      fdi,
+      deadZone,
+    });
+    if (value > bestValue) {
+      bestValue = value;
+      best = candidate;
+    }
+  }
+  return { kind: "play", move: best };
 }

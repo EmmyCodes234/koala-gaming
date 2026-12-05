@@ -594,6 +594,23 @@ async function applyBotMoveInternal(game: StoredGameRecord): Promise<StoredGameR
   const clockAfter = Math.max(5, mover.clockSec - elapsedSec);
   const preRackStr = botRackChars.join("");
 
+  const deadlineMs =
+    game.mode === "arena"
+      ? mover.botId === "dropbear"
+        ? 900
+        : mover.botId === "gumleaf"
+          ? 400
+          : mover.botId === "bramble"
+            ? 160
+            : 50
+      : mover.botId === "dropbear"
+        ? 2000
+        : mover.botId === "gumleaf"
+          ? 800
+          : mover.botId === "bramble"
+            ? 260
+            : 70;
+
   const decision = chooseAckeeBotMove({
     botId: mover.botId,
     board: ackeeBoard,
@@ -603,6 +620,7 @@ async function applyBotMoveInternal(game: StoredGameRecord): Promise<StoredGameR
     oppRack: oppRackChars,
     bag: game.bag,
     scoreSpread: mover.score - opp.score,
+    deadlineMs,
   });
 
   const next = {
