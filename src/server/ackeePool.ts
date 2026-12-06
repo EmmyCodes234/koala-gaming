@@ -3,8 +3,9 @@ import path from "path";
 import { KwgLexicon } from "@/lib/ackee/kwg";
 import { KlvLexicon } from "@/lib/ackee/klv";
 import { Evaluator } from "@/lib/ackee/eval";
+import type { DictionaryName } from "@/lib/gameFormat";
 
-export type DictionaryName = "CSW24" | "NWL23";
+export type { DictionaryName };
 
 interface AckeePoolCache {
   kwg: Partial<Record<DictionaryName, KwgLexicon>>;

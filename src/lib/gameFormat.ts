@@ -1,6 +1,7 @@
 import { OVERTIME_MAX_SEC } from "./clock";
 
 export type DictionaryName = "CSW24" | "NWL23";
+export type ChallengeRule = "void" | "single" | "double" | "five" | "ten" | "triple";
 export type RatingBucketKey = "cswRapid" | "cswRegular" | "cswBlitz" | "nwlRapid";
 
 /** Shared labels for the four live rating buckets. */

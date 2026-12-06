@@ -2,8 +2,10 @@
 
 import type { PublicUser } from "@/server/authStore";
 
-export type DictionaryChoice = "CSW24" | "NWL23";
-export type ChallengeRule = "void" | "single" | "double" | "five" | "ten" | "triple";
+import type { ChallengeRule, DictionaryName } from "@/lib/gameFormat";
+
+export type DictionaryChoice = DictionaryName;
+export type { ChallengeRule };
 
 export const DICTIONARY_OPTIONS: { value: DictionaryChoice; label: string }[] = [
   { value: "CSW24", label: "CSW24" },

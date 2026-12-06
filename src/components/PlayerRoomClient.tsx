@@ -13,6 +13,7 @@ import { isLowTimeClock, OVERTIME_MAX_SEC } from "@/lib/clock";
 import { formatChallengeDescription } from "@/lib/gameFormat";
 import { KOALA_BOTS, LETTER_POINTS, VOWELS } from "@/lib/scrabbleData";
 import { tileStyleClassName } from "@/lib/preferences";
+import { groupAlphabetical } from "@/lib/rack";
 import { playGameSound, playTactileCue } from "@/lib/soundEffects";
 import { useKoalaPreferences } from "@/lib/useKoalaPreferences";
 import type { BoardMap, ClientGameView, HeadToHeadSummary, RackTile } from "@/server/gameStore";
@@ -37,19 +38,6 @@ import {
   StarSquareIcon,
 } from "./ScrabbleIcons";
 import { SkeletonRoomInner } from "./skeleton/Skeleton";
-
-function groupAlphabetical(letters: string[]): string[] {
-  const counts: Record<string, number> = {};
-  for (const ch of letters) {
-    counts[ch] = (counts[ch] ?? 0) + 1;
-  }
-  const order = "?ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-  const groups: string[] = [];
-  for (const ch of order) {
-    if (counts[ch]) groups.push(ch.repeat(counts[ch]));
-  }
-  return groups;
-}
 
 type LiveWordEval = {
   ok: boolean;

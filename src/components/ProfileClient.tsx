@@ -237,18 +237,18 @@ export function ProfileClient() {
 
   const profileExtras = (
     <>
-      <div className="mt-4 flex flex-wrap items-center gap-1.5">
-        {DICEBEAR_STYLES.map((st) => (
-          <button
-            key={st.id}
-            type="button"
-            onClick={() => handleRandomAvatar(st.id)}
-            className="cursor-pointer rounded-[8px] px-2 py-1.5 text-[11px] font-semibold text-muted transition hover:bg-wash hover:text-ink"
-          >
-            New {st.label}
-          </button>
-        ))}
-        {editing && (
+      {editing ? (
+        <div className="mt-4 flex flex-wrap items-center gap-1.5">
+          {DICEBEAR_STYLES.map((st) => (
+            <button
+              key={st.id}
+              type="button"
+              onClick={() => handleRandomAvatar(st.id)}
+              className="cursor-pointer rounded-[8px] px-2 py-1.5 text-[11px] font-semibold text-muted transition hover:bg-wash hover:text-ink"
+            >
+              New {st.label}
+            </button>
+          ))}
           <label className="cursor-pointer rounded-[8px] px-2 py-1.5 text-[11px] font-semibold text-muted transition hover:bg-wash hover:text-ink">
             Upload photo
             <input
@@ -258,8 +258,8 @@ export function ProfileClient() {
               className="hidden"
             />
           </label>
-        )}
-      </div>
+        </div>
+      ) : null}
 
       {profileMsg && (
         <div

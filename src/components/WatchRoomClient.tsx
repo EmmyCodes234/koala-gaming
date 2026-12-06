@@ -12,6 +12,7 @@ import { LETTER_SCORES } from "@/lib/ackee/constants";
 import { OVERTIME_MAX_SEC } from "@/lib/clock";
 import { VOWELS } from "@/lib/scrabbleData";
 import { tileStyleClassName } from "@/lib/preferences";
+import { groupAlphabetical } from "@/lib/rack";
 import { playGameSound, playTactileCue } from "@/lib/soundEffects";
 import { useKoalaPreferences } from "@/lib/useKoalaPreferences";
 import type { PublicUser } from "@/server/authStore";
@@ -37,17 +38,6 @@ import { PlayerAvatar } from "./PlayerAvatar";
 import { PostGameCard } from "./PostGameCard";
 import { ArrowTileIcon, KoalaIcon } from "./ScrabbleIcons";
 import { SkeletonRoomInner } from "./skeleton/Skeleton";
-
-function groupAlphabetical(letters: string[]): string[] {
-  const counts: Record<string, number> = {};
-  for (const ch of letters) counts[ch] = (counts[ch] ?? 0) + 1;
-  const order = "?ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-  const groups: string[] = [];
-  for (const ch of order) {
-    if (counts[ch]) groups.push(ch.repeat(counts[ch]));
-  }
-  return groups;
-}
 
 function rackStrToTiles(rackStr: string | undefined, prefix: string): RackTile[] {
   if (!rackStr) return [];

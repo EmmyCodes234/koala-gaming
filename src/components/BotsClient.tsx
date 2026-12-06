@@ -188,10 +188,6 @@ export function BotsClient() {
               </div>
             </div>
 
-            <div className="mt-5 rounded-[12px] border border-emerald/20 bg-emerald/8 px-4 py-3 text-[12px] leading-relaxed text-emerald-ink">
-              <span className="font-bold text-emerald-ink">Unrated.</span> Bot games never move your
-              rating, so you can experiment with openings and endgames freely.
-            </div>
           </Panel>
 
           <section className="grid grid-cols-1 gap-3 sm:grid-cols-2">
