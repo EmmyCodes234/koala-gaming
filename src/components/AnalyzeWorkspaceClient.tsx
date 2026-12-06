@@ -480,7 +480,7 @@ export function AnalyzeWorkspaceClient() {
 
               {inferOpen && (
                 <div className="mt-2.5 rounded-[9px] border border-[#229968]/25 bg-[#229968]/10 p-2.5">
-                  <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wide text-[#8BE3BD]">
+                  <div className="flex items-center justify-between text-[11px] font-semibold text-[#8BE3BD]">
                     <span>Infer · next mover</span>
                     <span className="text-[#8C877D]">
                       {mvAtPly ? (mvAtPly.playerIndex === 1 ? parsed.playerTwo.name : parsed.playerOne.name) : "—"}

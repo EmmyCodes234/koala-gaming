@@ -199,7 +199,7 @@ export function AppShell({
               />
               <div className={`min-w-0 flex-1 ${compact ? "hidden" : ""}`}>
                 <div className="flex items-center gap-1.5">
-                  <span className="truncate text-[12.5px] font-bold">@{user.handle}</span>
+                  <span className="min-w-0 break-words text-[12.5px] font-bold">@{user.handle}</span>
                   <CountryFlag code={user.countryCode} size={13} />
                 </div>
               </div>
@@ -320,7 +320,7 @@ export function AppShell({
             </button>
             {!authLoaded ? (
               <div
-                className="h-10 w-10 rounded-[10px] bg-white/[0.06]"
+                className="h-10 w-10 animate-pulse rounded-full bg-white/[0.06]"
                 aria-hidden="true"
               />
             ) : user ? (

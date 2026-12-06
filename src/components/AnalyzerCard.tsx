@@ -137,7 +137,7 @@ export const AnalyzerCard = memo(function AnalyzerCard({
           <div className="flex min-w-0 items-center gap-2">
             <span className="shrink-0 font-bold text-[#F5B800]">{playedMove.coord}</span>
             <span className="break-words font-bold text-white">{playedMove.hookedWord}</span>
-            <span className="shrink-0 text-[#9E998E] font-sans text-[9.5px] uppercase tracking-wide">played</span>
+            <span className="shrink-0 font-sans text-[10px] font-semibold text-[#9E998E]">played</span>
           </div>
           <span className="shrink-0 font-bold text-[#F5B800]">
             {playedMove.points >= 0 ? `+${playedMove.points}` : playedMove.points}

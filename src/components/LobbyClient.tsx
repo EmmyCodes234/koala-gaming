@@ -516,21 +516,7 @@ export function LobbyClient() {
                         No open human tables right now. Publish one, or challenge a Koala while
                         you wait.
                       </p>
-                      <div className="flex flex-wrap justify-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => openSeekSetup("anyone")}
-                          className="koala-btn-emerald min-h-[38px] cursor-pointer rounded-[9px] px-3.5 py-1.5 text-xs font-extrabold"
-                        >
-                          + Open Table
-                        </button>
-                        <Link
-                          href="/bots"
-                          className="koala-btn-slate inline-flex min-h-[38px] items-center rounded-[9px] px-3.5 py-1.5 text-xs font-bold"
-                        >
-                          Play a Koala
-                        </Link>
-                      </div>
+
                     </div>
                   ) : (
                     openSeeks.map((seek) => {

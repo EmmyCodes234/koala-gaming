@@ -1886,32 +1886,32 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     <AppShell active="play" compact lockDesktopHeight>
       {realtimeWatcher}
       <div className="h-full overflow-y-auto lg:overflow-hidden">
-        <main className="mx-auto grid w-full max-w-[1320px] grid-cols-1 gap-3 p-3 lg:h-full lg:grid-cols-12 lg:gap-4 lg:p-4">
+        <main className="mx-auto grid w-full max-w-[1280px] grid-cols-1 gap-4 p-4 lg:h-full lg:grid-cols-12 lg:gap-5 lg:p-5">
           {/* ================= LEFT COLUMN (Desktop): Back + Players/Chat/Notes ================= */}
           <aside className="hidden flex-col gap-3 lg:col-span-3 lg:flex lg:min-h-0">
             <Link
               href="/play"
-              className="flex shrink-0 items-center justify-between rounded-[14px] border border-white/[0.05] bg-[#262421] px-4 py-3 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-[#33312D]"
+              className="flex shrink-0 items-center justify-between rounded-[16px] border border-white/[0.05] bg-[#262421] px-4 py-3 text-[12.5px] font-bold text-white transition hover:bg-[#33312D]"
             >
               <span className="inline-flex items-center gap-2">
                 <ArrowTileIcon size={15} direction="left" />
                 <span>Back to lobby</span>
               </span>
-              <span className="rounded-[6px] bg-[#F5B800] px-1.5 py-0.5 text-[10px] font-extrabold text-[#181715]">
+              <span className="text-[10.5px] font-semibold text-[#8C877D]">
                 {game.dictionary}
               </span>
             </Link>
 
-            <div className="flex min-h-0 flex-1 flex-col rounded-[14px] border border-white/[0.05] bg-[#262421]">
-              <div className="grid shrink-0 grid-cols-3 border-b border-white/[0.07] text-[11px] font-bold">
+            <div className="flex min-h-0 flex-1 flex-col rounded-[16px] border border-white/[0.05] bg-[#262421]">
+              <div className="grid shrink-0 grid-cols-3 border-b border-white/[0.05] text-[12.5px] font-bold">
                 {(["players", "chat", "notes"] as const).map((t) => (
                   <button
                     key={t}
                     type="button"
                     onClick={() => setLeftTab(t)}
-                    className={`cursor-pointer border-b-2 py-3 uppercase tracking-wider transition ${
+                    className={`cursor-pointer border-b-2 py-3 capitalize transition ${
                       leftTab === t
-                        ? "border-[#F5B800] text-white"
+                        ? "border-white/40 text-white"
                         : "border-transparent text-[#8C877D] hover:text-white"
                     }`}
                   >
@@ -2743,7 +2743,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
 
             <Link
               href="/play"
-              className="flex items-center justify-center gap-2 rounded-[12px] border border-white/[0.05] bg-[#262421] py-2.5 text-xs font-bold uppercase tracking-wider text-white lg:hidden"
+              className="flex items-center justify-center gap-2 rounded-[14px] border border-white/[0.05] bg-[#262421] py-3 text-[12.5px] font-bold text-white lg:hidden"
             >
               <ArrowTileIcon size={14} direction="left" />
               <span>Back to lobby</span>
@@ -3043,8 +3043,8 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               (seriesStats.totalGames > 0 ||
                 Boolean(game.seriesId) ||
                 (game.seriesGameNumber ?? 1) > 1) && (
-                <div className="hidden shrink-0 rounded-[14px] border border-white/[0.05] bg-[#21201D] px-3.5 py-2.5 text-xs tabular-nums lg:block">
-                  <div className="flex items-center justify-between text-[10.5px] font-bold uppercase tracking-wider text-[#9E998E]">
+                <div className="hidden shrink-0 rounded-[16px] border border-white/[0.05] bg-[#21201D] px-4 py-3 text-xs tabular-nums lg:block">
+                  <div className="flex items-center justify-between text-[11px] font-semibold text-[#8C877D]">
                     <span>
                       {game.seriesId || (game.seriesGameNumber ?? 1) > 1
                         ? `Rematch Series · Game ${game.seriesGameNumber ?? 1}`

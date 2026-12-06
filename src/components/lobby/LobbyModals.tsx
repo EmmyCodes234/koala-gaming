@@ -405,7 +405,7 @@ export function SeekModal({
             }}
             className={`min-h-[36px] cursor-pointer rounded-[8px] px-2 py-1.5 transition ${
               audience === option.id
-                ? "bg-[#383531] text-white"
+                ? "bg-white/[0.06] text-white"
                 : "text-[#8C877D] hover:text-white"
             }`}
           >
@@ -417,15 +417,15 @@ export function SeekModal({
       {isDirect ? (
         <div className="mt-3">
           {selected ? (
-            <div className="flex items-center justify-between gap-2 rounded-[11px] border border-[#F5B800]/35 bg-[#F5B800]/10 px-3 py-2">
-              <div className="flex min-w-0 items-center gap-2">
-                <PlayerAvatar src={selected.avatarUrl} name={selected.fullName} size={32} />
+            <div className="flex items-center justify-between gap-2 rounded-[12px] border border-white/[0.1] bg-white/[0.04] px-3.5 py-3">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <PlayerAvatar src={selected.avatarUrl} name={selected.fullName} size={34} />
                 <div className="min-w-0">
-                  <div className="flex min-w-0 items-center gap-1.5 text-sm font-bold text-white">
-                    <span className="truncate">{selected.fullName}</span>
+                  <div className="flex min-w-0 items-center gap-1.5 text-[13.5px] font-bold text-white">
+                    <span className="break-words">{selected.fullName}</span>
                     <CountryFlag code={selected.countryCode} size={12} />
                   </div>
-                  <div className="truncate text-[10.5px] font-semibold text-[#F5C642]">
+                  <div className="break-words text-[11px] font-semibold text-[#F5C642]">
                     @{selected.handle}
                     {selected.online ? " · Online" : ""}
                   </div>
@@ -445,7 +445,7 @@ export function SeekModal({
             </div>
           ) : (
             <>
-              <label htmlFor="seek-player" className="text-xs font-semibold text-[#9E998E]">
+              <label htmlFor="seek-player" className="text-[11.5px] font-semibold text-[#9E998E]">
                 Player handle
               </label>
               <input
@@ -458,7 +458,7 @@ export function SeekModal({
                 }}
                 placeholder="@handle or name"
                 autoComplete="off"
-                className="mt-1.5 min-h-[40px] w-full rounded-[10px] border border-white/[0.1] bg-[#21201D] px-3 py-2 text-sm text-white placeholder:text-[#6E6A61] focus:border-[#F5B800] focus:outline-none"
+                className="mt-1.5 min-h-[42px] w-full rounded-[10px] border border-white/[0.06] bg-[#21201D] px-3 py-2.5 text-[13px] text-white placeholder:text-[#6E6A61] focus:border-[#F5B800] focus:outline-none"
               />
               <div className="mt-2 max-h-44 space-y-1 overflow-y-auto">
                 {searching ? (
@@ -483,11 +483,11 @@ export function SeekModal({
                           statusDot={player.online ? "online" : null}
                         />
                         <span className="min-w-0">
-                          <span className="flex min-w-0 items-center gap-1.5 text-xs font-bold text-white">
-                            <span className="truncate">{player.fullName}</span>
+                          <span className="flex min-w-0 items-center gap-1.5 text-[13px] font-bold text-white">
+                            <span className="break-words">{player.fullName}</span>
                             <CountryFlag code={player.countryCode} size={11} />
                           </span>
-                          <span className="block truncate text-[10.5px] font-semibold text-[#9E998E]">
+                          <span className="block break-words text-[11px] font-semibold text-[#9E998E]">
                             @{player.handle}
                           </span>
                         </span>

@@ -58,13 +58,6 @@ export function AccountStrip({
           >
             Create account
           </button>
-          <button
-            type="button"
-            onClick={() => openAuthModal("signin")}
-            className="koala-btn-slate min-h-[38px] cursor-pointer rounded-[10px] px-3.5 py-1.5 text-xs font-bold"
-          >
-            Sign in
-          </button>
         </div>
       </div>
     );
