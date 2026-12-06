@@ -75,6 +75,7 @@ These apply to every page and component.
 - Added a pre-paint inline script plus a `koala-appearance` cookie so the saved theme is applied before the first frame and survives a fresh device after the account syncs.
 - Dark mode keeps the original clubroom palette; light mode is warm paper, white cards, dark ink, muted gold/emerald/sky/crimson accents and soft warm shadows.
 - Public landing and legal pages remain their existing light designs.
+- Verified light mode on Play, Bots, Forge, Ranks, Analyze and Settings at 742px. Commit `8086334`.
 
 ## Scope note
 
