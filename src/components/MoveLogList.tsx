@@ -53,9 +53,9 @@ export const MoveLogList = memo(function MoveLogList({
               }}
               className={`${
                 m.playerIndex === 0 ? "col-start-1" : "col-start-2"
-              } flex items-center justify-between gap-1.5 rounded-[9px] border border-white/[0.06] bg-[#2E2C28]/70 px-2 py-1.5 text-left text-[11px] transition ${
+              } flex items-center justify-between gap-1.5 rounded-[9px] border border-white/[0.05] bg-[#2E2C28]/70 px-2.5 py-2 text-left text-[11.5px] transition ${
                 isActive
-                  ? "bg-[#383531] ring-1 ring-[#F5B800]/75"
+                  ? "bg-white/[0.06] ring-1 ring-white/20"
                   : interactive
                     ? "cursor-pointer hover:bg-[#33312D]"
                     : "cursor-default"
@@ -77,7 +77,7 @@ export const MoveLogList = memo(function MoveLogList({
                   </span>
                 </div>
                 {detailed && (
-                  <div className="text-[9.5px] text-[#8C877D]">
+                  <div className="text-[10.5px] text-[#8C877D]">
                     {formatClock(m.clockSecAfter, overtimeMaxSec)}
                     {m.rackStr ? ` · ${m.rackStr}` : ""}
                   </div>
@@ -115,9 +115,9 @@ export const MoveLogList = memo(function MoveLogList({
               if (!interactive || !onSelectMove) return;
               onSelectMove(idx + 1);
             }}
-            className={`flex w-full items-center justify-between gap-2.5 rounded-[10px] px-2 py-2 text-left text-xs transition ${
+            className={`flex w-full items-center justify-between gap-2.5 rounded-[10px] px-2.5 py-2.5 text-left text-[12px] transition ${
               isActive
-                ? "bg-[#383531] ring-1 ring-[#F5B800]/70"
+                ? "bg-white/[0.06] ring-1 ring-white/20"
                 : interactive
                   ? "cursor-pointer hover:bg-[#33312D]"
                   : "cursor-default hover:bg-[#33312D]"

@@ -59,9 +59,13 @@ These apply to every page and component.
 - [x] First calm pass: board premiums, Forge column, score HUDs, truncation (commit `aff2f90`).
 - [x] Sprint 1 — Foundations (shared header rhythm, panels, shell spacing, page gutters).
 - [x] Sprint 2 — Lobby cluster (Play, Bots, Seeks; calmer cards, collapsed mobile settings, single metadata lines).
-- [ ] Sprint 3 — Watch cluster.
-- [ ] Sprint 4 — Forge cluster.
-- [ ] Sprint 5 — Identity cluster.
-- [ ] Sprint 6 — Competition cluster.
-- [ ] Sprint 7 — Live game and endgame.
-- [ ] Sprint 8 — Global sweep.
+- [x] Sprint 3 — Watch cluster (lobby, match cards, watch room, analyzer workspace).
+- [x] Sprint 4 — Forge cluster.
+- [x] Sprint 5 — Identity cluster (profile, public profile, settings).
+- [x] Sprint 6 — Competition cluster (ranks, streams).
+- [x] Sprint 7 — Live game and endgame (HUD, post-game, auth, reset password).
+- [x] Sprint 8 — Shared modal and picker sweep (seek setup, bot picker, time controls, move log, game info).
+
+## Scope note
+
+The public marketing page (`/`) and legal pages (`/privacy`, `/terms`) are intentionally untouched, per the standing constraint that those static light routes remain unchanged. Every authenticated app route has been through the pass.

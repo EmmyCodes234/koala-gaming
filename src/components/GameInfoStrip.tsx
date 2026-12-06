@@ -26,12 +26,12 @@ export function GameInfoStrip({
     <div
       className={
         compactMobile
-          ? "flex w-full max-w-[540px] flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-[11px] border border-white/[0.08] bg-[#262421] px-3.5 py-2"
-          : "rounded-[14px] border border-white/[0.08] bg-[#262421] px-4 py-3"
+          ? "flex w-full max-w-[540px] flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-[12px] border border-white/[0.05] bg-[#262421] px-4 py-2.5"
+          : "rounded-[16px] border border-white/[0.05] bg-[#262421] px-4 py-3.5"
       }
     >
       <div className="min-w-0">
-        <div className="text-xs font-bold text-white tabular-nums">
+        <div className="text-[12.5px] font-bold text-white tabular-nums">
           {formatGameFormatLine({
             dictionary,
             minutesPerSide,

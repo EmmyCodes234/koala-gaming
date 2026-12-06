@@ -1891,7 +1891,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
           <aside className="hidden flex-col gap-3 lg:col-span-3 lg:flex lg:min-h-0">
             <Link
               href="/play"
-              className="flex shrink-0 items-center justify-between rounded-[14px] border border-white/[0.08] bg-[#262421] px-4 py-3 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-[#33312D]"
+              className="flex shrink-0 items-center justify-between rounded-[14px] border border-white/[0.05] bg-[#262421] px-4 py-3 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-[#33312D]"
             >
               <span className="inline-flex items-center gap-2">
                 <ArrowTileIcon size={15} direction="left" />
@@ -1902,7 +1902,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               </span>
             </Link>
 
-            <div className="flex min-h-0 flex-1 flex-col rounded-[14px] border border-white/[0.08] bg-[#262421]">
+            <div className="flex min-h-0 flex-1 flex-col rounded-[14px] border border-white/[0.05] bg-[#262421]">
               <div className="grid shrink-0 grid-cols-3 border-b border-white/[0.07] text-[11px] font-bold">
                 {(["players", "chat", "notes"] as const).map((t) => (
                   <button
@@ -2012,7 +2012,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                       }, 400);
                     }}
                     placeholder="Track anagrams, racks, or setups..."
-                    className="flex-1 resize-none rounded-[10px] border border-white/[0.08] bg-[#21201D] p-3 text-xs text-white placeholder:text-[#6E6A61] focus:border-[#F5B800] focus:outline-none"
+                    className="flex-1 resize-none rounded-[10px] border border-white/[0.05] bg-[#21201D] p-3 text-xs text-white placeholder:text-[#6E6A61] focus:border-[#F5B800] focus:outline-none"
                   />
                 </div>
               )}
@@ -2077,7 +2077,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               )}
 
             {/* MOBILE TOP HUD (Turn-order: 1st player Left, 2nd player Right) */}
-            <div className="mb-2 grid w-full max-w-[540px] grid-cols-2 gap-2 tabular-nums lg:hidden">
+            <div className="mb-3 grid w-full max-w-[540px] grid-cols-2 gap-3 tabular-nums lg:hidden">
               {orderedHudSeats.map(({ seat, player: pl, score, isSelf, turnOrderLabel }) => {
                 const isTurn = game.status === "live" && game.turnIndex === seat;
                 const activeBorder = isSelf
@@ -2089,8 +2089,8 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 return (
                   <div
                     key={`mhud-${seat}`}
-                    className={`flex flex-col justify-between rounded-[12px] border p-2.5 ${
-                      isTurn ? activeBorder : "border-white/[0.08] bg-[#262421]"
+                    className={`flex flex-col justify-between rounded-[14px] border p-3 ${
+                      isTurn ? activeBorder : "border-white/[0.05] bg-[#262421]"
                     }`}
                   >
                     <div>
@@ -2347,7 +2347,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   }
                 />
                 {currentUser?.isGuest && (
-                  <div className="mt-2 flex w-full max-w-[540px] flex-col gap-2 rounded-[12px] border border-white/[0.08] bg-[#21201D] px-4 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between lg:w-[min(100%,calc(100dvh-180px))]">
+                  <div className="mt-2 flex w-full max-w-[540px] flex-col gap-2 rounded-[12px] border border-white/[0.05] bg-[#21201D] px-4 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between lg:w-[min(100%,calc(100dvh-180px))]">
                     <span className="text-[#C8C3B8]">
                       Playing as a guest — claim your handle to keep this game &amp; track ratings.
                     </span>
@@ -2669,7 +2669,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
             </div>
 
             {/* Mobile Bag + Back + Tabs */}
-            <div className="rounded-[14px] border border-white/[0.08] bg-[#262421] p-3.5 lg:hidden">
+            <div className="rounded-[14px] border border-white/[0.05] bg-[#262421] p-3.5 lg:hidden">
               <div className="flex items-center justify-between gap-2">
                 <span className="min-w-0 truncate text-xs font-bold tabular-nums text-white">
                   {game.status === "done"
@@ -2743,7 +2743,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
 
             <Link
               href="/play"
-              className="flex items-center justify-center gap-2 rounded-[12px] border border-white/[0.08] bg-[#262421] py-2.5 text-xs font-bold uppercase tracking-wider text-white lg:hidden"
+              className="flex items-center justify-center gap-2 rounded-[12px] border border-white/[0.05] bg-[#262421] py-2.5 text-xs font-bold uppercase tracking-wider text-white lg:hidden"
             >
               <ArrowTileIcon size={14} direction="left" />
               <span>Back to lobby</span>
@@ -2773,7 +2773,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               </div>
             )}
 
-            <div className="rounded-[14px] border border-white/[0.08] bg-[#262421] p-3 lg:hidden">
+            <div className="rounded-[14px] border border-white/[0.05] bg-[#262421] p-3 lg:hidden">
               <div className="grid grid-cols-3 gap-1 rounded-[10px] bg-[#21201D] p-1 text-[11px] font-bold">
                 {(
                   [
@@ -2905,14 +2905,14 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                       }, 400);
                     }}
                     placeholder="Track words or racks..."
-                    className="h-28 w-full resize-none rounded-[10px] border border-white/[0.08] bg-[#21201D] p-2.5 text-xs text-white"
+                    className="h-28 w-full resize-none rounded-[10px] border border-white/[0.05] bg-[#21201D] p-2.5 text-xs text-white"
                   />
                 )}
               </div>
             </div>
 
             {/* Desktop: Detailed Turn Log (Woogles Hooked Notation + Rack + Clock) */}
-            <div className="hidden min-h-0 flex-1 flex-col rounded-[14px] border border-white/[0.08] bg-[#262421] lg:flex">
+            <div className="hidden min-h-0 flex-1 flex-col rounded-[14px] border border-white/[0.05] bg-[#262421] lg:flex">
               <div className="flex shrink-0 items-center justify-between border-b border-white/[0.06] px-4 py-2.5">
                 <span className="text-xs font-bold text-white">
                   {analyzing && replayState ? `Turn ${replayState.ply} of ${totalMoves}` : `Turn ${game.turnCount}`}
@@ -2958,7 +2958,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
             </div>
 
             {/* Desktop: Unseen Tile Bag Tracker */}
-            <div className="hidden shrink-0 rounded-[14px] border border-white/[0.08] bg-[#262421] p-3.5 lg:block">
+            <div className="hidden shrink-0 rounded-[14px] border border-white/[0.05] bg-[#262421] p-3.5 lg:block">
               <div className="flex items-center justify-between gap-2">
                 <span className="min-w-0 truncate text-xs font-bold tabular-nums text-white">
                   {game.status === "done"
@@ -3043,7 +3043,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               (seriesStats.totalGames > 0 ||
                 Boolean(game.seriesId) ||
                 (game.seriesGameNumber ?? 1) > 1) && (
-                <div className="hidden shrink-0 rounded-[14px] border border-white/[0.08] bg-[#21201D] px-3.5 py-2.5 text-xs tabular-nums lg:block">
+                <div className="hidden shrink-0 rounded-[14px] border border-white/[0.05] bg-[#21201D] px-3.5 py-2.5 text-xs tabular-nums lg:block">
                   <div className="flex items-center justify-between text-[10.5px] font-bold uppercase tracking-wider text-[#9E998E]">
                     <span>
                       {game.seriesId || (game.seriesGameNumber ?? 1) > 1
@@ -3090,8 +3090,8 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 return (
                   <div
                     key={`dhud-${seat}`}
-                    className={`rounded-[14px] border p-3 transition ${
-                      isTurn ? activeBorder : "border-white/[0.08] bg-[#262421]"
+                    className={`rounded-[16px] border p-4 transition ${
+                      isTurn ? activeBorder : "border-white/[0.05] bg-[#262421]"
                     }`}
                   >
                     <div className="flex items-center justify-between">
@@ -3309,7 +3309,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                         <span className="text-[#8BE3BD]">Keep ({kept.length})</span>
                         <span className="text-[#8C877D]">stays on rack</span>
                       </div>
-                      <div className="flex min-h-[54px] flex-wrap items-center gap-1.5 rounded-[10px] border border-white/[0.08] bg-[#21201D] p-2">
+                      <div className="flex min-h-[54px] flex-wrap items-center gap-1.5 rounded-[10px] border border-white/[0.05] bg-[#21201D] p-2">
                         {kept.length === 0 ? (
                           <span className="px-1 text-[11px] text-[#8C877D]">No tiles kept.</span>
                         ) : (

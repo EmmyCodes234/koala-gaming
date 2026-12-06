@@ -38,7 +38,7 @@ function ModalShell({
         aria-modal="true"
         aria-label={label}
         onClick={(e) => e.stopPropagation()}
-        className={`max-h-[92dvh] w-full overflow-y-auto rounded-t-[22px] border border-white/[0.1] bg-[#262421] p-4 text-white shadow-[0_24px_60px_rgba(0,0,0,0.55)] sm:rounded-[20px] sm:p-6 ${maxWidth}`}
+        className={`max-h-[92dvh] w-full overflow-y-auto rounded-t-[22px] border border-white/[0.06] bg-[#262421] p-5 text-white shadow-[0_20px_50px_rgba(0,0,0,0.5)] sm:rounded-[20px] sm:p-7 ${maxWidth}`}
       >
         {children}
       </div>
@@ -64,13 +64,13 @@ function ModalHeader({
         >
           {title}
         </h2>
-        {subtitle ? <p className="mt-1 text-xs text-[#9E998E]">{subtitle}</p> : null}
+        {subtitle ? <p className="mt-1 text-[12.5px] leading-relaxed text-[#9E998E]">{subtitle}</p> : null}
       </div>
       <button
         type="button"
         onClick={onClose}
         aria-label="Close"
-        className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[10px] bg-[#33312D] text-white"
+        className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-[10px] bg-white/[0.06] text-white transition hover:bg-white/[0.1]"
       >
         <PlusTileIcon size={15} className="rotate-45" />
       </button>
@@ -93,8 +93,8 @@ function OptionGrid<T extends string | number>({
 }) {
   return (
     <div>
-      <span className="block text-xs font-semibold text-[#9E998E]">{label}</span>
-      <div className={`mt-1.5 grid ${columns} gap-1 rounded-[10px] bg-[#21201D] p-1 text-xs font-bold`}>
+      <span className="block text-[11.5px] font-semibold text-[#9E998E]">{label}</span>
+      <div className={`mt-1.5 grid ${columns} gap-0.5 rounded-[10px] bg-[#21201D] p-1 text-[11.5px] font-bold`}>
         {options.map((option) => {
           const active = value === option.value;
           return (
@@ -106,7 +106,7 @@ function OptionGrid<T extends string | number>({
                 onChange(option.value);
               }}
               className={`min-h-[36px] cursor-pointer rounded-[8px] px-1 py-1.5 transition ${
-                active ? "bg-[#383531] text-white" : "text-[#8C877D] hover:text-white"
+                active ? "bg-white/[0.06] text-white" : "text-[#9E998E] hover:text-white"
               }`}
             >
               {option.label}
@@ -120,10 +120,10 @@ function OptionGrid<T extends string | number>({
 
 function RatedToggle({ rated, onChange }: { rated: boolean; onChange: (value: boolean) => void }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-[10px] bg-[#21201D] px-3 py-2 text-xs">
+    <div className="flex items-center justify-between gap-3 rounded-[10px] bg-[#21201D] px-3.5 py-3 text-[12.5px]">
       <div>
         <div className="font-semibold text-[#C8C3B8]">Rated game</div>
-        <div className="mt-0.5 text-[10.5px] text-[#8C877D]">
+        <div className="mt-0.5 text-[11.5px] text-[#8C877D]">
           {rated ? "Your rating can move." : "Casual — rating stays put."}
         </div>
       </div>
@@ -134,8 +134,8 @@ function RatedToggle({ rated, onChange }: { rated: boolean; onChange: (value: bo
           onChange(!rated);
         }}
         aria-pressed={rated}
-        className={`min-h-[34px] shrink-0 cursor-pointer rounded-[8px] px-3 py-1 text-[11px] font-bold ${
-          rated ? "bg-[#229968] text-white" : "bg-[#383531] text-[#9E998E]"
+        className={`min-h-[38px] shrink-0 cursor-pointer rounded-[8px] px-3.5 text-[11.5px] font-bold transition ${
+          rated ? "bg-[#229968] text-white" : "bg-white/[0.06] text-[#9E998E]"
         }`}
       >
         {rated ? "Rated" : "Casual"}
@@ -193,30 +193,25 @@ export function BotPickerModal({
                 onSelectBot(bot);
               }}
               aria-pressed={picked}
-              className={`cursor-pointer rounded-[13px] border p-3 text-left transition duration-150 ${
+              className={`cursor-pointer rounded-[14px] border p-3.5 text-left transition duration-150 ${
                 picked
-                  ? "border-[#F5B800] bg-[#33312D]"
-                  : "border-white/[0.08] bg-[#2E2C28] hover:bg-[#383531]"
+                  ? "border-white/20 bg-white/[0.04]"
+                  : "border-white/[0.05] bg-[#2E2C28] hover:border-white/10"
               }`}
             >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2">
-                  <PlayerAvatar src={bot.avatarUrl} name={bot.name} size={34} />
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5 text-sm font-bold text-white">
-                      <span className="truncate">{bot.name}</span>
-                      <CountryFlag code={bot.countryCode} size={12} />
-                    </div>
-                    <span className="mt-0.5 inline-block rounded-[5px] bg-white/[0.08] px-1.5 py-0.5 text-[10px] font-bold text-[#D8D3C8]">
-                      {bot.tag}
-                    </span>
+              <div className="flex items-center gap-2.5">
+                <PlayerAvatar src={bot.avatarUrl} name={bot.name} size={36} />
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 text-[14px] font-bold text-white">
+                    <span className="break-words">{bot.name}</span>
+                    <CountryFlag code={bot.countryCode} size={12} />
+                  </div>
+                  <div className="mt-0.5 text-[11.5px] tabular-nums text-[#9E998E]">
+                    {bot.rating} · {bot.tag}
                   </div>
                 </div>
-                <span className="shrink-0 rounded-[7px] bg-[#F5B800] px-2 py-0.5 text-[11px] font-extrabold tabular-nums text-[#181715]">
-                  {bot.rating}
-                </span>
               </div>
-              <p className="mt-2 line-clamp-2 text-[11px] leading-snug text-[#A8A39A]">{bot.blurb}</p>
+              <p className="mt-2.5 text-[11.5px] leading-relaxed text-[#A8A39A]">{bot.blurb}</p>
             </button>
           );
         })}

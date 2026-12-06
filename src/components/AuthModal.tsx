@@ -205,7 +205,7 @@ export function AuthModal({
         role="dialog"
         aria-modal="true"
         aria-label="Account"
-        className="w-full max-w-[440px] rounded-[20px] border border-white/[0.1] bg-[#262421] p-6 text-white shadow-[0_24px_60px_rgba(0,0,0,0.6)]"
+        className="w-full max-w-[440px] rounded-[20px] border border-white/[0.06] bg-[#262421] p-7 text-white shadow-[0_20px_50px_rgba(0,0,0,0.5)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
@@ -224,7 +224,7 @@ export function AuthModal({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-[9px] bg-[#33312D] text-white"
+            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-[10px] bg-white/[0.06] text-white transition hover:bg-white/[0.1]"
           >
             <PlusTileIcon size={15} className="rotate-45" />
           </button>
@@ -240,7 +240,7 @@ export function AuthModal({
                 setErrorMsg(null);
               }}
               className={`cursor-pointer rounded-[8px] py-2 transition ${
-                tab === "signup" ? "bg-[#383531] text-white" : "text-[#9E998E]"
+                tab === "signup" ? "bg-white/[0.06] text-white" : "text-[#9E998E]"
               }`}
             >
               Sign up
@@ -252,7 +252,7 @@ export function AuthModal({
                 setErrorMsg(null);
               }}
               className={`cursor-pointer rounded-[8px] py-2 transition ${
-                tab === "signin" ? "bg-[#383531] text-white" : "text-[#9E998E]"
+                tab === "signin" ? "bg-white/[0.06] text-white" : "text-[#9E998E]"
               }`}
             >
               Sign in
@@ -263,7 +263,7 @@ export function AuthModal({
         {errorMsg && (
           <div
             role="alert"
-            className="mt-3 rounded-[10px] border border-[#E03E52]/40 bg-[#E03E52]/15 px-3 py-2 text-xs font-semibold text-[#FF8A98]"
+            className="mt-3 rounded-[10px] border border-[#E03E52]/30 bg-[#E03E52]/12 px-3.5 py-2.5 text-[12.5px] font-semibold text-[#FF8A98]"
           >
             {errorMsg}
           </div>
@@ -274,7 +274,7 @@ export function AuthModal({
             {/* Handle with live availability check */}
             <div>
               <div className="flex items-center justify-between">
-                <label htmlFor="koala-signup-handle" className="text-xs font-semibold text-[#C8C3B8]">
+                <label htmlFor="koala-signup-handle" className="text-[11.5px] font-semibold text-[#9E998E]">
                   Handle
                 </label>
                 {handle.trim().length > 0 && (
@@ -303,13 +303,13 @@ export function AuthModal({
                 onChange={(e) => setHandle(e.target.value)}
                 placeholder="your_handle"
                 autoComplete="username"
-                className="mt-1 w-full rounded-[10px] border border-white/[0.1] bg-[#21201D] px-3 py-2 text-xs text-white placeholder:text-[#8E897F] focus:border-[#F5B800] focus:outline-none"
+                className="mt-1.5 w-full rounded-[10px] border border-white/[0.06] bg-[#21201D] px-3 py-2.5 text-[13px] text-white placeholder:text-[#8E897F] focus:border-[#F5B800] focus:outline-none"
               />
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label htmlFor="koala-signup-name" className="text-xs font-semibold text-[#C8C3B8]">
+                <label htmlFor="koala-signup-name" className="text-[11.5px] font-semibold text-[#9E998E]">
                   Full name
                 </label>
                 <input
@@ -320,12 +320,12 @@ export function AuthModal({
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="Alex Morgan"
                   autoComplete="name"
-                  className="mt-1 w-full rounded-[10px] border border-white/[0.1] bg-[#21201D] px-3 py-2 text-xs text-white placeholder:text-[#8E897F] focus:border-[#F5B800] focus:outline-none"
+                  className="mt-1.5 w-full rounded-[10px] border border-white/[0.06] bg-[#21201D] px-3 py-2.5 text-[13px] text-white placeholder:text-[#8E897F] focus:border-[#F5B800] focus:outline-none"
                 />
               </div>
 
               <div>
-                <label htmlFor="koala-signup-email" className="text-xs font-semibold text-[#C8C3B8]">
+                <label htmlFor="koala-signup-email" className="text-[11.5px] font-semibold text-[#9E998E]">
                   Email
                 </label>
                 <input
@@ -336,18 +336,18 @@ export function AuthModal({
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@domain.com"
                   autoComplete="email"
-                  className="mt-1 w-full rounded-[10px] border border-white/[0.1] bg-[#21201D] px-3 py-2 text-xs text-white placeholder:text-[#8E897F] focus:border-[#F5B800] focus:outline-none"
+                  className="mt-1.5 w-full rounded-[10px] border border-white/[0.06] bg-[#21201D] px-3 py-2.5 text-[13px] text-white placeholder:text-[#8E897F] focus:border-[#F5B800] focus:outline-none"
                 />
               </div>
             </div>
 
             {/* Country Dropdown with Real Flags */}
             <div className="relative">
-              <label className="text-xs font-semibold text-[#C8C3B8]">Country</label>
+              <label className="text-[11.5px] font-semibold text-[#9E998E]">Country</label>
               <button
                 type="button"
                 onClick={() => setCountryOpen((v) => !v)}
-                className="mt-1 flex w-full cursor-pointer items-center justify-between rounded-[10px] border border-white/[0.1] bg-[#21201D] px-3 py-2 text-xs text-white"
+                className="mt-1.5 flex w-full cursor-pointer items-center justify-between rounded-[10px] border border-white/[0.06] bg-[#21201D] px-3 py-2.5 text-[13px] text-white"
               >
                 <span className="flex items-center gap-2">
                   <CountryFlag code={selectedCountry.code} size={18} />
@@ -395,7 +395,7 @@ export function AuthModal({
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className="text-xs font-semibold text-[#C8C3B8]">Password</label>
+                <label className="text-[11.5px] font-semibold text-[#9E998E]">Password</label>
                 <PasswordInput
                   required
                   minLength={8}
@@ -408,7 +408,7 @@ export function AuthModal({
 
               <div>
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-semibold text-[#C8C3B8]">Confirm</label>
+                  <label className="text-[11.5px] font-semibold text-[#9E998E]">Confirm</label>
                   {confirmPassword.length > 0 && confirmPassword !== password && (
                     <span className="text-[10px] font-bold text-[#FF7B8B]">Mismatch</span>
                   )}
@@ -457,7 +457,7 @@ export function AuthModal({
               Enter your handle or email address and we&apos;ll send a link to choose a new password.
             </p>
             <div>
-              <label htmlFor="koala-forgot-id" className="text-xs font-semibold text-[#C8C3B8]">
+              <label htmlFor="koala-forgot-id" className="text-[11.5px] font-semibold text-[#9E998E]">
                 Handle or email
               </label>
               <input
@@ -467,7 +467,7 @@ export function AuthModal({
                 value={forgotIdentifier}
                 onChange={(e) => setForgotIdentifier(e.target.value)}
                 placeholder="@handle or you@example.com"
-                className="mt-1 w-full rounded-[10px] border border-white/[0.1] bg-[#21201D] px-3 py-2.5 text-xs text-white placeholder:text-[#8E897F] focus:border-[#F5B800] focus:outline-none"
+                className="mt-1.5 w-full rounded-[10px] border border-white/[0.06] bg-[#21201D] px-3 py-2.5 text-[13px] text-white placeholder:text-[#8E897F] focus:border-[#F5B800] focus:outline-none"
               />
             </div>
 
@@ -500,7 +500,7 @@ export function AuthModal({
         ) : (
           <form onSubmit={handleSignIn} className="mt-4 space-y-3.5">
             <div>
-              <label htmlFor="koala-signin-handle" className="text-xs font-semibold text-[#C8C3B8]">
+              <label htmlFor="koala-signin-handle" className="text-[11.5px] font-semibold text-[#9E998E]">
                 Handle
               </label>
               <input
@@ -511,13 +511,13 @@ export function AuthModal({
                 onChange={(e) => setLoginHandle(e.target.value)}
                 placeholder="your_handle"
                 autoComplete="username"
-                className="mt-1 w-full rounded-[10px] border border-white/[0.1] bg-[#21201D] px-3 py-2.5 text-xs text-white placeholder:text-[#8E897F] focus:border-[#F5B800] focus:outline-none"
+                className="mt-1.5 w-full rounded-[10px] border border-white/[0.06] bg-[#21201D] px-3 py-2.5 text-[13px] text-white placeholder:text-[#8E897F] focus:border-[#F5B800] focus:outline-none"
               />
             </div>
 
             <div>
               <div className="flex items-center justify-between">
-                <label className="text-xs font-semibold text-[#C8C3B8]">Password</label>
+                <label className="text-[11.5px] font-semibold text-[#9E998E]">Password</label>
                 <button
                   type="button"
                   onClick={() => {
@@ -537,7 +537,6 @@ export function AuthModal({
                 onChange={setLoginPassword}
                 placeholder="Your password"
                 autoComplete="current-password"
-                tall
               />
             </div>
 
@@ -566,7 +565,6 @@ function PasswordInput({
   required,
   minLength,
   autoComplete,
-  tall,
 }: {
   value: string;
   onChange: (next: string) => void;
@@ -574,7 +572,6 @@ function PasswordInput({
   required?: boolean;
   minLength?: number;
   autoComplete?: string;
-  tall?: boolean;
 }) {
   const [visible, setVisible] = useState(false);
   return (
@@ -587,9 +584,7 @@ function PasswordInput({
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         autoComplete={autoComplete}
-        className={`w-full rounded-[10px] border border-white/[0.1] bg-[#21201D] pr-12 pl-3 text-xs text-white placeholder:text-[#6E6A61] focus:border-[#F5B800] focus:outline-none ${
-          tall ? "py-2.5" : "py-2"
-        }`}
+        className="w-full rounded-[10px] border border-white/[0.06] bg-[#21201D] py-2.5 pr-12 pl-3 text-[13px] text-white placeholder:text-[#6E6A61] focus:border-[#F5B800] focus:outline-none"
       />
       <button
         type="button"

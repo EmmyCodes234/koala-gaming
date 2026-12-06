@@ -148,7 +148,7 @@ export function ResetPasswordClient() {
         <span>Koala.</span>
       </Link>
 
-      <div className="w-full max-w-[440px] rounded-[20px] border border-white/[0.1] bg-[#262421] p-6 shadow-[0_24px_60px_rgba(0,0,0,0.45)] sm:p-7">
+      <div className="w-full max-w-[440px] rounded-[20px] border border-white/[0.06] bg-[#262421] p-7 shadow-[0_20px_50px_rgba(0,0,0,0.4)]">
         {checking ? (
           <div className="space-y-3 py-4 text-center">
             <div className="mx-auto h-5 w-40 rounded-md bg-white/[0.08]" />
@@ -165,7 +165,7 @@ export function ResetPasswordClient() {
             >
               Password updated
             </h1>
-            <p className="text-xs leading-relaxed text-[#9E998E]">
+            <p className="text-[13px] leading-relaxed text-[#9E998E]">
               Your password for <strong className="text-white">@{handle}</strong> has been updated,
               and any other devices have been signed out.
             </p>
@@ -185,12 +185,12 @@ export function ResetPasswordClient() {
             >
               Link expired or invalid
             </h1>
-            <p className="text-xs leading-relaxed text-[#C8C3B8]">{invalidReason}</p>
+            <p className="text-[13px] leading-relaxed text-[#C8C3B8]">{invalidReason}</p>
 
             <form onSubmit={handleRequestFreshLink} className="space-y-3 pt-1">
               <label
                 htmlFor="koala-recovery-id"
-                className="block text-xs font-semibold text-[#C8C3B8]"
+                className="block text-[11.5px] font-semibold text-[#9E998E]"
               >
                 Need a new link? Enter your handle or email
               </label>
@@ -201,7 +201,7 @@ export function ResetPasswordClient() {
                 value={recoveryId}
                 onChange={(e) => setRecoveryId(e.target.value)}
                 placeholder="@handle or email address"
-                className="w-full rounded-[10px] border border-white/[0.1] bg-[#21201D] px-3 py-2.5 text-xs text-white placeholder:text-[#6E6A61] focus:border-[#F5B800] focus:outline-none"
+                className="w-full rounded-[10px] border border-white/[0.06] bg-[#21201D] px-3 py-2.5 text-[13px] text-white placeholder:text-[#6E6A61] focus:border-[#F5B800] focus:outline-none"
               />
               {resendMsg && (
                 <p className="rounded-[10px] border border-white/[0.08] bg-[#21201D] px-3 py-2 text-xs text-[#C8C3B8]">
@@ -250,7 +250,7 @@ export function ResetPasswordClient() {
               <div className="flex items-center justify-between">
                 <label
                   htmlFor="koala-reset-pw"
-                  className="text-xs font-semibold text-[#C8C3B8]"
+                  className="text-[11.5px] font-semibold text-[#9E998E]"
                 >
                   New password
                 </label>
@@ -271,14 +271,14 @@ export function ResetPasswordClient() {
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="At least 8 characters"
                 autoComplete="new-password"
-                className="mt-1 w-full rounded-[10px] border border-white/[0.1] bg-[#21201D] px-3 py-2.5 text-xs text-white placeholder:text-[#6E6A61] focus:border-[#F5B800] focus:outline-none"
+                className="mt-1 w-full rounded-[10px] border border-white/[0.06] bg-[#21201D] px-3 py-2.5 text-[13px] text-white placeholder:text-[#6E6A61] focus:border-[#F5B800] focus:outline-none"
               />
             </div>
 
             <div>
               <label
                 htmlFor="koala-reset-confirm"
-                className="text-xs font-semibold text-[#C8C3B8]"
+                className="text-[11.5px] font-semibold text-[#9E998E]"
               >
                 Confirm new password
               </label>
@@ -291,7 +291,7 @@ export function ResetPasswordClient() {
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Re-enter your new password"
                 autoComplete="new-password"
-                className="mt-1 w-full rounded-[10px] border border-white/[0.1] bg-[#21201D] px-3 py-2.5 text-xs text-white placeholder:text-[#6E6A61] focus:border-[#F5B800] focus:outline-none"
+                className="mt-1 w-full rounded-[10px] border border-white/[0.06] bg-[#21201D] px-3 py-2.5 text-[13px] text-white placeholder:text-[#6E6A61] focus:border-[#F5B800] focus:outline-none"
               />
             </div>
 

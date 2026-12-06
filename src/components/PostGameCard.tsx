@@ -118,14 +118,14 @@ export function PostGameCard({
 
   if (analyzing) {
     return (
-      <div className="mt-2.5 flex w-full max-w-[540px] items-center justify-between gap-2 rounded-[12px] border border-white/[0.08] bg-[#262421] px-3 py-2 tabular-nums lg:w-[min(100%,calc(100dvh-180px))]">
+      <div className="mt-2.5 flex w-full max-w-[540px] items-center justify-between gap-2 rounded-[12px] border border-white/[0.05] bg-[#262421] px-3 py-2 tabular-nums lg:w-[min(100%,calc(100dvh-180px))]">
         <div className="flex flex-1 items-center justify-center gap-1.5 sm:justify-start">
           <button
             type="button"
             onClick={onStepFirst}
             disabled={curPly <= 0}
             aria-label="First turn"
-            className="flex h-9 min-w-[38px] cursor-pointer items-center justify-center rounded-[8px] border border-white/[0.08] bg-[#21201D] px-2.5 text-xs font-extrabold text-[#D8D3C8] transition hover:bg-[#33312D] hover:text-white disabled:opacity-30"
+            className="flex h-9 min-w-[38px] cursor-pointer items-center justify-center rounded-[8px] border border-white/[0.05] bg-[#21201D] px-2.5 text-xs font-extrabold text-[#D8D3C8] transition hover:bg-[#33312D] hover:text-white disabled:opacity-30"
           >
             &laquo;
           </button>
@@ -134,7 +134,7 @@ export function PostGameCard({
             onClick={onStepPrev}
             disabled={curPly <= 0}
             aria-label="Previous turn"
-            className="flex h-9 min-w-[42px] cursor-pointer items-center justify-center rounded-[8px] border border-white/[0.08] bg-[#21201D] px-3 text-xs font-extrabold text-[#D8D3C8] transition hover:bg-[#33312D] hover:text-white disabled:opacity-30"
+            className="flex h-9 min-w-[42px] cursor-pointer items-center justify-center rounded-[8px] border border-white/[0.05] bg-[#21201D] px-3 text-xs font-extrabold text-[#D8D3C8] transition hover:bg-[#33312D] hover:text-white disabled:opacity-30"
           >
             &lsaquo;
           </button>
@@ -143,7 +143,7 @@ export function PostGameCard({
             onClick={onStepNext}
             disabled={curPly >= totalMoves}
             aria-label="Next turn"
-            className="flex h-9 min-w-[42px] cursor-pointer items-center justify-center rounded-[8px] border border-white/[0.08] bg-[#21201D] px-3 text-xs font-extrabold text-[#D8D3C8] transition hover:bg-[#33312D] hover:text-white disabled:opacity-30"
+            className="flex h-9 min-w-[42px] cursor-pointer items-center justify-center rounded-[8px] border border-white/[0.05] bg-[#21201D] px-3 text-xs font-extrabold text-[#D8D3C8] transition hover:bg-[#33312D] hover:text-white disabled:opacity-30"
           >
             &rsaquo;
           </button>
@@ -152,7 +152,7 @@ export function PostGameCard({
             onClick={onStepLast}
             disabled={curPly >= totalMoves}
             aria-label="Final turn"
-            className="flex h-9 min-w-[38px] cursor-pointer items-center justify-center rounded-[8px] border border-white/[0.08] bg-[#21201D] px-2.5 text-xs font-extrabold text-[#D8D3C8] transition hover:bg-[#33312D] hover:text-white disabled:opacity-30"
+            className="flex h-9 min-w-[38px] cursor-pointer items-center justify-center rounded-[8px] border border-white/[0.05] bg-[#21201D] px-2.5 text-xs font-extrabold text-[#D8D3C8] transition hover:bg-[#33312D] hover:text-white disabled:opacity-30"
           >
             &raquo;
           </button>
@@ -169,17 +169,17 @@ export function PostGameCard({
   }
 
   return (
-    <div className="mt-2.5 w-full max-w-[540px] rounded-[14px] border border-white/[0.08] bg-[#262421] p-3.5 tabular-nums sm:px-5 sm:py-4 lg:w-[min(100%,calc(100dvh-180px))]">
+    <div className="mt-3 w-full max-w-[540px] rounded-[16px] border border-white/[0.05] bg-[#262421] p-4 tabular-nums sm:px-5 sm:py-5 lg:w-[min(100%,calc(100dvh-180px))]">
       {/* Calm Result Header */}
       <div className="text-center">
         <div className="flex flex-wrap items-baseline justify-center gap-x-2 gap-y-0.5">
           <span
-            className="text-[15px] font-bold tracking-tight text-white"
+            className="text-[18px] font-bold tracking-tight text-white"
             style={{ fontVariationSettings: '"wght" 760, "ROND" 100' }}
           >
             {outcomeTitle}
           </span>
-          <span className="text-sm font-extrabold text-[#F5B800]">{scoreSummary}</span>
+          <span className="text-[15px] font-extrabold text-[#F5B800]">{scoreSummary}</span>
         </div>
 
         {game.endReason && (
