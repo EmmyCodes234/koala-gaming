@@ -89,15 +89,15 @@ export function RanksClient({ initialScope = "club" }: { initialScope?: Scope })
           action={
             <Link
               href="/train"
-              className="koala-btn-amber inline-flex min-h-[38px] items-center gap-1.5 rounded-[10px] px-3 text-xs font-extrabold"
+              className="inline-flex min-h-[40px] items-center gap-2 text-[11.5px] font-semibold text-[#9E998E] transition hover:text-white"
             >
-              <StarSquareIcon size={14} />
+              <StarSquareIcon size={14} className="text-[#F5B800]" />
               The Forge
             </Link>
           }
         />
 
-        <div className="mb-2.5 inline-flex rounded-[12px] border border-white/[0.08] bg-[#21201D] p-1">
+        <div className="mb-3 inline-flex rounded-[11px] border border-white/[0.05] bg-[#21201D] p-1">
           {(
             [
               { id: "club" as const, label: "Clubhouse" },
@@ -111,10 +111,10 @@ export function RanksClient({ initialScope = "club" }: { initialScope?: Scope })
                 playTactileCue("tick");
                 setScope(tab.id);
               }}
-              className={`min-h-[36px] cursor-pointer rounded-[9px] px-3 text-xs font-extrabold transition ${
+              className={`min-h-[38px] cursor-pointer rounded-[8px] px-3.5 text-[11.5px] font-bold transition ${
                 scope === tab.id
-                  ? "bg-[#F5B800] text-[#181715]"
-                  : "text-[#C8C3B8] hover:bg-[#2E2C28] hover:text-white"
+                  ? "bg-white/[0.06] text-white"
+                  : "text-[#9E998E] hover:text-white"
               }`}
             >
               {tab.label}
@@ -123,7 +123,7 @@ export function RanksClient({ initialScope = "club" }: { initialScope?: Scope })
         </div>
 
         {scope === "club" && (
-          <div className="mb-4 flex items-center gap-1.5 overflow-x-auto rounded-[12px] border border-white/[0.08] bg-[#21201D] p-1">
+          <div className="mb-5 flex items-center gap-1 overflow-x-auto rounded-[11px] border border-white/[0.05] bg-[#21201D] p-1">
             {CATEGORY_LABELS.map((item) => (
               <button
                 key={item.id}
@@ -132,31 +132,22 @@ export function RanksClient({ initialScope = "club" }: { initialScope?: Scope })
                   playTactileCue("tick");
                   setCategory(item.id);
                 }}
-                className={`min-h-[38px] shrink-0 cursor-pointer rounded-[9px] px-3 text-left transition ${
+                className={`min-h-[38px] shrink-0 cursor-pointer rounded-[8px] px-3 text-[11.5px] font-bold transition ${
                   category === item.id
-                    ? "bg-[#F5B800] text-[#181715]"
-                    : "text-[#C8C3B8] hover:bg-[#2E2C28] hover:text-white"
+                    ? "bg-white/[0.06] text-white"
+                    : "text-[#9E998E] hover:text-white"
                 }`}
               >
-                <span className="block text-[11.5px] font-extrabold leading-tight">
-                  {item.label}
-                </span>
-                <span
-                  className={`block text-[9px] font-bold leading-tight ${
-                    category === item.id ? "text-[#181715]/70" : "text-[#6E6A61]"
-                  }`}
-                >
-                  {item.short}
-                </span>
+                {item.label}
               </button>
             ))}
           </div>
         )}
 
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
           <div className="lg:col-span-8">
             {loading ? (
-              <div className="rounded-[16px] border border-white/[0.08] bg-[#262421] p-8 text-center text-xs text-[#8C877D]">
+              <div className="rounded-[16px] border border-white/[0.05] bg-[#262421] p-8 text-center text-xs text-[#8C877D]">
                 Loading the clubhouse table…
               </div>
             ) : error ? (
@@ -171,7 +162,7 @@ export function RanksClient({ initialScope = "club" }: { initialScope?: Scope })
                 </button>
               </div>
             ) : players.length === 0 ? (
-              <div className="rounded-[16px] border border-white/[0.08] bg-[#262421] p-6 text-center text-xs text-[#8C877D]">
+              <div className="rounded-[16px] border border-white/[0.05] bg-[#262421] p-6 text-center text-xs text-[#8C877D]">
                 {scope === "forge"
                   ? "No rated Forge games yet. Play a position and put the first name on the board."
                   : "No registered players have played recently. Open a seek and put the first name on the board."}
@@ -186,12 +177,12 @@ export function RanksClient({ initialScope = "club" }: { initialScope?: Scope })
                   </div>
                 )}
 
-                <div className="overflow-hidden rounded-[16px] border border-white/[0.08] bg-[#262421]">
-                  <div className="flex items-center justify-between border-b border-white/[0.07] px-3.5 py-2.5">
-                    <span className="text-[11px] font-bold tracking-wide text-[#8C877D] uppercase">
+                <div className="overflow-hidden rounded-[16px] border border-white/[0.05] bg-[#262421]">
+                  <div className="flex items-center justify-between border-b border-white/[0.05] px-5 py-4">
+                    <span className="text-[12px] font-semibold text-[#9E998E]">
                       {activeLabel?.label} · {activeLabel?.short}
                     </span>
-                    <span className="text-[10.5px] text-[#6E6A61]">
+                    <span className="text-[11.5px] text-[#8C877D]">
                       {players.length} active {players.length === 1 ? "member" : "members"}
                     </span>
                   </div>
@@ -206,11 +197,9 @@ export function RanksClient({ initialScope = "club" }: { initialScope?: Scope })
           </div>
 
           <div className="space-y-3 lg:col-span-4">
-            <div className="rounded-[16px] border border-white/[0.08] bg-[#262421] p-4">
+            <div className="rounded-[16px] border border-white/[0.05] bg-[#262421] p-4">
               <div className="flex items-center justify-between">
-                <span className="text-[10.5px] font-bold tracking-wide text-[#8C877D] uppercase">
-                  Your Forge rating
-                </span>
+                <span className="text-[12.5px] font-bold text-white">Forge rating</span>
                 <TrophyTileIcon size={18} className="text-[#F5B800]" />
               </div>
               <div className="mt-1 flex items-end gap-2">
@@ -223,7 +212,7 @@ export function RanksClient({ initialScope = "club" }: { initialScope?: Scope })
               </div>
               <div className="mt-3 grid grid-cols-2 gap-2">
                 <div className="rounded-[10px] border border-white/[0.06] bg-[#21201D] px-2.5 py-2 text-center">
-                  <div className="text-[9px] font-bold tracking-wide text-[#6E6A61] uppercase">
+                  <div className="text-[10px] font-semibold text-[#8C877D]">
                     Forge streak
                   </div>
                   <div className="text-base font-extrabold tabular-nums text-white">
@@ -231,7 +220,7 @@ export function RanksClient({ initialScope = "club" }: { initialScope?: Scope })
                   </div>
                 </div>
                 <div className="rounded-[10px] border border-white/[0.06] bg-[#21201D] px-2.5 py-2 text-center">
-                  <div className="text-[9px] font-bold tracking-wide text-[#6E6A61] uppercase">
+                  <div className="text-[10px] font-semibold text-[#8C877D]">
                     This week
                   </div>
                   <div className="text-base font-extrabold tabular-nums text-white">
@@ -241,7 +230,7 @@ export function RanksClient({ initialScope = "club" }: { initialScope?: Scope })
               </div>
               <Link
                 href="/train"
-                className="koala-btn-emerald mt-3 flex min-h-[38px] items-center justify-center rounded-[9px] text-xs font-extrabold"
+                className="mt-4 flex min-h-[40px] items-center justify-center rounded-[9px] bg-white/[0.06] text-[12px] font-bold text-white transition hover:bg-white/[0.1]"
               >
                 Train a position
               </Link>
@@ -253,9 +242,9 @@ export function RanksClient({ initialScope = "club" }: { initialScope?: Scope })
             </div>
 
             {you && (
-              <div className="rounded-[14px] border border-[#229968]/30 bg-[#229968]/8 p-3.5">
+              <div className="rounded-[16px] border border-white/[0.05] bg-[#262421] p-4">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10.5px] font-bold tracking-wide text-[#6AD1A3] uppercase">
+                  <span className="text-[12px] font-bold text-[#6AD1A3]">
                     {scope === "forge" ? "Your Forge rank" : "Your clubhouse rank"}
                   </span>
                   <TrophyTileIcon size={16} className="text-[#4EE2A4]" />
@@ -274,15 +263,12 @@ export function RanksClient({ initialScope = "club" }: { initialScope?: Scope })
               </div>
             )}
 
-            <div className="rounded-[14px] border border-white/[0.08] bg-[#21201D] p-3.5">
-              <div className="text-xs font-bold text-white">How the table works</div>
-              <p className="mt-1.5 text-[11px] leading-relaxed text-[#8C877D]">
-                Ratings move after rated games. This page shows the most recently active
-                registered members, so the table stays honest: play, and you are on it.
-              </p>
-              <p className="mt-2 text-[11px] leading-relaxed text-[#8C877D]">
-                The Forge rating is separate. It tracks how well you win hard endgames, not how
-                often you play.
+            <div className="rounded-[16px] border border-white/[0.05] bg-[#262421] p-4">
+              <div className="text-[12.5px] font-bold text-white">How the table works</div>
+              <p className="mt-1.5 text-[11.5px] leading-relaxed text-[#8C877D]">
+                Ratings move after rated games. This table shows recently active members, so play
+                and you are on it. Forge rating is separate: it tracks how well you win hard
+                endgames.
               </p>
             </div>
           </div>
@@ -295,14 +281,12 @@ export function RanksClient({ initialScope = "club" }: { initialScope?: Scope })
 function PodiumCard({ player, isYou }: { player: RankedPlayer; isYou: boolean }) {
   const medal =
     player.rank === 1 ? "text-[#F5B800]" : player.rank === 2 ? "text-[#C8C3B8]" : "text-[#C98B5A]";
-  const border =
-    player.rank === 1
-      ? "border-[#F5B800]/35 bg-[#F5B800]/8"
-      : player.rank === 2
-        ? "border-white/[0.14] bg-white/[0.03]"
-        : "border-[#C98B5A]/30 bg-[#C98B5A]/8";
   return (
-    <div className={`rounded-[14px] border p-2.5 text-center ${border} ${isYou ? "ring-1 ring-[#4EE2A4]/45" : ""}`}>
+    <div
+      className={`rounded-[16px] border border-white/[0.05] bg-[#262421] p-3.5 text-center ${
+        isYou ? "ring-1 ring-[#4EE2A4]/45" : ""
+      }`}
+    >
       <div className={`text-[10px] font-extrabold tracking-[0.14em] ${medal}`}>
         {player.rank === 1 ? "1ST" : player.rank === 2 ? "2ND" : "3RD"}
       </div>
@@ -316,15 +300,15 @@ function PodiumCard({ player, isYou }: { player: RankedPlayer; isYou: boolean })
       </div>
       <Link
         href={`/u/${encodeURIComponent(player.handle)}`}
-        className="mt-1.5 block truncate text-[11px] font-extrabold text-white hover:text-[#F5B800]"
+        className="mt-2 block min-w-0 break-words text-[11.5px] font-bold text-white hover:text-[#F5B800]"
       >
         @{player.handle}
       </Link>
       <div className="mt-0.5 flex items-center justify-center gap-1 text-[10px] text-[#8C877D]">
         <CountryFlag code={player.countryCode} size={11} />
-        <span className="truncate">{player.fullName}</span>
+        <span className="break-words">{player.fullName}</span>
       </div>
-      <div className={`mt-1 text-lg font-extrabold tabular-nums ${medal}`}>{player.rating}</div>
+      <div className={`mt-1.5 text-[18px] font-extrabold tabular-nums ${medal}`}>{player.rating}</div>
       {isYou && (
         <div className="mt-0.5 text-[8.5px] font-extrabold tracking-wide text-[#4EE2A4] uppercase">
           You
@@ -337,7 +321,7 @@ function PodiumCard({ player, isYou }: { player: RankedPlayer; isYou: boolean })
 function RankRow({ player, isYou }: { player: RankedPlayer; isYou: boolean }) {
   return (
     <div
-      className={`flex min-h-[52px] items-center gap-2.5 px-3.5 py-2 ${
+      className={`flex min-h-[60px] items-center gap-3 px-5 py-3.5 ${
         isYou ? "bg-[#229968]/8" : ""
       }`}
     >
@@ -353,9 +337,9 @@ function RankRow({ player, isYou }: { player: RankedPlayer; isYou: boolean }) {
       <div className="min-w-0 flex-1">
         <Link
           href={`/u/${encodeURIComponent(player.handle)}`}
-          className="flex items-center gap-1.5 truncate text-xs font-bold text-white hover:text-[#F5B800]"
+          className="flex min-w-0 items-center gap-1.5 text-[13px] font-bold text-white hover:text-[#F5B800]"
         >
-          <span className="truncate">@{player.handle}</span>
+          <span className="break-words">@{player.handle}</span>
           <CountryFlag code={player.countryCode} size={12} />
           {isYou && (
             <span className="rounded-[5px] bg-[#229968]/18 px-1 py-px text-[8px] font-extrabold text-[#6AD1A3] uppercase">
@@ -363,9 +347,9 @@ function RankRow({ player, isYou }: { player: RankedPlayer; isYou: boolean }) {
             </span>
           )}
         </Link>
-        <div className="truncate text-[10px] text-[#6E6A61]">{player.fullName}</div>
+        <div className="break-words text-[11.5px] text-[#8C877D]">{player.fullName}</div>
       </div>
-      <span className="shrink-0 text-sm font-extrabold tabular-nums text-[#F5B800]">
+      <span className="shrink-0 text-[15px] font-extrabold tabular-nums text-[#F5B800]">
         {player.rating}
       </span>
     </div>

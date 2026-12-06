@@ -16,11 +16,11 @@ export function StreamsClient() {
         />
 
         <Panel className="mt-2 flex flex-col items-center px-6 py-12 text-center sm:px-10 sm:py-16">
-          <span className="flex h-16 w-16 items-center justify-center rounded-[18px] border border-white/[0.08] bg-[#21201D] shadow-inner">
+          <span className="flex h-16 w-16 items-center justify-center rounded-[18px] border border-white/[0.05] bg-[#21201D]">
             <NavStreams3DIcon size={36} />
           </span>
 
-          <span className="mt-5 inline-flex items-center rounded-full border border-[#F5B800]/30 bg-[#F5B800]/12 px-3 py-1 text-[11px] font-extrabold tracking-wide text-[#F5B800] uppercase">
+          <span className="mt-5 inline-flex items-center rounded-full bg-white/[0.06] px-3 py-1 text-[11px] font-semibold text-[#9E998E]">
             Coming soon
           </span>
 
@@ -31,16 +31,16 @@ export function StreamsClient() {
             Live streaming is on the way
           </h2>
 
-          <p className="mt-2 max-w-md text-xs leading-relaxed text-[#9E998E] sm:text-sm">
+          <p className="mt-2 max-w-md text-[13px] leading-relaxed text-[#9E998E]">
             Soon you&apos;ll be able to watch Koala players stream their matches live with commentary
-            and chat right here. Until then, jump onto a board or follow live games in Watch.
+            and chat right here.
           </p>
 
-          <div className="mt-6 flex flex-wrap justify-center gap-2.5">
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-4">
             <Link
               href="/watch"
               onClick={() => playTactileCue("tick")}
-              className="koala-btn-amber inline-flex min-h-[42px] items-center justify-center gap-2 rounded-[11px] px-4 py-2 text-xs font-extrabold"
+              className="koala-btn-amber inline-flex min-h-[42px] items-center justify-center gap-2 rounded-[10px] px-4 text-xs font-extrabold"
             >
               <EyeTileIcon size={14} />
               Watch live matches
@@ -48,7 +48,7 @@ export function StreamsClient() {
             <Link
               href="/play"
               onClick={() => playTactileCue("start")}
-              className="koala-btn-slate inline-flex min-h-[42px] items-center justify-center gap-2 rounded-[11px] px-4 py-2 text-xs font-bold"
+              className="inline-flex min-h-[40px] items-center gap-1.5 text-[11.5px] font-semibold text-[#9E998E] transition hover:text-white"
             >
               <PlusTileIcon size={14} />
               Play a game
