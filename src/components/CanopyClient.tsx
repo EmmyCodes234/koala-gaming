@@ -167,6 +167,7 @@ export function CanopyClient() {
     if (!user || user.isGuest) return;
     if (!status?.event.joinable) return;
     if (status.queued) return;
+    if (status.activeGameId) return;
     autoJoinedRef.current = true;
     void join();
   }, [join, searchParams, status?.event.joinable, user]);

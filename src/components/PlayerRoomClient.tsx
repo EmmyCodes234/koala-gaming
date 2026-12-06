@@ -1885,7 +1885,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
           {/* ================= LEFT COLUMN (Desktop): Back + Players/Chat/Notes ================= */}
           <aside className="hidden flex-col gap-3 lg:col-span-3 lg:flex lg:min-h-0">
             <Link
-              href={game.canopyEventId ? "/canopy" : "/play"}
+              href={game.canopyEventId ? "/canopy?requeue=1" : "/play"}
               className="flex shrink-0 items-center justify-between rounded-[16px] border border-line bg-surface px-4 py-3 text-[12.5px] font-bold text-ink transition hover:bg-surface-3"
             >
               <span className="inline-flex items-center gap-2">
@@ -2763,7 +2763,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
             </div>
 
             <Link
-              href={game.canopyEventId ? "/canopy" : "/play"}
+              href={game.canopyEventId ? "/canopy?requeue=1" : "/play"}
               className="flex items-center justify-center gap-2 rounded-[14px] border border-line bg-surface py-3 text-[12.5px] font-bold text-ink lg:hidden"
             >
               <ArrowTileIcon size={14} direction="left" />
