@@ -16,22 +16,22 @@ export function StreamsClient() {
         />
 
         <Panel className="mt-2 flex flex-col items-center px-6 py-12 text-center sm:px-10 sm:py-16">
-          <span className="flex h-16 w-16 items-center justify-center rounded-[18px] border border-white/[0.05] bg-[#21201D]">
+          <span className="flex h-16 w-16 items-center justify-center rounded-[18px] border border-line bg-rail">
             <NavStreams3DIcon size={36} />
           </span>
 
-          <span className="mt-5 inline-flex items-center rounded-full bg-white/[0.06] px-3 py-1 text-[11px] font-semibold text-[#9E998E]">
+          <span className="mt-5 inline-flex items-center rounded-full bg-wash px-3 py-1 text-[11px] font-semibold text-muted">
             Coming soon
           </span>
 
           <h2
-            className="mt-3 text-xl font-bold tracking-tight text-white sm:text-2xl"
+            className="mt-3 text-xl font-bold tracking-tight text-ink sm:text-2xl"
             style={{ fontVariationSettings: '"wght" 760, "ROND" 100' }}
           >
             Live streaming is on the way
           </h2>
 
-          <p className="mt-2 max-w-md text-[13px] leading-relaxed text-[#9E998E]">
+          <p className="mt-2 max-w-md text-[13px] leading-relaxed text-muted">
             Soon you&apos;ll be able to watch Koala players stream their matches live with commentary
             and chat right here.
           </p>
@@ -48,7 +48,7 @@ export function StreamsClient() {
             <Link
               href="/play"
               onClick={() => playTactileCue("start")}
-              className="inline-flex min-h-[40px] items-center gap-1.5 text-[11.5px] font-semibold text-[#9E998E] transition hover:text-white"
+              className="inline-flex min-h-[40px] items-center gap-1.5 text-[11.5px] font-semibold text-muted transition hover:text-ink"
             >
               <PlusTileIcon size={14} />
               Play a game

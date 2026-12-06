@@ -14,7 +14,7 @@ export function LexiconBadge({ dictionary }: { dictionary: DictionaryChoice }) {
   return (
     <span
       title={dictionary === "CSW24" ? "CSW24 — Collins Scrabble Words" : "NWL23 — NASPA Word List"}
-      className="inline-flex items-center rounded-[5px] bg-white/[0.06] px-1.5 py-0.5 text-[10.5px] font-bold tracking-tight text-[#C8C3B8]"
+      className="inline-flex items-center rounded-[5px] bg-wash px-1.5 py-0.5 text-[10.5px] font-bold tracking-tight text-ink-3"
     >
       {dictionary}
     </span>
@@ -48,7 +48,7 @@ export function AccountStrip({
     return (
       <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
         <div className="min-w-0">
-          <div className="text-sm font-bold text-white">Ready for a game?</div>
+          <div className="text-sm font-bold text-ink">Ready for a game?</div>
         </div>
         <div className="flex items-center gap-2">
           <button
@@ -68,12 +68,12 @@ export function AccountStrip({
       <PlayerAvatar src={user.avatarUrl} name={user.fullName} size={38} statusDot="online" />
       <div className="min-w-0 leading-tight">
         <div className="flex min-w-0 items-center gap-1.5">
-          <span className="min-w-0 break-words text-sm font-bold text-white sm:text-base">
+          <span className="min-w-0 break-words text-sm font-bold text-ink sm:text-base">
             {user.fullName}
           </span>
           <CountryFlag code={user.countryCode} size={15} />
         </div>
-        <div className="mt-0.5 break-words text-[11px] font-semibold text-[#9E998E]">
+        <div className="mt-0.5 break-words text-[11px] font-semibold text-muted">
           @{user.handle}
         </div>
       </div>
@@ -86,12 +86,12 @@ export function RatingPill({ rating, gamesPlayed }: { rating: number; gamesPlaye
     <Link
       href="/profile"
       onClick={() => playTactileCue("tick")}
-      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[10px] border border-white/[0.08] bg-[#262421] px-2.5 py-1.5 text-[11px] font-bold whitespace-nowrap tabular-nums text-white transition hover:border-white/25 hover:bg-[#33312D] sm:text-xs"
+      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[10px] border border-line bg-surface px-2.5 py-1.5 text-[11px] font-bold whitespace-nowrap tabular-nums text-ink transition hover:border-line-strong hover:bg-surface-3 sm:text-xs"
     >
-      <ClockTileIcon size={13} className="text-[#F5B800]" />
+      <ClockTileIcon size={13} className="text-gold-ink" />
       <span>{rating} Rapid</span>
-      <span className="text-white/30">·</span>
-      <span className="text-[#B6B1A6]">{gamesPlayed} Games</span>
+      <span className="text-ink/30">·</span>
+      <span className="text-ink-3">{gamesPlayed} Games</span>
     </Link>
   );
 }
@@ -108,7 +108,7 @@ export function SetupPills({
   onCycleRule: () => void;
 }) {
   return (
-    <div className="flex min-h-[40px] items-center gap-1 rounded-[10px] border border-white/[0.05] bg-[#262421] p-1">
+    <div className="flex min-h-[40px] items-center gap-1 rounded-[10px] border border-line bg-surface p-1">
       <button
         type="button"
         onClick={() => {
@@ -127,7 +127,7 @@ export function SetupPills({
           onCycleRule();
         }}
         title="Switch challenge rule"
-        className="cursor-pointer rounded-[6px] px-2 py-0.5 text-[11px] font-bold whitespace-nowrap text-[#C8C3B8] transition hover:bg-[#383531] hover:text-white"
+        className="cursor-pointer rounded-[6px] px-2 py-0.5 text-[11px] font-bold whitespace-nowrap text-ink-3 transition hover:bg-surface-4 hover:text-ink"
       >
         <RuleLabel rule={challengeRule} />
       </button>
@@ -144,13 +144,13 @@ export function ErrorBanner({
 }) {
   if (!message) return null;
   return (
-    <div className="mb-4 flex items-start justify-between gap-3 rounded-[12px] border border-[#E03E52]/30 bg-[#E03E52]/12 px-4 py-3 text-[13px] font-semibold text-[#FF8A98]">
+    <div className="mb-4 flex items-start justify-between gap-3 rounded-[12px] border border-crimson/30 bg-crimson/12 px-4 py-3 text-[13px] font-semibold text-crimson-ink">
       <span className="min-w-0 leading-relaxed">{message}</span>
       <button
         type="button"
         onClick={onDismiss}
         aria-label="Dismiss error"
-        className="shrink-0 cursor-pointer font-bold text-white"
+        className="shrink-0 cursor-pointer font-bold text-ink"
       >
         <PlusTileIcon size={13} className="rotate-45" />
       </button>
@@ -171,12 +171,12 @@ export function PageHeader({
     <div className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
         <h1
-          className="text-[28px] leading-none font-bold tracking-[-0.02em] text-white sm:text-[34px]"
+          className="text-[28px] leading-none font-bold tracking-[-0.02em] text-ink sm:text-[34px]"
           style={{ fontVariationSettings: '"wght" 780, "ROND" 100' }}
         >
           {title}
         </h1>
-        <p className="mt-2.5 max-w-[560px] text-[13px] leading-relaxed text-[#9E998E] sm:text-sm">
+        <p className="mt-2.5 max-w-[560px] text-[13px] leading-relaxed text-muted sm:text-sm">
           {description}
         </p>
       </div>
@@ -194,7 +194,7 @@ export function Panel({
 }) {
   return (
     <section
-      className={`overflow-hidden rounded-[16px] border border-white/[0.05] bg-[#262421] ${className}`}
+      className={`overflow-hidden rounded-[16px] border border-line bg-surface ${className}`}
     >
       {children}
     </section>

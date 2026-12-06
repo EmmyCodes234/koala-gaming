@@ -26,12 +26,12 @@ export function GameInfoStrip({
     <div
       className={
         compactMobile
-          ? "flex w-full max-w-[540px] flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-[12px] border border-white/[0.05] bg-[#262421] px-4 py-2.5"
-          : "rounded-[16px] border border-white/[0.05] bg-[#262421] px-4 py-3.5"
+          ? "flex w-full max-w-[540px] flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-[12px] border border-line bg-surface px-4 py-2.5"
+          : "rounded-[16px] border border-line bg-surface px-4 py-3.5"
       }
     >
       <div className="min-w-0">
-        <div className="text-[12.5px] font-bold text-white tabular-nums">
+        <div className="text-[12.5px] font-bold text-ink tabular-nums">
           {formatGameFormatLine({
             dictionary,
             minutesPerSide,
@@ -40,7 +40,7 @@ export function GameInfoStrip({
             variant: "Classic",
           })}
         </div>
-        <div className="mt-0.5 text-[11px] text-[#9E998E]">
+        <div className="mt-0.5 text-[11px] text-muted">
           {formatChallengeRuleLabel(challengeRule)} · {rated ? "Rated" : "Casual"}
         </div>
       </div>

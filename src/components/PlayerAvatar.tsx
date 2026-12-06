@@ -26,7 +26,7 @@ export const PlayerAvatar = memo(function PlayerAvatar({
 
   return (
     <span
-      className={`relative inline-flex shrink-0 items-center justify-center bg-[#383531] ring-1 ring-white/[0.1] ${radius} ${className}`}
+      className={`relative inline-flex shrink-0 items-center justify-center bg-surface-4 ring-1 ring-line-strong ${radius} ${className}`}
       style={{ width: size, height: size }}
     >
       {!failed ? (
@@ -42,14 +42,14 @@ export const PlayerAvatar = memo(function PlayerAvatar({
           className={`h-full w-full object-cover ${radius}`}
         />
       ) : (
-        <span className="text-[11px] font-extrabold text-white">
+        <span className="text-[11px] font-extrabold text-ink">
           {name.slice(0, 2).toUpperCase()}
         </span>
       )}
       {statusDot && (
         <span
-          className={`absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#262421] ${
-            statusDot === "online" ? "animate-live-breath bg-[#229968]" : "bg-[#E03E52]"
+          className={`absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full border-2 border-surface ${
+            statusDot === "online" ? "animate-live-breath bg-emerald" : "bg-crimson"
           }`}
         />
       )}

@@ -9,6 +9,20 @@ import { readJsonBody } from "@/server/httpBody";
 
 const VALID_COUNTRIES = new Set(COUNTRIES.map((c) => c.code));
 
+function withAppearanceCookie(
+  response: NextResponse,
+  appearance: string | undefined,
+): NextResponse {
+  if (appearance === "dark" || appearance === "light" || appearance === "system") {
+    response.cookies.set("koala-appearance", appearance, {
+      path: "/",
+      maxAge: 60 * 60 * 24 * 365,
+      sameSite: "lax",
+    });
+  }
+  return response;
+}
+
 export async function GET(req: NextRequest) {
   try {
     const user = await getCurrentUser();
@@ -17,10 +31,11 @@ export async function GET(req: NextRequest) {
     // Public player list: never expose email or private fields.
     const onlinePlayers = includePlayers ? await listRegisteredPlayers(user?.id) : [];
     const stats = user && !lite ? await computeUserStats(user.id) : null;
-    return NextResponse.json(
+    const response = NextResponse.json(
       { user, stats, onlinePlayers },
       { headers: { "Cache-Control": "no-store" } },
     );
+    return withAppearanceCookie(response, user?.preferences?.appearance);
   } catch {
     return NextResponse.json(
       { user: null, stats: null, onlinePlayers: [], error: "Service temporarily unavailable." },
@@ -92,5 +107,8 @@ export async function PATCH(req: NextRequest) {
   if (!updated) {
     return NextResponse.json({ error: "User not found." }, { status: 404 });
   }
-  return NextResponse.json({ user: updated });
+  return withAppearanceCookie(
+    NextResponse.json({ user: updated }),
+    updated.preferences?.appearance,
+  );
 }

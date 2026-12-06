@@ -87,9 +87,9 @@ export function BotsClient() {
             <Link
               href="/train"
               onClick={() => playTactileCue("tick")}
-              className="inline-flex min-h-[42px] items-center gap-2 text-xs font-bold text-[#9E998E] transition hover:text-white"
+              className="inline-flex min-h-[42px] items-center gap-2 text-xs font-bold text-muted transition hover:text-ink"
             >
-              <StarSquareIcon size={14} className="text-[#F5B800]" />
+              <StarSquareIcon size={14} className="text-gold-ink" />
               The Forge
             </Link>
           }
@@ -105,27 +105,27 @@ export function BotsClient() {
               className="flex w-full items-center justify-between gap-3 text-left lg:pointer-events-none"
             >
               <div className="flex items-center gap-3">
-                <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#229968]/16 text-[#6AD1A3]">
+                <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-emerald/16 text-emerald-ink">
                   <KoalaIcon size={17} />
                 </span>
                 <div>
-                  <h2 className="text-[15px] font-bold text-white">Match settings</h2>
-                  <p className="mt-0.5 text-[11.5px] text-[#8C877D]">
+                  <h2 className="text-[15px] font-bold text-ink">Match settings</h2>
+                  <p className="mt-0.5 text-[11.5px] text-muted-2">
                     {setup.dictionary} · {setup.minutes}
                     {setup.incrementSec ? `+${setup.incrementSec}` : "m"} ·{" "}
                     <RuleLabel rule={setup.challengeRule} />
                   </p>
                 </div>
               </div>
-              <span className="text-[11px] font-bold text-[#9E998E] lg:hidden">
+              <span className="text-[11px] font-bold text-muted lg:hidden">
                 {settingsOpen ? "Done" : "Edit"}
               </span>
             </button>
 
             <div className={`${settingsOpen ? "mt-5 block space-y-4" : "hidden"} lg:mt-5 lg:block lg:space-y-4`}>
               <div>
-                <span className="block text-xs font-semibold text-[#9E998E]">Word list</span>
-                <div className="mt-1.5 grid grid-cols-2 rounded-[10px] bg-[#21201D] p-1 text-xs font-bold">
+                <span className="block text-xs font-semibold text-muted">Word list</span>
+                <div className="mt-1.5 grid grid-cols-2 rounded-[10px] bg-rail p-1 text-xs font-bold">
                   {(["CSW24", "NWL23"] as const).map((dictionary) => (
                     <button
                       key={dictionary}
@@ -136,8 +136,8 @@ export function BotsClient() {
                       }}
                       className={`min-h-[36px] cursor-pointer rounded-[8px] py-1.5 transition ${
                         setup.dictionary === dictionary
-                          ? "bg-[#383531] text-white"
-                          : "text-[#8C877D] hover:text-white"
+                          ? "bg-surface-4 text-ink"
+                          : "text-muted-2 hover:text-ink"
                       }`}
                     >
                       {dictionary}
@@ -160,8 +160,8 @@ export function BotsClient() {
               </div>
 
               <div>
-                <span className="block text-xs font-semibold text-[#9E998E]">Challenge rule</span>
-                <div className="mt-1.5 grid grid-cols-3 gap-0.5 rounded-[10px] bg-[#21201D] p-1 text-xs font-bold">
+                <span className="block text-xs font-semibold text-muted">Challenge rule</span>
+                <div className="mt-1.5 grid grid-cols-3 gap-0.5 rounded-[10px] bg-rail p-1 text-xs font-bold">
                   {(
                     [
                       { id: "void", label: "Void" },
@@ -181,8 +181,8 @@ export function BotsClient() {
                       }}
                       className={`min-h-[36px] cursor-pointer rounded-[8px] px-1 py-1.5 transition ${
                         setup.challengeRule === rule.id
-                          ? "bg-[#383531] text-white"
-                          : "text-[#8C877D] hover:text-white"
+                          ? "bg-surface-4 text-ink"
+                          : "text-muted-2 hover:text-ink"
                       }`}
                     >
                       {rule.label}
@@ -192,33 +192,33 @@ export function BotsClient() {
               </div>
             </div>
 
-            <div className="mt-5 rounded-[12px] border border-[#229968]/20 bg-[#229968]/8 px-4 py-3 text-[12px] leading-relaxed text-[#9CCBB8]">
-              <span className="font-bold text-[#4EE2A4]">Unrated.</span> Bot games never move your
+            <div className="mt-5 rounded-[12px] border border-emerald/20 bg-emerald/8 px-4 py-3 text-[12px] leading-relaxed text-emerald-ink">
+              <span className="font-bold text-emerald-ink">Unrated.</span> Bot games never move your
               rating, so you can experiment with openings and endgames freely.
             </div>
           </Panel>
 
           <section className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {/* Compact Bot Mastery Ladder summary */}
-            <div className="rounded-[16px] border border-white/[0.05] bg-[#262421] px-5 py-4 sm:col-span-2">
+            <div className="rounded-[16px] border border-line bg-surface px-5 py-4 sm:col-span-2">
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <div className="text-[11px] font-bold text-[#8C877D]">Bot ladder</div>
-                  <div className="mt-1 text-[15px] font-bold text-white">
+                  <div className="text-[11px] font-bold text-muted-2">Bot ladder</div>
+                  <div className="mt-1 text-[15px] font-bold text-ink">
                     {defeatedCount} of {KOALA_BOTS.length} defeated
                   </div>
                 </div>
                 <Link
                   href="/train"
                   onClick={() => playTactileCue("tick")}
-                  className="text-[11.5px] font-semibold text-[#9E998E] transition hover:text-white"
+                  className="text-[11.5px] font-semibold text-muted transition hover:text-ink"
                 >
                   The Forge →
                 </Link>
               </div>
-              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
+              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-wash">
                 <div
-                  className="h-full rounded-full bg-[#229968]"
+                  className="h-full rounded-full bg-emerald"
                   style={{ width: `${(defeatedCount / KOALA_BOTS.length) * 100}%` }}
                 />
               </div>
@@ -231,21 +231,21 @@ export function BotsClient() {
               return (
                 <article
                   key={bot.id}
-                  className="flex min-w-0 flex-col rounded-[16px] border border-white/[0.05] bg-[#262421] p-5 transition hover:border-white/10"
+                  className="flex min-w-0 flex-col rounded-[16px] border border-line bg-surface p-5 transition hover:border-line-strong"
                 >
                   <div className="flex items-start gap-3">
                     <PlayerAvatar src={bot.avatarUrl} name={bot.name} size={46} statusDot="online" />
                     <div className="min-w-0 flex-1">
                       <div className="flex min-w-0 items-center gap-1.5">
-                        <h3 className="min-w-0 break-words text-[16px] font-bold text-white">
+                        <h3 className="min-w-0 break-words text-[16px] font-bold text-ink">
                           {bot.name}
                         </h3>
                         <CountryFlag code={bot.countryCode} size={13} />
                       </div>
-                      <div className="mt-1 text-[11.5px] text-[#9E998E]">
+                      <div className="mt-1 text-[11.5px] text-muted">
                         {bot.rating} · {bot.tag}
                         {rec?.defeated ? (
-                          <span className="text-[#6AD1A3]"> · Defeated</span>
+                          <span className="text-emerald-ink"> · Defeated</span>
                         ) : totalPlayed > 0 && rec ? (
                           ` · ${rec.wins}W–${rec.losses}L`
                         ) : null}
@@ -253,13 +253,13 @@ export function BotsClient() {
                     </div>
                   </div>
 
-                  <p className="mt-3 text-[13px] leading-relaxed text-[#A8A39A]">{bot.blurb}</p>
+                  <p className="mt-3 text-[13px] leading-relaxed text-muted">{bot.blurb}</p>
 
                   <button
                     type="button"
                     disabled={busyBotId !== null}
                     onClick={() => void challenge(bot)}
-                    className="mt-4 inline-flex min-h-[40px] w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-white/[0.06] py-2.5 text-[12.5px] font-bold text-white transition hover:bg-white/[0.1] disabled:opacity-60"
+                    className="mt-4 inline-flex min-h-[40px] w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-wash py-2.5 text-[12.5px] font-bold text-ink transition hover:bg-wash-strong disabled:opacity-60"
                   >
                     <span>{busy ? "Opening board…" : `Play ${bot.name}`}</span>
                     <ArrowTileIcon size={14} direction="right" />
@@ -268,20 +268,20 @@ export function BotsClient() {
               );
             })}
 
-            <div className="rounded-[16px] border border-white/[0.05] bg-[#262421] p-5 sm:col-span-2">
+            <div className="rounded-[16px] border border-line bg-surface p-5 sm:col-span-2">
               <div className="flex items-start gap-3">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[#F5B800]/15 text-[#F5B800]">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-gold/15 text-gold-ink">
                   <TrophyTileIcon size={18} />
                 </span>
                 <div className="min-w-0">
-                  <h3 className="text-sm font-bold text-white">Want a harder test?</h3>
-                  <p className="mt-1 text-xs leading-relaxed text-[#9E998E]">
+                  <h3 className="text-sm font-bold text-ink">Want a harder test?</h3>
+                  <p className="mt-1 text-xs leading-relaxed text-muted">
                     The arena runs Dropbear, Gumleaf and Bramble against each other non-stop. Watch
                     the boards to study their leaves and endgames before you challenge them.
                   </p>
                   <Link
                     href="/watch"
-                    className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-bold text-[#F5B800] transition hover:text-[#FFD347]"
+                    className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-bold text-gold-ink transition hover:text-gold-ink"
                   >
                     Watch live arena
                     <ArrowTileIcon size={12} direction="right" />

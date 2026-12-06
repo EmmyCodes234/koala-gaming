@@ -51,42 +51,37 @@ export function PlayerProfileView({
     title: string;
     rating: number;
     accent: string;
-    softBg: string;
   }[] = [
     {
       key: "cswRapid",
       title: "CSW24 (Rapid)",
       rating: profileUser.ratings.cswRapid ?? 1500,
-      accent: "#87B3D1",
-      softBg: "rgba(59, 120, 168, 0.14)",
+      accent: "var(--color-sky-ink)",
     },
     {
       key: "cswRegular",
       title: "CSW24 (Regular)",
       rating: profileUser.ratings.cswRegular ?? 1500,
-      accent: "#4EE2A4",
-      softBg: "rgba(34, 153, 104, 0.16)",
+      accent: "var(--color-emerald-ink)",
     },
     {
       key: "cswBlitz",
       title: "CSW24 (Blitz)",
       rating: profileUser.ratings.cswBlitz ?? 1500,
-      accent: "#F5B800",
-      softBg: "rgba(245, 184, 0, 0.14)",
+      accent: "var(--color-gold-ink)",
     },
     {
       key: "nwlRapid",
       title: "NWL23 (Rapid)",
       rating: profileUser.ratings.nwlRapid ?? 1500,
-      accent: "#D99B93",
-      softBg: "rgba(201, 90, 90, 0.15)",
+      accent: "var(--color-crimson-ink)",
     },
   ];
 
   return (
     <div className="mx-auto w-full max-w-[1120px] px-5 py-8 sm:px-7 lg:py-10">
       <section className="grid grid-cols-1 items-start gap-5 md:grid-cols-12">
-        <div className="rounded-[18px] border border-white/[0.05] bg-[#262421] p-5 sm:p-6 md:col-span-5">
+        <div className="rounded-[18px] border border-line bg-surface p-5 sm:p-6 md:col-span-5">
           <div className="flex flex-col gap-4">
             <div className="flex min-w-0 items-center gap-4 sm:gap-4">
               <PlayerAvatar
@@ -98,19 +93,19 @@ export function PlayerProfileView({
               <div className="min-w-0 flex-1">
                 <div className="flex min-w-0 items-center gap-2">
                   <h1
-                    className="min-w-0 break-words text-lg font-bold tracking-tight text-white sm:text-xl"
+                    className="min-w-0 break-words text-lg font-bold tracking-tight text-ink sm:text-xl"
                     style={{ fontVariationSettings: '"wght" 780, "ROND" 100' }}
                   >
                     {profileUser.fullName}
                   </h1>
                   <CountryFlag code={profileUser.countryCode} size={17} />
                 </div>
-                <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12.5px] text-[#9E998E]">
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12.5px] text-muted">
                   <span className="break-words">@{profileUser.handle}</span>
                   {profileUser.online && (
                     <>
                       <span>·</span>
-                      <span className="font-semibold text-[#4EE2A4]">Online</span>
+                      <span className="font-semibold text-emerald-ink">Online</span>
                     </>
                   )}
                 </div>
@@ -131,8 +126,8 @@ export function PlayerProfileView({
 
           {profileExtras ?? (
             profileUser.bio ? (
-              <div className="mt-4 border-t border-white/[0.06] pt-4">
-                <p className="text-sm text-[#C8C3B8]">{profileUser.bio}</p>
+              <div className="mt-4 border-t border-line pt-4">
+                <p className="text-sm text-ink-3">{profileUser.bio}</p>
               </div>
             ) : null
           )}
@@ -143,17 +138,17 @@ export function PlayerProfileView({
           {statBoxes.map((stat, idx) => (
             <div
               key={stat.label}
-              className="rounded-[16px] border border-white/[0.05] bg-[#262421] p-5 text-center tabular-nums"
+              className="rounded-[16px] border border-line bg-surface p-5 text-center tabular-nums"
             >
               <div
                 className={`text-2xl font-extrabold tracking-tight sm:text-3xl ${
-                  idx === 0 ? "text-[#F5B800]" : "text-white"
+                  idx === 0 ? "text-gold-ink" : "text-ink"
                 }`}
                 style={{ fontVariationSettings: '"wght" 780, "ROND" 100' }}
               >
                 {stat.value}
               </div>
-              <div className="mt-1 text-[11.5px] font-semibold text-[#9E998E]">
+              <div className="mt-1 text-[11.5px] font-semibold text-muted">
                 {stat.label}
               </div>
             </div>
@@ -164,18 +159,18 @@ export function PlayerProfileView({
       {/* Game Ratings */}
       <section className="mt-10">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-[15px] font-bold text-white">Game ratings</h2>
-          <div className="flex flex-wrap items-center gap-3 text-[12px] text-[#9E998E]">
+          <h2 className="text-[15px] font-bold text-ink">Game ratings</h2>
+          <div className="flex flex-wrap items-center gap-3 text-[12px] text-muted">
             <span>
-              Avg game: <strong className="tabular-nums text-white">{stats?.averageGame ?? 0}</strong> pts
+              Avg game: <strong className="tabular-nums text-ink">{stats?.averageGame ?? 0}</strong> pts
             </span>
-            <span className="text-white/25">·</span>
+            <span className="text-ink/25">·</span>
             <span>
-              High game: <strong className="tabular-nums text-white">{stats?.highGame ?? 0}</strong>
+              High game: <strong className="tabular-nums text-ink">{stats?.highGame ?? 0}</strong>
             </span>
-            <span className="text-white/25">·</span>
+            <span className="text-ink/25">·</span>
             <span>
-              Best play: <strong className="tabular-nums text-white">{stats?.bestPlay ?? 0}</strong>
+              Best play: <strong className="tabular-nums text-ink">{stats?.bestPlay ?? 0}</strong>
             </span>
           </div>
         </div>
@@ -186,11 +181,11 @@ export function PlayerProfileView({
             return (
               <div
                 key={card.title}
-                className="flex flex-col overflow-hidden rounded-[16px] border border-white/[0.05] bg-[#262421]"
+                className="flex flex-col overflow-hidden rounded-[16px] border border-line bg-surface"
               >
-                <div className="flex items-center justify-between border-b border-white/[0.05] px-4 py-3.5">
-                  <span className="text-[12.5px] font-bold text-white">{card.title}</span>
-                  <span className="text-[10.5px] font-semibold text-[#8C877D]">Live</span>
+                <div className="flex items-center justify-between border-b border-line px-4 py-3.5">
+                  <span className="text-[12.5px] font-bold text-ink">{card.title}</span>
+                  <span className="text-[10.5px] font-semibold text-muted-2">Live</span>
                 </div>
                 <div className="flex-1 p-4">
                   <div
@@ -199,11 +194,11 @@ export function PlayerProfileView({
                   >
                     {card.rating}
                   </div>
-                  <div className="mt-1 text-[11px] text-[#8C877D]">
+                  <div className="mt-1 text-[11px] text-muted-2">
                     {bucket?.lastUpdatedAt ? `on ${formatShortDate(bucket.lastUpdatedAt)}` : "Unplayed yet"}
                   </div>
 
-                  <div className="mt-3.5 space-y-1.5 border-t border-white/[0.05] pt-3 text-[11.5px] tabular-nums">
+                  <div className="mt-3.5 space-y-1.5 border-t border-line pt-3 text-[11.5px] tabular-nums">
                     {[
                       { label: "games played", val: bucket?.gamesPlayed ?? 0 },
                       { label: "average game", val: bucket?.averageGame ?? 0 },
@@ -211,8 +206,8 @@ export function PlayerProfileView({
                       { label: "best play", val: bucket?.bestPlay ?? 0 },
                     ].map((row) => (
                       <div key={row.label} className="flex items-center justify-between">
-                        <span className="text-[#9E998E]">{row.label}</span>
-                        <span className="font-bold text-white">{row.val}</span>
+                        <span className="text-muted">{row.label}</span>
+                        <span className="font-bold text-ink">{row.val}</span>
                       </div>
                     ))}
                   </div>
@@ -225,9 +220,9 @@ export function PlayerProfileView({
 
       <section className="mt-10">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-[15px] font-bold text-white">Recent games</h2>
-          <span className="text-[12px] text-[#9E998E]">
-            <strong className="tabular-nums text-white">{history.length}</strong> finished games
+          <h2 className="text-[15px] font-bold text-ink">Recent games</h2>
+          <span className="text-[12px] text-muted">
+            <strong className="tabular-nums text-ink">{history.length}</strong> finished games
           </span>
         </div>
 
@@ -236,20 +231,20 @@ export function PlayerProfileView({
             {[0, 1, 2, 3].map((i) => (
               <div
                 key={i}
-                className="animate-pulse overflow-hidden rounded-[16px] border border-white/[0.08] bg-[#262421] p-4"
+                className="animate-pulse overflow-hidden rounded-[16px] border border-line bg-surface p-4"
               >
-                <div className="h-5 w-24 rounded bg-white/[0.07]" />
+                <div className="h-5 w-24 rounded bg-wash" />
                 <div className="mt-4 flex items-center gap-3">
-                  <div className="h-9 w-9 rounded-full bg-white/[0.07]" />
-                  <div className="h-3.5 w-28 rounded bg-white/[0.07]" />
+                  <div className="h-9 w-9 rounded-full bg-wash" />
+                  <div className="h-3.5 w-28 rounded bg-wash" />
                 </div>
-                <div className="mt-4 h-3 w-32 rounded bg-white/[0.05]" />
+                <div className="mt-4 h-3 w-32 rounded bg-wash" />
               </div>
             ))}
           </div>
         ) : history.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-4 rounded-[16px] border border-white/[0.05] bg-[#262421] px-6 py-14 text-center">
-            <p className="max-w-sm text-[13px] leading-relaxed text-[#9E998E]">
+          <div className="flex flex-col items-center justify-center gap-4 rounded-[16px] border border-line bg-surface px-6 py-14 text-center">
+            <p className="max-w-sm text-[13px] leading-relaxed text-muted">
               No finished games yet.
               {isOwner
                 ? " Once a game ends it will appear here so you can reopen the board and review it move by move."
@@ -267,27 +262,27 @@ export function PlayerProfileView({
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {history.map((game) => {
-              const headerTint = "border-white/[0.05]";
+              const headerTint = "border-line";
               const badgeTone =
                 game.result === "win"
-                  ? "bg-[#229968] text-white"
+                  ? "bg-emerald text-white"
                   : game.result === "loss"
-                    ? "bg-[#E03E52] text-white"
-                    : "bg-[#3D3A35] text-[#D8D3C8]";
+                    ? "bg-crimson text-white"
+                    : "bg-surface-3 text-ink-2";
               const hasDelta =
                 game.rated && typeof game.ratingDelta === "number" && game.ratingDelta !== 0;
 
               return (
                 <div
                   key={game.id}
-                  className="flex flex-col overflow-hidden rounded-[16px] border border-white/[0.05] bg-[#262421] transition hover:border-white/[0.1]"
+                  className="flex flex-col overflow-hidden rounded-[16px] border border-line bg-surface transition hover:border-line-strong"
                 >
                   <div className={`flex items-start justify-between gap-2 border-b px-4 py-3 ${headerTint}`}>
                     <div className="min-w-0">
-                      <div className="text-base font-extrabold leading-tight tabular-nums text-white">
+                      <div className="text-base font-extrabold leading-tight tabular-nums text-ink">
                         {game.myScore} – {game.opponentScore}
                       </div>
-                      <div className="mt-0.5 text-[11px] font-medium text-[#B5AFA4]">
+                      <div className="mt-0.5 text-[11px] font-medium text-ink-3">
                         {formatRelativeTime(game.endedAt)}
                       </div>
                     </div>
@@ -300,7 +295,7 @@ export function PlayerProfileView({
 
                   <Link
                     href={isOwner ? `/game/${game.id}` : `/watch/${game.id}`}
-                    className="flex flex-1 flex-col justify-between p-4 transition hover:bg-[#2E2C28]/60"
+                    className="flex flex-1 flex-col justify-between p-4 transition hover:bg-surface-2/60"
                   >
                     <div>
                       <div className="flex items-center gap-2.5">
@@ -310,14 +305,14 @@ export function PlayerProfileView({
                           size={30}
                         />
                         <div className="flex min-w-0 items-center gap-1.5">
-                          <span className="break-words text-sm font-bold text-[#87B3D1]">
+                          <span className="break-words text-sm font-bold text-sky-ink">
                             {game.opponent.name}
                           </span>
                           <CountryFlag code={game.opponent.countryCode} size={12} />
                         </div>
                       </div>
 
-                      <div className="mt-2.5 text-[11.5px] font-semibold tabular-nums text-[#D8D3C8]">
+                      <div className="mt-2.5 text-[11.5px] font-semibold tabular-nums text-ink-2">
                         {formatCompactFormatTag({
                           dictionary: game.dictionary,
                           minutesPerSide: game.minutesPerSide,
@@ -326,11 +321,11 @@ export function PlayerProfileView({
                         })}
                       </div>
                       {game.seriesGameNumber && game.seriesGameNumber > 1 && (
-                        <div className="mt-0.5 text-[11px] font-semibold text-[#F5B800]">
+                        <div className="mt-0.5 text-[11px] font-semibold text-gold-ink">
                           Rematch Series · Game {game.seriesGameNumber}
                         </div>
                       )}
-                      <div className="mt-0.5 text-[11px] text-[#9E998E]">
+                      <div className="mt-0.5 text-[11px] text-muted">
                         {game.endReason || "Completed"} · {game.moveCount} turns
                       </div>
                     </div>
@@ -339,8 +334,8 @@ export function PlayerProfileView({
                       <span
                         className={`rounded-[6px] px-1.5 py-0.5 ${
                           game.challengeRule === "void"
-                            ? "bg-[#F5B800]/15 text-[#F5B800]"
-                            : "bg-[#87B3D1]/15 text-[#87B3D1]"
+                            ? "bg-gold/15 text-gold-ink"
+                            : "bg-sky/15 text-sky-ink"
                         }`}
                       >
                         {formatChallengeBadge(game.challengeRule)}
@@ -349,14 +344,14 @@ export function PlayerProfileView({
                         <span
                           className={`rounded-[6px] px-1.5 py-0.5 ${
                             game.ratingDelta > 0
-                              ? "bg-[#229968]/20 text-[#4EE2A4]"
-                              : "bg-[#E03E52]/20 text-[#FF8A98]"
+                              ? "bg-emerald/20 text-emerald-ink"
+                              : "bg-crimson/20 text-crimson-ink"
                           }`}
                         >
                           {formatRatingDelta(game.ratingDelta)}
                         </span>
                       )}
-                      <span className="rounded-[6px] bg-white/[0.08] px-1.5 py-0.5 text-[#D8D3C8]">
+                      <span className="rounded-[6px] bg-wash px-1.5 py-0.5 text-ink-2">
                         {game.viewerWentFirst ? "1st" : "2nd"}
                       </span>
                     </div>
@@ -364,7 +359,7 @@ export function PlayerProfileView({
 
                   <Link
                     href={`/watch/${game.id}?analyze=1`}
-                    className="border-t border-white/[0.07] bg-[#21201D]/60 py-2.5 text-center text-xs font-extrabold text-[#87B3D1] transition hover:bg-[#33312D] hover:text-white"
+                    className="border-t border-line bg-rail/60 py-2.5 text-center text-xs font-extrabold text-sky-ink transition hover:bg-surface-3 hover:text-ink"
                   >
                     Analyze
                   </Link>

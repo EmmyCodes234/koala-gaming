@@ -15,7 +15,7 @@ type WatchFilter = "all" | "human" | "arena";
 
 function WatchSkeletonCard() {
   return (
-    <div className="overflow-hidden rounded-[14px] border border-white/[0.07] bg-[#262421]">
+    <div className="overflow-hidden rounded-[14px] border border-line bg-surface">
       <Skeleton className="aspect-square w-full rounded-none" />
       <div className="space-y-3 p-3.5">
         <div className="flex items-center gap-2">
@@ -66,14 +66,14 @@ export function WatchClient() {
               <Link
                 href="/analyze"
                 onClick={() => playTactileCue("tick")}
-                className="text-[11.5px] font-semibold text-[#9E998E] transition hover:text-white"
+                className="text-[11.5px] font-semibold text-muted transition hover:text-ink"
               >
                 Import .gcg
               </Link>
               <Link
                 href="/streams"
                 onClick={() => playTactileCue("tick")}
-                className="text-[11.5px] font-semibold text-[#9E998E] transition hover:text-white"
+                className="text-[11.5px] font-semibold text-muted transition hover:text-ink"
               >
                 Streams
               </Link>
@@ -90,7 +90,7 @@ export function WatchClient() {
         />
 
         <div className="mb-4 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="inline-flex w-fit items-center gap-0.5 rounded-[10px] bg-[#21201D] p-1">
+          <div className="inline-flex w-fit items-center gap-0.5 rounded-[10px] bg-rail p-1">
             {filters.map((item) => {
               const active = filter === item.id;
               return (
@@ -102,13 +102,13 @@ export function WatchClient() {
                     setFilter(item.id);
                   }}
                   className={`inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-[8px] px-3 text-[11.5px] font-bold transition ${
-                    active ? "bg-white/[0.06] text-white" : "text-[#9E998E] hover:text-white"
+                    active ? "bg-wash text-ink" : "text-muted hover:text-ink"
                   }`}
                 >
                   {item.label}
                   <span
                     className={`text-[10.5px] tabular-nums ${
-                      active ? "text-white/60" : "text-[#6E6A61]"
+                      active ? "text-ink/60" : "text-faint"
                     }`}
                   >
                     {item.count}
@@ -118,8 +118,8 @@ export function WatchClient() {
             })}
           </div>
 
-          <span className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold text-[#8C877D]">
-            <span className="animate-live-breath h-1.5 w-1.5 rounded-full bg-[#229968]" />
+          <span className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold text-muted-2">
+            <span className="animate-live-breath h-1.5 w-1.5 rounded-full bg-emerald" />
             Auto-updating live boards
           </span>
         </div>
@@ -131,18 +131,18 @@ export function WatchClient() {
             ))}
           </div>
         ) : shown.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-[16px] border border-white/[0.05] bg-[#262421] px-6 py-16 text-center">
-            <span className="flex h-12 w-12 items-center justify-center rounded-[14px] bg-[#33312D] text-[#E03E52]">
+          <div className="flex flex-col items-center justify-center rounded-[16px] border border-line bg-surface px-6 py-16 text-center">
+            <span className="flex h-12 w-12 items-center justify-center rounded-[14px] bg-surface-3 text-crimson">
               <EyeTileIcon size={24} />
             </span>
-            <h2 className="mt-4 text-lg font-bold text-white">
+            <h2 className="mt-4 text-lg font-bold text-ink">
               {filter === "arena"
                 ? "Arena is resetting the next board"
                 : filter === "human"
                   ? "No human tables are live"
                   : "No live games right now"}
             </h2>
-            <p className="mt-2 max-w-sm text-[13px] leading-relaxed text-[#9E998E]">
+            <p className="mt-2 max-w-sm text-[13px] leading-relaxed text-muted">
               Start a match and this page will pick it up automatically. The arena bots also play
               continuously in the background.
             </p>

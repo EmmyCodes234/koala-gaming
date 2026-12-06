@@ -77,7 +77,7 @@ function SeekCard({
   const delta = getEloDelta(myRating, seek.rating);
 
   return (
-    <div className="flex items-start justify-between gap-3 px-5 py-4 transition duration-150 hover:bg-[#33312D]">
+    <div className="flex items-start justify-between gap-3 px-5 py-4 transition duration-150 hover:bg-surface-3">
       <div className="flex min-w-0 items-start gap-2.5">
         <PlayerAvatar
           src={seek.avatarUrl}
@@ -89,24 +89,24 @@ function SeekCard({
           <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
             <Link
               href={`/u/${encodeURIComponent(seek.hostHandle)}`}
-              className="min-w-0 break-words text-[14px] font-bold text-white hover:text-[#F5B800]"
+              className="min-w-0 break-words text-[14px] font-bold text-ink hover:text-gold-ink"
             >
               @{seek.hostHandle}
             </Link>
             <CountryFlag code={seek.countryCode} size={12} />
-            <span className="text-[11.5px] font-bold tabular-nums text-[#8C877D]">
+            <span className="text-[11.5px] font-bold tabular-nums text-muted-2">
               · {seek.rating}
             </span>
             {duplicates > 1 ? (
               <span
                 title={`Also open: ${hosts.map((h) => `@${h}`).join(", ")}`}
-                className="text-[11px] font-bold tabular-nums text-[#8C877D]"
+                className="text-[11px] font-bold tabular-nums text-muted-2"
               >
                 · ×{duplicates}
               </span>
             ) : null}
           </div>
-          <div className="mt-1 text-[11.5px] leading-relaxed tabular-nums text-[#9E998E]">
+          <div className="mt-1 text-[11.5px] leading-relaxed tabular-nums text-muted">
             {seek.dictionary} · {seek.minutesPerSide}
             {seek.incrementSec ? `+${seek.incrementSec}` : "m"} · +{seek.overtimeMinutes ?? 5}m OT ·{" "}
             <RuleLabel rule={seek.challengeRule} /> · {seek.rated ? "Rated" : "Casual"}
@@ -166,18 +166,18 @@ function SeekSection({
 }) {
   return (
     <Panel className="min-w-0">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.05] px-5 py-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
         <div>
-          <h2 className="text-[15px] font-bold text-white">{title}</h2>
-          {hint ? <p className="mt-0.5 text-[11.5px] text-[#8C877D]">{hint}</p> : null}
+          <h2 className="text-[15px] font-bold text-ink">{title}</h2>
+          {hint ? <p className="mt-0.5 text-[11.5px] text-muted-2">{hint}</p> : null}
         </div>
-        <span className="text-[11.5px] font-bold tabular-nums text-[#8C877D]">
+        <span className="text-[11.5px] font-bold tabular-nums text-muted-2">
           {groups.reduce((sum, g) => sum + g.duplicates, 0)}
         </span>
       </div>
-      <div className="divide-y divide-white/[0.05]">
+      <div className="divide-y divide-line">
         {groups.length === 0 ? (
-          <p className="px-5 py-10 text-center text-[13px] text-[#9E998E]">{empty}</p>
+          <p className="px-5 py-10 text-center text-[13px] text-muted">{empty}</p>
         ) : (
           groups.map((group) => (
             <SeekCard
@@ -340,7 +340,7 @@ export function SeeksClient() {
     <AppShell active="seeks">
       <div className="mx-auto w-full max-w-[1120px] px-5 pt-6 pb-10 sm:px-7 sm:pt-8 lg:pb-14">
         <div className="mb-4 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-          {ready ? <AccountStrip user={user} /> : <div className="h-10 w-48 rounded-[10px] bg-white/[0.04]" />}
+          {ready ? <AccountStrip user={user} /> : <div className="h-10 w-48 rounded-[10px] bg-wash-soft" />}
 
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -364,12 +364,12 @@ export function SeeksClient() {
         <ErrorBanner message={error} onDismiss={() => setError(null)} />
 
         {notice ? (
-          <div className="mb-4 flex items-start justify-between gap-3 rounded-[10px] border border-[#229968]/40 bg-[#229968]/15 px-3.5 py-2.5 text-[11.5px] font-semibold text-[#9BE7C4]">
+          <div className="mb-4 flex items-start justify-between gap-3 rounded-[10px] border border-emerald/40 bg-emerald/15 px-3.5 py-2.5 text-[11.5px] font-semibold text-emerald-ink">
             <span>{notice}</span>
             <button
               type="button"
               onClick={() => setNotice(null)}
-              className="cursor-pointer text-[10.5px] font-bold text-[#9BE7C4]/80 hover:text-white"
+              className="cursor-pointer text-[10.5px] font-bold text-emerald-ink/80 hover:text-ink"
             >
               Dismiss
             </button>
@@ -382,8 +382,8 @@ export function SeeksClient() {
           </Panel>
         ) : !user ? (
           <Panel className="flex flex-col items-center justify-center gap-3 px-5 py-10 text-center">
-            <h2 className="text-lg font-bold text-white">Sign in to join the seek board</h2>
-            <p className="max-w-sm text-xs leading-relaxed text-[#9E998E]">
+            <h2 className="text-lg font-bold text-ink">Sign in to join the seek board</h2>
+            <p className="max-w-sm text-xs leading-relaxed text-muted">
               Seeks are open tables and direct handle challenges posted by club members. Sign in to
               accept one or publish your own.
             </p>
@@ -409,8 +409,8 @@ export function SeeksClient() {
             <div className="flex min-w-0 flex-col gap-4">
               <Panel className="p-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <span className="text-[11.5px] font-bold text-[#8C877D]">Filters</span>
-                  <div className="flex items-center gap-1 rounded-[9px] bg-[#21201D] p-0.5">
+                  <span className="text-[11.5px] font-bold text-muted-2">Filters</span>
+                  <div className="flex items-center gap-1 rounded-[9px] bg-rail p-0.5">
                     {(
                       [
                         { id: "all", label: "All" },
@@ -424,8 +424,8 @@ export function SeeksClient() {
                         onClick={() => setRatedFilter(opt.id)}
                         className={`min-h-[36px] cursor-pointer rounded-[7px] px-3 text-[11.5px] font-bold transition ${
                           ratedFilter === opt.id
-                            ? "bg-[#383531] text-white"
-                            : "text-[#8C877D] hover:text-white"
+                            ? "bg-surface-4 text-ink"
+                            : "text-muted-2 hover:text-ink"
                         }`}
                       >
                         {opt.label}
@@ -434,7 +434,7 @@ export function SeeksClient() {
                   </div>
                 </div>
                 <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <label className="flex min-h-[38px] items-center gap-2 rounded-[9px] border border-white/[0.06] bg-[#21201D] px-3 text-[11.5px] font-semibold text-[#9E998E]">
+                  <label className="flex min-h-[38px] items-center gap-2 rounded-[9px] border border-line bg-rail px-3 text-[11.5px] font-semibold text-muted">
                     Rating
                     <input
                       value={minRating}
@@ -442,7 +442,7 @@ export function SeeksClient() {
                       inputMode="numeric"
                       placeholder="Min"
                       aria-label="Minimum opponent rating"
-                      className="w-12 bg-transparent text-center font-bold tabular-nums text-white placeholder:text-[#6E6A61] focus:outline-none"
+                      className="w-12 bg-transparent text-center font-bold tabular-nums text-ink placeholder:text-faint focus:outline-none"
                     />
                     <span aria-hidden>–</span>
                     <input
@@ -451,7 +451,7 @@ export function SeeksClient() {
                       inputMode="numeric"
                       placeholder="Max"
                       aria-label="Maximum opponent rating"
-                      className="w-12 bg-transparent text-center font-bold tabular-nums text-white placeholder:text-[#6E6A61] focus:outline-none"
+                      className="w-12 bg-transparent text-center font-bold tabular-nums text-ink placeholder:text-faint focus:outline-none"
                     />
                   </label>
                   {filtersActive ? (
@@ -462,7 +462,7 @@ export function SeeksClient() {
                         setMinRating("");
                         setMaxRating("");
                       }}
-                      className="min-h-[38px] cursor-pointer rounded-[9px] px-3 text-[11.5px] font-semibold text-[#9E998E] transition hover:text-white"
+                      className="min-h-[38px] cursor-pointer rounded-[9px] px-3 text-[11.5px] font-semibold text-muted transition hover:text-ink"
                     >
                       Clear
                     </button>
@@ -511,14 +511,14 @@ export function SeeksClient() {
               />
 
               <Panel className="p-5">
-                <h2 className="text-[15px] font-bold text-white">How seeks work</h2>
-                <ul className="mt-3 space-y-2.5 text-[12.5px] leading-relaxed text-[#B6B1A6]">
+                <h2 className="text-[15px] font-bold text-ink">How seeks work</h2>
+                <ul className="mt-3 space-y-2.5 text-[12.5px] leading-relaxed text-ink-3">
                   <li>
-                    <span className="font-bold text-[#F5B800]">Open seek</span> — publish your
+                    <span className="font-bold text-gold-ink">Open seek</span> — publish your
                     settings and any online player can take the seat.
                   </li>
                   <li>
-                    <span className="font-bold text-[#FF8A98]">Direct seek</span> — search a handle
+                    <span className="font-bold text-crimson-ink">Direct seek</span> — search a handle
                     and send a private table only that player can accept.
                   </li>
                   <li>
@@ -528,7 +528,7 @@ export function SeeksClient() {
                 <button
                   type="button"
                   onClick={() => openSetup("anyone")}
-                  className="mt-4 inline-flex min-h-[42px] w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-white/[0.06] py-2.5 text-[12.5px] font-bold text-white transition hover:bg-white/[0.1]"
+                  className="mt-4 inline-flex min-h-[42px] w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-wash py-2.5 text-[12.5px] font-bold text-ink transition hover:bg-wash-strong"
                 >
                   <PlusTileIcon size={13} />
                   Create a seek

@@ -35,8 +35,8 @@ export function LobbySocialCard({
   const [tab, setTab] = useState<"players" | "chat">("players");
 
   return (
-    <section className="flex min-w-0 flex-col rounded-[16px] border border-white/[0.05] bg-[#262421] p-4">
-      <div className="grid grid-cols-2 gap-1 rounded-[10px] bg-[#21201D] p-1 text-xs font-bold">
+    <section className="flex min-w-0 flex-col rounded-[16px] border border-line bg-surface p-4">
+      <div className="grid grid-cols-2 gap-1 rounded-[10px] bg-rail p-1 text-xs font-bold">
         <button
           type="button"
           onClick={() => {
@@ -45,8 +45,8 @@ export function LobbySocialCard({
           }}
           className={`min-h-[38px] cursor-pointer rounded-[8px] px-1 py-1.5 transition duration-150 ${
             tab === "players"
-              ? "bg-white/[0.06] text-white"
-              : "text-[#9E998E] hover:text-white"
+              ? "bg-wash text-ink"
+              : "text-muted hover:text-ink"
           }`}
         >
           Players ({onlinePlayers.length + KOALA_BOTS.length})
@@ -58,7 +58,7 @@ export function LobbySocialCard({
             setTab("chat");
           }}
           className={`min-h-[38px] cursor-pointer rounded-[8px] px-1 py-1.5 transition duration-150 ${
-            tab === "chat" ? "bg-white/[0.06] text-white" : "text-[#9E998E] hover:text-white"
+            tab === "chat" ? "bg-wash text-ink" : "text-muted hover:text-ink"
           }`}
         >
           Lobby chat
@@ -66,7 +66,7 @@ export function LobbySocialCard({
       </div>
 
       {tab === "players" ? (
-        <div className="mt-2 divide-y divide-white/[0.05]">
+        <div className="mt-2 divide-y divide-line">
           {onlinePlayers.slice(0, 3).map((p) => (
             <div
               key={p.id}
@@ -83,13 +83,13 @@ export function LobbySocialCard({
                   <div className="flex min-w-0 items-center gap-1.5">
                     <Link
                       href={`/u/${encodeURIComponent(p.handle)}`}
-                      className="min-w-0 break-words font-bold text-white hover:text-[#F5B800]"
+                      className="min-w-0 break-words font-bold text-ink hover:text-gold-ink"
                     >
                       @{p.handle}
                     </Link>
                     <CountryFlag code={p.countryCode} size={12} />
                   </div>
-                  <div className="break-words text-[11px] tabular-nums text-[#9E998E]">
+                  <div className="break-words text-[11px] tabular-nums text-muted">
                     {p.ratings.cswRapid} · {p.online ? "Online" : "Club member"}
                   </div>
                 </div>
@@ -97,7 +97,7 @@ export function LobbySocialCard({
               <button
                 type="button"
                 onClick={onInvite}
-                className="min-h-[34px] shrink-0 cursor-pointer rounded-[8px] px-2.5 text-[11px] font-bold text-[#9E998E] transition hover:bg-white/[0.05] hover:text-white"
+                className="min-h-[34px] shrink-0 cursor-pointer rounded-[8px] px-2.5 text-[11px] font-bold text-muted transition hover:bg-wash hover:text-ink"
               >
                 Invite
               </button>
@@ -113,17 +113,17 @@ export function LobbySocialCard({
                 <PlayerAvatar src={bot.avatarUrl} name={bot.name} size={30} statusDot="online" />
                 <div className="min-w-0 text-xs">
                   <div className="flex min-w-0 items-center gap-1.5">
-                    <span className="min-w-0 break-words font-bold text-white">{bot.name}</span>
+                    <span className="min-w-0 break-words font-bold text-ink">{bot.name}</span>
                     <CountryFlag code={bot.countryCode} size={12} />
-                    <span className="font-semibold tabular-nums text-[#9E998E]">{bot.rating}</span>
+                    <span className="font-semibold tabular-nums text-muted">{bot.rating}</span>
                   </div>
-                  <div className="break-words text-[11px] text-[#8C877D]">{bot.tag} Bot</div>
+                  <div className="break-words text-[11px] text-muted-2">{bot.tag} Bot</div>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => onPlayBot(bot)}
-                className="min-h-[34px] shrink-0 cursor-pointer rounded-[8px] px-2.5 text-[11px] font-bold text-[#6AD1A3] transition hover:bg-white/[0.05] hover:text-white"
+                className="min-h-[34px] shrink-0 cursor-pointer rounded-[8px] px-2.5 text-[11px] font-bold text-emerald-ink transition hover:bg-wash hover:text-ink"
               >
                 Play
               </button>
@@ -132,9 +132,9 @@ export function LobbySocialCard({
         </div>
       ) : (
         <div className="mt-3 flex min-h-0 flex-1 flex-col justify-between">
-          <div className="max-h-56 divide-y divide-white/[0.05] overflow-y-auto pr-0.5 sm:max-h-64">
+          <div className="max-h-56 divide-y divide-line overflow-y-auto pr-0.5 sm:max-h-64">
             {lobbyChat.length === 0 ? (
-              <p className="rounded-[10px] bg-[#2E2C28] p-3 text-center text-xs text-[#9E998E]">
+              <p className="rounded-[10px] bg-surface-2 p-3 text-center text-xs text-muted">
                 Clubroom chat is quiet — say hello to start a conversation.
               </p>
             ) : (
@@ -146,11 +146,11 @@ export function LobbySocialCard({
                   <PlayerAvatar src={c.avatarUrl} name={c.sender} size={22} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
-                      <span className="min-w-0 break-words font-bold text-[#F5B800]">@{c.handle}</span>
+                      <span className="min-w-0 break-words font-bold text-gold-ink">@{c.handle}</span>
                       <CountryFlag code={c.countryCode} size={12} />
-                      <span className="ml-auto shrink-0 text-[10px] text-[#8C877D]">{c.time}</span>
+                      <span className="ml-auto shrink-0 text-[10px] text-muted-2">{c.time}</span>
                     </div>
-                    <p className="mt-0.5 break-words text-[#E6E2D8]">{c.text}</p>
+                    <p className="mt-0.5 break-words text-ink-2">{c.text}</p>
                   </div>
                 </div>
               ))
@@ -165,7 +165,7 @@ export function LobbySocialCard({
                 onChange={(e) => onChatInputChange(e.target.value)}
                 placeholder="Say hello..."
                 maxLength={280}
-                className="min-h-[38px] min-w-0 flex-1 rounded-[9px] border border-white/[0.1] bg-[#21201D] px-3 py-2 text-xs text-white placeholder:text-[#8C877D] focus:border-[#F5B800] focus:outline-none"
+                className="min-h-[38px] min-w-0 flex-1 rounded-[9px] border border-line-strong bg-rail px-3 py-2 text-xs text-ink placeholder:text-muted-2 focus:border-gold focus:outline-none"
               />
               <button
                 type="submit"
@@ -175,8 +175,8 @@ export function LobbySocialCard({
               </button>
             </form>
           ) : (
-            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-white/[0.07] bg-[#21201D] px-3 py-2 text-xs">
-              <span className="text-[#9E998E]">Sign in to join clubroom chat</span>
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-line bg-rail px-3 py-2 text-xs">
+              <span className="text-muted">Sign in to join clubroom chat</span>
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"

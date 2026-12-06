@@ -293,7 +293,7 @@ export function LobbyClient() {
       <LobbyRevisionWatcher onChange={() => void refresh()} />
       <div className="mx-auto w-full max-w-[1120px] px-5 pt-6 pb-10 sm:px-7 sm:pt-8 lg:pb-14">
         <div className="mb-4 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-          {ready ? <AccountStrip user={user} /> : <div className="h-10 w-48 rounded-[10px] bg-white/[0.04]" />}
+          {ready ? <AccountStrip user={user} /> : <div className="h-10 w-48 rounded-[10px] bg-wash-soft" />}
 
           <div className="flex flex-wrap items-center gap-2">
             <SetupPills
@@ -319,12 +319,12 @@ export function LobbyClient() {
         <ErrorBanner message={actionError} onDismiss={() => setActionError(null)} />
 
         {seekNotice ? (
-          <div className="mb-4 flex items-start justify-between gap-3 rounded-[10px] border border-[#229968]/40 bg-[#229968]/15 px-3.5 py-2.5 text-[11.5px] font-semibold text-[#9BE7C4]">
+          <div className="mb-4 flex items-start justify-between gap-3 rounded-[10px] border border-emerald/40 bg-emerald/15 px-3.5 py-2.5 text-[11.5px] font-semibold text-emerald-ink">
             <span>{seekNotice}</span>
             <button
               type="button"
               onClick={() => setSeekNotice(null)}
-              className="cursor-pointer text-[10.5px] font-bold text-[#9BE7C4]/80 hover:text-white"
+              className="cursor-pointer text-[10.5px] font-bold text-emerald-ink/80 hover:text-ink"
             >
               Dismiss
             </button>
@@ -347,20 +347,20 @@ export function LobbyClient() {
                 <div>
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <div className="text-[11px] font-bold text-[#8C877D]">Quick match</div>
-                      <h2 className="mt-1 text-[19px] font-bold tracking-tight text-white">
+                      <div className="text-[11px] font-bold text-muted-2">Quick match</div>
+                      <h2 className="mt-1 text-[19px] font-bold tracking-tight text-ink">
                         Play online
                       </h2>
                     </div>
                     <Link
                       href="/watch"
                       onClick={() => playTactileCue("tick")}
-                      className="mt-0.5 text-[11px] font-semibold text-[#9E998E] transition hover:text-white"
+                      className="mt-0.5 text-[11px] font-semibold text-muted transition hover:text-ink"
                     >
                       {liveWatchGames.length} live
                     </Link>
                   </div>
-                  <p className="mt-2 text-[12px] leading-relaxed text-[#9E998E]">
+                  <p className="mt-2 text-[12px] leading-relaxed text-muted">
                     Paired with an open table when one fits, otherwise a calibrated Koala.
                   </p>
 
@@ -381,8 +381,8 @@ export function LobbyClient() {
                           }}
                           className={`min-h-[42px] cursor-pointer rounded-[10px] border px-1 py-2 text-xs font-bold transition duration-150 ${
                             active
-                              ? "border-[#F5B800] bg-[#3D3A35] text-white"
-                              : "border-white/[0.08] bg-[#21201D] text-[#A8A39A] hover:bg-[#33312D] hover:text-white"
+                              ? "border-gold bg-surface-3 text-ink"
+                              : "border-line bg-rail text-muted hover:bg-surface-3 hover:text-ink"
                           }`}
                         >
                           {item.label}
@@ -402,28 +402,28 @@ export function LobbyClient() {
                   </button>
                 </div>
 
-                <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11.5px] font-semibold text-[#9E998E]">
+                <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11.5px] font-semibold text-muted">
                   <button
                     type="button"
                     onClick={() => openSeekSetup("anyone")}
-                    className="cursor-pointer transition hover:text-white"
+                    className="cursor-pointer transition hover:text-ink"
                   >
                     Open a table
                   </button>
-                  <span className="text-white/20">·</span>
+                  <span className="text-ink/20">·</span>
                   <button
                     type="button"
                     disabled={busyAction}
                     onClick={() => openSeekSetup("direct")}
-                    className="cursor-pointer transition hover:text-white disabled:opacity-50"
+                    className="cursor-pointer transition hover:text-ink disabled:opacity-50"
                   >
                     Play a friend
                   </button>
-                  <span className="text-white/20">·</span>
+                  <span className="text-ink/20">·</span>
                   <Link
                     href="/bots"
                     onClick={() => playTactileCue("tick")}
-                    className="transition hover:text-white"
+                    className="transition hover:text-ink"
                   >
                     Play a Koala
                   </Link>
@@ -431,38 +431,38 @@ export function LobbyClient() {
               </Panel>
 
               <Panel className="flex min-w-0 flex-col">
-                <div className="flex items-center justify-between gap-2 border-b border-white/[0.05] px-5 py-4">
-                  <h2 className="text-[15px] font-bold text-white">Your games</h2>
-                  <span className="text-[11.5px] font-bold tabular-nums text-[#8C877D]">
+                <div className="flex items-center justify-between gap-2 border-b border-line px-5 py-4">
+                  <h2 className="text-[15px] font-bold text-ink">Your games</h2>
+                  <span className="text-[11.5px] font-bold tabular-nums text-muted-2">
                     {userActiveGames.length}
                   </span>
                 </div>
 
                 {!user ? (
                   <div className="flex flex-1 items-center justify-between gap-3 px-5 py-6">
-                    <p className="text-[12.5px] leading-relaxed text-[#9E998E]">
+                    <p className="text-[12.5px] leading-relaxed text-muted">
                       Sign in to keep your games and ratings.
                     </p>
                     <button
                       type="button"
                       onClick={() => openAuthModal("signin")}
-                      className="shrink-0 text-[11.5px] font-bold text-[#F5B800] transition hover:text-white"
+                      className="shrink-0 text-[11.5px] font-bold text-gold-ink transition hover:text-ink"
                     >
                       Sign in
                     </button>
                   </div>
                 ) : userActiveGames.length === 0 ? (
                   <div className="flex flex-1 items-center justify-center px-5 py-8 text-center">
-                    <p className="text-[12.5px] text-[#9E998E]">No active games yet.</p>
+                    <p className="text-[12.5px] text-muted">No active games yet.</p>
                   </div>
                 ) : (
-                  <div className="max-h-[360px] divide-y divide-white/[0.05] overflow-y-auto">
+                  <div className="max-h-[360px] divide-y divide-line overflow-y-auto">
                     {userActiveGames.map((ug) => (
                       <Link
                         key={ug.id}
                         href={`/game/${ug.id}`}
                         onClick={() => playTactileCue("tick")}
-                        className="flex items-center justify-between gap-3 px-5 py-4 transition duration-150 hover:bg-[#33312D]"
+                        className="flex items-center justify-between gap-3 px-5 py-4 transition duration-150 hover:bg-surface-3"
                       >
                         <div className="flex min-w-0 items-center gap-3">
                           <PlayerAvatar
@@ -471,11 +471,11 @@ export function LobbyClient() {
                             size={34}
                           />
                           <div className="min-w-0">
-                            <div className="flex min-w-0 items-center gap-1.5 text-[14px] font-bold text-white">
+                            <div className="flex min-w-0 items-center gap-1.5 text-[14px] font-bold text-ink">
                               <span className="min-w-0 break-words">vs {ug.playerTwo.name}</span>
                               <CountryFlag code={ug.playerTwo.countryCode} size={12} />
                             </div>
-                            <div className="mt-1 text-[11.5px] tabular-nums text-[#9E998E]">
+                            <div className="mt-1 text-[11.5px] tabular-nums text-muted">
                               {ug.dictionary} · {ug.playerOne.score}–{ug.playerTwo.score} ·{" "}
                               {ug.minutesPerSide}m
                             </div>
@@ -493,26 +493,26 @@ export function LobbyClient() {
 
             <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
               <Panel className="min-w-0">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.05] px-5 py-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
                   <div className="flex items-center gap-2">
-                    <h2 className="text-[15px] font-bold text-white">Open tables</h2>
-                    <span className="text-[11.5px] font-bold tabular-nums text-[#8C877D]">
+                    <h2 className="text-[15px] font-bold text-ink">Open tables</h2>
+                    <span className="text-[11.5px] font-bold tabular-nums text-muted-2">
                       {openSeeks.length}
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={() => openSeekSetup("anyone")}
-                    className="min-h-[34px] cursor-pointer rounded-[9px] px-2.5 text-[11.5px] font-bold text-[#9E998E] transition hover:bg-white/[0.05] hover:text-white"
+                    className="min-h-[34px] cursor-pointer rounded-[9px] px-2.5 text-[11.5px] font-bold text-muted transition hover:bg-wash hover:text-ink"
                   >
                     Open a table
                   </button>
                 </div>
 
-                <div className="divide-y divide-white/[0.05]">
+                <div className="divide-y divide-line">
                   {openSeeks.length === 0 ? (
                     <div className="flex flex-col items-center justify-center gap-4 px-6 py-10 text-center">
-                      <p className="max-w-sm text-[13px] leading-relaxed text-[#9E998E]">
+                      <p className="max-w-sm text-[13px] leading-relaxed text-muted">
                         No open human tables right now. Publish one, or challenge a Koala while
                         you wait.
                       </p>
@@ -525,21 +525,21 @@ export function LobbyClient() {
                       return (
                         <div
                           key={seek.id}
-                          className="group flex items-start justify-between gap-3 px-5 py-4 transition duration-150 hover:bg-[#33312D]"
+                          className="group flex items-start justify-between gap-3 px-5 py-4 transition duration-150 hover:bg-surface-3"
                         >
                           <div className="flex min-w-0 items-start gap-2.5">
                             <PlayerAvatar src={seek.avatarUrl} name={seek.hostName} size={34} />
                             <div className="min-w-0">
                               <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
-                                <span className="min-w-0 break-words text-[14px] font-bold text-white">
+                                <span className="min-w-0 break-words text-[14px] font-bold text-ink">
                                   @{seek.hostHandle}
                                 </span>
                                 <CountryFlag code={seek.countryCode} size={12} />
-                                <span className="text-[11.5px] font-bold tabular-nums text-[#8C877D]">
+                                <span className="text-[11.5px] font-bold tabular-nums text-muted-2">
                                   · {seek.rating}
                                 </span>
                               </div>
-                              <div className="mt-1 text-[11.5px] leading-relaxed tabular-nums text-[#9E998E]">
+                              <div className="mt-1 text-[11.5px] leading-relaxed tabular-nums text-muted">
                                 {seek.dictionary} · {seek.minutesPerSide}
                                 {seek.incrementSec ? `+${seek.incrementSec}` : "m"} · +
                                 {seek.overtimeMinutes ?? 5}m OT ·{" "}

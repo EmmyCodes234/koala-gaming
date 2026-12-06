@@ -358,17 +358,17 @@ export function AnalyzeWorkspaceClient() {
         <div className="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-12">
           {/* Left Column: Board + Ply Stepper + Rack Override */}
           <div className="space-y-4 lg:col-span-6">
-            <div className="flex items-center justify-between gap-2 rounded-[16px] border border-white/[0.05] bg-[#262421] px-4 py-3 text-[12.5px] tabular-nums">
+            <div className="flex items-center justify-between gap-2 rounded-[16px] border border-line bg-surface px-4 py-3 text-[12.5px] tabular-nums">
               <div className="min-w-0 break-words leading-snug">
-                <span className="font-bold text-white">{parsed.playerOne.name}</span>{" "}
-                <span className="font-extrabold text-[#4EE2A4]">{boardView.p1Score}</span>
+                <span className="font-bold text-ink">{parsed.playerOne.name}</span>{" "}
+                <span className="font-extrabold text-emerald-ink">{boardView.p1Score}</span>
               </div>
-              <span className="shrink-0 text-[11px] font-semibold text-[#8C877D]">
+              <span className="shrink-0 text-[11px] font-semibold text-muted-2">
                 Turn {clampedPly} / {totalMoves}
               </span>
               <div className="min-w-0 break-words text-right leading-snug">
-                <span className="font-extrabold text-[#87B3D1]">{boardView.p2Score}</span>{" "}
-                <span className="font-bold text-white">{parsed.playerTwo.name}</span>
+                <span className="font-extrabold text-sky-ink">{boardView.p2Score}</span>{" "}
+                <span className="font-bold text-ink">{parsed.playerTwo.name}</span>
               </div>
             </div>
 
@@ -385,9 +385,9 @@ export function AnalyzeWorkspaceClient() {
             </div>
 
             {/* Lab tools: What-If, overlays, inference, export */}
-            <div className="rounded-[16px] border border-white/[0.05] bg-[#262421] p-4">
+            <div className="rounded-[16px] border border-line bg-surface p-4">
               <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex items-center gap-0.5 rounded-[10px] bg-[#21201D] p-1">
+                <div className="inline-flex items-center gap-0.5 rounded-[10px] bg-rail p-1">
                   {[
                     { id: "whatif" as const, label: "What-If", active: whatIfOn },
                     { id: "hooks" as const, label: "Hooks", active: overlay === "hooks" },
@@ -403,8 +403,8 @@ export function AnalyzeWorkspaceClient() {
                       aria-pressed={tool.active}
                       className={`min-h-[36px] cursor-pointer rounded-[8px] px-3 text-[11.5px] font-bold transition ${
                         tool.active
-                          ? "bg-white/[0.06] text-white"
-                          : "text-[#9E998E] hover:text-white"
+                          ? "bg-wash text-ink"
+                          : "text-muted hover:text-ink"
                       }`}
                     >
                       {tool.label}
@@ -417,17 +417,17 @@ export function AnalyzeWorkspaceClient() {
                   aria-pressed={inferOpen}
                   className={`min-h-[38px] cursor-pointer rounded-[9px] px-3 text-[11.5px] font-bold transition ${
                     inferOpen
-                      ? "bg-white/[0.06] text-white"
-                      : "text-[#9E998E] hover:text-white"
+                      ? "bg-wash text-ink"
+                      : "text-muted hover:text-ink"
                   }`}
                 >
                   Infer rack
                 </button>
-                <div className="ml-auto flex items-center gap-3 text-[11px] font-semibold text-[#9E998E]">
+                <div className="ml-auto flex items-center gap-3 text-[11px] font-semibold text-muted">
                   <button
                     type="button"
                     onClick={handleExportPng}
-                    className="cursor-pointer transition hover:text-white"
+                    className="cursor-pointer transition hover:text-ink"
                   >
                     PNG
                   </button>
@@ -435,7 +435,7 @@ export function AnalyzeWorkspaceClient() {
                     type="button"
                     onClick={() => void handleExportGif()}
                     disabled={exporting === "gif"}
-                    className="cursor-pointer transition hover:text-white disabled:opacity-50"
+                    className="cursor-pointer transition hover:text-ink disabled:opacity-50"
                   >
                     {exporting === "gif" ? "Building…" : "GIF"}
                   </button>
@@ -443,7 +443,7 @@ export function AnalyzeWorkspaceClient() {
               </div>
 
               {whatIfOn && (
-                <div className="mt-2.5 flex flex-wrap items-center gap-2 rounded-[9px] bg-[#21201D] px-2.5 py-2 text-[11px] text-[#9E998E]">
+                <div className="mt-2.5 flex flex-wrap items-center gap-2 rounded-[9px] bg-rail px-2.5 py-2 text-[11px] text-muted">
                   <label className="flex items-center gap-1.5 font-semibold">
                     Brush
                     <input
@@ -452,7 +452,7 @@ export function AnalyzeWorkspaceClient() {
                         setBrushLetter(e.target.value.toUpperCase().replace(/[^A-Z?]/g, "").slice(0, 1))
                       }
                       maxLength={1}
-                      className="h-7 w-9 rounded-[6px] border border-white/[0.1] bg-[#262421] text-center font-mono text-xs font-bold text-white focus:border-[#F5B800] focus:outline-none"
+                      className="h-7 w-9 rounded-[6px] border border-line-strong bg-surface text-center font-mono text-xs font-bold text-ink focus:border-gold focus:outline-none"
                     />
                   </label>
                   <span className="min-w-0 flex-1">
@@ -462,7 +462,7 @@ export function AnalyzeWorkspaceClient() {
                     <button
                       type="button"
                       onClick={clearWhatIf}
-                      className="cursor-pointer rounded-[6px] bg-[#E03E52]/15 px-2 py-1 text-[10px] font-bold text-[#FF8A98]"
+                      className="cursor-pointer rounded-[6px] bg-crimson/15 px-2 py-1 text-[10px] font-bold text-crimson-ink"
                     >
                       Clear edits
                     </button>
@@ -471,7 +471,7 @@ export function AnalyzeWorkspaceClient() {
               )}
 
               {overlay !== "none" && (
-                <p className="mt-2 text-[10.5px] text-[#8C877D]">
+                <p className="mt-2 text-[10.5px] text-muted-2">
                   {overlay === "hooks"
                     ? `${hookKeys.length} hook square${hookKeys.length === 1 ? "" : "s"} (empty squares adjacent to a tile).`
                     : `${threatKeys.length} premium hook square${threatKeys.length === 1 ? "" : "s"} — likely bingo lanes.`}
@@ -479,10 +479,10 @@ export function AnalyzeWorkspaceClient() {
               )}
 
               {inferOpen && (
-                <div className="mt-2.5 rounded-[9px] border border-[#229968]/25 bg-[#229968]/10 p-2.5">
-                  <div className="flex items-center justify-between text-[11px] font-semibold text-[#8BE3BD]">
+                <div className="mt-2.5 rounded-[9px] border border-emerald/25 bg-emerald/10 p-2.5">
+                  <div className="flex items-center justify-between text-[11px] font-semibold text-emerald-ink">
                     <span>Infer · next mover</span>
-                    <span className="text-[#8C877D]">
+                    <span className="text-muted-2">
                       {mvAtPly ? (mvAtPly.playerIndex === 1 ? parsed.playerTwo.name : parsed.playerOne.name) : "—"}
                     </span>
                   </div>
@@ -503,11 +503,11 @@ export function AnalyzeWorkspaceClient() {
                       ))}
                     </div>
                   ) : (
-                    <p className="mt-1 text-[11px] text-[#8C877D]">
+                    <p className="mt-1 text-[11px] text-muted-2">
                       No rack recorded for this turn.
                     </p>
                   )}
-                  <p className="mt-1.5 text-[10px] leading-snug text-[#8C877D]">
+                  <p className="mt-1.5 text-[10px] leading-snug text-muted-2">
                     Inferred from the .gcg transcript. Use it to plan blocks and hooks.
                   </p>
                 </div>
@@ -515,14 +515,14 @@ export function AnalyzeWorkspaceClient() {
             </div>
 
             {/* Ply Navigation + Rack Override */}
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[16px] border border-white/[0.05] bg-[#262421] p-3.5 tabular-nums">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[16px] border border-line bg-surface p-3.5 tabular-nums">
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => setCurPly(0)}
                   disabled={clampedPly <= 0}
                   aria-label="First turn"
-                  className="flex h-9 min-w-[36px] cursor-pointer items-center justify-center rounded-[8px] border border-white/[0.06] bg-[#21201D] text-xs font-extrabold text-[#D8D3C8] hover:bg-[#33312D] disabled:opacity-30"
+                  className="flex h-9 min-w-[36px] cursor-pointer items-center justify-center rounded-[8px] border border-line bg-rail text-xs font-extrabold text-ink-2 hover:bg-surface-3 disabled:opacity-30"
                 >
                   &laquo;
                 </button>
@@ -531,7 +531,7 @@ export function AnalyzeWorkspaceClient() {
                   onClick={() => setCurPly((p) => Math.max(0, p - 1))}
                   disabled={clampedPly <= 0}
                   aria-label="Previous turn"
-                  className="flex h-9 min-w-[40px] cursor-pointer items-center justify-center rounded-[8px] border border-white/[0.06] bg-[#21201D] text-xs font-extrabold text-[#D8D3C8] hover:bg-[#33312D] disabled:opacity-30"
+                  className="flex h-9 min-w-[40px] cursor-pointer items-center justify-center rounded-[8px] border border-line bg-rail text-xs font-extrabold text-ink-2 hover:bg-surface-3 disabled:opacity-30"
                 >
                   &lsaquo;
                 </button>
@@ -540,7 +540,7 @@ export function AnalyzeWorkspaceClient() {
                   onClick={() => setCurPly((p) => Math.min(totalMoves, p + 1))}
                   disabled={clampedPly >= totalMoves}
                   aria-label="Next turn"
-                  className="flex h-9 min-w-[40px] cursor-pointer items-center justify-center rounded-[8px] border border-white/[0.06] bg-[#21201D] text-xs font-extrabold text-[#D8D3C8] hover:bg-[#33312D] disabled:opacity-30"
+                  className="flex h-9 min-w-[40px] cursor-pointer items-center justify-center rounded-[8px] border border-line bg-rail text-xs font-extrabold text-ink-2 hover:bg-surface-3 disabled:opacity-30"
                 >
                   &rsaquo;
                 </button>
@@ -549,14 +549,14 @@ export function AnalyzeWorkspaceClient() {
                   onClick={() => setCurPly(totalMoves)}
                   disabled={clampedPly >= totalMoves}
                   aria-label="Final turn"
-                  className="flex h-9 min-w-[36px] cursor-pointer items-center justify-center rounded-[8px] border border-white/[0.06] bg-[#21201D] text-xs font-extrabold text-[#D8D3C8] hover:bg-[#33312D] disabled:opacity-30"
+                  className="flex h-9 min-w-[36px] cursor-pointer items-center justify-center rounded-[8px] border border-line bg-rail text-xs font-extrabold text-ink-2 hover:bg-surface-3 disabled:opacity-30"
                 >
                   &raquo;
                 </button>
               </div>
 
               <div className="flex items-center gap-2">
-                <label htmlFor="rack-override" className="text-[11px] font-semibold text-[#9E998E]">
+                <label htmlFor="rack-override" className="text-[11px] font-semibold text-muted">
                   Rack
                 </label>
                 <input
@@ -566,7 +566,7 @@ export function AnalyzeWorkspaceClient() {
                   value={rackOverride}
                   onChange={(e) => setRackOverride(e.target.value.toUpperCase())}
                   placeholder={mvAtPly?.rackStr || "AEIRST?"}
-                  className="h-9 w-28 rounded-[8px] border border-white/[0.06] bg-[#21201D] px-2.5 font-mono text-xs font-bold tracking-wider uppercase text-white placeholder:text-[#6E6A61] focus:border-[#F5B800] focus:outline-none"
+                  className="h-9 w-28 rounded-[8px] border border-line bg-rail px-2.5 font-mono text-xs font-bold tracking-wider uppercase text-ink placeholder:text-faint focus:border-gold focus:outline-none"
                 />
               </div>
             </div>
@@ -594,10 +594,10 @@ export function AnalyzeWorkspaceClient() {
               onSelect={(idx) => setPinnedCandIdx((prev) => (prev === idx ? null : idx))}
             />
 
-            <div className="rounded-[14px] border border-white/[0.06] bg-[#262421] p-3">
-              <div className="mb-2 flex items-center justify-between text-xs font-bold text-white">
+            <div className="rounded-[14px] border border-line bg-surface p-3">
+              <div className="mb-2 flex items-center justify-between text-xs font-bold text-ink">
                 <span>Moves ({totalMoves})</span>
-                <span className="text-[11px] font-semibold text-[#8C877D]">Click any turn to inspect</span>
+                <span className="text-[11px] font-semibold text-muted-2">Click any turn to inspect</span>
               </div>
               <div className="max-h-[190px] overflow-y-auto pr-1">
                 <MoveLogList
@@ -613,9 +613,9 @@ export function AnalyzeWorkspaceClient() {
             </div>
 
             {/* GCG Paste / Upload Card */}
-            <div className="rounded-[14px] border border-white/[0.06] bg-[#262421] p-3.5">
+            <div className="rounded-[14px] border border-line bg-surface p-3.5">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-bold text-white">Import .gcg transcript</span>
+                <span className="text-xs font-bold text-ink">Import .gcg transcript</span>
                 <div className="flex flex-wrap items-center gap-1.5">
                   <select
                     aria-label="Lexicon"
@@ -623,13 +623,13 @@ export function AnalyzeWorkspaceClient() {
                     onChange={(e) =>
                       setDictOverride(e.target.value as "auto" | "CSW24" | "NWL23")
                     }
-                    className="h-8 rounded-[8px] border border-white/[0.06] bg-[#21201D] px-2 text-[11px] font-semibold text-[#D8D3C8]"
+                    className="h-8 rounded-[8px] border border-line bg-rail px-2 text-[11px] font-semibold text-ink-2"
                   >
                     <option value="auto">Auto ({parsed.dictionary})</option>
                     <option value="CSW24">CSW24</option>
                     <option value="NWL23">NWL23</option>
                   </select>
-                  <label className="flex h-8 cursor-pointer items-center rounded-[8px] border border-white/[0.06] bg-[#21201D] px-2.5 text-[11px] font-semibold text-[#D8D3C8] hover:bg-[#33312D]">
+                  <label className="flex h-8 cursor-pointer items-center rounded-[8px] border border-line bg-rail px-2.5 text-[11px] font-semibold text-ink-2 hover:bg-surface-3">
                     Upload .gcg
                     <input
                       type="file"
@@ -641,7 +641,7 @@ export function AnalyzeWorkspaceClient() {
                   <button
                     type="button"
                     onClick={handleCopyGcg}
-                    className="h-8 cursor-pointer rounded-[8px] border border-white/[0.06] bg-[#21201D] px-2.5 text-[11px] font-semibold text-[#D8D3C8] hover:bg-[#33312D]"
+                    className="h-8 cursor-pointer rounded-[8px] border border-line bg-rail px-2.5 text-[11px] font-semibold text-ink-2 hover:bg-surface-3"
                   >
                     {copiedGcg ? "Copied" : "Copy .gcg"}
                   </button>
@@ -655,7 +655,7 @@ export function AnalyzeWorkspaceClient() {
                 }}
                 rows={5}
                 placeholder="Paste standard .gcg text here..."
-                className="w-full rounded-[10px] border border-white/[0.06] bg-[#21201D] p-2.5 font-mono text-[11px] text-[#E6E2D8] placeholder:text-[#6E6A61] focus:border-[#F5B800] focus:outline-none"
+                className="w-full rounded-[10px] border border-line bg-rail p-2.5 font-mono text-[11px] text-ink-2 placeholder:text-faint focus:border-gold focus:outline-none"
               />
             </div>
           </div>

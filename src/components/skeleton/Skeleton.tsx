@@ -151,11 +151,11 @@ export function SkeletonPage() {
 export function SkeletonAppShell() {
   return (
     <div
-      className="koala-skeleton-dark min-h-dvh bg-[#2B2926] text-[#F5F3EE] antialiased"
+      className="koala-skeleton-dark min-h-dvh bg-app text-ink antialiased"
       role="status"
       aria-label="Loading workspace"
     >
-      <aside className="hidden shrink-0 flex-col justify-between border-r border-white/[0.06] bg-[#21201D] px-2.5 py-3.5 lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:h-dvh lg:w-[178px]">
+      <aside className="hidden shrink-0 flex-col justify-between border-r border-line bg-rail px-2.5 py-3.5 lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:h-dvh lg:w-[178px]">
         <div className="space-y-3">
           <span className="koala-skeleton" style={{ width: 124, height: 34, borderRadius: 10 }} />
           <div className="space-y-2 pt-2">
@@ -172,7 +172,7 @@ export function SkeletonAppShell() {
 
       <div className="lg:pl-[178px]">
         <div className="mx-auto max-w-[1160px] px-4 py-5 sm:px-6 sm:py-6">
-          <div className="mb-5 flex items-center justify-between gap-4 border-b border-white/[0.06] pb-4">
+          <div className="mb-5 flex items-center justify-between gap-4 border-b border-line pb-4">
             <div className="flex items-center gap-3">
               <span className="koala-skeleton" style={{ width: 160, height: 28, borderRadius: 10 }} />
               <span className="koala-skeleton hidden sm:inline-block" style={{ width: 90, height: 22, borderRadius: 999 }} />
@@ -181,7 +181,7 @@ export function SkeletonAppShell() {
           </div>
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
-            <div className="rounded-[16px] border border-white/[0.06] bg-[#24221F] p-4 sm:p-5">
+            <div className="rounded-[16px] border border-line bg-surface p-4 sm:p-5">
               <div className="space-y-4">
                 <span className="koala-skeleton" style={{ width: "55%", height: 14, borderRadius: 6 }} />
                 <span className="koala-skeleton" style={{ width: "80%", height: 24, borderRadius: 8 }} />
@@ -193,7 +193,7 @@ export function SkeletonAppShell() {
               </div>
             </div>
 
-            <div className="rounded-[16px] border border-white/[0.06] bg-[#24221F] p-4 sm:p-5">
+            <div className="rounded-[16px] border border-line bg-surface p-4 sm:p-5">
               <SkeletonList rows={4} />
             </div>
           </div>
@@ -214,11 +214,11 @@ export function SkeletonRoomInner() {
       <div className="mx-auto grid w-full max-w-[1320px] grid-cols-1 gap-3 p-3 lg:h-full lg:grid-cols-12 lg:gap-4 lg:p-4">
         {/* Left Players & Chat column */}
         <aside className="hidden flex-col gap-2.5 lg:col-span-3 lg:flex">
-          <div className="rounded-[14px] border border-white/[0.08] bg-[#262421] px-4 py-3">
+          <div className="rounded-[14px] border border-line bg-surface px-4 py-3">
             <span className="koala-skeleton" style={{ width: "62%", height: 16, borderRadius: 6 }} />
           </div>
-          <div className="flex-1 space-y-3 rounded-[14px] border border-white/[0.08] bg-[#262421] p-4">
-            <div className="grid grid-cols-2 gap-2 border-b border-white/[0.06] pb-3">
+          <div className="flex-1 space-y-3 rounded-[14px] border border-line bg-surface p-4">
+            <div className="grid grid-cols-2 gap-2 border-b border-line pb-3">
               <span className="koala-skeleton" style={{ height: 16, borderRadius: 6 }} />
               <span className="koala-skeleton" style={{ height: 16, borderRadius: 6 }} />
             </div>
@@ -228,12 +228,12 @@ export function SkeletonRoomInner() {
 
         {/* Center Board & Rack */}
         <section className="flex flex-col items-center justify-center gap-3 lg:col-span-6">
-          <div className="w-full max-w-[540px] rounded-[14px] border border-white/[0.08] bg-[#1C1B18] p-2.5">
-            <div className="aspect-square w-full rounded-[10px] bg-[#252320] p-2">
+          <div className="w-full max-w-[540px] rounded-[14px] border border-line bg-rail p-2.5">
+            <div className="aspect-square w-full rounded-[10px] bg-surface-2 p-2">
               <span className="koala-skeleton block h-full w-full" style={{ borderRadius: 8 }} />
             </div>
           </div>
-          <div className="flex w-full max-w-[420px] items-center justify-center gap-2 rounded-[14px] border border-white/[0.08] bg-[#262421] px-4 py-2.5">
+          <div className="flex w-full max-w-[420px] items-center justify-center gap-2 rounded-[14px] border border-line bg-surface px-4 py-2.5">
             {Array.from({ length: 7 }).map((_, i) => (
               <span key={i} className="koala-skeleton" style={{ width: 34, height: 34, borderRadius: 8 }} />
             ))}
@@ -242,11 +242,11 @@ export function SkeletonRoomInner() {
 
         {/* Right HUD clocks & moves */}
         <aside className="flex flex-col gap-2.5 lg:col-span-3">
-          <div className="space-y-3 rounded-[14px] border border-white/[0.08] bg-[#262421] p-3.5">
+          <div className="space-y-3 rounded-[14px] border border-line bg-surface p-3.5">
             <SkeletonCard />
             <SkeletonCard />
           </div>
-          <div className="flex-1 rounded-[14px] border border-white/[0.08] bg-[#262421] p-3.5">
+          <div className="flex-1 rounded-[14px] border border-line bg-surface p-3.5">
             <SkeletonTable rows={5} cols={3} />
           </div>
         </aside>
@@ -258,8 +258,8 @@ export function SkeletonRoomInner() {
 /** Full-viewport dark room shell skeleton for /watch/[id] and /game/[id]. */
 export function SkeletonRoomShell() {
   return (
-    <div className="koala-skeleton-dark min-h-dvh bg-[#2B2926] text-[#F5F3EE] antialiased lg:h-dvh lg:overflow-hidden">
-      <aside className="hidden w-[72px] shrink-0 flex-col items-center justify-between border-r border-white/[0.06] bg-[#21201D] px-2 py-4 lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:h-dvh">
+    <div className="koala-skeleton-dark min-h-dvh bg-app text-ink antialiased lg:h-dvh lg:overflow-hidden">
+      <aside className="hidden w-[72px] shrink-0 flex-col items-center justify-between border-r border-line bg-rail px-2 py-4 lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:h-dvh">
         <div className="space-y-3">
           <span className="koala-skeleton block" style={{ width: 36, height: 36, borderRadius: 10 }} />
           <div className="space-y-2 pt-2">

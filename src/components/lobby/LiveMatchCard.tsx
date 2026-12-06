@@ -14,7 +14,7 @@ export function LiveMatchCard({ game }: { game: LobbyWatchCard }) {
   const isArena = game.mode === "arena";
 
   return (
-    <article className="group flex min-w-0 flex-col overflow-hidden rounded-[16px] border border-white/[0.05] bg-[#262421] shadow-[0_6px_18px_rgba(0,0,0,0.18)] transition duration-150 hover:border-white/10">
+    <article className="group flex min-w-0 flex-col overflow-hidden rounded-[16px] border border-line bg-surface shadow-card transition duration-150 hover:border-line-strong">
       <Link
         href={`/watch/${game.id}`}
         onClick={() => playTactileCue("tick")}
@@ -24,7 +24,7 @@ export function LiveMatchCard({ game }: { game: LobbyWatchCard }) {
         <RealtimeBoardCard board={game.board} lastWordKeys={game.lastWordKeys} />
         <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-2">
           <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#181715]/85 px-2 py-1 text-[9.5px] font-extrabold tracking-wide whitespace-nowrap text-white uppercase backdrop-blur-sm">
-            <span className="animate-live-breath h-1.5 w-1.5 rounded-full bg-[#E03E52]" />
+            <span className="animate-live-breath h-1.5 w-1.5 rounded-full bg-crimson" />
             {isArena && arena ? arena.name : "Live"}
           </span>
           <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#181715]/85 px-1.5 py-1 text-[10px] font-bold tabular-nums text-white/70 backdrop-blur-sm">
@@ -43,17 +43,17 @@ export function LiveMatchCard({ game }: { game: LobbyWatchCard }) {
             <div key={`${player.handle}-${idx}`} className="flex min-w-0 items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2">
                 <PlayerAvatar src={player.avatarUrl} name={player.name} size={22} />
-                <span className="min-w-0 break-words text-[13px] font-bold text-white">{player.name}</span>
+                <span className="min-w-0 break-words text-[13px] font-bold text-ink">{player.name}</span>
                 <CountryFlag code={player.countryCode} size={12} />
               </div>
-              <span className="shrink-0 text-[15px] font-extrabold tabular-nums text-white">
+              <span className="shrink-0 text-[15px] font-extrabold tabular-nums text-ink">
                 {score}
               </span>
             </div>
           ))}
         </div>
 
-        <div className="mt-2 text-[11px] leading-relaxed tabular-nums text-[#9E998E]">
+        <div className="mt-2 text-[11px] leading-relaxed tabular-nums text-muted">
           {game.dictionary} · {game.minutesPerSide}m ·{" "}
           {game.lastMoveWord ? `${game.lastMoveWord} +${game.lastMovePoints ?? 0}` : "Opening rack"}
         </div>
@@ -61,7 +61,7 @@ export function LiveMatchCard({ game }: { game: LobbyWatchCard }) {
         <Link
           href={`/watch/${game.id}`}
           onClick={() => playTactileCue("tick")}
-          className="mt-3 inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-[10px] bg-white/[0.05] px-3 py-2 text-[12px] font-bold text-[#D8D3C8] transition hover:bg-white/[0.09] hover:text-white"
+          className="mt-3 inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-[10px] bg-wash px-3 py-2 text-[12px] font-bold text-ink-2 transition hover:bg-wash hover:text-ink"
         >
           <EyeTileIcon size={13} />
           <span>Watch live</span>

@@ -1775,17 +1775,17 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
         <AppShell active="play" compact lockDesktopHeight>
           {realtimeWatcher}
           <div className="flex h-full items-center justify-center px-4">
-            <div className="w-full max-w-[440px] rounded-[20px] border border-white/[0.1] bg-[#262421] p-6 text-center shadow-[0_24px_60px_rgba(0,0,0,0.45)]">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-[14px] bg-[#F5B800]/15 text-[#F5B800]">
+            <div className="w-full max-w-[440px] rounded-[20px] border border-line-strong bg-surface p-6 text-center shadow-float">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-[14px] bg-gold/15 text-gold-ink">
                 <StarSquareIcon size={24} />
               </div>
               <h2
-                className="mt-4 text-lg font-bold text-white"
+                className="mt-4 text-lg font-bold text-ink"
                 style={{ fontVariationSettings: '"wght" 760, "ROND" 100' }}
               >
                 Account required to play
               </h2>
-              <p className="mt-1.5 text-xs leading-relaxed text-[#9E998E]">
+              <p className="mt-1.5 text-xs leading-relaxed text-muted">
                 {authGateMsg} Guests can watch any live game and use the position Analyzer, while playing requires a Koala account.
               </p>
               <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
@@ -1816,7 +1816,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               </div>
               <Link
                 href={`/watch/${encodeURIComponent(gameId)}`}
-                className="mt-3 inline-block text-xs font-bold text-[#4EE2A4] hover:underline"
+                className="mt-3 inline-block text-xs font-bold text-emerald-ink hover:underline"
               >
                 Watch this table instead
               </Link>
@@ -1891,19 +1891,19 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
           <aside className="hidden flex-col gap-3 lg:col-span-3 lg:flex lg:min-h-0">
             <Link
               href="/play"
-              className="flex shrink-0 items-center justify-between rounded-[16px] border border-white/[0.05] bg-[#262421] px-4 py-3 text-[12.5px] font-bold text-white transition hover:bg-[#33312D]"
+              className="flex shrink-0 items-center justify-between rounded-[16px] border border-line bg-surface px-4 py-3 text-[12.5px] font-bold text-ink transition hover:bg-surface-3"
             >
               <span className="inline-flex items-center gap-2">
                 <ArrowTileIcon size={15} direction="left" />
                 <span>Back to lobby</span>
               </span>
-              <span className="text-[10.5px] font-semibold text-[#8C877D]">
+              <span className="text-[10.5px] font-semibold text-muted-2">
                 {game.dictionary}
               </span>
             </Link>
 
-            <div className="flex min-h-0 flex-1 flex-col rounded-[16px] border border-white/[0.05] bg-[#262421]">
-              <div className="grid shrink-0 grid-cols-3 border-b border-white/[0.05] text-[12.5px] font-bold">
+            <div className="flex min-h-0 flex-1 flex-col rounded-[16px] border border-line bg-surface">
+              <div className="grid shrink-0 grid-cols-3 border-b border-line text-[12.5px] font-bold">
                 {(["players", "chat", "notes"] as const).map((t) => (
                   <button
                     key={t}
@@ -1911,8 +1911,8 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                     onClick={() => setLeftTab(t)}
                     className={`cursor-pointer border-b-2 py-3 capitalize transition ${
                       leftTab === t
-                        ? "border-white/40 text-white"
-                        : "border-transparent text-[#8C877D] hover:text-white"
+                        ? "border-ink/40 text-ink"
+                        : "border-transparent text-muted-2 hover:text-ink"
                     }`}
                   >
                     {t}
@@ -1925,27 +1925,27 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   {orderedHudSeats.map(({ seat, player: pl, turnOrderLabel }) => (
                     <div
                       key={`${pl.handle}-${seat}`}
-                      className="flex items-center justify-between rounded-[11px] bg-[#2E2C28] p-3"
+                      className="flex items-center justify-between rounded-[11px] bg-surface-2 p-3"
                     >
                       <div className="flex items-center gap-2.5">
                         <PlayerAvatar src={pl.avatarUrl} name={pl.name} size={32} />
                         <div>
-                          <div className="flex items-center gap-1.5 font-bold text-white">
+                          <div className="flex items-center gap-1.5 font-bold text-ink">
                             <span>{pl.name}</span>
                             <CountryFlag code={pl.countryCode} size={13} />
-                            <span className="rounded bg-white/10 px-1 py-0.5 text-[9px] font-bold text-[#C8C3B8]">
+                            <span className="rounded bg-wash px-1 py-0.5 text-[9px] font-bold text-ink-3">
                               {turnOrderLabel}
                             </span>
                           </div>
-                          <div className="text-[11px] tabular-nums text-[#9E998E]">
+                          <div className="text-[11px] tabular-nums text-muted">
                             @{pl.handle} · {pl.rating}
                           </div>
                         </div>
                       </div>
-                      <span className="h-2 w-2 rounded-full bg-[#229968]" />
+                      <span className="h-2 w-2 rounded-full bg-emerald" />
                     </div>
                   ))}
-                  <p className="pt-1 text-[11px] text-[#8C877D]">
+                  <p className="pt-1 text-[11px] text-muted-2">
                     Crowd comments are strictly isolated from active players.
                   </p>
                 </div>
@@ -1954,16 +1954,16 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               {leftTab === "chat" && (
                 <div className="flex min-h-0 flex-1 flex-col justify-between p-4">
                   <div className="min-h-0 flex-1 space-y-2 overflow-y-auto">
-                    <div className="text-xs font-bold text-white">
+                    <div className="text-xs font-bold text-ink">
                       {myPlayer.name} vs {oppPlayer.name}
                     </div>
-                    <p className="text-[11px] text-[#8C877D]">
+                    <p className="text-[11px] text-muted-2">
                       Private table chat. Spectators cannot see this feed.
                     </p>
                     {game.playerChat.map((c) => (
-                      <div key={c.id} className="rounded-[10px] bg-[#2E2C28] px-3 py-2 text-xs">
-                        <span className="font-bold text-[#F5B800]">{c.sender}: </span>
-                        <span className="text-[#E6E2D8]">{c.text}</span>
+                      <div key={c.id} className="rounded-[10px] bg-surface-2 px-3 py-2 text-xs">
+                        <span className="font-bold text-gold-ink">{c.sender}: </span>
+                        <span className="text-ink-2">{c.text}</span>
                       </div>
                     ))}
                   </div>
@@ -1974,7 +1974,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                       value={chatText}
                       onChange={(e) => setChatText(e.target.value)}
                       placeholder="Message opponent..."
-                      className="min-w-0 flex-1 rounded-[10px] border border-white/[0.1] bg-[#21201D] px-3 py-2 text-xs text-white focus:border-[#F5B800] focus:outline-none"
+                      className="min-w-0 flex-1 rounded-[10px] border border-line-strong bg-rail px-3 py-2 text-xs text-ink focus:border-gold focus:outline-none"
                     />
                     <button
                       type="submit"
@@ -1988,7 +1988,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
 
               {leftTab === "notes" && (
                 <div className="flex min-h-0 flex-1 flex-col p-3.5">
-                  <div className="mb-2 flex items-center justify-between text-[11px] text-[#9E998E]">
+                  <div className="mb-2 flex items-center justify-between text-[11px] text-muted">
                     <span>Private notepad</span>
                     <button
                       type="button"
@@ -1996,7 +1996,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                         setNotes("");
                         window.localStorage.removeItem(`koala-notes-${gameId}`);
                       }}
-                      className="cursor-pointer font-bold hover:text-white"
+                      className="cursor-pointer font-bold hover:text-ink"
                     >
                       Clear
                     </button>
@@ -2012,7 +2012,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                       }, 400);
                     }}
                     placeholder="Track anagrams, racks, or setups..."
-                    className="flex-1 resize-none rounded-[10px] border border-white/[0.05] bg-[#21201D] p-3 text-xs text-white placeholder:text-[#6E6A61] focus:border-[#F5B800] focus:outline-none"
+                    className="flex-1 resize-none rounded-[10px] border border-line bg-rail p-3 text-xs text-ink placeholder:text-faint focus:border-gold focus:outline-none"
                   />
                 </div>
               )}
@@ -2045,8 +2045,8 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
           {/* ================= CENTER COLUMN: Mobile Top HUD -> Board -> Rack -> Action Bar ================= */}
           <section className="flex flex-col items-center justify-start lg:col-span-6 lg:min-h-0 lg:justify-center">
             {(isOffline || syncDegraded) && (
-              <div className="mb-2 flex w-full max-w-[540px] items-center justify-center gap-2 rounded-[10px] border border-[#E03E52]/40 bg-[#E03E52]/15 px-3 py-1.5 text-center text-[11px] font-bold text-[#FF8A98] lg:w-[min(100%,calc(100dvh-180px))]">
-                <span className="h-2 w-2 animate-pulse rounded-full bg-[#E03E52]" />
+              <div className="mb-2 flex w-full max-w-[540px] items-center justify-center gap-2 rounded-[10px] border border-crimson/40 bg-crimson/15 px-3 py-1.5 text-center text-[11px] font-bold text-crimson-ink lg:w-[min(100%,calc(100dvh-180px))]">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-crimson" />
                 <span>
                   {isOffline ? "You appear offline — reconnecting…" : "Reconnecting to live table…"}
                 </span>
@@ -2054,7 +2054,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
             )}
 
             {pausedForReady && (
-              <div className="mb-2 w-full max-w-[540px] rounded-[10px] border border-[#87B3D1]/35 bg-[#232D36] px-3 py-1.5 text-center text-[11px] font-bold text-[#87B3D1] lg:w-[min(100%,calc(100dvh-180px))]">
+              <div className="mb-2 w-full max-w-[540px] rounded-[10px] border border-sky/35 bg-sky/10 px-3 py-1.5 text-center text-[11px] font-bold text-sky-ink lg:w-[min(100%,calc(100dvh-180px))]">
                 Waiting for both players to load — Turn 1 clock starts automatically once ready.
               </div>
             )}
@@ -2062,8 +2062,8 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
             {game.status === "live" &&
               game.abortRequestedBy !== undefined &&
               game.abortRequestedBy !== mySeat && (
-                <div className="mb-2 flex w-full max-w-[540px] flex-wrap items-center justify-between gap-2 rounded-[11px] border border-[#F5B800]/45 bg-[#383121] px-3.5 py-2 text-xs lg:w-[min(100%,calc(100dvh-180px))]">
-                  <span className="font-bold text-[#F5B800]">
+                <div className="mb-2 flex w-full max-w-[540px] flex-wrap items-center justify-between gap-2 rounded-[11px] border border-gold/45 bg-gold/10 px-3.5 py-2 text-xs lg:w-[min(100%,calc(100dvh-180px))]">
+                  <span className="font-bold text-gold-ink">
                     {oppPlayer.name} offered to abort the match.
                   </span>
                   <button
@@ -2081,22 +2081,22 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               {orderedHudSeats.map(({ seat, player: pl, score, isSelf, turnOrderLabel }) => {
                 const isTurn = game.status === "live" && game.turnIndex === seat;
                 const activeBorder = isSelf
-                  ? "border-[#229968] bg-[#22342C]"
-                  : "border-[#3B78A8] bg-[#232D36]";
+                  ? "border-emerald bg-emerald/10"
+                  : "border-sky bg-sky/10";
                 const scoreTone = isSelf
-                  ? "bg-[#229968]/15 text-[#6AD1A3]"
-                  : "bg-[#3B78A8]/15 text-[#87B3D1]";
+                  ? "bg-emerald/15 text-emerald-ink"
+                  : "bg-sky/15 text-sky-ink";
                 return (
                   <div
                     key={`mhud-${seat}`}
                     className={`flex flex-col justify-between rounded-[14px] border p-3 ${
-                      isTurn ? activeBorder : "border-white/[0.05] bg-[#262421]"
+                      isTurn ? activeBorder : "border-line bg-surface"
                     }`}
                   >
                     <div>
                       <div className="flex items-start gap-2">
                         <PlayerAvatar src={pl.avatarUrl} name={pl.name} size={24} />
-                        <div className="min-w-0 flex-1 text-[12px] font-bold leading-snug text-white">
+                        <div className="min-w-0 flex-1 text-[12px] font-bold leading-snug text-ink">
                           <span className="break-words">{pl.name}</span>
                           <CountryFlag
                             code={pl.countryCode}
@@ -2105,11 +2105,11 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                           />
                         </div>
                       </div>
-                      <div className="mt-1 flex items-center gap-1.5 text-[10.5px] font-medium text-[#9E998E]">
+                      <div className="mt-1 flex items-center gap-1.5 text-[10.5px] font-medium text-muted">
                         {isTurn && !isSelf && game.isBotThinking ? (
                           <>
-                            <span className="animate-live-breath h-1.5 w-1.5 shrink-0 rounded-full bg-[#87B3D1]" />
-                            <span className="font-bold text-[#87B3D1]">Thinking…</span>
+                            <span className="animate-live-breath h-1.5 w-1.5 shrink-0 rounded-full bg-sky" />
+                            <span className="font-bold text-sky-ink">Thinking…</span>
                           </>
                         ) : (
                           <span>
@@ -2142,15 +2142,15 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               (seriesStats.totalGames > 0 ||
                 Boolean(game.seriesId) ||
                 (game.seriesGameNumber ?? 1) > 1) && (
-                <div className="mb-2 flex w-full max-w-[540px] flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-[10px] border border-white/[0.07] bg-[#21201D] px-3 py-1.5 text-[11px] tabular-nums lg:hidden">
-                  <span className="font-bold text-[#9E998E]">
+                <div className="mb-2 flex w-full max-w-[540px] flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-[10px] border border-line bg-rail px-3 py-1.5 text-[11px] tabular-nums lg:hidden">
+                  <span className="font-bold text-muted">
                     {game.seriesId || (game.seriesGameNumber ?? 1) > 1
                       ? `Series · Game ${game.seriesGameNumber ?? 1}`
                       : `H2H · ${seriesStats.totalGames} ${seriesStats.totalGames === 1 ? "game" : "games"}`}
                   </span>
-                  <div className="flex flex-wrap items-center gap-1.5 font-extrabold text-white">
+                  <div className="flex flex-wrap items-center gap-1.5 font-extrabold text-ink">
                     <span>{seriesStats.leftName}</span>
-                    <span className="rounded-[5px] bg-[#2F2C27] px-1.5 py-0.5 text-[#F5B800]">
+                    <span className="rounded-[5px] bg-gold/8 px-1.5 py-0.5 text-gold-ink">
                       {game.seriesId || (game.seriesGameNumber ?? 1) > 1
                         ? `${seriesStats.seriesLeftWins}–${seriesStats.seriesRightWins}`
                         : `${seriesStats.leftWins}–${seriesStats.rightWins}`}
@@ -2161,10 +2161,10 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               )}
 
             {game.status === "waiting" && (
-              <div className="mb-2 flex w-full max-w-[540px] items-center justify-between gap-3 rounded-[12px] border border-[#F5B800]/35 bg-[#383121] px-3.5 py-2 text-xs">
+              <div className="mb-2 flex w-full max-w-[540px] items-center justify-between gap-3 rounded-[12px] border border-gold/35 bg-gold/10 px-3.5 py-2 text-xs">
                 <div className="min-w-0 flex-1 leading-snug">
-                  <div className="font-bold text-[#F5B800]">Waiting for opponent</div>
-                  <div className="mt-0.5 break-all text-[10.5px] font-medium text-[#D8C799]">
+                  <div className="font-bold text-gold-ink">Waiting for opponent</div>
+                  <div className="mt-0.5 break-all text-[10.5px] font-medium text-gold-ink">
                     /game/{game.id}?join=1
                     {game.inviteToken ? `&invite=${game.inviteToken}` : ""}
                   </div>
@@ -2207,13 +2207,13 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
             </div>
 
             {notice && (
-              <div className="mt-1.5 w-full max-w-[540px] rounded-[10px] bg-[#21201D] px-3 py-1.5 text-center text-[11px] font-bold leading-snug text-[#F5B800] ring-1 ring-white/[0.08] lg:w-[min(100%,calc(100dvh-180px))]">
+              <div className="mt-1.5 w-full max-w-[540px] rounded-[10px] bg-rail px-3 py-1.5 text-center text-[11px] font-bold leading-snug text-gold-ink ring-1 ring-line lg:w-[min(100%,calc(100dvh-180px))]">
                 {notice}
               </div>
             )}
 
             {canDraft && !isMyTurn && (
-              <div className="mt-1.5 w-full max-w-[540px] rounded-[10px] bg-[#3B78A8]/20 px-3 py-1.5 text-center text-[10.5px] font-bold leading-snug text-[#9AC6EA] ring-1 ring-[#3B78A8]/30 lg:w-[min(100%,calc(100dvh-180px))]">
+              <div className="mt-1.5 w-full max-w-[540px] rounded-[10px] bg-sky/20 px-3 py-1.5 text-center text-[10.5px] font-bold leading-snug text-sky-ink ring-1 ring-sky/30 lg:w-[min(100%,calc(100dvh-180px))]">
                 Pre-move: place tiles now — press Play on your turn
                 {drafted.length > 0 ? ` (${drafted.length} queued)` : ""}
               </div>
@@ -2282,11 +2282,11 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                         prefs.tileStyle,
                       )} relative flex aspect-square flex-1 max-w-[44px] select-none cursor-pointer items-center justify-center rounded-[10px] transition duration-150 ${
                         dragging
-                          ? "z-10 scale-105 opacity-90 ring-2 ring-[#F5B800]"
+                          ? "z-10 scale-105 opacity-90 ring-2 ring-gold"
                           : dropTarget
-                            ? "z-10 -translate-y-1 ring-2 ring-white/60"
+                            ? "z-10 -translate-y-1 ring-2 ring-gold"
                             : selected
-                              ? "-translate-y-1.5 ring-2 ring-[#F5B800]"
+                              ? "-translate-y-1.5 ring-2 ring-gold"
                               : "hover:-translate-y-0.5"
                       }`}
                     >
@@ -2347,8 +2347,8 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   }
                 />
                 {currentUser?.isGuest && (
-                  <div className="mt-2 flex w-full max-w-[540px] flex-col gap-2 rounded-[12px] border border-white/[0.05] bg-[#21201D] px-4 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between lg:w-[min(100%,calc(100dvh-180px))]">
-                    <span className="text-[#C8C3B8]">
+                  <div className="mt-2 flex w-full max-w-[540px] flex-col gap-2 rounded-[12px] border border-line bg-rail px-4 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between lg:w-[min(100%,calc(100dvh-180px))]">
+                    <span className="text-ink-3">
                       Playing as a guest — claim your handle to keep this game &amp; track ratings.
                     </span>
                     <button
@@ -2374,14 +2374,14 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   Options
                 </button>
                 {optionsOpen && (
-                  <div className="absolute bottom-full left-0 z-30 mb-2 w-48 overflow-hidden rounded-[12px] border border-white/[0.1] bg-[#21201D] p-1 text-xs shadow-2xl">
+                  <div className="absolute bottom-full left-0 z-30 mb-2 w-48 overflow-hidden rounded-[12px] border border-line-strong bg-rail p-1 text-xs shadow-float">
                     <button
                       type="button"
                       onClick={() => {
                         setOptionsOpen(false);
                         setShortcutsOpen(true);
                       }}
-                      className="w-full cursor-pointer rounded-[8px] px-3 py-2 text-left font-semibold text-white hover:bg-[#33312D]"
+                      className="w-full cursor-pointer rounded-[8px] px-3 py-2 text-left font-semibold text-ink hover:bg-surface-3"
                     >
                       Keyboard shortcuts
                     </button>
@@ -2392,8 +2392,8 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                         aria-pressed={boardFlipped}
                         className={`min-h-[32px] cursor-pointer rounded-[7px] text-[11px] font-bold ${
                           boardFlipped
-                            ? "bg-[#F5B800] text-[#181715]"
-                            : "bg-[#33312D] text-[#C8C3B8] hover:text-white"
+                            ? "bg-gold text-[#181715]"
+                            : "bg-surface-3 text-ink-3 hover:text-ink"
                         }`}
                       >
                         Flip (6)
@@ -2404,8 +2404,8 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                         aria-pressed={blindfold}
                         className={`min-h-[32px] cursor-pointer rounded-[7px] text-[11px] font-bold ${
                           blindfold
-                            ? "bg-[#F5B800] text-[#181715]"
-                            : "bg-[#33312D] text-[#C8C3B8] hover:text-white"
+                            ? "bg-gold text-[#181715]"
+                            : "bg-surface-3 text-ink-3 hover:text-ink"
                         }`}
                       >
                         Blind (;)
@@ -2419,7 +2419,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                           setWordCheckResult(null);
                           setWordCheckOpen(true);
                         }}
-                        className="w-full cursor-pointer rounded-[8px] px-3 py-2 text-left font-semibold text-[#87B3D1] hover:bg-[#33312D]"
+                        className="w-full cursor-pointer rounded-[8px] px-3 py-2 text-left font-semibold text-sky-ink hover:bg-surface-3"
                       >
                         Word check
                       </button>
@@ -2431,7 +2431,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                           setOptionsOpen(false);
                           void requestTurnNotifications();
                         }}
-                        className="w-full cursor-pointer rounded-[8px] px-3 py-2 text-left font-semibold text-[#8BE3BD] hover:bg-[#33312D]"
+                        className="w-full cursor-pointer rounded-[8px] px-3 py-2 text-left font-semibold text-emerald-ink hover:bg-surface-3"
                       >
                         Enable turn alerts
                       </button>
@@ -2439,7 +2439,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                     <Link
                       href="/settings"
                       onClick={() => setOptionsOpen(false)}
-                      className="block w-full rounded-[8px] px-3 py-2 text-left font-semibold text-white hover:bg-[#33312D]"
+                      className="block w-full rounded-[8px] px-3 py-2 text-left font-semibold text-ink hover:bg-surface-3"
                     >
                       Board &amp; sound settings
                     </Link>
@@ -2447,7 +2447,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                       <button
                         type="button"
                         onClick={() => void handleGiftTime()}
-                        className="w-full cursor-pointer rounded-[8px] px-3 py-2 text-left font-bold text-[#87B3D1] hover:bg-[#33312D]"
+                        className="w-full cursor-pointer rounded-[8px] px-3 py-2 text-left font-bold text-sky-ink hover:bg-surface-3"
                       >
                         Gift opponent +15s
                       </button>
@@ -2457,7 +2457,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                         <button
                           type="button"
                           onClick={() => void handleAbort()}
-                          className="w-full cursor-pointer rounded-[8px] px-3 py-2 text-left font-bold text-[#F5B800] hover:bg-[#33312D]"
+                          className="w-full cursor-pointer rounded-[8px] px-3 py-2 text-left font-bold text-gold-ink hover:bg-surface-3"
                         >
                           {game.mode === "bot" ||
                           game.moves.filter((m) => m.kind === "play").length < 2
@@ -2467,19 +2467,19 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                       )}
                     {game.status === "live" && (
                       confirmResign ? (
-                        <div className="flex items-center gap-1.5 rounded-[8px] bg-[#FF7B8B]/10 px-3 py-2">
-                          <span className="flex-1 text-xs font-semibold text-[#FF7B8B]">Resign this game?</span>
+                        <div className="flex items-center gap-1.5 rounded-[8px] bg-crimson/10 px-3 py-2">
+                          <span className="flex-1 text-xs font-semibold text-crimson-ink">Resign this game?</span>
                           <button
                             type="button"
                             onClick={() => void handleResign()}
-                            className="cursor-pointer rounded-[6px] bg-[#FF7B8B] px-2 py-0.5 text-xs font-bold text-[#1A0A0D]"
+                            className="cursor-pointer rounded-[6px] bg-crimson px-2 py-0.5 text-xs font-bold text-white"
                           >
                             Yes, resign
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmResign(false)}
-                            className="cursor-pointer text-[11px] text-[#9E998E] hover:text-white"
+                            className="cursor-pointer text-[11px] text-muted hover:text-ink"
                           >
                             Cancel
                           </button>
@@ -2488,7 +2488,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                         <button
                           type="button"
                           onClick={() => { setConfirmResign(true); setOptionsOpen(false); }}
-                          className="w-full cursor-pointer rounded-[8px] px-3 py-2 text-left font-bold text-[#FF7B8B] hover:bg-[#33312D]"
+                          className="w-full cursor-pointer rounded-[8px] px-3 py-2 text-left font-bold text-crimson-ink hover:bg-surface-3"
                         >
                           Resign match
                         </button>
@@ -2629,15 +2629,15 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                         <button
                           type="button"
                           onClick={() => void handleResign()}
-                          className="cursor-pointer font-bold text-[#FF7B8B] hover:text-white"
+                          className="cursor-pointer font-bold text-crimson-ink hover:text-ink"
                         >
                           Confirm resign
                         </button>
-                        <span className="text-[#9E998E]">·</span>
+                        <span className="text-muted">·</span>
                         <button
                           type="button"
                           onClick={() => setConfirmResign(false)}
-                          className="cursor-pointer text-[#9E998E] hover:text-white"
+                          className="cursor-pointer text-muted hover:text-ink"
                         >
                           Cancel
                         </button>
@@ -2646,7 +2646,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                       <button
                         type="button"
                         onClick={() => setConfirmResign(true)}
-                        className="cursor-pointer text-[11px] font-semibold text-[#9E998E] hover:text-white"
+                        className="cursor-pointer text-[11px] font-semibold text-muted hover:text-ink"
                       >
                         Resign
                       </button>
@@ -2669,14 +2669,14 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
             </div>
 
             {/* Mobile Bag + Back + Tabs */}
-            <div className="rounded-[14px] border border-white/[0.05] bg-[#262421] p-3.5 lg:hidden">
+            <div className="rounded-[14px] border border-line bg-surface p-3.5 lg:hidden">
               <div className="flex items-center justify-between gap-2">
-                <span className="min-w-0 truncate text-xs font-bold tabular-nums text-white">
+                <span className="min-w-0 truncate text-xs font-bold tabular-nums text-ink">
                   {game.status === "done"
                     ? `${game.bagCount} tiles in bag`
                     : `${game.unseenCount} unseen (${game.bagCount} in bag)`}
                 </span>
-                <div className="flex shrink-0 items-center gap-0.5 rounded-[7px] bg-[#21201D] p-0.5">
+                <div className="flex shrink-0 items-center gap-0.5 rounded-[7px] bg-rail p-0.5">
                   {(
                     [
                       { id: "alpha", label: "A–Z" },
@@ -2691,8 +2691,8 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                       aria-pressed={bagView === opt.id}
                       className={`min-h-[26px] cursor-pointer rounded-[5px] px-1.5 text-[10px] font-bold transition ${
                         bagView === opt.id
-                          ? "bg-[#383531] text-white"
-                          : "text-[#8C877D] hover:text-white"
+                          ? "bg-surface-4 text-ink"
+                          : "text-muted-2 hover:text-ink"
                       }`}
                     >
                       {opt.label}
@@ -2701,17 +2701,17 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 </div>
               </div>
               {bagView === "alpha" && (
-                <div className="mt-2 flex flex-wrap gap-1.5 font-mono text-[11px] font-bold tracking-wider text-[#E6E2D8]">
+                <div className="mt-2 flex flex-wrap gap-1.5 font-mono text-[11px] font-bold tracking-wider text-ink-2">
                   {bagDisplay.groups.map((grp, idx) => (
                     <span key={idx}>{grp}</span>
                   ))}
                 </div>
               )}
               {bagView === "counts" && (
-                <div className="mt-2.5 overflow-hidden rounded-full bg-[#21201D]">
+                <div className="mt-2.5 overflow-hidden rounded-full bg-rail">
                   <div className="flex h-5 text-[10px] font-bold uppercase tabular-nums">
                     <div
-                      className="flex items-center justify-center bg-[#3B78A8]/35 text-[#9AC6EA]"
+                      className="flex items-center justify-center bg-sky/35 text-sky-ink"
                       style={{
                         width: `${Math.max(
                           24,
@@ -2723,11 +2723,11 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                     >
                       {bagDisplay.vowels}V
                     </div>
-                    <div className="flex flex-1 items-center justify-center bg-[#383531] text-white">
+                    <div className="flex flex-1 items-center justify-center bg-surface-4 text-ink">
                       {bagDisplay.consonants}C
                     </div>
                     {bagDisplay.blanks > 0 && (
-                      <div className="flex items-center justify-center bg-[#2C2925] px-2.5 text-[#D5D0C5]">
+                      <div className="flex items-center justify-center bg-surface-3 px-2.5 text-ink-3">
                         {bagDisplay.blanks}?
                       </div>
                     )}
@@ -2735,7 +2735,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 </div>
               )}
               {bagView === "hidden" && (
-                <p className="mt-2 text-[11px] text-[#8C877D]">
+                <p className="mt-2 text-[11px] text-muted-2">
                   Pool hidden — count {bagDisplay.count} still shown above.
                 </p>
               )}
@@ -2743,7 +2743,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
 
             <Link
               href="/play"
-              className="flex items-center justify-center gap-2 rounded-[14px] border border-white/[0.05] bg-[#262421] py-3 text-[12.5px] font-bold text-white lg:hidden"
+              className="flex items-center justify-center gap-2 rounded-[14px] border border-line bg-surface py-3 text-[12.5px] font-bold text-ink lg:hidden"
             >
               <ArrowTileIcon size={14} direction="left" />
               <span>Back to lobby</span>
@@ -2773,8 +2773,8 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               </div>
             )}
 
-            <div className="rounded-[14px] border border-white/[0.05] bg-[#262421] p-3 lg:hidden">
-              <div className="grid grid-cols-3 gap-1 rounded-[10px] bg-[#21201D] p-1 text-[11px] font-bold">
+            <div className="rounded-[14px] border border-line bg-surface p-3 lg:hidden">
+              <div className="grid grid-cols-3 gap-1 rounded-[10px] bg-rail p-1 text-[11px] font-bold">
                 {(
                   [
                     { id: "moves", label: `Turn ${game.turnCount}` },
@@ -2790,12 +2790,12 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                       if (t.id === "chat") setUnreadChat(false);
                     }}
                     className={`cursor-pointer whitespace-nowrap rounded-[8px] px-1 py-1.5 ${
-                      mobileTab === t.id ? "bg-[#383531] text-white" : "text-[#8C877D]"
+                      mobileTab === t.id ? "bg-surface-4 text-ink" : "text-muted-2"
                     }`}
                   >
                     <span>{t.label}</span>
                     {t.id === "chat" && unreadChat && (
-                      <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-[#F5B800]" />
+                      <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-gold" />
                     )}
                   </button>
                 ))}
@@ -2804,8 +2804,8 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               <div className="mt-3">
                 {mobileTab === "moves" && (
                   <div>
-                    <div className="mb-2 flex items-center justify-between border-b border-white/[0.06] px-1 pb-2">
-                      <span className="text-xs font-bold text-white">
+                    <div className="mb-2 flex items-center justify-between border-b border-line px-1 pb-2">
+                      <span className="text-xs font-bold text-ink">
                         {analyzing && replayState
                           ? `Turn ${replayState.ply} of ${totalMoves}`
                           : `Turn ${game.turnCount}`}
@@ -2814,14 +2814,14 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                         <button
                           type="button"
                           onClick={() => setLogColumns((c) => (c === 1 ? 2 : 1))}
-                          className="cursor-pointer text-[#9E998E] hover:text-white"
+                          className="cursor-pointer text-muted hover:text-ink"
                         >
                           {logColumns === 1 ? "1 col" : "2 col"}
                         </button>
                         <button
                           type="button"
                           onClick={() => setDetailedLog((v) => !v)}
-                          className="cursor-pointer text-[#87B3D1] hover:underline"
+                          className="cursor-pointer text-sky-ink hover:underline"
                         >
                           {detailedLog ? "Detailed" : "Compact"}
                         </button>
@@ -2852,37 +2852,37 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   <div className="flex flex-col gap-2.5">
                     <div ref={mobileChatRef} className="max-h-52 space-y-2 overflow-y-auto pr-0.5">
                       {game.playerChat.length === 0 ? (
-                        <p className="rounded-[10px] bg-[#2E2C28] p-3 text-center text-xs text-[#9E998E]">
+                        <p className="rounded-[10px] bg-surface-2 p-3 text-center text-xs text-muted">
                           No messages yet — say hi to {oppPlayer.name}.
                         </p>
                       ) : (
                         game.playerChat.map((c) => (
                           <div
                             key={c.id}
-                            className="rounded-[11px] border border-white/[0.05] bg-[#2E2C28] px-3 py-2 text-xs text-white"
+                            className="rounded-[11px] border border-line bg-surface-2 px-3 py-2 text-xs text-ink"
                           >
                             <div className="flex items-center justify-between gap-2">
                               <div className="flex items-center gap-1.5">
                                 <PlayerAvatar src={c.avatarUrl} name={c.sender} size={18} />
-                                <span className="font-bold text-[#F5B800]">{c.sender}</span>
+                                <span className="font-bold text-gold-ink">{c.sender}</span>
                               </div>
-                              <span className="text-[10px] text-[#8C877D]">{c.time}</span>
+                              <span className="text-[10px] text-muted-2">{c.time}</span>
                             </div>
-                            <p className="mt-1 text-[#E6E2D8]">{c.text}</p>
+                            <p className="mt-1 text-ink-2">{c.text}</p>
                           </div>
                         ))
                       )}
                     </div>
                     <form
                       onSubmit={handleSendPlayerChat}
-                      className="flex items-center gap-2 border-t border-white/[0.07] pt-2"
+                      className="flex items-center gap-2 border-t border-line pt-2"
                     >
                       <input
                         type="text"
                         value={chatText}
                         onChange={(e) => setChatText(e.target.value)}
                         placeholder={`Message ${oppPlayer.name}...`}
-                        className="min-w-0 flex-1 rounded-[10px] border border-white/[0.1] bg-[#21201D] px-3.5 py-2 text-xs text-white placeholder:text-[#8C877D] focus:border-[#F5B800] focus:outline-none"
+                        className="min-w-0 flex-1 rounded-[10px] border border-line-strong bg-rail px-3.5 py-2 text-xs text-ink placeholder:text-muted-2 focus:border-gold focus:outline-none"
                       />
                       <button
                         type="submit"
@@ -2905,30 +2905,30 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                       }, 400);
                     }}
                     placeholder="Track words or racks..."
-                    className="h-28 w-full resize-none rounded-[10px] border border-white/[0.05] bg-[#21201D] p-2.5 text-xs text-white"
+                    className="h-28 w-full resize-none rounded-[10px] border border-line bg-rail p-2.5 text-xs text-ink"
                   />
                 )}
               </div>
             </div>
 
             {/* Desktop: Detailed Turn Log (Woogles Hooked Notation + Rack + Clock) */}
-            <div className="hidden min-h-0 flex-1 flex-col rounded-[14px] border border-white/[0.05] bg-[#262421] lg:flex">
-              <div className="flex shrink-0 items-center justify-between border-b border-white/[0.06] px-4 py-2.5">
-                <span className="text-xs font-bold text-white">
+            <div className="hidden min-h-0 flex-1 flex-col rounded-[14px] border border-line bg-surface lg:flex">
+              <div className="flex shrink-0 items-center justify-between border-b border-line px-4 py-2.5">
+                <span className="text-xs font-bold text-ink">
                   {analyzing && replayState ? `Turn ${replayState.ply} of ${totalMoves}` : `Turn ${game.turnCount}`}
                 </span>
                 <div className="flex items-center gap-2.5 text-[11px] font-bold">
                   <button
                     type="button"
                     onClick={() => setLogColumns((c) => (c === 1 ? 2 : 1))}
-                    className="cursor-pointer text-[#9E998E] hover:text-white"
+                    className="cursor-pointer text-muted hover:text-ink"
                   >
                     {logColumns === 1 ? "1 col" : "2 col"}
                   </button>
                   <button
                     type="button"
                     onClick={() => setDetailedLog((v) => !v)}
-                    className="cursor-pointer text-[#87B3D1] hover:underline"
+                    className="cursor-pointer text-sky-ink hover:underline"
                   >
                     {detailedLog ? "Detailed" : "Compact"}
                   </button>
@@ -2958,18 +2958,18 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
             </div>
 
             {/* Desktop: Unseen Tile Bag Tracker */}
-            <div className="hidden shrink-0 rounded-[14px] border border-white/[0.05] bg-[#262421] p-3.5 lg:block">
+            <div className="hidden shrink-0 rounded-[14px] border border-line bg-surface p-3.5 lg:block">
               <div className="flex items-center justify-between gap-2">
-                <span className="min-w-0 truncate text-xs font-bold tabular-nums text-white">
+                <span className="min-w-0 truncate text-xs font-bold tabular-nums text-ink">
                   {game.status === "done"
                     ? `${game.bagCount} tiles in bag`
                     : `${game.unseenCount} unseen`}
                 </span>
                 <div className="flex shrink-0 items-center gap-1">
-                  <span className="text-[10px] font-medium tabular-nums text-[#9E998E]">
+                  <span className="text-[10px] font-medium tabular-nums text-muted">
                     {game.bagCount} bag · {oppPlayer.rackCount} opp
                   </span>
-                  <div className="flex items-center gap-0.5 rounded-[7px] bg-[#21201D] p-0.5">
+                  <div className="flex items-center gap-0.5 rounded-[7px] bg-rail p-0.5">
                     {(
                       [
                         { id: "alpha", label: "A–Z" },
@@ -2984,8 +2984,8 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                         aria-pressed={bagView === opt.id}
                         className={`min-h-[24px] cursor-pointer rounded-[5px] px-1.5 text-[10px] font-bold transition ${
                           bagView === opt.id
-                            ? "bg-[#383531] text-white"
-                            : "text-[#8C877D] hover:text-white"
+                            ? "bg-surface-4 text-ink"
+                            : "text-muted-2 hover:text-ink"
                         }`}
                       >
                         {opt.label}
@@ -2996,7 +2996,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               </div>
 
               {bagView === "alpha" && (
-                <div className="mt-2 flex max-h-16 flex-wrap gap-x-2 gap-y-0.5 overflow-y-auto font-mono text-[11px] font-bold leading-relaxed tracking-wider text-[#E6E2D8]">
+                <div className="mt-2 flex max-h-16 flex-wrap gap-x-2 gap-y-0.5 overflow-y-auto font-mono text-[11px] font-bold leading-relaxed tracking-wider text-ink-2">
                   {bagDisplay.groups.map((grp, idx) => (
                     <span key={idx}>{grp}</span>
                   ))}
@@ -3004,10 +3004,10 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               )}
 
               {bagView === "counts" && (
-                <div className="mt-2.5 overflow-hidden rounded-full bg-[#21201D]">
+                <div className="mt-2.5 overflow-hidden rounded-full bg-rail">
                   <div className="flex h-5 text-[10px] font-bold uppercase tabular-nums">
                     <div
-                      className="flex items-center justify-center bg-[#3B78A8]/35 text-[#9AC6EA]"
+                      className="flex items-center justify-center bg-sky/35 text-sky-ink"
                       style={{
                         width: `${Math.max(
                           24,
@@ -3019,11 +3019,11 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                     >
                       {bagDisplay.vowels} vowels
                     </div>
-                    <div className="flex flex-1 items-center justify-center bg-[#383531] text-white">
+                    <div className="flex flex-1 items-center justify-center bg-surface-4 text-ink">
                       {bagDisplay.consonants} consonants
                     </div>
                     {bagDisplay.blanks > 0 && (
-                      <div className="flex items-center justify-center bg-[#2C2925] px-2 text-[#D5D0C5]">
+                      <div className="flex items-center justify-center bg-surface-3 px-2 text-ink-3">
                         {bagDisplay.blanks}?
                       </div>
                     )}
@@ -3032,7 +3032,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               )}
 
               {bagView === "hidden" && (
-                <p className="mt-2 text-[11px] text-[#8C877D]">
+                <p className="mt-2 text-[11px] text-muted-2">
                   Pool hidden — {bagDisplay.count} unseen tiles still tracked.
                 </p>
               )}
@@ -3043,8 +3043,8 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               (seriesStats.totalGames > 0 ||
                 Boolean(game.seriesId) ||
                 (game.seriesGameNumber ?? 1) > 1) && (
-                <div className="hidden shrink-0 rounded-[16px] border border-white/[0.05] bg-[#21201D] px-4 py-3 text-xs tabular-nums lg:block">
-                  <div className="flex items-center justify-between text-[11px] font-semibold text-[#8C877D]">
+                <div className="hidden shrink-0 rounded-[16px] border border-line bg-rail px-4 py-3 text-xs tabular-nums lg:block">
+                  <div className="flex items-center justify-between text-[11px] font-semibold text-muted-2">
                     <span>
                       {game.seriesId || (game.seriesGameNumber ?? 1) > 1
                         ? `Rematch Series · Game ${game.seriesGameNumber ?? 1}`
@@ -3054,9 +3054,9 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                       {seriesStats.totalGames} {seriesStats.totalGames === 1 ? "game" : "games"}
                     </span>
                   </div>
-                  <div className="mt-1 flex items-center justify-between gap-2 font-extrabold text-white">
+                  <div className="mt-1 flex items-center justify-between gap-2 font-extrabold text-ink">
                     <span className="min-w-0 break-words">{seriesStats.leftName}</span>
-                    <span className="shrink-0 rounded-[7px] bg-[#2F2C27] px-2 py-0.5 text-[#F5B800]">
+                    <span className="shrink-0 rounded-[7px] bg-gold/8 px-2 py-0.5 text-gold-ink">
                       {game.seriesId || (game.seriesGameNumber ?? 1) > 1
                         ? `${seriesStats.seriesLeftWins} – ${seriesStats.seriesRightWins}`
                         : `${seriesStats.leftWins} – ${seriesStats.rightWins}`}
@@ -3064,7 +3064,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                     <span className="min-w-0 break-words text-right">{seriesStats.rightName}</span>
                   </div>
                   {seriesStats.totalGames > 0 && (
-                    <div className="mt-1 flex items-center justify-between text-[10px] text-[#8C877D]">
+                    <div className="mt-1 flex items-center justify-between text-[10px] text-muted-2">
                       <span>Avg {seriesStats.leftAvgScore}</span>
                       {(game.seriesId || (game.seriesGameNumber ?? 1) > 1) && (
                         <span>
@@ -3082,35 +3082,35 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               {orderedHudSeats.map(({ seat, player: pl, score, isSelf, turnOrderLabel }) => {
                 const isTurn = game.status === "live" && game.turnIndex === seat;
                 const activeBorder = isSelf
-                  ? "border-[#229968] bg-[#22342C]"
-                  : "border-[#3B78A8] bg-[#232D36]";
+                  ? "border-emerald bg-emerald/10"
+                  : "border-sky bg-sky/10";
                 const scoreTone = isSelf
-                  ? "bg-[#229968]/15 text-[#6AD1A3]"
-                  : "bg-[#3B78A8]/15 text-[#87B3D1]";
+                  ? "bg-emerald/15 text-emerald-ink"
+                  : "bg-sky/15 text-sky-ink";
                 return (
                   <div
                     key={`dhud-${seat}`}
                     className={`rounded-[16px] border p-4 transition ${
-                      isTurn ? activeBorder : "border-white/[0.05] bg-[#262421]"
+                      isTurn ? activeBorder : "border-line bg-surface"
                     }`}
                   >
                     <div className="flex items-center justify-between">
                       <div className="flex min-w-0 items-center gap-2">
                         <PlayerAvatar src={pl.avatarUrl} name={pl.name} size={28} />
                         <div className="min-w-0 leading-tight">
-                          <div className="flex min-w-0 items-center gap-1.5 text-xs font-bold text-white">
+                          <div className="flex min-w-0 items-center gap-1.5 text-xs font-bold text-ink">
                             <span className="break-words">{pl.name}</span>
                             <CountryFlag code={pl.countryCode} size={13} />
-                            <span className="rounded bg-white/10 px-1 py-0.5 text-[9px] font-bold text-[#C8C3B8]">
+                            <span className="rounded bg-wash px-1 py-0.5 text-[9px] font-bold text-ink-3">
                               {turnOrderLabel}
                             </span>
                           </div>
-                          <div className="text-[10px] text-[#9E998E]">
+                          <div className="text-[10px] text-muted">
                             {pl.rating} · @{pl.handle}
                             {isSelf ? (
                               <>
                                 {" · "}
-                                <Link href="/profile" className="font-semibold text-[#87B3D1] hover:underline">
+                                <Link href="/profile" className="font-semibold text-sky-ink hover:underline">
                                   View profile
                                 </Link>
                               </>
@@ -3119,7 +3119,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                                 {" · "}
                                 <Link
                                   href={`/u/${encodeURIComponent(pl.handle)}`}
-                                  className="font-semibold text-[#87B3D1] hover:underline"
+                                  className="font-semibold text-sky-ink hover:underline"
                                 >
                                   View profile
                                 </Link>
@@ -3131,12 +3131,12 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                       {isTurn && (
                         <span
                           className={`inline-flex items-center gap-1.5 text-[10px] font-bold ${
-                            isSelf ? "text-[#4EE2A4]" : "text-[#87B3D1]"
+                            isSelf ? "text-emerald-ink" : "text-sky-ink"
                           }`}
                         >
                           <span
                             className={`animate-live-breath h-2 w-2 rounded-full ${
-                              isSelf ? "bg-[#229968]" : "bg-[#87B3D1]"
+                              isSelf ? "bg-emerald" : "bg-sky"
                             }`}
                           />
                           {!isSelf && game.isBotThinking && <span>Thinking…</span>}
@@ -3173,21 +3173,21 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               role="dialog"
               aria-modal="true"
               aria-label="Word check"
-              className="w-full max-w-[360px] rounded-[20px] border border-white/[0.1] bg-[#262421] p-5 text-white shadow-2xl"
+              className="w-full max-w-[360px] rounded-[20px] border border-line-strong bg-surface p-5 text-ink shadow-float"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between">
-                <h3 className="text-base font-bold text-white">Word check</h3>
+                <h3 className="text-base font-bold text-ink">Word check</h3>
                 <button
                   type="button"
                   onClick={() => setWordCheckOpen(false)}
                   aria-label="Close"
-                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-[9px] bg-[#33312D]"
+                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-[9px] bg-surface-3"
                 >
                   <PlusTileIcon size={14} className="rotate-45" />
                 </button>
               </div>
-              <p className="mt-1 text-xs text-[#9E998E]">
+              <p className="mt-1 text-xs text-muted">
                 Void rules only — validity is public, so look up any word before you play it.
               </p>
               <form
@@ -3203,7 +3203,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   onChange={(e) => setWordCheckText(e.target.value.replace(/[^a-zA-Z]/g, "").slice(0, 15))}
                   placeholder="e.g. QAT"
                   aria-label="Word to check"
-                  className="min-h-[40px] flex-1 rounded-[10px] border border-white/[0.1] bg-[#21201D] px-3 text-sm font-bold uppercase tracking-widest text-white placeholder:normal-case placeholder:tracking-normal placeholder:text-[#6E6A61] focus:border-[#F5B800] focus:outline-none"
+                  className="min-h-[40px] flex-1 rounded-[10px] border border-line-strong bg-rail px-3 text-sm font-bold uppercase tracking-widest text-ink placeholder:normal-case placeholder:tracking-normal placeholder:text-faint focus:border-gold focus:outline-none"
                 />
                 <button
                   type="submit"
@@ -3217,8 +3217,8 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 <div
                   className={`mt-3 rounded-[10px] border px-3 py-2.5 text-xs font-semibold ${
                     wordCheckResult.valid
-                      ? "border-[#229968]/40 bg-[#229968]/15 text-[#8BE3BD]"
-                      : "border-[#E03E52]/40 bg-[#E03E52]/12 text-[#FF8A98]"
+                      ? "border-emerald/40 bg-emerald/15 text-emerald-ink"
+                      : "border-crimson/40 bg-crimson/12 text-crimson-ink"
                   }`}
                   role="status"
                 >
@@ -3241,21 +3241,21 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
             onClick={() => setExchangeOpen(false)}
           >
             <div
-              className="w-full max-w-[380px] rounded-[20px] border border-white/[0.1] bg-[#262421] p-6 text-white shadow-2xl"
+              className="w-full max-w-[380px] rounded-[20px] border border-line-strong bg-surface p-6 text-ink shadow-float"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between">
-                <h3 className="text-lg font-bold text-white">Exchange tiles</h3>
+                <h3 className="text-lg font-bold text-ink">Exchange tiles</h3>
                 <button
                   type="button"
                   onClick={() => setExchangeOpen(false)}
                   aria-label="Close"
-                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-[9px] bg-[#33312D]"
+                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-[9px] bg-surface-3"
                 >
                   <PlusTileIcon size={14} className="rotate-45" />
                 </button>
               </div>
-              <p className="mt-1 text-xs text-[#9E998E]">
+              <p className="mt-1 text-xs text-muted">
                 Pick 1–7 tiles to swap. Press a letter to toggle it, − for all, Enter to swap.
               </p>
 
@@ -3274,7 +3274,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                       )
                     }
                     className={`koala-tile-ivory relative flex h-11 w-10 shrink-0 cursor-pointer items-center justify-center rounded-[9px] transition ${
-                      active ? "ring-2 ring-[#F5B800]" : "opacity-80 hover:opacity-100"
+                      active ? "ring-2 ring-gold" : "opacity-80 hover:opacity-100"
                     }`}
                   >
                     <span className="text-base font-extrabold">
@@ -3291,12 +3291,12 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   <div className="mt-4 space-y-2.5">
                     <div>
                       <div className="mb-1 flex items-center justify-between text-[10px] font-bold uppercase tracking-wide">
-                        <span className="text-[#FF8A98]">Exchange ({selected.length})</span>
-                        <span className="text-[#8C877D]">back to bag</span>
+                        <span className="text-crimson-ink">Exchange ({selected.length})</span>
+                        <span className="text-muted-2">back to bag</span>
                       </div>
-                      <div className="flex min-h-[54px] flex-wrap items-center gap-1.5 rounded-[10px] border border-[#E03E52]/25 bg-[#E03E52]/10 p-2">
+                      <div className="flex min-h-[54px] flex-wrap items-center gap-1.5 rounded-[10px] border border-crimson/25 bg-crimson/10 p-2">
                         {selected.length === 0 ? (
-                          <span className="px-1 text-[11px] text-[#C8A0A6]">
+                          <span className="px-1 text-[11px] text-crimson-ink">
                             Tap tiles below to move them here.
                           </span>
                         ) : (
@@ -3306,12 +3306,12 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                     </div>
                     <div>
                       <div className="mb-1 flex items-center justify-between text-[10px] font-bold uppercase tracking-wide">
-                        <span className="text-[#8BE3BD]">Keep ({kept.length})</span>
-                        <span className="text-[#8C877D]">stays on rack</span>
+                        <span className="text-emerald-ink">Keep ({kept.length})</span>
+                        <span className="text-muted-2">stays on rack</span>
                       </div>
-                      <div className="flex min-h-[54px] flex-wrap items-center gap-1.5 rounded-[10px] border border-white/[0.05] bg-[#21201D] p-2">
+                      <div className="flex min-h-[54px] flex-wrap items-center gap-1.5 rounded-[10px] border border-line bg-rail p-2">
                         {kept.length === 0 ? (
-                          <span className="px-1 text-[11px] text-[#8C877D]">No tiles kept.</span>
+                          <span className="px-1 text-[11px] text-muted-2">No tiles kept.</span>
                         ) : (
                           kept.map((t) => renderTile(t, false))
                         )}
@@ -3321,11 +3321,11 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 );
               })()}
 
-              <div className="mt-3 flex items-center justify-between gap-2 rounded-[9px] bg-[#21201D] px-2.5 py-2 text-[10.5px] text-[#9E998E]">
+              <div className="mt-3 flex items-center justify-between gap-2 rounded-[9px] bg-rail px-2.5 py-2 text-[10.5px] text-muted">
                 <span>
-                  Bag <strong className="tabular-nums text-white">{game.bagCount}</strong> left
+                  Bag <strong className="tabular-nums text-ink">{game.bagCount}</strong> left
                 </span>
-                <span className="truncate font-mono text-[10px] text-[#C8C3B8]">
+                <span className="truncate font-mono text-[10px] text-ink-3">
                   {bagDisplay.groups.slice(0, 10).join(" ")}
                 </span>
               </div>
@@ -3362,64 +3362,64 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
             onClick={() => setShortcutsOpen(false)}
           >
             <div
-              className="w-full max-w-[360px] rounded-[20px] border border-white/[0.1] bg-[#262421] p-6 text-white shadow-2xl"
+              className="w-full max-w-[360px] rounded-[20px] border border-line-strong bg-surface p-6 text-ink shadow-float"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between">
-                <h3 className="text-base font-bold text-white">Keyboard & Mouse</h3>
+                <h3 className="text-base font-bold text-ink">Keyboard & Mouse</h3>
                 <button
                   type="button"
                   onClick={() => setShortcutsOpen(false)}
                   aria-label="Close"
-                  className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-[8px] bg-[#33312D]"
+                  className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-[8px] bg-surface-3"
                 >
                   <PlusTileIcon size={13} className="rotate-45" />
                 </button>
               </div>
-              <div className="mt-4 space-y-2 text-xs text-[#D8D3C8]">
+              <div className="mt-4 space-y-2 text-xs text-ink-2">
                 <div className="flex justify-between">
                   <span>Click square</span>
-                  <span className="font-bold text-[#F5B800]">Aim → / Flip ↓</span>
+                  <span className="font-bold text-gold-ink">Aim → / Flip ↓</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Type A–Z</span>
-                  <span className="font-bold text-[#F5B800]">Place tile</span>
+                  <span className="font-bold text-gold-ink">Place tile</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Shift + A–Z</span>
-                  <span className="font-bold text-[#F5B800]">Place Blank</span>
+                  <span className="font-bold text-gold-ink">Place Blank</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Backspace</span>
-                  <span className="font-bold text-[#F5B800]">Step back</span>
+                  <span className="font-bold text-gold-ink">Step back</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Esc / ↓</span>
-                  <span className="font-bold text-[#F5B800]">Recall rack</span>
+                  <span className="font-bold text-gold-ink">Recall rack</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Space</span>
-                  <span className="font-bold text-[#F5B800]">Advance aim / shuffle</span>
+                  <span className="font-bold text-gold-ink">Advance aim / shuffle</span>
                 </div>
                 <div className="flex justify-between">
                   <span>↑</span>
-                  <span className="font-bold text-[#F5B800]">Shuffle rack</span>
+                  <span className="font-bold text-gold-ink">Shuffle rack</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Enter</span>
-                  <span className="font-bold text-[#F5B800]">Play word</span>
+                  <span className="font-bold text-gold-ink">Play word</span>
                 </div>
                 <div className="flex justify-between">
                   <span>2 / 3 / 4</span>
-                  <span className="font-bold text-[#F5B800]">Pass / Challenge / Exchange</span>
+                  <span className="font-bold text-gold-ink">Pass / Challenge / Exchange</span>
                 </div>
                 <div className="flex justify-between">
                   <span>$</span>
-                  <span className="font-bold text-[#F5B800]">Exchange all seven</span>
+                  <span className="font-bold text-gold-ink">Exchange all seven</span>
                 </div>
                 <div className="flex justify-between">
                   <span>In exchange: A–Z / − / Enter</span>
-                  <span className="font-bold text-[#F5B800]">Pick / toggle all / swap</span>
+                  <span className="font-bold text-gold-ink">Pick / toggle all / swap</span>
                 </div>
               </div>
               <div className="mt-4 grid grid-cols-2 gap-2">
@@ -3429,8 +3429,8 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   aria-pressed={boardFlipped}
                   className={`min-h-[38px] cursor-pointer rounded-[10px] text-xs font-bold transition ${
                     boardFlipped
-                      ? "bg-[#F5B800] text-[#181715]"
-                      : "bg-[#33312D] text-[#D8D3C8] hover:text-white"
+                      ? "bg-gold text-[#181715]"
+                      : "bg-surface-3 text-ink-2 hover:text-ink"
                   }`}
                 >
                   Flip board (6)
@@ -3441,8 +3441,8 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   aria-pressed={blindfold}
                   className={`min-h-[38px] cursor-pointer rounded-[10px] text-xs font-bold transition ${
                     blindfold
-                      ? "bg-[#F5B800] text-[#181715]"
-                      : "bg-[#33312D] text-[#D8D3C8] hover:text-white"
+                      ? "bg-gold text-[#181715]"
+                      : "bg-surface-3 text-ink-2 hover:text-ink"
                   }`}
                 >
                   Blindfold (;)
@@ -3493,11 +3493,11 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
             onClick={() => setConfirmResign(false)}
           >
             <div
-              className="w-full max-w-[320px] rounded-[18px] border border-white/[0.1] bg-[#262421] p-5 shadow-xl"
+              className="w-full max-w-[320px] rounded-[18px] border border-line-strong bg-surface p-5 shadow-float"
               onClick={(e) => e.stopPropagation()}
             >
-              <h3 className="text-base font-bold text-white">Resign this game?</h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-[#9E998E]">
+              <h3 className="text-base font-bold text-ink">Resign this game?</h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-muted">
                 {game?.rated
                   ? "This is a rated game — resigning will count as a loss."
                   : "You will lose this game. This cannot be undone."}
@@ -3506,14 +3506,14 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 <button
                   type="button"
                   onClick={() => void handleResign()}
-                  className="flex-1 cursor-pointer rounded-[10px] bg-[#E03E52] py-2.5 text-xs font-extrabold text-white hover:bg-[#c73144]"
+                  className="flex-1 cursor-pointer rounded-[10px] bg-crimson py-2.5 text-xs font-extrabold text-white hover:bg-crimson/90"
                 >
                   Yes, resign
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmResign(false)}
-                  className="flex-1 cursor-pointer rounded-[10px] bg-[#33312D] py-2.5 text-xs font-bold text-[#C8C3B8] hover:bg-[#3D3A35]"
+                  className="flex-1 cursor-pointer rounded-[10px] bg-surface-3 py-2.5 text-xs font-bold text-ink-3 hover:bg-surface-3"
                 >
                   Keep playing
                 </button>
@@ -3532,13 +3532,13 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               role="dialog"
               aria-modal="true"
               aria-label="Confirm challenge"
-              className="w-full max-w-[360px] rounded-[20px] border border-white/[0.1] bg-[#262421] p-5 text-white shadow-2xl"
+              className="w-full max-w-[360px] rounded-[20px] border border-line-strong bg-surface p-5 text-ink shadow-float"
               onClick={(e) => e.stopPropagation()}
             >
-              <h3 className="text-base font-bold text-white">
+              <h3 className="text-base font-bold text-ink">
                 Challenge {oppPlayer.name}&apos;s last play?
               </h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-[#C8C3B8]">
+              <p className="mt-1.5 text-xs leading-relaxed text-ink-3">
                 {game.challengeRule === "single"
                   ? "Single challenge: challenge freely. If their play is valid, you keep your turn."
                   : game.challengeRule === "double"
@@ -3581,13 +3581,13 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               role="dialog"
               aria-modal="true"
               aria-label="Pick blank letter"
-              className="w-full max-w-[380px] rounded-[20px] border border-white/[0.1] bg-[#262421] p-4 text-white shadow-2xl sm:p-5"
+              className="w-full max-w-[380px] rounded-[20px] border border-line-strong bg-surface p-4 text-ink shadow-float sm:p-5"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-base font-bold text-white">Pick blank letter</h3>
-                  <p className="mt-0.5 text-[11px] text-[#9E998E]">
+                  <h3 className="text-base font-bold text-ink">Pick blank letter</h3>
+                  <p className="mt-0.5 text-[11px] text-muted">
                     Square {String.fromCharCode(65 + blankPromptCell.c)}
                     {blankPromptCell.r + 1} · Tap a tile or type A–Z
                   </p>
@@ -3596,7 +3596,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   type="button"
                   onClick={() => setBlankPromptCell(null)}
                   aria-label="Cancel blank"
-                  className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-[10px] bg-[#33312D] text-white"
+                  className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-[10px] bg-surface-3 text-ink"
                 >
                   <PlusTileIcon size={14} className="rotate-45" />
                 </button>
@@ -3623,7 +3623,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                     }}
                     className={`${tileStyleClassName(
                       prefs.tileStyle,
-                    )} flex min-h-[44px] cursor-pointer items-center justify-center rounded-[10px] text-base font-extrabold transition active:scale-95 hover:ring-2 hover:ring-[#F5B800]`}
+                    )} flex min-h-[44px] cursor-pointer items-center justify-center rounded-[10px] text-base font-extrabold transition active:scale-95 hover:ring-2 hover:ring-gold`}
                   >
                     {ch}
                   </button>

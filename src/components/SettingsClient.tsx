@@ -18,7 +18,7 @@ import { AppShell, openAuthModal } from "./AppShell";
 import { useAuth } from "./AuthProvider";
 import { PasswordSecurityForm } from "./PasswordSecurityForm";
 
-type SettingsTab = "all" | "gameplay" | "board" | "spectator" | "audio" | "account";
+type SettingsTab = "all" | "appearance" | "gameplay" | "board" | "spectator" | "audio" | "account";
 
 function ToggleSwitch({
   id,
@@ -34,12 +34,12 @@ function ToggleSwitch({
   description: string;
 }) {
   return (
-    <div className="flex items-start justify-between gap-4 rounded-[12px] border border-white/[0.05] bg-[#21201D] px-4 py-3.5">
+    <div className="flex items-start justify-between gap-4 rounded-[12px] border border-line bg-rail px-4 py-3.5">
       <div>
-        <label htmlFor={id} className="cursor-pointer text-[12.5px] font-bold text-white">
+        <label htmlFor={id} className="cursor-pointer text-[12.5px] font-bold text-ink">
           {label}
         </label>
-        <p className="mt-1 text-[11.5px] leading-relaxed text-[#9E998E]">{description}</p>
+        <p className="mt-1 text-[11.5px] leading-relaxed text-muted">{description}</p>
       </div>
       <button
         id={id}
@@ -49,8 +49,8 @@ function ToggleSwitch({
         onClick={() => onChange(!checked)}
         className={`relative mt-0.5 h-6 w-11 shrink-0 cursor-pointer rounded-full border transition ${
           checked
-            ? "border-[#229968] bg-[#229968]"
-            : "border-white/[0.15] bg-[#33312D]"
+            ? "border-emerald bg-emerald"
+            : "border-line-strong bg-surface-3"
         }`}
       >
         <span
@@ -64,7 +64,7 @@ function ToggleSwitch({
 }
 
 export function SettingsClient() {
-  const [prefs, updatePrefs] = useKoalaPreferences();
+  const [prefs, updatePrefs, prefsHydrated] = useKoalaPreferences();
   const { user, authLoaded, refreshAuth, setAuthUser } = useAuth();
   const loadingUser = !authLoaded;
   const [activeTab, setActiveTab] = useState<SettingsTab>("all");
@@ -125,6 +125,7 @@ export function SettingsClient() {
 
   const tabs: { id: SettingsTab; label: string }[] = [
     { id: "all", label: "All settings" },
+    { id: "appearance", label: "Appearance" },
     { id: "gameplay", label: "Gameplay" },
     { id: "board", label: "Board & Tiles" },
     { id: "spectator", label: "Spectator & Privacy" },
@@ -138,12 +139,12 @@ export function SettingsClient() {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h1
-              className="text-[28px] leading-none tracking-[-0.02em] text-white sm:text-[34px]"
+              className="text-[28px] leading-none tracking-[-0.02em] text-ink sm:text-[34px]"
               style={{ fontVariationSettings: '"wght" 780, "ROND" 100' }}
             >
               Settings &amp; Preferences
             </h1>
-            <p className="mt-2.5 max-w-[560px] text-[13px] leading-relaxed text-[#9E998E]">
+            <p className="mt-2.5 max-w-[560px] text-[13px] leading-relaxed text-muted">
               {loadingUser
                 ? "Loading preferences..."
                 : user
@@ -164,7 +165,7 @@ export function SettingsClient() {
             )}
             <Link
               href="/play"
-              className="text-[11.5px] font-semibold text-[#9E998E] transition hover:text-white"
+              className="text-[11.5px] font-semibold text-muted transition hover:text-ink"
             >
               Back to lobby
             </Link>
@@ -174,13 +175,13 @@ export function SettingsClient() {
         {saveFeedback && (
           <div
             role="status"
-            className="mt-4 flex items-center justify-between gap-3 rounded-[12px] border border-[#229968]/40 bg-[#229968]/15 px-4 py-2.5 text-xs font-semibold text-[#4EE2A4]"
+            className="mt-4 flex items-center justify-between gap-3 rounded-[12px] border border-emerald/40 bg-emerald/15 px-4 py-2.5 text-xs font-semibold text-emerald-ink"
           >
             <span>{saveFeedback.text}</span>
             <button
               type="button"
               onClick={() => setSaveFeedback(null)}
-              className="cursor-pointer text-[11px] font-bold text-white/70 hover:text-white"
+              className="cursor-pointer text-[11px] font-bold text-ink/70 hover:text-ink"
             >
               Dismiss
             </button>
@@ -188,7 +189,7 @@ export function SettingsClient() {
         )}
 
         {/* Section Tabs */}
-        <div className="mt-6 flex flex-wrap gap-1 rounded-[11px] bg-[#21201D] p-1">
+        <div className="mt-6 flex flex-wrap gap-1 rounded-[11px] bg-rail p-1">
           {tabs.map((tab) => (
             <button
               key={tab.id}
@@ -199,8 +200,8 @@ export function SettingsClient() {
               }}
               className={`min-h-[36px] cursor-pointer rounded-[8px] px-3 text-[11.5px] font-bold transition ${
                 activeTab === tab.id
-                  ? "bg-white/[0.06] text-white"
-                  : "text-[#9E998E] hover:text-white"
+                  ? "bg-wash text-ink"
+                  : "text-muted hover:text-ink"
               }`}
             >
               {tab.label}
@@ -209,19 +210,110 @@ export function SettingsClient() {
         </div>
 
         <div className="mt-8 space-y-8">
+          {/* 0. APPEARANCE */}
+          {showSection("appearance") && (
+            <section className="rounded-[16px] border border-line bg-surface p-6">
+              <h2 className="text-[15px] font-bold text-ink">Appearance</h2>
+              <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
+                Choose how Koala looks. Your choice follows your account when signed in.
+              </p>
+
+              <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                {[
+                  { id: "dark" as const, label: "Dark", desc: "Warm clubroom. The default." },
+                  { id: "light" as const, label: "Light", desc: "Warm paper. Easier in daylight." },
+                  { id: "system" as const, label: "System", desc: "Match your device setting." },
+                ].map((option) => {
+                  const selected = prefsHydrated && prefs.appearance === option.id;
+                  return (
+                    <button
+                      key={option.id}
+                      type="button"
+                      onClick={() => {
+                        playTactileCue("tick");
+                        void applyPatch({ appearance: option.id });
+                      }}
+                      aria-pressed={selected}
+                      className={`rounded-[12px] border p-3 text-left transition ${
+                        selected
+                          ? "border-gold/60 bg-gold/8"
+                          : "border-line bg-surface-2 hover:border-line-strong"
+                      }`}
+                    >
+                      <div className="flex h-16 w-full overflow-hidden rounded-[8px] border border-line">
+                        {option.id === "system" ? (
+                          <>
+                            <div className="flex-1 bg-[#211F1C] p-2">
+                              <div className="h-1.5 w-7 rounded-full bg-white/25" />
+                              <div className="mt-1.5 h-1.5 w-10 rounded-full bg-white/12" />
+                              <div className="mt-2 h-4 w-4 rounded-[2px] bg-[#F5B800]" />
+                            </div>
+                            <div className="flex-1 bg-[#F3F0E9] p-2">
+                              <div className="h-1.5 w-7 rounded-full bg-black/20" />
+                              <div className="mt-1.5 h-1.5 w-10 rounded-full bg-black/10" />
+                              <div className="mt-2 h-4 w-4 rounded-[2px] bg-[#E3C29C]" />
+                            </div>
+                          </>
+                        ) : (
+                          <div
+                            className={`flex-1 p-2 ${
+                              option.id === "dark" ? "bg-[#211F1C]" : "bg-[#F3F0E9]"
+                            }`}
+                          >
+                            <div
+                              className={`h-1.5 w-7 rounded-full ${
+                                option.id === "dark" ? "bg-white/25" : "bg-black/20"
+                              }`}
+                            />
+                            <div
+                              className={`mt-1.5 h-1.5 w-10 rounded-full ${
+                                option.id === "dark" ? "bg-white/12" : "bg-black/10"
+                              }`}
+                            />
+                            <div
+                              className={`mt-2 h-4 w-4 rounded-[2px] ${
+                                option.id === "dark" ? "bg-[#F5B800]" : "bg-[#E3C29C]"
+                              }`}
+                            />
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="mt-3 flex items-center justify-between gap-2">
+                        <span className="text-[13px] font-bold text-ink">{option.label}</span>
+                        {selected ? (
+                          <span className="text-[10.5px] font-bold text-gold-ink">Selected</span>
+                        ) : null}
+                      </div>
+                      <p className="mt-0.5 text-[11.5px] leading-relaxed text-muted">
+                        {option.desc}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {!user && (
+                <p className="mt-3 text-[11px] text-muted-2">
+                  Sign in to sync this choice across devices.
+                </p>
+              )}
+            </section>
+          )}
+
           {/* 1. GAMEPLAY & DEFAULTS */}
           {showSection("gameplay") && (
-            <section className="rounded-[16px] border border-white/[0.05] bg-[#262421] p-6">
-              <h2 className="text-[15px] font-bold text-white">
+            <section className="rounded-[16px] border border-line bg-surface p-6">
+              <h2 className="text-[15px] font-bold text-ink">
                 Gameplay &amp; lobby defaults
               </h2>
-              <p className="mt-1 text-[12.5px] leading-relaxed text-[#9E998E]">
+              <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
                 Pre-fill new game tables, quick start speed, and move safety controls.
               </p>
 
               <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <div>
-                  <label htmlFor="pref-dict" className="text-[11.5px] font-bold text-[#9E998E]">
+                  <label htmlFor="pref-dict" className="text-[11.5px] font-bold text-muted">
                     Default lexicon
                   </label>
                   <select
@@ -232,7 +324,7 @@ export function SettingsClient() {
                         defaultDictionary: e.target.value === "NWL23" ? "NWL23" : "CSW24",
                       })
                     }
-                    className="mt-1.5 w-full rounded-[10px] border border-white/[0.06] bg-[#21201D] px-3 py-2.5 text-[13px] font-bold text-white focus:border-[#F5B800] focus:outline-none"
+                    className="mt-1.5 w-full rounded-[10px] border border-line bg-rail px-3 py-2.5 text-[13px] font-bold text-ink focus:border-gold focus:outline-none"
                   >
                     <option value="CSW24">CSW24 (International)</option>
                     <option value="NWL23">NWL23 (North America)</option>
@@ -240,7 +332,7 @@ export function SettingsClient() {
                 </div>
 
                 <div>
-                  <label htmlFor="pref-mins" className="text-[11.5px] font-bold text-[#9E998E]">
+                  <label htmlFor="pref-mins" className="text-[11.5px] font-bold text-muted">
                     Default clock
                   </label>
                   <select
@@ -251,7 +343,7 @@ export function SettingsClient() {
                         defaultMinutes: Number(e.target.value) as PreferredMinutes,
                       })
                     }
-                    className="mt-1.5 w-full rounded-[10px] border border-white/[0.06] bg-[#21201D] px-3 py-2.5 text-[13px] font-bold text-white focus:border-[#F5B800] focus:outline-none"
+                    className="mt-1.5 w-full rounded-[10px] border border-line bg-rail px-3 py-2.5 text-[13px] font-bold text-ink focus:border-gold focus:outline-none"
                   >
                     <option value={3}>3 min (Blitz)</option>
                     <option value={5}>5 min (Fast)</option>
@@ -262,7 +354,7 @@ export function SettingsClient() {
                 </div>
 
                 <div>
-                  <label htmlFor="pref-rule" className="text-[11.5px] font-bold text-[#9E998E]">
+                  <label htmlFor="pref-rule" className="text-[11.5px] font-bold text-muted">
                     Challenge rule
                   </label>
                   <select
@@ -273,7 +365,7 @@ export function SettingsClient() {
                         defaultChallengeRule: e.target.value as KoalaPreferences["defaultChallengeRule"],
                       })
                     }
-                    className="mt-1.5 w-full rounded-[10px] border border-white/[0.06] bg-[#21201D] px-3 py-2.5 text-[13px] font-bold text-white focus:border-[#F5B800] focus:outline-none"
+                    className="mt-1.5 w-full rounded-[10px] border border-line bg-rail px-3 py-2.5 text-[13px] font-bold text-ink focus:border-gold focus:outline-none"
                   >
                     <option value="void">Void (instant reject)</option>
                     <option value="single">Single (free challenge)</option>
@@ -290,8 +382,8 @@ export function SettingsClient() {
                     onClick={() => void applyPatch({ defaultRated: !prefs.defaultRated })}
                     className={`flex cursor-pointer items-center justify-between rounded-[10px] border px-3 py-2 text-xs font-bold transition ${
                       prefs.defaultRated
-                        ? "border-[#229968]/50 bg-[#229968]/15 text-[#4EE2A4]"
-                        : "border-white/[0.1] bg-[#21201D] text-[#C8C3B8]"
+                        ? "border-emerald/50 bg-emerald/15 text-emerald-ink"
+                        : "border-line-strong bg-rail text-ink-3"
                     }`}
                   >
                     <span>Rated by default</span>
@@ -321,13 +413,13 @@ export function SettingsClient() {
 
           {/* 2. BOARD & TILES */}
           {showSection("board") && (
-            <section className="rounded-[16px] border border-white/[0.05] bg-[#262421] p-6">
+            <section className="rounded-[16px] border border-line bg-surface p-6">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
-                  <h2 className="text-[15px] font-bold text-white">
+                  <h2 className="text-[15px] font-bold text-ink">
                     Board &amp; tile appearance
                   </h2>
-                  <p className="mt-1 text-[12.5px] leading-relaxed text-[#9E998E]">
+                  <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
                     Applies across live matches, replays, and Watch Live boards.
                   </p>
                 </div>
@@ -336,7 +428,7 @@ export function SettingsClient() {
               <div className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-12">
                 <div className="space-y-4 lg:col-span-7">
                   <div>
-                    <div className="text-[11.5px] font-bold text-[#9E998E]">Board palette</div>
+                    <div className="text-[11.5px] font-bold text-muted">Board palette</div>
                     <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
                       {(Object.entries(BOARD_THEMES) as [BoardTheme, (typeof BOARD_THEMES)[BoardTheme]][]).map(
                         ([key, cfg]) => {
@@ -348,8 +440,8 @@ export function SettingsClient() {
                               onClick={() => void applyPatch({ boardTheme: key })}
                               className={`flex cursor-pointer items-center gap-3 rounded-[12px] border p-3 text-left transition ${
                                 selected
-                                  ? "border-white/20 bg-white/[0.04]"
-                                  : "border-white/[0.05] bg-[#21201D] hover:border-white/10"
+                                  ? "border-gold/60 bg-gold/8"
+                                  : "border-line bg-rail hover:border-line-strong"
                               }`}
                             >
                               <div
@@ -362,8 +454,8 @@ export function SettingsClient() {
                                 <span style={{ backgroundColor: cfg.dwBg }} />
                               </div>
                               <div className="min-w-0">
-                                <div className="text-xs font-bold text-white">{cfg.label}</div>
-                                <div className="break-words text-[11px] leading-snug text-[#9E998E]">
+                                <div className="text-xs font-bold text-ink">{cfg.label}</div>
+                                <div className="break-words text-[11px] leading-snug text-muted">
                                   {cfg.description}
                                 </div>
                               </div>
@@ -375,7 +467,7 @@ export function SettingsClient() {
                   </div>
 
                   <div>
-                    <div className="text-[11.5px] font-bold text-[#9E998E]">Tile finish</div>
+                    <div className="text-[11.5px] font-bold text-muted">Tile finish</div>
                     <div className="mt-2 grid grid-cols-3 gap-2">
                       {(
                         [
@@ -390,8 +482,8 @@ export function SettingsClient() {
                           onClick={() => void applyPatch({ tileStyle: opt.id })}
                           className={`flex cursor-pointer items-center gap-2.5 rounded-[12px] border px-3 py-2.5 transition ${
                             prefs.tileStyle === opt.id
-                              ? "border-[#F5B800] bg-[#2F2C27]"
-                              : "border-white/[0.08] bg-[#21201D] hover:border-white/20"
+                              ? "border-gold bg-gold/8"
+                              : "border-line bg-rail hover:border-line-strong"
                           }`}
                         >
                           <span
@@ -401,7 +493,7 @@ export function SettingsClient() {
                           >
                             K
                           </span>
-                          <span className="text-xs font-bold text-white">{opt.label}</span>
+                          <span className="text-xs font-bold text-ink">{opt.label}</span>
                         </button>
                       ))}
                     </div>
@@ -427,9 +519,9 @@ export function SettingsClient() {
 
                 {/* Live Board Mini-Preview */}
                 <div className="lg:col-span-5">
-                  <div className="text-[11.5px] font-bold text-[#9E998E]">Live preview</div>
+                  <div className="text-[11.5px] font-bold text-muted">Live preview</div>
                   <div
-                    className="mt-2 rounded-[14px] border border-white/[0.08] p-3 shadow-lg"
+                    className="mt-2 rounded-[14px] border border-line p-3 shadow-card"
                     style={{ backgroundColor: theme.frameBg }}
                   >
                     {prefs.showBoardCoords && (
@@ -545,11 +637,11 @@ export function SettingsClient() {
 
           {/* 3. SPECTATOR & PRIVACY */}
           {showSection("spectator") && (
-            <section className="rounded-[16px] border border-white/[0.05] bg-[#262421] p-6">
-              <h2 className="text-[15px] font-bold text-white">
+            <section className="rounded-[16px] border border-line bg-surface p-6">
+              <h2 className="text-[15px] font-bold text-ink">
                 Spectator &amp; fair-play privacy
               </h2>
-              <p className="mt-1 text-[12.5px] leading-relaxed text-[#9E998E]">
+              <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
                 Control what is visible when watching live tables or reviewing finished matches.
               </p>
 
@@ -570,8 +662,8 @@ export function SettingsClient() {
                 />
               </div>
 
-              <div className="mt-4 rounded-[12px] border border-[#3B78A8]/30 bg-[#3B78A8]/10 px-4 py-3 text-[11.5px] leading-relaxed text-[#C7DDF0]">
-                <strong className="font-bold text-white">Active match privacy:</strong>{" "}
+              <div className="mt-4 rounded-[12px] border border-sky/30 bg-sky/10 px-4 py-3 text-[11.5px] leading-relaxed text-sky-ink">
+                <strong className="font-bold text-ink">Active match privacy:</strong>{" "}
                 While playing at an active board, each player can only see their own rack — opponent
                 racks are never shown on your game screen.
               </div>
@@ -580,13 +672,13 @@ export function SettingsClient() {
 
           {/* 4. AUDIO */}
           {showSection("audio") && (
-            <section className="rounded-[16px] border border-white/[0.05] bg-[#262421] p-6">
+            <section className="rounded-[16px] border border-line bg-surface p-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-[15px] font-bold text-white">
+                  <h2 className="text-[15px] font-bold text-ink">
                     Audio &amp; tactile cues
                   </h2>
-                  <p className="mt-1 text-[12.5px] leading-relaxed text-[#9E998E]">
+                  <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
                     Wood-tile placement clacks, match start chimes, and UI ticks.
                   </p>
                 </div>
@@ -611,8 +703,8 @@ export function SettingsClient() {
                   description="Synced with the sidebar mute toggle."
                 />
 
-                <div className="rounded-[12px] border border-white/[0.06] bg-[#21201D] px-4 py-3">
-                  <div className="text-xs font-bold text-white">Sound intensity</div>
+                <div className="rounded-[12px] border border-line bg-rail px-4 py-3">
+                  <div className="text-xs font-bold text-ink">Sound intensity</div>
                   <div className="mt-2 grid grid-cols-3 gap-2">
                     {(["soft", "medium", "crisp"] as SoundVolume[]).map((vol) => (
                       <button
@@ -625,8 +717,8 @@ export function SettingsClient() {
                         }}
                         className={`cursor-pointer rounded-[9px] border py-1.5 text-xs font-bold capitalize transition disabled:opacity-40 ${
                           prefs.soundVolume === vol
-                            ? "border-[#F5B800] bg-[#F5B800] text-[#181715]"
-                            : "border-white/[0.1] bg-[#262421] text-[#C8C3B8] hover:text-white"
+                            ? "border-gold bg-gold text-[#181715]"
+                            : "border-line-strong bg-surface text-ink-3 hover:text-ink"
                         }`}
                       >
                         {vol}
@@ -640,13 +732,13 @@ export function SettingsClient() {
 
           {/* 5. ACCOUNT & DATA */}
           {showSection("account") && (
-            <section className="rounded-[16px] border border-white/[0.05] bg-[#262421] p-6">
+            <section className="rounded-[16px] border border-line bg-surface p-6">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h2 className="text-[15px] font-bold text-white">
+                  <h2 className="text-[15px] font-bold text-ink">
                     Account &amp; notifications
                   </h2>
-                  <p className="mt-1 text-[12.5px] leading-relaxed text-[#9E998E]">
+                  <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
                     {user
                       ? `${user.fullName} (@${user.handle}) · ${user.email}`
                       : "Sign in to manage your password, challenge emails, and devices."}
@@ -671,7 +763,7 @@ export function SettingsClient() {
                   <button
                     type="button"
                     onClick={() => void handleResetDefaults()}
-                    className="koala-btn-slate cursor-pointer rounded-[10px] px-3.5 py-2 text-xs font-bold text-[#FF8A98]"
+                    className="koala-btn-slate cursor-pointer rounded-[10px] px-3.5 py-2 text-xs font-bold text-crimson-ink"
                   >
                     Reset defaults
                   </button>
@@ -679,7 +771,7 @@ export function SettingsClient() {
               </div>
 
               {user && (
-                <div className="mt-5 space-y-5 border-t border-white/[0.07] pt-5">
+                <div className="mt-5 space-y-5 border-t border-line pt-5">
                   <ToggleSwitch
                     id="pref-email-notifications"
                     checked={prefs.emailNotifications}

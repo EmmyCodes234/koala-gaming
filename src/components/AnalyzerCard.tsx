@@ -91,16 +91,16 @@ export const AnalyzerCard = memo(function AnalyzerCard({
 
   return (
     <div
-      className={`flex shrink-0 flex-col rounded-[16px] border border-white/[0.05] bg-[#262421] ${
+      className={`flex shrink-0 flex-col rounded-[16px] border border-line bg-surface ${
         isEmpty ? "min-h-[112px]" : "h-[216px] lg:h-[244px]"
       }`}
     >
       {/* Simple Clean Header */}
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/[0.05] px-4 py-3">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-4 py-3">
         <div className="flex items-center gap-2">
-          <span className="text-[13px] font-bold text-white">Analyzer</span>
+          <span className="text-[13px] font-bold text-ink">Analyzer</span>
           {endgameSolved && (
-            <span className="rounded-[5px] bg-[#229968]/20 px-1.5 py-0.5 text-[9.5px] font-bold text-[#6AD1A3]">
+            <span className="rounded-[5px] bg-emerald/20 px-1.5 py-0.5 text-[9.5px] font-bold text-emerald-ink">
               Endgame PV
             </span>
           )}
@@ -113,8 +113,8 @@ export const AnalyzerCard = memo(function AnalyzerCard({
               disabled={loading}
               className={`cursor-pointer rounded-[6px] border px-2 py-0.5 text-[10px] font-bold transition disabled:opacity-45 ${
                 deepMode
-                  ? "border-[#87B3D1]/40 bg-[#326F9E]/30 text-[#AED2EE]"
-                  : "border-white/[0.08] bg-[#21201D] text-[#A8A398] hover:text-white"
+                  ? "border-sky/40 bg-sky/30 text-sky-ink"
+                  : "border-line bg-rail text-muted hover:text-ink"
               }`}
             >
               {deepMode
@@ -124,22 +124,22 @@ export const AnalyzerCard = memo(function AnalyzerCard({
                 : "5-Ply Sim"}
             </button>
           )}
-          <span className="text-[10.5px] font-medium tabular-nums text-[#8C877D]">
+          <span className="text-[10.5px] font-medium tabular-nums text-muted-2">
             {loading ? "Analyzing…" : candidates.length > 0 ? `Top ${candidates.length}` : "Ackee"}
           </span>
         </div>
       </div>
 
       {playedMove && matchedIdx === -1 && (
-        <div className="relative flex shrink-0 items-center justify-between gap-2 overflow-hidden border-b border-[#F5B800]/25 bg-[#F5B800]/12 py-1.5 pl-4 pr-3 font-mono text-[11px] tabular-nums">
+        <div className="relative flex shrink-0 items-center justify-between gap-2 overflow-hidden border-b border-gold/25 bg-gold/12 py-1.5 pl-4 pr-3 font-mono text-[11px] tabular-nums">
           {/* Amber left-edge bar — matches the in-list indicator */}
-          <span className="absolute left-0 top-0 bottom-0 w-[3px] bg-[#F5B800]" aria-hidden="true" />
+          <span className="absolute left-0 top-0 bottom-0 w-[3px] bg-gold" aria-hidden="true" />
           <div className="flex min-w-0 items-center gap-2">
-            <span className="shrink-0 font-bold text-[#F5B800]">{playedMove.coord}</span>
-            <span className="break-words font-bold text-white">{playedMove.hookedWord}</span>
-            <span className="shrink-0 font-sans text-[10px] font-semibold text-[#9E998E]">played</span>
+            <span className="shrink-0 font-bold text-gold-ink">{playedMove.coord}</span>
+            <span className="break-words font-bold text-ink">{playedMove.hookedWord}</span>
+            <span className="shrink-0 font-sans text-[10px] font-semibold text-muted">played</span>
           </div>
-          <span className="shrink-0 font-bold text-[#F5B800]">
+          <span className="shrink-0 font-bold text-gold-ink">
             {playedMove.points >= 0 ? `+${playedMove.points}` : playedMove.points}
           </span>
         </div>
@@ -151,11 +151,11 @@ export const AnalyzerCard = memo(function AnalyzerCard({
         style={{ scrollbarGutter: "stable" }}
       >
         {loading && candidates.length === 0 ? (
-          <div className="py-8 text-center font-sans text-xs text-[#8C877D]">
+          <div className="py-8 text-center font-sans text-xs text-muted-2">
             Finding best plays…
           </div>
         ) : candidates.length === 0 ? (
-          <div className="py-8 text-center font-sans text-[11px] text-[#8C877D]">
+          <div className="py-8 text-center font-sans text-[11px] text-muted-2">
             No legal moves on this turn.
           </div>
         ) : (
@@ -179,37 +179,37 @@ export const AnalyzerCard = memo(function AnalyzerCard({
                         : "grid-cols-[28px_minmax(0,1fr)_26px_46px_42px] sm:grid-cols-[32px_minmax(0,1fr)_28px_54px_46px]"
                     } ${
                       active
-                        ? "bg-[#326F9E]/40 text-white ring-1 ring-[#87B3D1]/50"
+                        ? "bg-sky/40 text-ink ring-1 ring-sky/50"
                         : isPlayed
-                          ? "bg-[#F5B800]/16 text-white ring-1 ring-[#F5B800]/65"
-                          : "text-[#E6E2D8] hover:bg-[#33312D]"
+                          ? "bg-gold/16 text-ink ring-1 ring-gold/65"
+                          : "text-ink-2 hover:bg-surface-3"
                     }`}
                   >
                     {isPlayed && (
                       <span
                         aria-label="Played move"
-                        className="absolute left-0 top-1 bottom-1 w-[3px] rounded-full bg-[#F5B800]"
+                        className="absolute left-0 top-1 bottom-1 w-[3px] rounded-full bg-gold"
                       />
                     )}
-                    <span className={isPlayed ? "font-bold text-[#F5B800]" : "text-[#9E998E]"}>
+                    <span className={isPlayed ? "font-bold text-gold-ink" : "text-muted"}>
                       {cand.coord}
                     </span>
-                    <span className="break-words font-bold leading-snug text-white">
+                    <span className="break-words font-bold leading-snug text-ink">
                       {cand.hookedWord}
                     </span>
-                    <span className="text-right font-bold text-[#D4CFC5]">{cand.score}</span>
-                    <span className="break-words text-right text-[#9E998E]">{cand.leave || ""}</span>
-                    <span className="text-right font-bold text-[#87B3D1]">
+                    <span className="text-right font-bold text-ink-3">{cand.score}</span>
+                    <span className="break-words text-right text-muted">{cand.leave || ""}</span>
+                    <span className="text-right font-bold text-sky-ink">
                       {cand.totalEquity.toFixed(1)}
                     </span>
                     {hasSim && (
                       <span
                         className={`text-right text-[10.5px] font-bold ${
                           cand.endgameWdl === "W" || (cand.winPct ?? 0) >= 55
-                            ? "text-[#6AD1A3]"
+                            ? "text-emerald-ink"
                             : cand.endgameWdl === "L" || (cand.winPct ?? 50) <= 40
-                              ? "text-[#E28A95]"
-                              : "text-[#D8D3C8]"
+                              ? "text-crimson-ink"
+                              : "text-ink-2"
                         }`}
                       >
                         {cand.endgameWdl
@@ -219,32 +219,32 @@ export const AnalyzerCard = memo(function AnalyzerCard({
                     )}
                   </button>
                   {showDetail && (
-                    <div className="mx-1 mt-0.5 mb-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 rounded-[6px] border border-white/[0.06] bg-[#21201D] px-2.5 py-1 font-sans text-[10px] text-[#A8A398]">
+                    <div className="mx-1 mt-0.5 mb-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 rounded-[6px] border border-line bg-rail px-2.5 py-1 font-sans text-[10px] text-muted">
                       {cand.winPct !== undefined && (
                         <span>
-                          Win <strong className="text-white">{cand.winPct}%</strong>
+                          Win <strong className="text-ink">{cand.winPct}%</strong>
                         </span>
                       )}
                       {cand.simSpread !== undefined && (
                         <span>
                           Spread{" "}
-                          <strong className="text-white">
+                          <strong className="text-ink">
                             {cand.simSpread >= 0 ? `+${cand.simSpread}` : cand.simSpread}
                           </strong>
                         </span>
                       )}
                       {cand.spreadStdev !== undefined && (
                         <span>
-                          σ <strong className="text-[#D8D3C8]">{cand.spreadStdev}</strong>
+                          σ <strong className="text-ink-2">{cand.spreadStdev}</strong>
                         </span>
                       )}
                       {cand.bingoPct !== undefined && (
                         <span>
-                          Bingo <strong className="text-[#F5B800]">{cand.bingoPct}%</strong>
+                          Bingo <strong className="text-gold-ink">{cand.bingoPct}%</strong>
                         </span>
                       )}
                       {cand.endgameLine && cand.endgameLine.length > 0 && (
-                        <span className="font-mono text-[10px] text-[#6AD1A3]">
+                        <span className="font-mono text-[10px] text-emerald-ink">
                           PV: {cand.endgameLine.join(" → ")}
                         </span>
                       )}

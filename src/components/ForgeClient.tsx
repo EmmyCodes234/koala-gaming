@@ -798,13 +798,13 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
         />
 
         <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <div className="inline-flex w-full max-w-[360px] rounded-[11px] border border-white/[0.05] bg-[#21201D] p-1">
+          <div className="inline-flex w-full max-w-[360px] rounded-[11px] border border-line bg-rail p-1">
             <Link
               href="/daily"
               className={`flex min-h-[38px] flex-1 items-center justify-center whitespace-nowrap rounded-[8px] px-2 text-center text-xs font-extrabold transition ${
                 initialMode === "daily"
-                  ? "bg-white/[0.06] text-white"
-                  : "text-[#C8C3B8] hover:text-white"
+                  ? "bg-wash text-ink"
+                  : "text-ink-3 hover:text-ink"
               }`}
             >
               Today&apos;s Forge
@@ -813,8 +813,8 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
               href="/train"
               className={`flex min-h-[38px] flex-1 items-center justify-center whitespace-nowrap rounded-[8px] px-2 text-center text-xs font-extrabold transition ${
                 initialMode === "practice"
-                  ? "bg-white/[0.06] text-white"
-                  : "text-[#C8C3B8] hover:text-white"
+                  ? "bg-wash text-ink"
+                  : "text-ink-3 hover:text-ink"
               }`}
             >
               Practice
@@ -823,8 +823,8 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
 
           {initialMode === "practice" && (
             <div className="flex flex-wrap items-center gap-2">
-              <span className="shrink-0 text-[11px] font-bold text-[#8C877D]">Level</span>
-              <div className="inline-flex items-center gap-0.5 rounded-[10px] bg-[#21201D] p-1">
+              <span className="shrink-0 text-[11px] font-bold text-muted-2">Level</span>
+              <div className="inline-flex items-center gap-0.5 rounded-[10px] bg-rail p-1">
                 {[
                   { stars: 0, label: "Any" },
                   { stars: 2, label: "Sharp" },
@@ -840,8 +840,8 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
                     }}
                     className={`min-h-[34px] shrink-0 cursor-pointer rounded-[8px] px-2.5 text-[11px] font-bold transition ${
                       practiceStars === level.stars
-                        ? "bg-white/[0.06] text-white"
-                        : "text-[#9E998E] hover:text-white"
+                        ? "bg-wash text-ink"
+                        : "text-muted hover:text-ink"
                     }`}
                   >
                     {level.label}
@@ -853,21 +853,21 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
         </div>
 
         {showGuide && (
-          <div className="mb-4 rounded-[16px] border border-white/[0.05] bg-[#21201D] px-4 py-4">
+          <div className="mb-4 rounded-[16px] border border-line bg-rail px-4 py-4">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <div className="text-[13px] font-bold text-white">How to play</div>
-                <ol className="mt-2 grid gap-1.5 text-[12px] leading-relaxed text-[#A9A499] md:grid-cols-3 md:gap-4">
+                <div className="text-[13px] font-bold text-ink">How to play</div>
+                <ol className="mt-2 grid gap-1.5 text-[12px] leading-relaxed text-muted md:grid-cols-3 md:gap-4">
                   <li>
-                    <span className="font-extrabold text-[#F5B800]">1.</span> Their rack is
+                    <span className="font-extrabold text-gold-ink">1.</span> Their rack is
                     open. Read the tiles.
                   </li>
                   <li>
-                    <span className="font-extrabold text-[#F5B800]">2.</span> Tap a tile, then a
+                    <span className="font-extrabold text-gold-ink">2.</span> Tap a tile, then a
                     square. Drag works too.
                   </li>
                   <li>
-                    <span className="font-extrabold text-[#F5B800]">3.</span> Play the move.
+                    <span className="font-extrabold text-gold-ink">3.</span> Play the move.
                     Ackee answers. Lose and watch the winning line.
                   </li>
                 </ol>
@@ -875,7 +875,7 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
               <button
                 type="button"
                 onClick={dismissGuide}
-                className="min-h-[30px] shrink-0 cursor-pointer rounded-[8px] px-2 text-[11px] font-bold text-[#9E998E] transition hover:text-white"
+                className="min-h-[30px] shrink-0 cursor-pointer rounded-[8px] px-2 text-[11px] font-bold text-muted transition hover:text-ink"
               >
                 Got it
               </button>
@@ -886,8 +886,8 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
         {loading ? (
           <ForgeLoading />
         ) : error ? (
-          <div className="rounded-[16px] border border-[#E03E52]/30 bg-[#262421] p-6 text-center">
-            <p className="text-sm font-bold text-[#FF8A98]">{error}</p>
+          <div className="rounded-[16px] border border-crimson/30 bg-surface p-6 text-center">
+            <p className="text-sm font-bold text-crimson-ink">{error}</p>
             <button
               type="button"
               onClick={() => void loadGame(initialMode, practiceStars)}
@@ -899,19 +899,19 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
         ) : game ? (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
             <div className="lg:col-span-7">
-              <div className="mx-auto flex w-full max-w-[520px] items-center justify-between gap-2 rounded-[12px] border border-white/[0.08] bg-[#21201D] px-3 py-2">
+              <div className="mx-auto flex w-full max-w-[520px] items-center justify-between gap-2 rounded-[12px] border border-line bg-rail px-3 py-2">
                 <div className="flex min-w-0 items-baseline gap-1.5">
-                  <span className="text-[11px] font-bold text-[#8C877D]">You</span>
-                  <span className="text-[18px] leading-none font-extrabold tabular-nums text-white">
+                  <span className="text-[11px] font-bold text-muted-2">You</span>
+                  <span className="text-[18px] leading-none font-extrabold tabular-nums text-ink">
                     {youScoreForDisplay}
                   </span>
-                  <span className="text-[11px] font-bold text-[#5F5B53]">vs</span>
-                  <span className="text-[18px] leading-none font-extrabold tabular-nums text-white">
+                  <span className="text-[11px] font-bold text-faint">vs</span>
+                  <span className="text-[18px] leading-none font-extrabold tabular-nums text-ink">
                     {themScoreForDisplay}
                   </span>
-                  <span className="text-[11px] font-bold text-[#8C877D]">Ackee</span>
+                  <span className="text-[11px] font-bold text-muted-2">Ackee</span>
                 </div>
-                <div className="flex shrink-0 items-center gap-1.5 text-[10.5px] font-bold text-[#8C877D]">
+                <div className="flex shrink-0 items-center gap-1.5 text-[10.5px] font-bold text-muted-2">
                   <TileBagIcon size={14} />
                   Bag empty
                 </div>
@@ -919,8 +919,8 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
 
               <div className="mx-auto mt-2.5 w-full max-w-[520px]">
                 {placementActive && (
-                  <div className="mb-1.5 hidden items-center justify-between gap-2 rounded-[9px] border border-[#87B3D1]/25 bg-[#3B78A8]/10 px-2.5 py-1.5 lg:flex">
-                    <span className="text-[10.5px] font-bold text-[#87B3D1]">
+                  <div className="mb-1.5 hidden items-center justify-between gap-2 rounded-[9px] border border-sky/25 bg-sky/10 px-2.5 py-1.5 lg:flex">
+                    <span className="text-[10.5px] font-bold text-sky-ink">
                       Place your tiles: tap a tile, then a square. Drag works too.
                     </span>
                   </div>
@@ -938,13 +938,13 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
                 />
               </div>
 
-              <div className="mx-auto mt-2.5 w-full max-w-[520px] rounded-[14px] border border-white/[0.08] bg-[#21201D] px-3 py-2.5">
+              <div className="mx-auto mt-2.5 w-full max-w-[520px] rounded-[14px] border border-line bg-rail px-3 py-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 text-[11.5px] font-bold text-[#C8C3B8]">
+                  <div className="flex items-center gap-1.5 text-[11.5px] font-bold text-ink-3">
                     <RackIcon size={14} />
                     {solutionOpen ? "Their line — your rack" : "Your rack"}
                   </div>
-                  <span className="text-[10.5px] text-[#6E6A61]">
+                  <span className="text-[10.5px] text-faint">
                     {rackForDisplay.length} tiles
                   </span>
                 </div>
@@ -988,7 +988,7 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
                           style={{ touchAction: "pan-y" }}
                           className={`${tileSurfaceClass} relative flex aspect-square flex-1 max-w-[44px] select-none items-center justify-center rounded-[10px] text-sm font-extrabold transition duration-150 sm:text-base ${
                             selected
-                              ? "-translate-y-1.5 ring-2 ring-[#F5B800]"
+                              ? "-translate-y-1.5 ring-2 ring-gold"
                               : placementActive
                                 ? "cursor-pointer hover:-translate-y-0.5"
                                 : "cursor-default"
@@ -1020,8 +1020,8 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
                 </div>
 
                 {blankPrompt && placementActive && (
-                  <div className="mt-2 rounded-[10px] border border-[#F5B800]/40 bg-[#262421] p-2">
-                    <div className="mb-1.5 text-[10.5px] font-bold text-[#F5B800]">
+                  <div className="mt-2 rounded-[10px] border border-gold/40 bg-surface p-2">
+                    <div className="mb-1.5 text-[10.5px] font-bold text-gold-ink">
                       Choose a letter for the blank
                     </div>
                     <div className="grid grid-cols-9 gap-1">
@@ -1046,7 +1046,7 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
                               );
                             }
                           }}
-                          className="h-7 cursor-pointer rounded-[6px] bg-[#21201D] text-[11px] font-extrabold text-white hover:bg-[#F5B800] hover:text-[#181715]"
+                          className="h-7 cursor-pointer rounded-[6px] bg-rail text-[11px] font-extrabold text-ink hover:bg-gold hover:text-[#181715]"
                         >
                           {letter}
                         </button>
@@ -1055,12 +1055,12 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
                   </div>
                 )}
 
-                <div className="mt-3 flex items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5">
-                  <div className="flex items-center gap-1.5 text-[11.5px] font-bold text-[#C8C3B8]">
+                <div className="mt-3 flex items-center justify-between gap-2 border-t border-line pt-2.5">
+                  <div className="flex items-center gap-1.5 text-[11.5px] font-bold text-ink-3">
                     <EyeTileIcon size={14} />
                     Their rack — open
                   </div>
-                  <span className="text-[10.5px] text-[#6E6A61]">
+                  <span className="text-[10.5px] text-faint">
                     {themRackForDisplay.length} tiles
                   </span>
                 </div>
@@ -1068,7 +1068,7 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
                   {themRackForDisplay.map((letter, index) => (
                     <div
                       key={`${letter}-${index}`}
-                      className={`relative flex h-9 w-9 items-center justify-center rounded-[8px] text-sm font-extrabold ring-1 ring-[#87B3D1]/45 sm:h-10 sm:w-10 sm:text-base ${tileSurfaceClass}`}
+                      className={`relative flex h-9 w-9 items-center justify-center rounded-[8px] text-sm font-extrabold ring-1 ring-sky/45 sm:h-10 sm:w-10 sm:text-base ${tileSurfaceClass}`}
                     >
                       <span className="leading-none">{letter === "?" ? "?" : letter}</span>
                       <span className="absolute right-1 bottom-0.5 text-[8px] font-extrabold opacity-70">
@@ -1081,9 +1081,9 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
             </div>
 
             <div className="space-y-3 lg:col-span-5">
-              <div className="rounded-[16px] border border-white/[0.08] bg-[#262421] p-4">
+              <div className="rounded-[16px] border border-line bg-surface p-4">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold text-[#8C877D]">
+                  <span className="text-[11px] font-bold text-muted-2">
                     Forge #{game.puzzleNumber}
                   </span>
                   <DifficultyBadge
@@ -1092,12 +1092,12 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
                   />
                 </div>
 
-                <p className="mt-2 text-[13px] leading-relaxed text-[#D8D3C8]">
+                <p className="mt-2 text-[13px] leading-relaxed text-ink-2">
                   {game.brief}
                 </p>
 
                 {dailyDone && (
-                  <div className="mt-2 rounded-[9px] border border-[#F5B800]/25 bg-[#F5B800]/8 px-2.5 py-1.5 text-[10.5px] font-bold text-[#F5B800]">
+                  <div className="mt-2 rounded-[9px] border border-gold/25 bg-gold/8 px-2.5 py-1.5 text-[10.5px] font-bold text-gold-ink">
                     Today&apos;s Forge is complete. Replays are for review only.
                   </div>
                 )}
@@ -1105,16 +1105,16 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
                 <div
                   className={`mt-3 flex items-center justify-between gap-2 rounded-[10px] border px-2.5 py-2 ${
                     solutionOpen
-                      ? "border-[#87B3D1]/35 bg-[#3B78A8]/10"
+                      ? "border-sky/35 bg-sky/10"
                       : game.status === "won"
-                        ? "border-[#229968]/45 bg-[#229968]/10"
+                        ? "border-emerald/45 bg-emerald/10"
                         : game.status === "lost"
-                          ? "border-[#E03E52]/40 bg-[#E03E52]/10"
-                          : "border-white/[0.07] bg-[#21201D]"
+                          ? "border-crimson/40 bg-crimson/10"
+                          : "border-line bg-rail"
                   }`}
                 >
                   <div className="min-w-0">
-                    <div className="text-[10px] font-bold tracking-wide text-[#8C877D] uppercase">
+                    <div className="text-[10px] font-bold tracking-wide text-muted-2 uppercase">
                       {solutionOpen
                         ? solutionIndex < 0
                           ? "Winning line · start"
@@ -1131,7 +1131,7 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
                                   ? "Your move"
                                   : "Ackee is thinking"}
                     </div>
-                    <div className="mt-0.5 text-xs font-bold text-white">
+                    <div className="mt-0.5 text-xs font-bold text-ink">
                       {solutionOpen
                         ? currentSolutionStep
                           ? `${currentSolutionStep.side === "you" ? "You" : "Ackee"}: ${stripHooks(currentSolutionStep.word)} ${currentSolutionStep.score ? `+${currentSolutionStep.score}` : ""}`
@@ -1146,10 +1146,10 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
                     </div>
                   </div>
                   <div className="shrink-0 text-right">
-                    <div className="text-[9px] font-bold tracking-wide text-[#6E6A61] uppercase">
+                    <div className="text-[9px] font-bold tracking-wide text-faint uppercase">
                       Spread
                     </div>
-                    <div className="text-lg font-extrabold tabular-nums text-white">
+                    <div className="text-lg font-extrabold tabular-nums text-ink">
                       {diffLabel(youScoreForDisplay - themScoreForDisplay)}
                     </div>
                   </div>
@@ -1161,10 +1161,10 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
                       <div
                         className={`mt-2 hidden rounded-[9px] border px-2.5 py-1.5 text-[11px] font-bold lg:block ${
                           livePreview?.ok
-                            ? "border-[#229968]/35 bg-[#229968]/10 text-[#6AD1A3]"
+                            ? "border-emerald/35 bg-emerald/10 text-emerald-ink"
                             : livePreview
-                              ? "border-[#E03E52]/30 bg-[#E03E52]/8 text-[#FF8A98]"
-                              : "border-white/[0.07] bg-[#21201D] text-[#8C877D]"
+                              ? "border-crimson/30 bg-crimson/8 text-crimson-ink"
+                              : "border-line bg-rail text-muted-2"
                         }`}
                       >
                         {livePreview?.ok
@@ -1203,7 +1203,7 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
                       </button>
                     </div>
                     {!game.hasMoves && (
-                      <p className="mt-1.5 hidden text-[10.5px] text-[#8C877D] lg:block">
+                      <p className="mt-1.5 hidden text-[10.5px] text-muted-2 lg:block">
                         No legal play from this rack. Pass and let Ackee move.
                       </p>
                     )}
@@ -1211,7 +1211,7 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
                       type="button"
                       onClick={giveUp}
                       disabled={solutionLoading}
-                      className="mt-2 w-full cursor-pointer rounded-[9px] border border-white/[0.07] bg-[#21201D] py-2 text-[10.5px] font-bold text-[#8C877D] hover:text-white disabled:opacity-40"
+                      className="mt-2 w-full cursor-pointer rounded-[9px] border border-line bg-rail py-2 text-[10.5px] font-bold text-muted-2 hover:text-ink disabled:opacity-40"
                     >
                       {solutionLoading ? "Finding the winning line…" : "Show the winning line"}
                     </button>
@@ -1260,19 +1260,19 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
                         Restart
                       </button>
                     </div>
-                    <div className="max-h-[200px] overflow-y-auto rounded-[10px] border border-white/[0.06] bg-[#21201D] p-2">
+                    <div className="max-h-[200px] overflow-y-auto rounded-[10px] border border-line bg-rail p-2">
                       {firstMistake && (
-                        <div className="mb-1.5 rounded-[7px] border border-[#E03E52]/30 bg-[#E03E52]/8 px-2 py-1.5 text-[10px] leading-relaxed text-[#D8D3C8]">
-                          <span className="font-extrabold text-[#FF8A98]">
+                        <div className="mb-1.5 rounded-[7px] border border-crimson/30 bg-crimson/8 px-2 py-1.5 text-[10px] leading-relaxed text-ink-2">
+                          <span className="font-extrabold text-crimson-ink">
                             First difference · move {firstMistake.index}
                           </span>
                           <br />
                           You played{" "}
-                          <span className="font-bold text-white">
+                          <span className="font-bold text-ink">
                             {firstMistake.played.coord} {stripHooks(firstMistake.played.word)}
                           </span>
                           . The winning move was{" "}
-                          <span className="font-bold text-[#6AD1A3]">
+                          <span className="font-bold text-emerald-ink">
                             {firstMistake.best.coord} {stripHooks(firstMistake.best.word)}
                           </span>
                           .
@@ -1288,21 +1288,21 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
                           }}
                           className={`grid w-full grid-cols-[42px_1fr_auto] items-center gap-1.5 rounded-[7px] px-2 py-1 text-left text-[11px] ${
                             index === solutionIndex
-                              ? "bg-[#3B78A8]/25 text-white"
-                              : "text-[#A9A499] hover:bg-[#2E2C28]"
+                              ? "bg-sky/25 text-ink"
+                              : "text-muted hover:bg-surface-2"
                           }`}
                         >
                           <span
                             className={`rounded-[5px] px-1 py-px text-center text-[8.5px] font-extrabold uppercase ${
                               step.side === "you"
-                                ? "bg-[#F5B800]/15 text-[#F5B800]"
-                                : "bg-[#3B78A8]/20 text-[#87B3D1]"
+                                ? "bg-gold/15 text-gold-ink"
+                                : "bg-sky/20 text-sky-ink"
                             }`}
                           >
                             {step.side === "you" ? "You" : "Ackee"}
                           </span>
-                          <span className="min-w-0 break-words font-bold text-white">
-                            <span className="mr-1 text-[9px] font-bold text-[#6E6A61]">
+                          <span className="min-w-0 break-words font-bold text-ink">
+                            <span className="mr-1 text-[9px] font-bold text-faint">
                               {step.coord}
                             </span>
                             {step.kind === "pass" ? "PASS" : stripHooks(step.word)}
@@ -1316,7 +1316,7 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
                     <button
                       type="button"
                       onClick={closeSolution}
-                      className="w-full cursor-pointer rounded-[9px] border border-white/[0.07] bg-[#21201D] py-2 text-[10.5px] font-bold text-[#8C877D] hover:text-white"
+                      className="w-full cursor-pointer rounded-[9px] border border-line bg-rail py-2 text-[10.5px] font-bold text-muted-2 hover:text-ink"
                     >
                       Back to the game
                     </button>
@@ -1325,7 +1325,7 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
 
                 {gaveUp && !solutionOpen && (
                   <div className="mt-2 space-y-2">
-                    <div className="rounded-[10px] border border-[#87B3D1]/30 bg-[#3B78A8]/10 px-2.5 py-2 text-[11px] leading-relaxed text-[#D8D3C8]">
+                    <div className="rounded-[10px] border border-sky/30 bg-sky/10 px-2.5 py-2 text-[11px] leading-relaxed text-ink-2">
                       You revealed the winning line. This attempt is complete.
                     </div>
                     <button
@@ -1402,7 +1402,7 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
               <StatsCard stats={stats} accuracy={accuracy} />
 
               {!user && (
-                <div className="rounded-[14px] border border-white/[0.08] bg-[#21201D] px-4 py-3 text-xs text-[#C8C3B8]">
+                <div className="rounded-[14px] border border-line bg-rail px-4 py-3 text-xs text-ink-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span>Keep your Forge rating and daily streak across devices.</span>
                     <button
@@ -1420,16 +1420,16 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
         ) : null}
 
         {game && game.status === "playing" && !solutionOpen && !gaveUp && (
-          <div className="fixed right-0 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] left-0 z-30 border-t border-white/[0.08] bg-[#21201D]/95 px-3 py-2 backdrop-blur-md lg:hidden">
+          <div className="fixed right-0 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] left-0 z-30 border-t border-line bg-rail/95 px-3 py-2 backdrop-blur-md lg:hidden">
             <div className="mx-auto flex max-w-[540px] items-center gap-1.5">
               <div className="min-w-0 flex-1">
                 <div
                   className={`break-words text-[10px] font-bold leading-tight ${
                     livePreview?.ok
-                      ? "text-[#6AD1A3]"
+                      ? "text-emerald-ink"
                       : livePreview
-                        ? "text-[#FF8A98]"
-                        : "text-[#8C877D]"
+                        ? "text-crimson-ink"
+                        : "text-muted-2"
                   }`}
                 >
                   {!game.hasMoves
@@ -1442,7 +1442,7 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
                           ? "Checking…"
                           : "Tap a tile, then a square."}
                 </div>
-                <div className="text-[9px] text-[#6E6A61]">
+                <div className="text-[9px] text-faint">
                   {drafted.length} placed
                 </div>
               </div>
@@ -1512,13 +1512,13 @@ function ForgeLoading() {
     <div
       role="status"
       aria-live="polite"
-      className="rounded-[16px] border border-white/[0.08] bg-[#262421] p-8 text-center"
+      className="rounded-[16px] border border-line bg-surface p-8 text-center"
     >
-      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-[14px] border border-[#F5B800]/25 bg-[#F5B800]/10">
-        <BoardGridIcon size={26} className="text-[#F5B800]" />
+      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-[14px] border border-gold/25 bg-gold/10">
+        <BoardGridIcon size={26} className="text-gold-ink" />
       </div>
-      <p className="mt-3 text-sm font-bold text-white">Forging a position…</p>
-      <p className="mx-auto mt-1 max-w-[320px] text-xs leading-relaxed text-[#8C877D]">
+      <p className="mt-3 text-sm font-bold text-ink">Forging a position…</p>
+      <p className="mx-auto mt-1 max-w-[320px] text-xs leading-relaxed text-muted-2">
         Playing a real game to the endgame, then solving the whole sequence. The first daily
         can take a few seconds.
       </p>
@@ -1529,10 +1529,10 @@ function ForgeLoading() {
 function DifficultyBadge({ stars, label }: { stars: number; label: string }) {
   return (
     <div className="flex items-center gap-1.5">
-      <span className="text-[10px] font-extrabold tracking-[0.08em] text-[#F5B800]">
+      <span className="text-[10px] font-extrabold tracking-[0.08em] text-gold-ink">
         {STARS[Math.max(0, Math.min(5, stars))]}
       </span>
-      <span className="rounded-[6px] bg-[#F5B800]/12 px-1.5 py-0.5 text-[9.5px] font-extrabold tracking-wide text-[#F5B800] uppercase">
+      <span className="rounded-[6px] bg-gold/12 px-1.5 py-0.5 text-[9.5px] font-extrabold tracking-wide text-gold-ink uppercase">
         {label}
       </span>
     </div>
@@ -1542,19 +1542,19 @@ function DifficultyBadge({ stars, label }: { stars: number; label: string }) {
 function MoveLog({ log }: { log: ForgeMoveLogEntry[] }) {
   const recent = log.slice(-10);
   return (
-    <details className="group rounded-[14px] border border-white/[0.08] bg-[#21201D]">
+    <details className="group rounded-[14px] border border-line bg-rail">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2.5">
-        <span className="text-[12.5px] font-bold text-white">Game log</span>
-        <span className="text-[10px] text-[#6E6A61]">
+        <span className="text-[12.5px] font-bold text-ink">Game log</span>
+        <span className="text-[10px] text-faint">
           {log.length} {log.length === 1 ? "move" : "moves"}{" "}
           <span aria-hidden="true" className="inline-block transition group-open:rotate-180">
             ⌄
           </span>
         </span>
       </summary>
-      <div className="border-t border-white/[0.06] p-2">
+      <div className="border-t border-line p-2">
         {recent.length === 0 ? (
-          <p className="py-3 text-center text-[11px] text-[#6E6A61]">
+          <p className="py-3 text-center text-[11px] text-faint">
             Your move starts the sequence.
           </p>
         ) : (
@@ -1567,17 +1567,17 @@ function MoveLog({ log }: { log: ForgeMoveLogEntry[] }) {
                 <span
                   className={`rounded-[5px] px-1 py-px text-center text-[8.5px] font-extrabold uppercase ${
                     entry.side === "you"
-                      ? "bg-[#F5B800]/15 text-[#F5B800]"
-                      : "bg-[#3B78A8]/20 text-[#87B3D1]"
+                      ? "bg-gold/15 text-gold-ink"
+                      : "bg-sky/20 text-sky-ink"
                   }`}
                 >
                   {entry.side === "you" ? "You" : "Ackee"}
                 </span>
-                <span className="min-w-0 break-words font-bold text-white">
-                  <span className="mr-1 text-[9px] font-bold text-[#6E6A61]">{entry.coord}</span>
+                <span className="min-w-0 break-words font-bold text-ink">
+                  <span className="mr-1 text-[9px] font-bold text-faint">{entry.coord}</span>
                   {entry.kind === "pass" ? "PASS" : stripHooks(entry.word)}
                 </span>
-                <span className="font-bold tabular-nums text-[#D8D3C8]">
+                <span className="font-bold tabular-nums text-ink-2">
                   {entry.score ? `+${entry.score}` : "—"}
                 </span>
               </div>
@@ -1600,16 +1600,16 @@ function StatsCard({
   const attempted = stats?.attempted ?? 0;
   const solved = stats?.solved ?? 0;
   return (
-    <div className="rounded-[14px] border border-white/[0.08] bg-[#21201D] p-3.5">
+    <div className="rounded-[14px] border border-line bg-rail p-3.5">
       <div className="flex items-center justify-between">
-        <span className="text-[12.5px] font-bold text-white">Forge rating</span>
-        <TrophyTileIcon size={16} className="text-[#F5B800]" />
+        <span className="text-[12.5px] font-bold text-ink">Forge rating</span>
+        <TrophyTileIcon size={16} className="text-gold-ink" />
       </div>
       <div className="mt-0.5 flex items-end gap-2">
-        <span className="text-[28px] leading-none font-extrabold tabular-nums text-white">
+        <span className="text-[28px] leading-none font-extrabold tabular-nums text-ink">
           {rating}
         </span>
-        <span className="pb-0.5 text-[11px] font-bold text-[#8C877D]">
+        <span className="pb-0.5 text-[11px] font-bold text-muted-2">
           {solved}/{attempted} won
         </span>
       </div>
@@ -1618,12 +1618,12 @@ function StatsCard({
         <MiniStat label="Best" value={`${stats?.bestStreak ?? 0}d`} />
         <MiniStat label="This week" value={attempted === 0 ? "—" : `${accuracy}%`} />
       </div>
-      <p className="mt-2 text-[10.5px] leading-relaxed text-[#6E6A61]">
+      <p className="mt-2 text-[10.5px] leading-relaxed text-faint">
         Harder endgames move your rating more. Daily counts once; practice counts every game.
       </p>
       <Link
         href="/ranks?scope=forge"
-        className="mt-2 inline-flex text-[10.5px] font-bold text-[#87B3D1] hover:text-white"
+        className="mt-2 inline-flex text-[10.5px] font-bold text-sky-ink hover:text-ink"
       >
         Forge ranks →
       </Link>
@@ -1633,9 +1633,9 @@ function StatsCard({
 
 function MiniStat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-[9px] border border-white/[0.06] bg-[#262421] px-2 py-1.5 text-center">
-      <div className="text-[9px] font-bold tracking-wide text-[#6E6A61] uppercase">{label}</div>
-      <div className="text-[13px] font-extrabold tabular-nums text-white">{value}</div>
+    <div className="rounded-[9px] border border-line bg-surface px-2 py-1.5 text-center">
+      <div className="text-[9px] font-bold tracking-wide text-faint uppercase">{label}</div>
+      <div className="text-[13px] font-extrabold tabular-nums text-ink">{value}</div>
     </div>
   );
 }

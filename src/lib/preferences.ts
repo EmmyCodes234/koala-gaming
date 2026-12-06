@@ -2,8 +2,12 @@ export type BoardTheme = "classic" | "walnut" | "slate" | "forest";
 export type TileStyle = "ivory" | "onyx" | "maple";
 export type SoundVolume = "soft" | "medium" | "crisp";
 export type PreferredMinutes = 3 | 5 | 10 | 15 | 30;
+export type AppearanceMode = "dark" | "light" | "system";
 
 export interface KoalaPreferences {
+  // Appearance
+  appearance: AppearanceMode;
+
   // Gameplay & Match Defaults
   defaultDictionary: "CSW24" | "NWL23";
   defaultMinutes: number;
@@ -29,6 +33,7 @@ export interface KoalaPreferences {
 }
 
 export const DEFAULT_PREFERENCES: KoalaPreferences = {
+  appearance: "dark",
   defaultDictionary: "CSW24",
   defaultMinutes: 10,
   defaultChallengeRule: "void",
@@ -49,6 +54,7 @@ export const DEFAULT_PREFERENCES: KoalaPreferences = {
 export const PREFERENCES_STORAGE_KEY = "koala-preferences-v1";
 export const PREFERENCES_EVENT = "koala-preferences-changed";
 
+const VALID_APPEARANCE = new Set<string>(["dark", "light", "system"]);
 const VALID_THEMES = new Set<string>(["classic", "walnut", "slate", "forest"]);
 const VALID_TILES = new Set<string>(["ivory", "onyx", "maple"]);
 const VALID_VOLUMES = new Set<string>(["soft", "medium", "crisp"]);
@@ -129,6 +135,9 @@ export function sanitizePreferences(raw: unknown): Partial<KoalaPreferences> {
   const obj = raw as Record<string, unknown>;
   const out: Partial<KoalaPreferences> = {};
 
+  if (typeof obj.appearance === "string" && VALID_APPEARANCE.has(obj.appearance)) {
+    out.appearance = obj.appearance as AppearanceMode;
+  }
   if (obj.defaultDictionary === "CSW24" || obj.defaultDictionary === "NWL23") {
     out.defaultDictionary = obj.defaultDictionary;
   }

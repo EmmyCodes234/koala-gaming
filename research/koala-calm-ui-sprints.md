@@ -66,6 +66,16 @@ These apply to every page and component.
 - [x] Sprint 7 — Live game and endgame (HUD, post-game, auth, reset password).
 - [x] Sprint 8 — Shared modal and picker sweep (seek setup, bot picker, time controls, move log, game info).
 
+## Light mode
+
+- Added an `appearance` preference (`dark`, `light`, `system`) to `KoalaPreferences`, with sanitization and the existing account sync.
+- Added semantic theme tokens (`bg-app`, `bg-surface`, `text-ink`, `text-muted`, `border-line`, `shadow-card`, accent tokens) and a warm-paper `[data-theme="light"]` palette.
+- Migrated app surfaces, text, borders, washes, accents, clocks, HUDs, cards, modals and skeletons to the tokens.
+- Added an Appearance tab with Dark / Light / System previews.
+- Added a pre-paint inline script plus a `koala-appearance` cookie so the saved theme is applied before the first frame and survives a fresh device after the account syncs.
+- Dark mode keeps the original clubroom palette; light mode is warm paper, white cards, dark ink, muted gold/emerald/sky/crimson accents and soft warm shadows.
+- Public landing and legal pages remain their existing light designs.
+
 ## Scope note
 
 The public marketing page (`/`) and legal pages (`/privacy`, `/terms`) are intentionally untouched, per the standing constraint that those static light routes remain unchanged. Every authenticated app route has been through the pass.

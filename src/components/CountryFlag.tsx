@@ -29,7 +29,7 @@ export function CountryFlag({
         viewBox="0 0 21 15"
         aria-label={label}
         role="img"
-        className={`inline-block shrink-0 rounded-[2.5px] ring-1 ring-white/15 ${className}`}
+        className={`inline-block shrink-0 rounded-[2.5px] ring-1 ring-line-strong ${className}`}
       >
         <title>{label}</title>
         <rect width="7" height="15" x="0" fill="#188749" />
@@ -47,7 +47,7 @@ export function CountryFlag({
         viewBox="0 0 21 15"
         aria-label={label}
         role="img"
-        className={`inline-block shrink-0 rounded-[2.5px] ring-1 ring-white/15 ${className}`}
+        className={`inline-block shrink-0 rounded-[2.5px] ring-1 ring-line-strong ${className}`}
       >
         <title>{label}</title>
         <rect width="21" height="15" fill="#012169" />
@@ -66,7 +66,7 @@ export function CountryFlag({
     return (
       <span
         title={label}
-        className={`inline-flex shrink-0 items-center justify-center rounded-[3px] bg-[#3D3A35] px-1 text-[8px] font-extrabold text-white ring-1 ring-white/15 ${className}`}
+        className={`inline-flex shrink-0 items-center justify-center rounded-[3px] bg-surface-3 px-1 text-[8px] font-extrabold text-ink ring-1 ring-line-strong ${className}`}
       >
         {cc}
       </span>
@@ -83,7 +83,7 @@ export function CountryFlag({
       loading="lazy"
       referrerPolicy="no-referrer"
       onError={() => setImgErr(true)}
-      className={`inline-block shrink-0 rounded-[2.5px] object-cover ring-1 ring-white/15 ${className}`}
+      className={`inline-block shrink-0 rounded-[2.5px] object-cover ring-1 ring-line-strong ${className}`}
       style={{ width: size, height: h }}
     />
   );

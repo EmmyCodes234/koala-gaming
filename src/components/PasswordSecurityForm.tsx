@@ -29,12 +29,12 @@ function PasswordField({
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         autoComplete={autoComplete}
-        className="w-full rounded-[10px] border border-white/[0.1] bg-[#21201D] py-2.5 pr-13 pl-3 text-xs text-white placeholder:text-[#6E6A61] focus:border-[#F5B800] focus:outline-none"
+        className="w-full rounded-[10px] border border-line-strong bg-rail py-2.5 pr-13 pl-3 text-xs text-ink placeholder:text-faint focus:border-gold focus:outline-none"
       />
       <button
         type="button"
         onClick={() => setVisible((v) => !v)}
-        className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer text-[10px] font-bold text-[#9E998E] hover:text-white"
+        className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer text-[10px] font-bold text-muted hover:text-ink"
       >
         {visible ? "Hide" : "Show"}
       </button>
@@ -66,7 +66,7 @@ export function PasswordStrengthChecklist({
       {items.map((item) => (
         <span
           key={item.label}
-          className={item.ok ? "text-[#4EE2A4]" : "text-[#8C877D]"}
+          className={item.ok ? "text-emerald-ink" : "text-muted-2"}
         >
           {item.ok ? "✓ " : "· "}
           {item.label}
@@ -177,8 +177,8 @@ export function PasswordSecurityForm({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-xs font-bold text-white">Password &amp; sign-in</h3>
-          <p className="mt-0.5 text-[11px] text-[#9E998E]">
+          <h3 className="text-xs font-bold text-ink">Password &amp; sign-in</h3>
+          <p className="mt-0.5 text-[11px] text-muted">
             Updating your password automatically signs out other devices.
           </p>
         </div>
@@ -195,7 +195,7 @@ export function PasswordSecurityForm({
             type="button"
             disabled={busy}
             onClick={handleSignOutEverywhere}
-            className="cursor-pointer rounded-[10px] border border-[#E03E52]/35 bg-[#E03E52]/15 px-3.5 py-2 text-xs font-bold text-[#FF8A98] transition hover:bg-[#E03E52]/25 disabled:opacity-50"
+            className="cursor-pointer rounded-[10px] border border-crimson/35 bg-crimson/15 px-3.5 py-2 text-xs font-bold text-crimson-ink transition hover:bg-crimson/25 disabled:opacity-50"
           >
             Sign out everywhere
           </button>
@@ -207,8 +207,8 @@ export function PasswordSecurityForm({
           role="alert"
           className={`rounded-[10px] border px-3 py-2 text-xs font-semibold ${
             statusMsg.ok
-              ? "border-[#229968]/40 bg-[#229968]/15 text-[#4EE2A4]"
-              : "border-[#E03E52]/40 bg-[#E03E52]/15 text-[#FF8A98]"
+              ? "border-emerald/40 bg-emerald/15 text-emerald-ink"
+              : "border-crimson/40 bg-crimson/15 text-crimson-ink"
           }`}
         >
           {statusMsg.text}

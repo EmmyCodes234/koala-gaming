@@ -34,6 +34,7 @@ export function saveLocalPreferences(patch: Partial<KoalaPreferences>): KoalaPre
     try {
       window.localStorage.setItem(PREFERENCES_STORAGE_KEY, JSON.stringify(next));
       window.localStorage.setItem(SOUND_STORAGE_KEY, next.soundEnabled ? "on" : "off");
+      document.cookie = `koala-appearance=${next.appearance}; path=/; max-age=31536000; samesite=lax`;
       window.dispatchEvent(new CustomEvent<KoalaPreferences>(PREFERENCES_EVENT, { detail: next }));
     } catch {
       // ignore storage quota/privacy-mode errors

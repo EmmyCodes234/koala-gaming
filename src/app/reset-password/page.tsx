@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 
 export default function ResetPasswordPage() {
   return (
-    <Suspense fallback={<div className="min-h-dvh bg-[#2B2926]" />}>
+    <Suspense fallback={<div className="min-h-dvh bg-app" />}>
       <ResetPasswordClient />
     </Suspense>
   );

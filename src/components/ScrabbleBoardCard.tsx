@@ -235,10 +235,10 @@ export function ScrabbleBoardCard() {
                       ? isDrafted
                         ? "bg-[#229968] text-white ring-1 ring-[#4EE2A4]"
                         : tile.fresh
-                          ? "bg-[#FFF8DF] text-[#141413] ring-1 ring-[#F5B800] shadow-[inset_0_-1px_0_rgba(20,20,19,0.2)]"
+                          ? "bg-[#FFF8DF] text-[#141413] ring-1 ring-gold shadow-[inset_0_-1px_0_rgba(20,20,19,0.2)]"
                           : "bg-[#FFFDF6] text-[#141413] shadow-[inset_0_-1px_0_rgba(20,20,19,0.2)]"
                       : isHintSlot
-                        ? `${style.bg} ring-2 ring-[#F5B800]`
+                        ? `${style.bg} ring-2 ring-gold`
                         : `${style.bg} hover:brightness-95`
                   }`}
                 >

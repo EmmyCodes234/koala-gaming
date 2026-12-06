@@ -103,13 +103,13 @@ export function AppShell({
 
   return (
     <div
-      className={`koala-skeleton-dark min-h-dvh bg-[#2B2926] text-[#F5F3EE] antialiased ${
+      className={`koala-skeleton-dark min-h-dvh bg-app text-ink antialiased ${
         lockDesktopHeight ? "lg:h-dvh lg:overflow-hidden" : ""
       }`}
     >
       {/* Fixed Viewport-Height Espresso Rail */}
       <aside
-        className={`hidden shrink-0 flex-col justify-between border-r border-white/[0.06] bg-[#21201D] lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:h-dvh ${
+        className={`hidden shrink-0 flex-col justify-between border-r border-line bg-rail lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:h-dvh ${
           compact ? "w-[72px] items-center px-2 py-4" : "w-[188px] px-3 py-4"
         }`}
       >
@@ -117,7 +117,7 @@ export function AppShell({
           <Link
             href="/"
             onClick={() => playTactileCue("tick")}
-            className={`mb-5 flex items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-[22px] leading-none tracking-[-0.03em] text-white transition hover:bg-[#2B2926]/60 ${
+            className={`mb-5 flex items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-[22px] leading-none tracking-[-0.03em] text-ink transition hover:bg-app/60 ${
               compact ? "justify-center" : ""
             }`}
             style={{ fontVariationSettings: '"wght" 780, "ROND" 100' }}
@@ -140,12 +140,12 @@ export function AppShell({
                     compact ? "justify-center" : ""
                   } ${
                     isCurrent
-                      ? "bg-[#2B2926] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
-                      : "text-[#D4CFC5] hover:bg-[#2B2926]/70 hover:text-white"
+                      ? "bg-app text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+                      : "text-ink-3 hover:bg-app/70 hover:text-ink"
                   }`}
                 >
                   {isCurrent && !compact && (
-                    <span className="absolute top-2 bottom-2 left-0 w-[3px] rounded-r-full bg-[#F5B800]" />
+                    <span className="absolute top-2 bottom-2 left-0 w-[3px] rounded-r-full bg-gold" />
                   )}
                   <Icon
                     size={28}
@@ -167,7 +167,7 @@ export function AppShell({
               setFriendsDrawerOpen(true);
             }}
             title="Search players"
-            className={`flex w-full cursor-pointer items-center gap-2.5 rounded-[9px] px-2.5 py-1.5 text-[13px] font-bold text-[#9E998E] transition hover:bg-[#2B2926] hover:text-white ${
+            className={`flex w-full cursor-pointer items-center gap-2.5 rounded-[9px] px-2.5 py-1.5 text-[13px] font-bold text-muted transition hover:bg-app hover:text-ink ${
               compact ? "justify-center" : ""
             }`}
           >
@@ -177,7 +177,7 @@ export function AppShell({
 
           {!authLoaded ? (
             <div
-              className="h-[36px] w-full rounded-[10px] bg-white/[0.05]"
+              className="h-[36px] w-full rounded-[10px] bg-wash"
               aria-hidden="true"
             />
           ) : user ? (
@@ -187,8 +187,8 @@ export function AppShell({
               title="View profile"
               className={`flex items-center gap-2 rounded-[10px] px-2 py-1.5 transition ${
                 active === "profile"
-                  ? "bg-[#2B2926] text-white"
-                  : "text-[#D4CFC5] hover:bg-[#2B2926]"
+                  ? "bg-app text-ink"
+                  : "text-ink-3 hover:bg-app"
               } ${compact ? "justify-center" : ""}`}
             >
               <PlayerAvatar
@@ -222,14 +222,14 @@ export function AppShell({
               onClick={() => playTactileCue("tick")}
               aria-label="Settings & preferences"
               title="Settings & preferences"
-              className={`flex w-full items-center justify-center rounded-[9px] py-1.5 transition hover:bg-[#2B2926] hover:text-white ${
-                active === "settings" ? "bg-[#2B2926] text-[#F5B800]" : "text-[#8C877D]"
+              className={`flex w-full items-center justify-center rounded-[9px] py-1.5 transition hover:bg-app hover:text-ink ${
+                active === "settings" ? "bg-app text-gold-ink" : "text-muted-2"
               }`}
             >
               <SettingsGearIcon size={17} />
             </Link>
           ) : (
-            <div className="grid grid-cols-4 border-t border-white/[0.06] pt-1.5 text-[#8C877D]">
+            <div className="grid grid-cols-4 border-t border-line pt-1.5 text-muted-2">
               <button
                 type="button"
                 onClick={() => {
@@ -238,7 +238,7 @@ export function AppShell({
                 }}
                 aria-label="Players online"
                 title="Players online"
-                className="flex cursor-pointer items-center justify-center rounded-[8px] py-1.5 transition hover:bg-[#2B2926] hover:text-white"
+                className="flex cursor-pointer items-center justify-center rounded-[8px] py-1.5 transition hover:bg-app hover:text-ink"
               >
                 <PairArrowsIcon size={16} />
               </button>
@@ -247,8 +247,8 @@ export function AppShell({
                 onClick={() => playTactileCue("tick")}
                 aria-label="Profile & ratings"
                 title="Profile & ratings"
-                className={`flex items-center justify-center rounded-[8px] py-1.5 transition hover:bg-[#2B2926] hover:text-white ${
-                  active === "profile" ? "text-[#F5B800]" : ""
+                className={`flex items-center justify-center rounded-[8px] py-1.5 transition hover:bg-app hover:text-ink ${
+                  active === "profile" ? "text-gold-ink" : ""
                 }`}
               >
                 <ChatTileIcon size={16} />
@@ -258,8 +258,8 @@ export function AppShell({
                 onClick={toggleSound}
                 aria-label={soundOn ? "Mute tile audio" : "Enable tile audio"}
                 title={soundOn ? "Sound on" : "Muted"}
-                className={`flex cursor-pointer items-center justify-center rounded-[8px] py-1.5 transition hover:bg-[#2B2926] hover:text-white ${
-                  soundOn ? "text-[#229968]" : "text-[#8C877D]"
+                className={`flex cursor-pointer items-center justify-center rounded-[8px] py-1.5 transition hover:bg-app hover:text-ink ${
+                  soundOn ? "text-emerald-ink" : "text-muted-2"
                 }`}
               >
                 <SoundWaveIcon size={16} muted={!soundOn} />
@@ -269,8 +269,8 @@ export function AppShell({
                 onClick={() => playTactileCue("tick")}
                 aria-label="Settings & preferences"
                 title="Settings & preferences"
-                className={`flex items-center justify-center rounded-[8px] py-1.5 transition hover:bg-[#2B2926] hover:text-white ${
-                  active === "settings" ? "text-[#F5B800]" : ""
+                className={`flex items-center justify-center rounded-[8px] py-1.5 transition hover:bg-app hover:text-ink ${
+                  active === "settings" ? "text-gold-ink" : ""
                 }`}
               >
                 <SettingsGearIcon size={16} />
@@ -287,10 +287,10 @@ export function AppShell({
         } ${compact ? "lg:pl-[72px]" : "lg:pl-[188px]"}`}
       >
         {/* Mobile Top Bar */}
-        <header className="flex h-[60px] shrink-0 items-center justify-between gap-2.5 border-b border-white/[0.06] bg-[#21201D] px-4 sm:px-5 lg:hidden">
+        <header className="flex h-[60px] shrink-0 items-center justify-between gap-2.5 border-b border-line bg-rail px-4 sm:px-5 lg:hidden">
           <Link
             href="/"
-            className="inline-flex min-w-0 shrink-0 items-center gap-1.5 text-[17px] font-bold tracking-[-0.03em] text-white sm:gap-2 sm:text-lg"
+            className="inline-flex min-w-0 shrink-0 items-center gap-1.5 text-[17px] font-bold tracking-[-0.03em] text-ink sm:gap-2 sm:text-lg"
             style={{ fontVariationSettings: '"wght" 780, "ROND" 100' }}
           >
             <NavKoalaLogo3D size={26} className="shrink-0 sm:hidden" />
@@ -304,8 +304,8 @@ export function AppShell({
               onClick={() => playTactileCue("tick")}
               aria-label="Settings"
               title="Settings"
-              className={`flex h-10 w-10 items-center justify-center rounded-[10px] bg-[#2B2926] ${
-                active === "settings" ? "text-[#F5B800]" : "text-white"
+              className={`flex h-10 w-10 items-center justify-center rounded-[10px] bg-app ${
+                active === "settings" ? "text-gold-ink" : "text-ink"
               }`}
             >
               <SettingsGearIcon size={16} />
@@ -314,19 +314,19 @@ export function AppShell({
               type="button"
               onClick={() => setFriendsDrawerOpen(true)}
               aria-label="Search players"
-              className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-[#2B2926] text-white"
+              className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-app text-ink"
             >
               <SearchTileIcon size={16} />
             </button>
             {!authLoaded ? (
               <div
-                className="h-10 w-10 animate-pulse rounded-full bg-white/[0.06]"
+                className="h-10 w-10 animate-pulse rounded-full bg-wash"
                 aria-hidden="true"
               />
             ) : user ? (
               <Link
                 href="/profile"
-                className="inline-flex min-h-10 items-center gap-1 rounded-[10px] border border-white/[0.06] bg-[#2B2926] px-2 py-1 text-[11.5px] font-bold whitespace-nowrap tabular-nums text-white sm:gap-1.5 sm:px-2.5 sm:text-xs"
+                className="inline-flex min-h-10 items-center gap-1 rounded-[10px] border border-line bg-app px-2 py-1 text-[11.5px] font-bold whitespace-nowrap tabular-nums text-ink sm:gap-1.5 sm:px-2.5 sm:text-xs"
               >
                 <PlayerAvatar src={user.avatarUrl} name={user.fullName} size={22} />
                 <CountryFlag code={user.countryCode} size={13} />
@@ -348,7 +348,7 @@ export function AppShell({
       </div>
 
       {/* Mobile Bottom Dock */}
-      <nav className="fixed right-0 bottom-0 left-0 z-40 grid grid-cols-5 border-t border-white/[0.06] bg-[#21201D]/95 px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden">
+      <nav className="fixed right-0 bottom-0 left-0 z-40 grid grid-cols-5 border-t border-line bg-rail/95 px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden">
         {navItems.map(({ id, label, href, Icon }) => {
           const isCurrent = active === id;
           return (
@@ -358,7 +358,7 @@ export function AppShell({
               aria-current={isCurrent ? "page" : undefined}
               onClick={() => playTactileCue("tick")}
               className={`flex min-h-[52px] flex-col items-center justify-center gap-1 rounded-[11px] px-1.5 py-2 text-[11px] font-bold whitespace-nowrap transition ${
-                isCurrent ? "bg-white/[0.06] text-white" : "text-[#9E998E]"
+                isCurrent ? "bg-wash text-ink" : "text-muted"
               }`}
             >
               <Icon size={23} className={isCurrent ? "" : "opacity-75"} />
@@ -378,16 +378,16 @@ export function AppShell({
             role="dialog"
             aria-modal="true"
             aria-label="Clubroom Players"
-            className="flex h-full w-full max-w-[340px] flex-col border-l border-white/[0.08] bg-[#21201D] p-5 text-[#F5F3EE] shadow-2xl"
+            className="flex h-full w-full max-w-[340px] flex-col border-l border-line bg-rail p-5 text-ink shadow-float"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-white">Clubroom Players</h3>
+              <h3 className="text-base font-bold text-ink">Clubroom Players</h3>
               <button
                 type="button"
                 onClick={() => setFriendsDrawerOpen(false)}
                 aria-label="Close"
-                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-[9px] bg-[#33312D] text-white"
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-[9px] bg-surface-3 text-ink"
               >
                 <PlusTileIcon size={15} className="rotate-45" />
               </button>
@@ -396,27 +396,27 @@ export function AppShell({
             <div className="relative mt-3">
               <SearchTileIcon
                 size={14}
-                className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[#8C877D]"
+                className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-2"
               />
               <input
                 type="text"
                 value={searchText}
                 onChange={(e) => setSearchText(e.target.value)}
                 placeholder="Search handle or name..."
-                className="w-full rounded-[10px] border border-white/[0.1] bg-[#2B2926] py-2 pr-3 pl-9 text-xs text-white placeholder:text-[#8C877D] focus:border-[#F5B800] focus:outline-none"
+                className="w-full rounded-[10px] border border-line-strong bg-app py-2 pr-3 pl-9 text-xs text-ink placeholder:text-muted-2 focus:border-gold focus:outline-none"
               />
             </div>
 
             <div className="mt-4 flex-1 space-y-2 overflow-y-auto">
               {filteredPlayers.length === 0 ? (
-                <p className="rounded-[12px] border border-white/[0.06] bg-[#262421] p-4 text-center text-xs text-[#9E998E]">
+                <p className="rounded-[12px] border border-line bg-surface p-4 text-center text-xs text-muted">
                   No other registered players match yet. Open a seek from the Seeks board to invite someone.
                 </p>
               ) : (
                 filteredPlayers.map((p) => (
                   <div
                     key={p.id}
-                    className="flex items-center justify-between rounded-[12px] border border-white/[0.07] bg-[#262421] px-3 py-2.5"
+                    className="flex items-center justify-between rounded-[12px] border border-line bg-surface px-3 py-2.5"
                   >
                     <div className="flex items-center gap-2.5">
                       <PlayerAvatar
@@ -429,12 +429,12 @@ export function AppShell({
                         <Link
                           href={`/u/${encodeURIComponent(p.handle)}`}
                           onClick={() => setFriendsDrawerOpen(false)}
-                          className="flex items-center gap-1.5 text-xs font-bold text-white hover:text-[#F5B800]"
+                          className="flex items-center gap-1.5 text-xs font-bold text-ink hover:text-gold-ink"
                         >
                           <span>@{p.handle}</span>
                           <CountryFlag code={p.countryCode} size={13} />
                         </Link>
-                        <div className="text-[11px] tabular-nums text-[#9E998E]">
+                        <div className="text-[11px] tabular-nums text-muted">
                           {p.ratings.cswRapid}
                         </div>
                       </div>

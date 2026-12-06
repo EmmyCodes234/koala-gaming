@@ -118,14 +118,14 @@ export function PostGameCard({
 
   if (analyzing) {
     return (
-      <div className="mt-2.5 flex w-full max-w-[540px] items-center justify-between gap-2 rounded-[12px] border border-white/[0.05] bg-[#262421] px-3 py-2 tabular-nums lg:w-[min(100%,calc(100dvh-180px))]">
+      <div className="mt-2.5 flex w-full max-w-[540px] items-center justify-between gap-2 rounded-[12px] border border-line bg-surface px-3 py-2 tabular-nums lg:w-[min(100%,calc(100dvh-180px))]">
         <div className="flex flex-1 items-center justify-center gap-1.5 sm:justify-start">
           <button
             type="button"
             onClick={onStepFirst}
             disabled={curPly <= 0}
             aria-label="First turn"
-            className="flex h-9 min-w-[38px] cursor-pointer items-center justify-center rounded-[8px] border border-white/[0.05] bg-[#21201D] px-2.5 text-xs font-extrabold text-[#D8D3C8] transition hover:bg-[#33312D] hover:text-white disabled:opacity-30"
+            className="flex h-9 min-w-[38px] cursor-pointer items-center justify-center rounded-[8px] border border-line bg-rail px-2.5 text-xs font-extrabold text-ink-2 transition hover:bg-surface-3 hover:text-ink disabled:opacity-30"
           >
             &laquo;
           </button>
@@ -134,7 +134,7 @@ export function PostGameCard({
             onClick={onStepPrev}
             disabled={curPly <= 0}
             aria-label="Previous turn"
-            className="flex h-9 min-w-[42px] cursor-pointer items-center justify-center rounded-[8px] border border-white/[0.05] bg-[#21201D] px-3 text-xs font-extrabold text-[#D8D3C8] transition hover:bg-[#33312D] hover:text-white disabled:opacity-30"
+            className="flex h-9 min-w-[42px] cursor-pointer items-center justify-center rounded-[8px] border border-line bg-rail px-3 text-xs font-extrabold text-ink-2 transition hover:bg-surface-3 hover:text-ink disabled:opacity-30"
           >
             &lsaquo;
           </button>
@@ -143,7 +143,7 @@ export function PostGameCard({
             onClick={onStepNext}
             disabled={curPly >= totalMoves}
             aria-label="Next turn"
-            className="flex h-9 min-w-[42px] cursor-pointer items-center justify-center rounded-[8px] border border-white/[0.05] bg-[#21201D] px-3 text-xs font-extrabold text-[#D8D3C8] transition hover:bg-[#33312D] hover:text-white disabled:opacity-30"
+            className="flex h-9 min-w-[42px] cursor-pointer items-center justify-center rounded-[8px] border border-line bg-rail px-3 text-xs font-extrabold text-ink-2 transition hover:bg-surface-3 hover:text-ink disabled:opacity-30"
           >
             &rsaquo;
           </button>
@@ -152,7 +152,7 @@ export function PostGameCard({
             onClick={onStepLast}
             disabled={curPly >= totalMoves}
             aria-label="Final turn"
-            className="flex h-9 min-w-[38px] cursor-pointer items-center justify-center rounded-[8px] border border-white/[0.05] bg-[#21201D] px-2.5 text-xs font-extrabold text-[#D8D3C8] transition hover:bg-[#33312D] hover:text-white disabled:opacity-30"
+            className="flex h-9 min-w-[38px] cursor-pointer items-center justify-center rounded-[8px] border border-line bg-rail px-2.5 text-xs font-extrabold text-ink-2 transition hover:bg-surface-3 hover:text-ink disabled:opacity-30"
           >
             &raquo;
           </button>
@@ -169,35 +169,35 @@ export function PostGameCard({
   }
 
   return (
-    <div className="mt-3 w-full max-w-[540px] rounded-[16px] border border-white/[0.05] bg-[#262421] p-4 tabular-nums sm:px-5 sm:py-5 lg:w-[min(100%,calc(100dvh-180px))]">
+    <div className="mt-3 w-full max-w-[540px] rounded-[16px] border border-line bg-surface p-4 tabular-nums sm:px-5 sm:py-5 lg:w-[min(100%,calc(100dvh-180px))]">
       {/* Calm Result Header */}
       <div className="text-center">
         <div className="flex flex-wrap items-baseline justify-center gap-x-2 gap-y-0.5">
           <span
-            className="text-[18px] font-bold tracking-tight text-white"
+            className="text-[18px] font-bold tracking-tight text-ink"
             style={{ fontVariationSettings: '"wght" 760, "ROND" 100' }}
           >
             {outcomeTitle}
           </span>
-          <span className="text-[15px] font-extrabold text-[#F5B800]">{scoreSummary}</span>
+          <span className="text-[15px] font-extrabold text-gold-ink">{scoreSummary}</span>
         </div>
 
         {game.endReason && (
-          <p className="mt-0.5 text-xs leading-snug text-[#9E998E]">{game.endReason}</p>
+          <p className="mt-0.5 text-xs leading-snug text-muted">{game.endReason}</p>
         )}
 
         {showRatings && (
-          <div className="mt-2 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-[11.5px] text-[#9E998E]">
+          <div className="mt-2 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-[11.5px] text-muted">
             <span>New ratings:</span>
             {[p1RatingInfo, p2RatingInfo].map((side, idx) => (
               <span key={side.name + idx} className="inline-flex items-center gap-1">
-                {idx > 0 && <span className="mr-1 text-white/20">·</span>}
-                <span className="break-words text-[#D8D3C8]">{side.name}</span>
-                <span className="font-bold text-white">{side.ratingAfter}</span>
+                {idx > 0 && <span className="mr-1 text-ink/20">·</span>}
+                <span className="break-words text-ink-2">{side.name}</span>
+                <span className="font-bold text-ink">{side.ratingAfter}</span>
                 {!side.isBot && side.ratingDelta !== 0 && (
                   <span
                     className={`font-semibold ${
-                      side.ratingDelta > 0 ? "text-[#6AD1A3]" : "text-[#E28A95]"
+                      side.ratingDelta > 0 ? "text-emerald-ink" : "text-crimson-ink"
                     }`}
                   >
                     ({formatRatingDelta(side.ratingDelta)})
@@ -249,24 +249,24 @@ export function PostGameCard({
       )}
 
       {/* Calm Secondary Utility Row: 3 equal understated buttons on mobile, compact links on sm+ */}
-      <div className="mt-2.5 grid grid-cols-3 gap-1.5 border-t border-white/[0.06] pt-2.5 sm:flex sm:items-center sm:justify-center sm:gap-2">
+      <div className="mt-2.5 grid grid-cols-3 gap-1.5 border-t border-line pt-2.5 sm:flex sm:items-center sm:justify-center sm:gap-2">
         <button
           type="button"
           onClick={() => downloadGcgFile(game)}
-          className="flex min-h-[34px] cursor-pointer items-center justify-center whitespace-nowrap rounded-[8px] border border-white/[0.06] bg-[#21201D] px-3 text-[11.5px] font-semibold text-[#C8C3B8] transition hover:bg-[#2E2C28] hover:text-white"
+          className="flex min-h-[34px] cursor-pointer items-center justify-center whitespace-nowrap rounded-[8px] border border-line bg-rail px-3 text-[11.5px] font-semibold text-ink-3 transition hover:bg-surface-2 hover:text-ink"
         >
           Export .gcg
         </button>
         <button
           type="button"
           onClick={() => void handleShare()}
-          className="flex min-h-[34px] cursor-pointer items-center justify-center whitespace-nowrap rounded-[8px] border border-white/[0.06] bg-[#21201D] px-3 text-[11.5px] font-semibold text-[#C8C3B8] transition hover:bg-[#2E2C28] hover:text-white"
+          className="flex min-h-[34px] cursor-pointer items-center justify-center whitespace-nowrap rounded-[8px] border border-line bg-rail px-3 text-[11.5px] font-semibold text-ink-3 transition hover:bg-surface-2 hover:text-ink"
         >
           {sharedCopied ? "Copied!" : "Share"}
         </button>
         <Link
           href={exitHref}
-          className="flex min-h-[34px] items-center justify-center whitespace-nowrap rounded-[8px] border border-white/[0.06] bg-[#21201D] px-3 text-[11.5px] font-semibold text-[#C8C3B8] transition hover:bg-[#2E2C28] hover:text-white"
+          className="flex min-h-[34px] items-center justify-center whitespace-nowrap rounded-[8px] border border-line bg-rail px-3 text-[11.5px] font-semibold text-ink-3 transition hover:bg-surface-2 hover:text-ink"
         >
           Exit
         </Link>

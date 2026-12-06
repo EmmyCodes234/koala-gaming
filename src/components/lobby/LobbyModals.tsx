@@ -38,7 +38,7 @@ function ModalShell({
         aria-modal="true"
         aria-label={label}
         onClick={(e) => e.stopPropagation()}
-        className={`max-h-[92dvh] w-full overflow-y-auto rounded-t-[22px] border border-white/[0.06] bg-[#262421] p-5 text-white shadow-[0_20px_50px_rgba(0,0,0,0.5)] sm:rounded-[20px] sm:p-7 ${maxWidth}`}
+        className={`max-h-[92dvh] w-full overflow-y-auto rounded-t-[22px] border border-line bg-surface p-5 text-ink shadow-float sm:rounded-[20px] sm:p-7 ${maxWidth}`}
       >
         {children}
       </div>
@@ -59,18 +59,18 @@ function ModalHeader({
     <div className="flex items-start justify-between gap-3">
       <div>
         <h2
-          className="text-xl font-bold tracking-tight text-white"
+          className="text-xl font-bold tracking-tight text-ink"
           style={{ fontVariationSettings: '"wght" 760, "ROND" 100' }}
         >
           {title}
         </h2>
-        {subtitle ? <p className="mt-1 text-[12.5px] leading-relaxed text-[#9E998E]">{subtitle}</p> : null}
+        {subtitle ? <p className="mt-1 text-[12.5px] leading-relaxed text-muted">{subtitle}</p> : null}
       </div>
       <button
         type="button"
         onClick={onClose}
         aria-label="Close"
-        className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-[10px] bg-white/[0.06] text-white transition hover:bg-white/[0.1]"
+        className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-[10px] bg-wash text-ink transition hover:bg-wash-strong"
       >
         <PlusTileIcon size={15} className="rotate-45" />
       </button>
@@ -93,8 +93,8 @@ function OptionGrid<T extends string | number>({
 }) {
   return (
     <div>
-      <span className="block text-[11.5px] font-semibold text-[#9E998E]">{label}</span>
-      <div className={`mt-1.5 grid ${columns} gap-0.5 rounded-[10px] bg-[#21201D] p-1 text-[11.5px] font-bold`}>
+      <span className="block text-[11.5px] font-semibold text-muted">{label}</span>
+      <div className={`mt-1.5 grid ${columns} gap-0.5 rounded-[10px] bg-rail p-1 text-[11.5px] font-bold`}>
         {options.map((option) => {
           const active = value === option.value;
           return (
@@ -106,7 +106,7 @@ function OptionGrid<T extends string | number>({
                 onChange(option.value);
               }}
               className={`min-h-[36px] cursor-pointer rounded-[8px] px-1 py-1.5 transition ${
-                active ? "bg-white/[0.06] text-white" : "text-[#9E998E] hover:text-white"
+                active ? "bg-wash text-ink" : "text-muted hover:text-ink"
               }`}
             >
               {option.label}
@@ -120,10 +120,10 @@ function OptionGrid<T extends string | number>({
 
 function RatedToggle({ rated, onChange }: { rated: boolean; onChange: (value: boolean) => void }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-[10px] bg-[#21201D] px-3.5 py-3 text-[12.5px]">
+    <div className="flex items-center justify-between gap-3 rounded-[10px] bg-rail px-3.5 py-3 text-[12.5px]">
       <div>
-        <div className="font-semibold text-[#C8C3B8]">Rated game</div>
-        <div className="mt-0.5 text-[11.5px] text-[#8C877D]">
+        <div className="font-semibold text-ink-3">Rated game</div>
+        <div className="mt-0.5 text-[11.5px] text-muted-2">
           {rated ? "Your rating can move." : "Casual — rating stays put."}
         </div>
       </div>
@@ -135,7 +135,7 @@ function RatedToggle({ rated, onChange }: { rated: boolean; onChange: (value: bo
         }}
         aria-pressed={rated}
         className={`min-h-[38px] shrink-0 cursor-pointer rounded-[8px] px-3.5 text-[11.5px] font-bold transition ${
-          rated ? "bg-[#229968] text-white" : "bg-white/[0.06] text-[#9E998E]"
+          rated ? "bg-emerald text-white" : "bg-wash text-muted"
         }`}
       >
         {rated ? "Rated" : "Casual"}
@@ -176,7 +176,7 @@ export function BotPickerModal({
       />
 
       {error ? (
-        <div className="mt-3 rounded-[10px] border border-[#E03E52]/35 bg-[#E03E52]/15 px-3 py-2 text-[11px] font-semibold text-[#FF8A98]">
+        <div className="mt-3 rounded-[10px] border border-crimson/35 bg-crimson/15 px-3 py-2 text-[11px] font-semibold text-crimson-ink">
           {error}
         </div>
       ) : null}
@@ -195,23 +195,23 @@ export function BotPickerModal({
               aria-pressed={picked}
               className={`cursor-pointer rounded-[14px] border p-3.5 text-left transition duration-150 ${
                 picked
-                  ? "border-white/20 bg-white/[0.04]"
-                  : "border-white/[0.05] bg-[#2E2C28] hover:border-white/10"
+                  ? "border-line-strong bg-wash-soft"
+                  : "border-line bg-surface-2 hover:border-line-strong"
               }`}
             >
               <div className="flex items-center gap-2.5">
                 <PlayerAvatar src={bot.avatarUrl} name={bot.name} size={36} />
                 <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 text-[14px] font-bold text-white">
+                  <div className="flex items-center gap-1.5 text-[14px] font-bold text-ink">
                     <span className="break-words">{bot.name}</span>
                     <CountryFlag code={bot.countryCode} size={12} />
                   </div>
-                  <div className="mt-0.5 text-[11.5px] tabular-nums text-[#9E998E]">
+                  <div className="mt-0.5 text-[11.5px] tabular-nums text-muted">
                     {bot.rating} · {bot.tag}
                   </div>
                 </div>
               </div>
-              <p className="mt-2.5 text-[11.5px] leading-relaxed text-[#A8A39A]">{bot.blurb}</p>
+              <p className="mt-2.5 text-[11.5px] leading-relaxed text-muted">{bot.blurb}</p>
             </button>
           );
         })}
@@ -255,8 +255,8 @@ export function BotPickerModal({
           onChange={setup.setChallengeRule}
         />
         <div className="flex items-end">
-          <div className="w-full rounded-[10px] bg-[#21201D] px-3 py-2 text-[11px] leading-relaxed text-[#9E998E]">
-            Bot games are <span className="font-bold text-[#E6E2D8]">unrated</span>. Your rating
+          <div className="w-full rounded-[10px] bg-rail px-3 py-2 text-[11px] leading-relaxed text-muted">
+            Bot games are <span className="font-bold text-ink-2">unrated</span>. Your rating
             stays safe while you practise.
           </div>
         </div>
@@ -385,12 +385,12 @@ export function SeekModal({
       />
 
       {error ? (
-        <div className="mt-3 rounded-[10px] border border-[#E03E52]/35 bg-[#E03E52]/15 px-3 py-2 text-[11px] font-semibold text-[#FF8A98]">
+        <div className="mt-3 rounded-[10px] border border-crimson/35 bg-crimson/15 px-3 py-2 text-[11px] font-semibold text-crimson-ink">
           {error}
         </div>
       ) : null}
 
-      <div className="mt-4 grid grid-cols-2 gap-1 rounded-[10px] bg-[#21201D] p-1 text-xs font-bold">
+      <div className="mt-4 grid grid-cols-2 gap-1 rounded-[10px] bg-rail p-1 text-xs font-bold">
         {[
           { id: "anyone" as const, label: "Anyone online" },
           { id: "direct" as const, label: "Specific player" },
@@ -405,8 +405,8 @@ export function SeekModal({
             }}
             className={`min-h-[36px] cursor-pointer rounded-[8px] px-2 py-1.5 transition ${
               audience === option.id
-                ? "bg-white/[0.06] text-white"
-                : "text-[#8C877D] hover:text-white"
+                ? "bg-wash text-ink"
+                : "text-muted-2 hover:text-ink"
             }`}
           >
             {option.label}
@@ -417,15 +417,15 @@ export function SeekModal({
       {isDirect ? (
         <div className="mt-3">
           {selected ? (
-            <div className="flex items-center justify-between gap-2 rounded-[12px] border border-white/[0.1] bg-white/[0.04] px-3.5 py-3">
+            <div className="flex items-center justify-between gap-2 rounded-[12px] border border-line-strong bg-wash-soft px-3.5 py-3">
               <div className="flex min-w-0 items-center gap-2.5">
                 <PlayerAvatar src={selected.avatarUrl} name={selected.fullName} size={34} />
                 <div className="min-w-0">
-                  <div className="flex min-w-0 items-center gap-1.5 text-[13.5px] font-bold text-white">
+                  <div className="flex min-w-0 items-center gap-1.5 text-[13.5px] font-bold text-ink">
                     <span className="break-words">{selected.fullName}</span>
                     <CountryFlag code={selected.countryCode} size={12} />
                   </div>
-                  <div className="break-words text-[11px] font-semibold text-[#F5C642]">
+                  <div className="break-words text-[11px] font-semibold text-gold-ink">
                     @{selected.handle}
                     {selected.online ? " · Online" : ""}
                   </div>
@@ -438,14 +438,14 @@ export function SeekModal({
                   setQuery("");
                   setResults([]);
                 }}
-                className="min-h-[32px] shrink-0 cursor-pointer rounded-[8px] px-2 text-[11px] font-bold text-[#9E998E] hover:text-white"
+                className="min-h-[32px] shrink-0 cursor-pointer rounded-[8px] px-2 text-[11px] font-bold text-muted hover:text-ink"
               >
                 Change
               </button>
             </div>
           ) : (
             <>
-              <label htmlFor="seek-player" className="text-[11.5px] font-semibold text-[#9E998E]">
+              <label htmlFor="seek-player" className="text-[11.5px] font-semibold text-muted">
                 Player handle
               </label>
               <input
@@ -458,11 +458,11 @@ export function SeekModal({
                 }}
                 placeholder="@handle or name"
                 autoComplete="off"
-                className="mt-1.5 min-h-[42px] w-full rounded-[10px] border border-white/[0.06] bg-[#21201D] px-3 py-2.5 text-[13px] text-white placeholder:text-[#6E6A61] focus:border-[#F5B800] focus:outline-none"
+                className="mt-1.5 min-h-[42px] w-full rounded-[10px] border border-line bg-rail px-3 py-2.5 text-[13px] text-ink placeholder:text-faint focus:border-gold focus:outline-none"
               />
               <div className="mt-2 max-h-44 space-y-1 overflow-y-auto">
                 {searching ? (
-                  <p className="px-1 py-2 text-[11px] font-semibold text-[#8C877D]">Searching…</p>
+                  <p className="px-1 py-2 text-[11px] font-semibold text-muted-2">Searching…</p>
                 ) : results.length > 0 ? (
                   results.map((player) => (
                     <button
@@ -473,7 +473,7 @@ export function SeekModal({
                         setSelected(player);
                         setSearchError(null);
                       }}
-                      className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] border border-transparent px-2.5 py-2 text-left transition hover:border-white/[0.1] hover:bg-[#2E2C28]"
+                      className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] border border-transparent px-2.5 py-2 text-left transition hover:border-line-strong hover:bg-surface-2"
                     >
                       <span className="flex min-w-0 items-center gap-2">
                         <PlayerAvatar
@@ -483,26 +483,26 @@ export function SeekModal({
                           statusDot={player.online ? "online" : null}
                         />
                         <span className="min-w-0">
-                          <span className="flex min-w-0 items-center gap-1.5 text-[13px] font-bold text-white">
+                          <span className="flex min-w-0 items-center gap-1.5 text-[13px] font-bold text-ink">
                             <span className="break-words">{player.fullName}</span>
                             <CountryFlag code={player.countryCode} size={11} />
                           </span>
-                          <span className="block break-words text-[11px] font-semibold text-[#9E998E]">
+                          <span className="block break-words text-[11px] font-semibold text-muted">
                             @{player.handle}
                           </span>
                         </span>
                       </span>
-                      <span className="shrink-0 text-[11px] font-bold tabular-nums text-[#F5B800]">
+                      <span className="shrink-0 text-[11px] font-bold tabular-nums text-gold-ink">
                         {player.ratings.cswRapid}
                       </span>
                     </button>
                   ))
                 ) : query.trim().length >= 2 ? (
-                  <p className="px-1 py-2 text-[11px] font-semibold text-[#8C877D]">
+                  <p className="px-1 py-2 text-[11px] font-semibold text-muted-2">
                     No players found. Check the handle and try again.
                   </p>
                 ) : (
-                  <p className="px-1 py-2 text-[11px] font-semibold text-[#8C877D]">
+                  <p className="px-1 py-2 text-[11px] font-semibold text-muted-2">
                     Type at least two characters to search.
                   </p>
                 )}
@@ -551,7 +551,7 @@ export function SeekModal({
       </div>
 
       {isDirect && searchError ? (
-        <p className="mt-2 text-[11px] font-semibold text-[#FF8A98]">{searchError}</p>
+        <p className="mt-2 text-[11px] font-semibold text-crimson-ink">{searchError}</p>
       ) : null}
 
       <div className="mt-5 space-y-2">

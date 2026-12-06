@@ -50,15 +50,15 @@ export const LiveGameBoard = memo(function LiveGameBoard({
   const highlightSet = new Set(highlightKeys);
   const highlightRing =
     highlightTone === "emerald"
-      ? "ring-[#4EE2A4]"
+      ? "ring-emerald"
       : highlightTone === "amber"
-        ? "ring-[#F5B800]"
-        : "ring-[#87B3D1]";
+        ? "ring-gold"
+        : "ring-sky";
   const cols = Array.from({ length: 15 }, (_, i) => String.fromCharCode(65 + i));
 
   return (
     <div
-      className="w-full rounded-[12px] border border-white/[0.06] p-1.5 shadow-[0_10px_28px_rgba(0,0,0,0.3)] sm:p-2"
+      className="w-full rounded-[12px] border border-line p-1.5 shadow-card sm:p-2"
       style={{ backgroundColor: theme.frameBg }}
     >
       {/* Column labels A-O */}
@@ -210,7 +210,7 @@ export const LiveGameBoard = memo(function LiveGameBoard({
                 aria-label={`Row ${r + 1} Column ${c + 1}`}
                 className={`relative flex min-h-0 min-w-0 items-center justify-center ${seamClasses} ${
                   interactive ? "cursor-pointer hover:brightness-95" : "cursor-default"
-                } ${isAim ? "ring-2 ring-[#F5B800] ring-inset" : ""} ${
+                } ${isAim ? "ring-2 ring-gold ring-inset" : ""} ${
                   isHighlight && !isAim ? `ring-2 ring-inset ${highlightRing}` : ""
                 }`}
                 style={{ backgroundColor: bg, color: textColor }}

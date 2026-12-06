@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "allo-font";
 import "./globals.css";
 import { ConvexClientProvider } from "@/components/ConvexClientProvider";
+import { ThemeController } from "@/components/ThemeController";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://koalas.lol";
 
@@ -46,9 +47,20 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "(function(){try{var p=JSON.parse(localStorage.getItem('koala-preferences-v1')||'{}');var c=document.cookie.match(/(?:^|; )koala-appearance=(dark|light|system)/);var a=(c&&c[1])||p.appearance||'dark';var m=window.matchMedia('(prefers-color-scheme: light)').matches;var t=a==='system'?(m?'light':'dark'):a;document.documentElement.dataset.theme=t;document.documentElement.style.colorScheme=t;}catch(e){document.documentElement.dataset.theme='dark';}})();",
+          }}
+        />
+      </head>
       <body>
-        <ConvexClientProvider>{children}</ConvexClientProvider>
+        <ConvexClientProvider>
+          <ThemeController />
+          {children}
+        </ConvexClientProvider>
       </body>
     </html>
   );
