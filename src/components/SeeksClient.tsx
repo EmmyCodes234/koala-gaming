@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { DEFAULT_RATING } from "@/lib/elo";
 import { getEloDelta } from "@/lib/gameFormat";
 import { playTactileCue } from "@/lib/soundEffects";
 import type { OpenSeekRecord } from "@/server/seekStore";
@@ -293,7 +294,7 @@ export function SeeksClient() {
     await refresh();
   };
 
-  const myRating = user?.ratings.cswRapid ?? 1500;
+  const myRating = user?.ratings.cswRapid ?? DEFAULT_RATING;
   const mine = openSeeks.filter((seek) => seek.creatorUserId === user?.id);
   const direct = openSeeks.filter(
     (seek) => seek.targetUserId && seek.targetUserId === user?.id && seek.creatorUserId !== user?.id,
@@ -517,14 +518,6 @@ export function SeeksClient() {
                     Seeks expire after 30 minutes so old tables never clutter the board.
                   </li>
                 </ul>
-                <button
-                  type="button"
-                  onClick={() => openSetup("anyone")}
-                  className="mt-4 inline-flex min-h-[42px] w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-wash py-2.5 text-[12.5px] font-bold text-ink transition hover:bg-wash-strong"
-                >
-                  <PlusTileIcon size={13} />
-                  Create a seek
-                </button>
               </Panel>
             </div>
           </div>

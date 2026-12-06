@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isChallengeRule } from "@/lib/gameFormat";
 import { DictionaryName } from "@/server/ackeePool";
 import { getPrivateUserByHandle, getUserByHandle } from "@/server/authStore";
 import { sendKoalaEmailBackground } from "@/server/email/resend";
@@ -55,14 +56,7 @@ export async function POST(req: NextRequest) {
   }
 
   const dictionary: DictionaryName = body.dictionary === "NWL23" ? "NWL23" : "CSW24";
-  const challengeRule =
-    body.challengeRule === "single" ||
-    body.challengeRule === "double" ||
-    body.challengeRule === "five" ||
-    body.challengeRule === "ten" ||
-    body.challengeRule === "triple"
-      ? body.challengeRule
-      : "void";
+  const challengeRule = isChallengeRule(body.challengeRule) ? body.challengeRule : "void";
 
   const targetHandle =
     typeof body.targetHandle === "string" ? body.targetHandle.trim() : "";

@@ -1,13 +1,23 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { PublicUser } from "@/server/authStore";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
 import type { LobbyChatMessage } from "@/server/chatStore";
 import type { LobbyWatchCard } from "@/server/gameStore";
 import type { OpenSeekRecord } from "@/server/seekStore";
 import { useAuth } from "../AuthProvider";
 import { convexRealtimeEnabled } from "../ConvexRealtime";
+
+function setIfChanged<T>(setter: Dispatch<SetStateAction<T>>, next: T) {
+  setter((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+}
 
 export interface ActiveGameRow {
   id: string;
@@ -75,12 +85,8 @@ export function useLobbyData({
           };
           const nextLive = gData.liveWatchGames ?? [];
           const nextActive = gData.userActiveGames ?? [];
-          setLiveWatchGames((prev) =>
-            JSON.stringify(prev) === JSON.stringify(nextLive) ? prev : nextLive,
-          );
-          setUserActiveGames((prev) =>
-            JSON.stringify(prev) === JSON.stringify(nextActive) ? prev : nextActive,
-          );
+          setIfChanged(setLiveWatchGames, nextLive);
+          setIfChanged(setUserActiveGames, nextActive);
         }
 
         if (seeksRes?.ok) {
@@ -89,9 +95,7 @@ export function useLobbyData({
             matchedGameId?: string | null;
           };
           const nextSeeks = sData.seeks ?? [];
-          setOpenSeeks((prev) =>
-            JSON.stringify(prev) === JSON.stringify(nextSeeks) ? prev : nextSeeks,
-          );
+          setIfChanged(setOpenSeeks, nextSeeks);
           if (sData.matchedGameId) {
             router.push(`/game/${sData.matchedGameId}`);
           }
@@ -100,9 +104,7 @@ export function useLobbyData({
         if (chatRes?.ok) {
           const cData = (await chatRes.json()) as { messages: LobbyChatMessage[] };
           const nextChat = cData.messages ?? [];
-          setLobbyChat((prev) =>
-            JSON.stringify(prev) === JSON.stringify(nextChat) ? prev : nextChat,
-          );
+          setIfChanged(setLobbyChat, nextChat);
         }
       } catch {
         // Keep the last good lobby snapshot during a transient network failure.

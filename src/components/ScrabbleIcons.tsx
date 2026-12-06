@@ -29,38 +29,6 @@ export function StarSquareIcon({ size = 24, className, style, ...props }: IconPr
   );
 }
 
-export function TileIcon({ size = 24, className, style, ...props }: IconProps) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      className={className}
-      style={style}
-      aria-hidden="true"
-      {...props}
-    >
-      <rect
-        x="3.25"
-        y="3.25"
-        width="17.5"
-        height="17.5"
-        rx="4.25"
-        stroke="currentColor"
-        strokeWidth="2.2"
-      />
-      <path
-        d="M8.5 15.5V8.5M8.5 12L12.75 8.5M10.4 10.5L13.25 15.5"
-        stroke="currentColor"
-        strokeWidth="2.1"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle cx="16.5" cy="15.75" r="1.15" fill="currentColor" />
-    </svg>
-  );
-}
 
 export function BlankTileIcon({ size = 24, className, style, ...props }: IconProps) {
   return (
@@ -337,32 +305,6 @@ export function ScorePadIcon({ size = 24, className, style, ...props }: IconProp
   );
 }
 
-export function PayChipIcon({ size = 24, className, style, ...props }: IconProps) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      className={className}
-      style={style}
-      aria-hidden="true"
-      {...props}
-    >
-      <rect
-        x="2.75"
-        y="5.25"
-        width="18.5"
-        height="13.5"
-        rx="3.5"
-        stroke="currentColor"
-        strokeWidth="2.2"
-      />
-      <path d="M3.2 9.8H20.8" stroke="currentColor" strokeWidth="2.2" />
-      <rect x="6" y="13" width="4.5" height="2.4" rx="1" fill="currentColor" />
-    </svg>
-  );
-}
 
 export function TrophyTileIcon({ size = 24, className, style, ...props }: IconProps) {
   return (
@@ -435,33 +377,6 @@ export function ArrowTileIcon({
   );
 }
 
-export function TableTagIcon({ size = 24, className, style, ...props }: IconProps) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      className={className}
-      style={style}
-      aria-hidden="true"
-      {...props}
-    >
-      <rect
-        x="3.5"
-        y="5"
-        width="17"
-        height="14"
-        rx="3.5"
-        stroke="currentColor"
-        strokeWidth="2.1"
-      />
-      <path d="M12 5.5V18.5" stroke="currentColor" strokeWidth="1.9" />
-      <circle cx="7.75" cy="12" r="1.5" fill="currentColor" />
-      <circle cx="16.25" cy="12" r="1.5" stroke="currentColor" strokeWidth="1.6" />
-    </svg>
-  );
-}
 
 export function PlusTileIcon({ size = 24, className, style, ...props }: IconProps) {
   return (
@@ -580,36 +495,6 @@ export function ChatTileIcon({ size = 24, className, style, ...props }: IconProp
   );
 }
 
-export function NoteTileIcon({ size = 24, className, style, ...props }: IconProps) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      className={className}
-      style={style}
-      aria-hidden="true"
-      {...props}
-    >
-      <rect
-        x="4.25"
-        y="3.5"
-        width="15.5"
-        height="17"
-        rx="3.5"
-        stroke="currentColor"
-        strokeWidth="2.1"
-      />
-      <path
-        d="M8.5 8.5H15.5M8.5 12H15.5M8.5 15.5H12.5"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
 
 export function SoundWaveIcon({
   size = 18,
@@ -854,63 +739,6 @@ export function NavBots3DIcon({ size = 28, className, style, ...props }: IconPro
   );
 }
 
-export function NavEvents3DIcon({ size = 28, className, style, ...props }: IconProps) {
-  const id = useId();
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 32 32"
-      fill="none"
-      className={className}
-      style={style}
-      aria-hidden="true"
-      {...props}
-    >
-      <defs>
-        <linearGradient id={`${id}-gold`} x1="16" y1="3" x2="16" y2="23" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#FFE87A" />
-          <stop offset="60%" stopColor="#F5B800" />
-          <stop offset="100%" stopColor="#C48800" />
-        </linearGradient>
-        <linearGradient id={`${id}-base`} x1="16" y1="22" x2="16" y2="29" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#2EB87D" />
-          <stop offset="100%" stopColor="#166A47" />
-        </linearGradient>
-      </defs>
-      {/* Cup handles */}
-      <path
-        d="M8.5 7.5H5.5C4.4 7.5 3.5 8.4 3.5 9.5V11C3.5 13.4 5.5 15.2 8.2 15.2"
-        stroke="#D49600"
-        strokeWidth="2.4"
-        strokeLinecap="round"
-      />
-      <path
-        d="M23.5 7.5H26.5C27.6 7.5 28.5 8.4 28.5 9.5V11C28.5 13.4 26.5 15.2 23.8 15.2"
-        stroke="#D49600"
-        strokeWidth="2.4"
-        strokeLinecap="round"
-      />
-      {/* Pedestal base */}
-      <rect x="8.5" y="23.5" width="15" height="5.5" rx="2.4" fill="#0F472F" />
-      <rect x="8.5" y="22.2" width="15" height="5.2" rx="2.2" fill={`url(#${id}-base)`} />
-      {/* Cup stem */}
-      <rect x="14" y="18.2" width="4" height="4.8" fill="#C48800" />
-      {/* Cup shadow + body */}
-      <path
-        d="M8 5.2H24V12.2C24 16.6 20.4 19.8 16 19.8C11.6 19.8 8 16.6 8 12.2V5.2Z"
-        fill="#9C6B00"
-        transform="translate(0,1.2)"
-      />
-      <path
-        d="M8 4.2H24V11.4C24 15.8 20.4 19 16 19C11.6 19 8 15.8 8 11.4V4.2Z"
-        fill={`url(#${id}-gold)`}
-      />
-      {/* Specular gleam */}
-      <path d="M11 6.8V12.5" stroke="white" strokeOpacity="0.55" strokeWidth="1.8" strokeLinecap="round" />
-    </svg>
-  );
-}
 
 export function NavStreams3DIcon({ size = 28, className, style, ...props }: IconProps) {
   const id = useId();

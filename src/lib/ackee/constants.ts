@@ -1,6 +1,4 @@
-export const BOARD_SIZE = 15;
 export const BINGO_BONUS = 50;
-export const MAX_RACK_SIZE = 7;
 
 export const LETTER_SCORES: Record<string, number> = {
   A: 1, B: 3, C: 3, D: 2, E: 1, F: 4, G: 2, H: 4, I: 1,
@@ -14,7 +12,6 @@ export const TILE_BAG_DISTRIBUTION: Record<string, number> = {
   S: 4, T: 6, U: 4, V: 2, W: 2, X: 1, Y: 2, Z: 1, "?": 2,
 };
 
-export const SQ_NORMAL = 0;
 export const SQ_2L = 1;
 export const SQ_3L = 2;
 export const SQ_2W = 3;

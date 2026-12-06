@@ -11,12 +11,13 @@ import {
   RATING_BUCKETS,
 } from "@/lib/gameFormat";
 import { formatCanopySpread, formatCanopyWins } from "@/lib/canopy";
+import { DEFAULT_RATING } from "@/lib/elo";
 import type { PublicUser } from "@/server/authStore";
 import type { UserGameHistoryItem } from "@/server/gameStore";
 import type { AuthStatsSummary } from "./AuthProvider";
 import type { CanopyProfile } from "@/server/canopyStore";
 import { TrophyCase } from "./badges/TrophyCase";
-import { CrownIcon, LeafIcon, StarBadgeIcon } from "./canopy/CanopyBits";
+import { LeafIcon } from "./canopy/CanopyBits";
 import { CountryFlag } from "./CountryFlag";
 import { PlayerAvatar } from "./PlayerAvatar";
 
@@ -71,7 +72,7 @@ export function PlayerProfileView({
   const ratingCards = RATING_BUCKETS.map((bucket) => ({
     key: bucket.id,
     title: bucket.profileTitle,
-    rating: profileUser.ratings[bucket.id] ?? 1500,
+    rating: profileUser.ratings[bucket.id] ?? DEFAULT_RATING,
   }));
 
   return (
@@ -220,21 +221,6 @@ export function PlayerProfileView({
               View standings →
             </Link>
           </div>
-          <div className="mt-4 grid grid-cols-3 gap-2">
-            {[
-              { label: "1st place", value: canopy.firstPlace, icon: CrownIcon, tone: "text-gold-ink" },
-              { label: "2nd place", value: canopy.secondPlace, icon: StarBadgeIcon, tone: "text-sky-ink" },
-              { label: "3rd place", value: canopy.thirdPlace, icon: StarBadgeIcon, tone: "text-bronze-ink" },
-            ].map((item) => (
-              <div key={item.label} className="rounded-[10px] bg-rail px-3 py-2.5">
-                <item.icon size={13} className={item.tone} />
-                <div className="mt-1 text-[17px] font-extrabold tabular-nums text-ink">
-                  {item.value}
-                </div>
-                <div className="text-[10px] font-semibold text-muted-2">{item.label}</div>
-              </div>
-            ))}
-          </div>
           <p className="mt-3 text-[11px] text-muted-2">
             This Canopy: {formatCanopyWins(canopy.wins, canopy.draws)} wins · {canopy.losses} losses ·{" "}
             {formatCanopySpread(canopy.spread)} spread
@@ -269,11 +255,8 @@ export function PlayerProfileView({
       ) : null}
 
       <section className="mt-10">
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="mb-5">
           <h2 className="text-[15px] font-bold text-ink">Recent games</h2>
-          <span className="text-[12px] text-muted">
-            <strong className="tabular-nums text-ink">{history.length}</strong> finished games
-          </span>
         </div>
 
         {historyLoading ? (

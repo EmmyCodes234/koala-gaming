@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isChallengeRule } from "@/lib/gameFormat";
 import { DictionaryName } from "@/server/ackeePool";
 import {
   createGameRecord,
@@ -70,14 +71,7 @@ export async function POST(req: NextRequest) {
     30,
     5,
   );
-  const rule =
-    body.challengeRule === "single" ||
-    body.challengeRule === "double" ||
-    body.challengeRule === "five" ||
-    body.challengeRule === "ten" ||
-    body.challengeRule === "triple"
-      ? body.challengeRule
-      : "void";
+  const rule = isChallengeRule(body.challengeRule) ? body.challengeRule : "void";
   const mode = body.mode === "friend" ? "friend" : body.mode === "quick" ? "quick" : "bot";
   const botId = typeof body.botId === "string" ? body.botId : "bramble";
   const wantRated = user.isGuest ? false : body.rated !== false;

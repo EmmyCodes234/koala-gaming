@@ -1,4 +1,9 @@
 import { advanceDailyStreak, getPrevUtcDateKey } from "@/lib/dailyUtils";
+import {
+  clampForgeRating,
+  DEFAULT_FORGE_RATING,
+  forgeRatingAfter,
+} from "@/lib/elo";
 
 export interface TrainingHistoryEntry {
   won: boolean;
@@ -24,12 +29,10 @@ export interface TrainingStats {
 }
 
 const STORAGE_KEY = "koala-forge-v2";
-const DEFAULT_RATING = 1200;
-const K_FACTOR = 28;
 
 export function emptyTrainingStats(): TrainingStats {
   return {
-    rating: DEFAULT_RATING,
+    rating: DEFAULT_FORGE_RATING,
     solved: 0,
     attempted: 0,
     streak: 0,
@@ -47,8 +50,8 @@ export function loadTrainingStats(): TrainingStats {
     return {
       rating:
         typeof parsed.rating === "number" && Number.isFinite(parsed.rating)
-          ? Math.max(800, Math.min(2400, Math.round(parsed.rating)))
-          : DEFAULT_RATING,
+          ? clampForgeRating(parsed.rating)
+          : DEFAULT_FORGE_RATING,
       solved: typeof parsed.solved === "number" ? Math.max(0, Math.floor(parsed.solved)) : 0,
       attempted:
         typeof parsed.attempted === "number" ? Math.max(0, Math.floor(parsed.attempted)) : 0,
@@ -97,10 +100,6 @@ export function saveTrainingStats(stats: TrainingStats): void {
   }
 }
 
-export function forgeRatingFor(stars: number): number {
-  return 1050 + Math.max(1, Math.min(5, stars)) * 190;
-}
-
 export function recordTrainingResult(params: {
   stats: TrainingStats;
   won: boolean;
@@ -116,12 +115,7 @@ export function recordTrainingResult(params: {
     return stats;
   }
 
-  const puzzleRating = forgeRatingFor(stars);
-  const expected = 1 / (1 + Math.pow(10, (puzzleRating - stats.rating) / 400));
-  const rating = Math.max(
-    800,
-    Math.min(2400, Math.round(stats.rating + K_FACTOR * ((won ? 1 : 0) - expected))),
-  );
+  const rating = forgeRatingAfter(stats.rating, stars, won);
 
   let streak = stats.streak;
   let bestStreak = stats.bestStreak;

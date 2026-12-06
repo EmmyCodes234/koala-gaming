@@ -1,3 +1,5 @@
+import { formatSigned } from "./gameFormat";
+
 /**
  * The Canopy — Koala's recurring 5-minute arena.
  *
@@ -79,7 +81,7 @@ export function formatCanopyWins(wins: number, draws: number): string {
 }
 
 export function formatCanopySpread(spread: number): string {
-  return spread > 0 ? `+${spread}` : String(spread);
+  return formatSigned(spread);
 }
 
 export function canopySpreadTone(spread: number): string {

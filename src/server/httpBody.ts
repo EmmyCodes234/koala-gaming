@@ -48,15 +48,7 @@ export async function readJsonBody<T>(req: NextRequest, maxBytes: number): Promi
   }
 }
 
-export function isString(v: unknown, maxLen: number): v is string {
-  return typeof v === "string" && v.length <= maxLen;
-}
 
-export function cleanString(v: unknown, maxLen: number, fallback = ""): string {
-  if (typeof v !== "string") return fallback;
-  const t = v.trim();
-  return t.length > maxLen ? t.slice(0, maxLen) : t;
-}
 
 export function safeInteger(v: unknown, min: number, max: number, fallback: number): number {
   if (typeof v !== "number" || !Number.isFinite(v)) return fallback;

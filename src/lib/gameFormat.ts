@@ -1,4 +1,5 @@
 import { OVERTIME_MAX_SEC } from "./clock";
+import { expectedScore, RATING_K_FACTOR } from "./elo";
 
 export type DictionaryName = "CSW24" | "NWL23";
 export type ChallengeRule = "void" | "single" | "double" | "five" | "ten" | "triple";
@@ -61,6 +62,17 @@ export function formatCompactFormatTag(opts: {
   const otMin = getOvertimeMinutes(opts.overtimeMaxSec);
   const inc = opts.incrementSec && opts.incrementSec > 0 ? `+${opts.incrementSec}` : "";
   return `${opts.dictionary} · ${bracket} ${opts.minutesPerSide}${inc}/${otMin}`;
+}
+
+export function isChallengeRule(value: unknown): value is ChallengeRule {
+  return (
+    value === "void" ||
+    value === "single" ||
+    value === "double" ||
+    value === "five" ||
+    value === "ten" ||
+    value === "triple"
+  );
 }
 
 const CHALLENGE_COPY: Record<
@@ -129,17 +141,19 @@ export function formatChallengeDescription(rule: string): string {
 
 /** Expected rating swing shown on an open seek before joining. */
 export function getEloDelta(myRating: number, opponentRating: number) {
-  const expected = 1 / (1 + Math.pow(10, (opponentRating - myRating) / 400));
+  const expected = expectedScore(myRating, opponentRating);
   return {
-    win: Math.max(2, Math.round(24 * (1 - expected))),
-    loss: Math.max(2, Math.round(24 * expected)),
+    win: Math.max(2, Math.round(RATING_K_FACTOR * (1 - expected))),
+    loss: Math.max(2, Math.round(RATING_K_FACTOR * expected)),
   };
 }
 
+export function formatSigned(value: number): string {
+  return value > 0 ? `+${value}` : String(value);
+}
+
 export function formatRatingDelta(delta: number): string {
-  if (delta > 0) return `+${delta}`;
-  if (delta < 0) return `${delta}`;
-  return "0";
+  return formatSigned(delta);
 }
 
 export function formatShortDate(timestampMs: number): string {

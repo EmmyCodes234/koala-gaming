@@ -12,16 +12,14 @@ import { LETTER_SCORES } from "@/lib/ackee/constants";
 import { OVERTIME_MAX_SEC } from "@/lib/clock";
 import { VOWELS } from "@/lib/scrabbleData";
 import { tileStyleClassName } from "@/lib/preferences";
-import { groupAlphabetical } from "@/lib/rack";
+import { groupAlphabetical, rackStrToTiles } from "@/lib/rack";
 import { playGameSound, playTactileCue } from "@/lib/soundEffects";
 import { useKoalaPreferences } from "@/lib/useKoalaPreferences";
-import type { PublicUser } from "@/server/authStore";
 import type {
   BoardMap,
   ChatItem,
   ClientGameView,
   HeadToHeadSummary,
-  RackTile,
 } from "@/server/gameStore";
 import { AnalyzedTurnMove, AnalyzerCard, toAnalyzedTurnMove } from "./AnalyzerCard";
 import { AppShell, openAuthModal } from "./AppShell";
@@ -38,15 +36,6 @@ import { PlayerAvatar } from "./PlayerAvatar";
 import { PostGameCard } from "./PostGameCard";
 import { ArrowTileIcon, KoalaIcon } from "./ScrabbleIcons";
 import { SkeletonRoomInner } from "./skeleton/Skeleton";
-
-function rackStrToTiles(rackStr: string | undefined, prefix: string): RackTile[] {
-  if (!rackStr) return [];
-  return rackStr.split("").map((ch, idx) => ({
-    id: `${prefix}_${idx}_${ch}`,
-    letter: ch,
-    points: ch === "?" ? 0 : (LETTER_SCORES[ch] ?? 0),
-  }));
-}
 
 function CrowdCommentRow({
   comment,
@@ -821,10 +810,6 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                       <span className="shrink-0 tabular-nums font-extrabold text-ink">{score}</span>
                     </div>
                   ))}
-                  <div className="rounded-[11px] border border-line p-2.5 text-[11px] text-muted">
-                    <span className="font-bold text-ink">{game.viewerCount} watching.</span>{" "}
-                    Players cannot see crowd chat.
-                  </div>
                 </div>
               ) : (
                 <div className="flex min-h-0 flex-1 flex-col justify-between p-3">
@@ -1231,11 +1216,6 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                 incrementSec={game.incrementSec}
                 challengeRule={game.challengeRule}
                 rated={game.rated}
-                trailing={
-                  <span className="text-[11px] font-semibold text-muted">
-                    {game.viewerCount} watching
-                  </span>
-                }
               />
               {seriesStats &&
                 (seriesStats.totalGames > 0 ||
@@ -1480,7 +1460,6 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                         analyzing={analyzing}
                         curPly={viewState.ply}
                         interactive
-                        emptyText="Waiting for first word."
                         onSelectMove={(ply) => {
                           setAnalyzing(true);
                           setViewPly(ply);
@@ -1537,7 +1516,6 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                   analyzing={analyzing}
                   curPly={viewState.ply}
                   interactive
-                  emptyText="Waiting for first word."
                   onSelectMove={(ply) => {
                     setAnalyzing(true);
                     setViewPly(ply);

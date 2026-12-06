@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties } from "react";
 
 export type SkeletonProps = {
   width?: string | number;
@@ -108,15 +108,6 @@ export function SkeletonList({ rows = 5 }: { rows?: number }) {
   );
 }
 
-export function SkeletonBoard() {
-  return (
-    <div className="koala-skeleton-board" role="status" aria-label="Loading board">
-      {Array.from({ length: 225 }).map((_, i) => (
-        <span key={i} className="koala-skeleton koala-skeleton--square" />
-      ))}
-    </div>
-  );
-}
 
 /** Root light-page loading placeholder (for /, /terms, /privacy). */
 export function SkeletonPage() {
@@ -275,16 +266,4 @@ export function SkeletonRoomShell() {
       </div>
     </div>
   );
-}
-
-export function SkeletonOverlay({
-  loading,
-  fallback,
-  children,
-}: {
-  loading: boolean;
-  fallback: ReactNode;
-  children: ReactNode;
-}) {
-  return loading ? <>{fallback}</> : <>{children}</>;
 }

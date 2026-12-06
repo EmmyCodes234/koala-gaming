@@ -15,6 +15,7 @@ import {
 import { playTactileCue } from "@/lib/soundEffects";
 import { saveUserPreferences, useKoalaPreferences } from "@/lib/useKoalaPreferences";
 import { AppShell, openAuthModal } from "./AppShell";
+import { PageHeader } from "./lobby/LobbyBits";
 import { useAuth } from "./AuthProvider";
 import { PasswordSecurityForm } from "./PasswordSecurityForm";
 
@@ -136,41 +137,35 @@ export function SettingsClient() {
   return (
     <AppShell active="settings">
       <div className="mx-auto max-w-[1040px] px-5 py-8 lg:px-8 lg:py-10">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h1
-              className="text-[28px] leading-none tracking-[-0.02em] text-ink sm:text-[34px]"
-              style={{ fontVariationSettings: '"wght" 780, "ROND" 100' }}
-            >
-              Settings &amp; Preferences
-            </h1>
-            <p className="mt-2.5 max-w-[560px] text-[13px] leading-relaxed text-muted">
-              {loadingUser
-                ? "Loading preferences..."
-                : user
-                  ? `Signed in as @${user.handle} — changes sync across devices.`
-                  : "Saving locally on this browser. Sign in to sync across devices."}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {!loadingUser && !user && (
-              <button
-                type="button"
-                onClick={() => openAuthModal("signin")}
-                className="koala-btn-amber cursor-pointer rounded-[10px] px-3.5 py-2 text-xs font-extrabold"
+        <PageHeader
+          title="Settings & Preferences"
+          description={
+            loadingUser
+              ? "Loading preferences..."
+              : user
+                ? `Signed in as @${user.handle} — changes sync across devices.`
+                : "Saving locally on this browser. Sign in to sync across devices."
+          }
+          action={
+            <div className="flex flex-wrap items-center gap-2">
+              {!loadingUser && !user && (
+                <button
+                  type="button"
+                  onClick={() => openAuthModal("signin")}
+                  className="koala-btn-amber cursor-pointer rounded-[10px] px-3.5 py-2 text-xs font-extrabold"
+                >
+                  Sign in to sync
+                </button>
+              )}
+              <Link
+                href="/play"
+                className="text-[11.5px] font-semibold text-muted transition hover:text-ink"
               >
-                Sign in to sync
-              </button>
-            )}
-            <Link
-              href="/play"
-              className="text-[11.5px] font-semibold text-muted transition hover:text-ink"
-            >
-              Back to lobby
-            </Link>
-          </div>
-        </div>
+                Back to lobby
+              </Link>
+            </div>
+          }
+        />
 
         {saveFeedback && (
           <div
@@ -293,11 +288,6 @@ export function SettingsClient() {
                 })}
               </div>
 
-              {!user && (
-                <p className="mt-3 text-[11px] text-muted-2">
-                  Sign in to sync this choice across devices.
-                </p>
-              )}
             </section>
           )}
 

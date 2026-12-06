@@ -14,13 +14,12 @@ export function LiveMatchCard({ game }: { game: LobbyWatchCard }) {
   const isArena = game.mode === "arena";
 
   return (
-    <article className="group flex min-w-0 flex-col overflow-hidden rounded-[16px] border border-line bg-surface shadow-card transition duration-150 hover:border-line-strong">
-      <Link
-        href={`/watch/${game.id}`}
-        onClick={() => playTactileCue("tick")}
-        className="relative block"
-        aria-label={`Watch ${game.playerOne.name} versus ${game.playerTwo.name}`}
-      >
+    <Link
+      href={`/watch/${game.id}`}
+      onClick={() => playTactileCue("tick")}
+      className="group flex min-w-0 flex-col overflow-hidden rounded-[16px] border border-line bg-surface shadow-card transition duration-150 hover:border-line-strong"
+    >
+      <div className="relative block">
         <RealtimeBoardCard board={game.board} lastWordKeys={game.lastWordKeys} />
         <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-2">
           <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#181715]/85 px-2 py-1 text-[9.5px] font-extrabold tracking-wide whitespace-nowrap text-white uppercase backdrop-blur-sm">
@@ -32,7 +31,7 @@ export function LiveMatchCard({ game }: { game: LobbyWatchCard }) {
             {game.viewerCount}
           </span>
         </div>
-      </Link>
+      </div>
 
       <div className="flex flex-1 flex-col p-4">
         <div className="space-y-2">
@@ -58,15 +57,11 @@ export function LiveMatchCard({ game }: { game: LobbyWatchCard }) {
           {game.lastMoveWord ? `${game.lastMoveWord} +${game.lastMovePoints ?? 0}` : "Opening rack"}
         </div>
 
-        <Link
-          href={`/watch/${game.id}`}
-          onClick={() => playTactileCue("tick")}
-          className="mt-3 inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-[10px] bg-wash px-3 py-2 text-[12px] font-bold text-ink-2 transition hover:bg-wash hover:text-ink"
-        >
+        <span className="mt-3 inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-[10px] bg-wash px-3 py-2 text-[12px] font-bold text-ink-2 transition group-hover:bg-wash group-hover:text-ink">
           <EyeTileIcon size={13} />
           <span>Watch live</span>
-        </Link>
+        </span>
       </div>
-    </article>
+    </Link>
   );
 }

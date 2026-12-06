@@ -103,12 +103,10 @@ export function BadgeMedal({
   badgeId,
   size = 40,
   className = "",
-  withLabel = false,
 }: {
   badgeId: string | null | undefined;
   size?: number;
   className?: string;
-  withLabel?: boolean;
 }) {
   const badge: BadgeDefinition | null = badgeDefinition(badgeId);
   const uid = useId().replace(/:/g, "");
@@ -200,12 +198,6 @@ export function BadgeMedal({
           </>
         )}
       </svg>
-      {withLabel ? (
-        <span className="min-w-0 leading-tight">
-          <span className="block text-[12px] font-bold text-ink">{badge.name}</span>
-          <span className="block text-[10px] text-muted-2">{badge.description}</span>
-        </span>
-      ) : null}
     </span>
   );
 }

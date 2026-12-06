@@ -1,4 +1,5 @@
 import { api } from "../../convex/_generated/api";
+import { formatHHMM } from "@/lib/date";
 import { convexMutation, convexPublicQuery } from "./convex";
 
 export interface LobbyChatMessage {
@@ -20,8 +21,7 @@ export async function appendLobbyChat(
   msg: Omit<LobbyChatMessage, "id" | "time" | "createdAt">,
 ): Promise<LobbyChatMessage> {
   const now = Date.now();
-  const d = new Date(now);
-  const time = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  const time = formatHHMM(new Date(now));
   const entry: LobbyChatMessage = {
     ...msg,
     id: `lc_${now}_${Math.random().toString(36).slice(2, 6)}`,

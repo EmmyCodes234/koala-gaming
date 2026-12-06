@@ -19,6 +19,51 @@ import { MatchReportCard } from "./MatchReportCard";
 import { MoveLogList } from "./MoveLogList";
 import { PageHeader } from "./lobby/LobbyBits";
 
+function GcgSourceControls({
+  compact = false,
+  dictOverride,
+  parsedDictionary,
+  onDictionaryChange,
+  onFile,
+}: {
+  compact?: boolean;
+  dictOverride: "auto" | "CSW24" | "NWL23";
+  parsedDictionary: string;
+  onDictionaryChange: (value: "auto" | "CSW24" | "NWL23") => void;
+  onFile: (file: File | null) => void;
+}) {
+  const height = compact ? "h-8 text-[11px] rounded-[8px]" : "h-[42px] text-[12px] rounded-[10px]";
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <label
+        className={
+          compact
+            ? `flex ${height} cursor-pointer items-center border border-line bg-rail px-2.5 font-semibold text-ink-2 hover:bg-surface-3`
+            : `koala-btn-amber flex min-h-[42px] cursor-pointer items-center px-4 text-[12px] font-extrabold`
+        }
+      >
+        Upload .gcg
+        <input
+          type="file"
+          accept=".gcg,.txt"
+          className="hidden"
+          onChange={(e) => onFile(e.target.files?.[0] ?? null)}
+        />
+      </label>
+      <select
+        aria-label="Lexicon"
+        value={dictOverride}
+        onChange={(e) => onDictionaryChange(e.target.value as "auto" | "CSW24" | "NWL23")}
+        className={`${height} border border-line bg-rail px-2.5 font-semibold text-ink-2`}
+      >
+        <option value="auto">Auto ({parsedDictionary})</option>
+        <option value="CSW24">CSW24</option>
+        <option value="NWL23">NWL23</option>
+      </select>
+    </div>
+  );
+}
+
 export function AnalyzeWorkspaceClient() {
   const [gcgInput, setGcgInput] = useState("");
   const [dictOverride, setDictOverride] = useState<"auto" | "CSW24" | "NWL23">("auto");
@@ -355,26 +400,13 @@ export function AnalyzeWorkspaceClient() {
                   board, accuracy report, and best plays will appear here.
                 </p>
 
-                <div className="mt-5 flex flex-wrap items-center gap-2">
-                  <label className="koala-btn-amber flex min-h-[42px] cursor-pointer items-center rounded-[10px] px-4 text-[12px] font-extrabold">
-                    Upload .gcg
-                    <input
-                      type="file"
-                      accept=".gcg,.txt"
-                      className="hidden"
-                      onChange={(e) => handleFileUpload(e.target.files?.[0] ?? null)}
-                    />
-                  </label>
-                  <select
-                    aria-label="Lexicon"
-                    value={dictOverride}
-                    onChange={(e) => setDictOverride(e.target.value as "auto" | "CSW24" | "NWL23")}
-                    className="h-[42px] rounded-[10px] border border-line bg-rail px-3 text-[12px] font-semibold text-ink-2"
-                  >
-                    <option value="auto">Auto ({parsed.dictionary})</option>
-                    <option value="CSW24">CSW24</option>
-                    <option value="NWL23">NWL23</option>
-                  </select>
+                <div className="mt-5">
+                  <GcgSourceControls
+                    dictOverride={dictOverride}
+                    parsedDictionary={parsed.dictionary}
+                    onDictionaryChange={setDictOverride}
+                    onFile={handleFileUpload}
+                  />
                 </div>
 
                 <textarea
@@ -741,27 +773,13 @@ export function AnalyzeWorkspaceClient() {
               </summary>
               <div className="border-t border-line p-4">
                 <div className="flex flex-wrap items-center gap-2">
-                  <select
-                    aria-label="Lexicon"
-                    value={dictOverride}
-                    onChange={(e) =>
-                      setDictOverride(e.target.value as "auto" | "CSW24" | "NWL23")
-                    }
-                    className="h-8 rounded-[8px] border border-line bg-rail px-2 text-[11px] font-semibold text-ink-2"
-                  >
-                    <option value="auto">Auto ({parsed.dictionary})</option>
-                    <option value="CSW24">CSW24</option>
-                    <option value="NWL23">NWL23</option>
-                  </select>
-                  <label className="flex h-8 cursor-pointer items-center rounded-[8px] border border-line bg-rail px-2.5 text-[11px] font-semibold text-ink-2 hover:bg-surface-3">
-                    Upload .gcg
-                    <input
-                      type="file"
-                      accept=".gcg,.txt"
-                      className="hidden"
-                      onChange={(e) => handleFileUpload(e.target.files?.[0] ?? null)}
-                    />
-                  </label>
+                  <GcgSourceControls
+                    compact
+                    dictOverride={dictOverride}
+                    parsedDictionary={parsed.dictionary}
+                    onDictionaryChange={setDictOverride}
+                    onFile={handleFileUpload}
+                  />
                   <button
                     type="button"
                     onClick={handleCopyGcg}

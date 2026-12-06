@@ -17,7 +17,7 @@ import { AppShell, openAuthModal } from "./AppShell";
 import { useAuth } from "./AuthProvider";
 import { CrownIcon, LeafIcon, StarBadgeIcon } from "./canopy/CanopyBits";
 import { PlayerAvatar } from "./PlayerAvatar";
-import { PageHeader } from "./lobby/LobbyBits";
+import { ErrorBanner, PageHeader } from "./lobby/LobbyBits";
 
 interface CanopyStatus {
   event: CanopyEvent;
@@ -179,6 +179,8 @@ export function CanopyClient() {
           }
         />
 
+        {error ? <ErrorBanner message={error} onDismiss={() => setError(null)} /> : null}
+
         <div className="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-12">
           <div className="space-y-5 lg:col-span-7">
             <section className="overflow-hidden rounded-[16px] border border-line bg-surface">
@@ -322,55 +324,12 @@ export function CanopyClient() {
 
           <div className="space-y-5 lg:col-span-5">
             <section className="rounded-[16px] border border-line bg-surface p-5">
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="text-[15px] font-bold text-ink">Your record</h2>
-                <LeafIcon size={18} className="text-emerald-ink" />
-              </div>
-              {profile ? (
-                <>
-                  <div className="mt-4 grid grid-cols-3 gap-2 rounded-[10px] bg-rail px-3 py-3 text-center">
-                    <div>
-                      <div className="text-[20px] font-extrabold tabular-nums text-ink">
-                        {formatCanopyWins(profile.wins, profile.draws)}
-                      </div>
-                      <div className="text-[10px] font-semibold text-muted-2">Wins</div>
-                    </div>
-                    <div>
-                      <div className="text-[20px] font-extrabold tabular-nums text-ink">
-                        {profile.losses}
-                      </div>
-                      <div className="text-[10px] font-semibold text-muted-2">Losses</div>
-                    </div>
-                    <div>
-                      <div
-                        className={`text-[20px] font-extrabold tabular-nums ${canopySpreadTone(
-                          profile.spread,
-                        )}`}
-                      >
-                        {formatCanopySpread(profile.spread)}
-                      </div>
-                      <div className="text-[10px] font-semibold text-muted-2">Spread</div>
-                    </div>
-                  </div>
-
-                  <p className="mt-3 text-[11px] text-muted-2">
-                    {profile.bestFinish ? `Best finish #${profile.bestFinish}` : "No finish yet"} ·{" "}
-                    {profile.games} {profile.games === 1 ? "game" : "games"} this Canopy
-                  </p>
-                </>
-              ) : (
-                <p className="mt-3 text-[12.5px] leading-relaxed text-muted">
-                  {user ? "Your first Canopy game starts your record." : "No record yet."}
-                </p>
-              )}
-            </section>
-
-            <section className="rounded-[16px] border border-line bg-surface p-5">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-[15px] font-bold text-ink">Trophies</h2>
                 {profile ? (
                   <span className="text-[10.5px] text-muted-2">
-                    {profile.eventsPlayed} Canop{profile.eventsPlayed === 1 ? "y" : "ies"} played
+                    {profile.eventsPlayed} Canop{profile.eventsPlayed === 1 ? "y" : "ies"} · Best #
+                    {profile.bestFinish ?? "—"}
                   </span>
                 ) : null}
               </div>

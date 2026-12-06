@@ -1,23 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { ReactNode, useCallback, useEffect, useState } from "react";
+import { ReactNode, useEffect, useState } from "react";
 import { isSoundEnabled, playTactileCue, setSoundEnabled } from "@/lib/soundEffects";
-import { saveLocalPreferences } from "@/lib/useKoalaPreferences";
-import type { PublicUser } from "@/server/authStore";
 import { AuthModal } from "./AuthModal";
 import { useAuth } from "./AuthProvider";
 import { CountryFlag } from "./CountryFlag";
 import { PlayerAvatar } from "./PlayerAvatar";
 import {
-  ChatTileIcon,
   NavBots3DIcon,
   NavDaily3DIcon,
   NavKoalaLogo3D,
   NavPlay3DIcon,
   NavSeeks3DIcon,
   NavWatch3DIcon,
-  PairArrowsIcon,
   PlusTileIcon,
   SearchTileIcon,
   SettingsGearIcon,
@@ -229,30 +225,7 @@ export function AppShell({
               <SettingsGearIcon size={17} />
             </Link>
           ) : (
-            <div className="grid grid-cols-4 border-t border-line pt-1.5 text-muted-2">
-              <button
-                type="button"
-                onClick={() => {
-                  playTactileCue("tick");
-                  setFriendsDrawerOpen(true);
-                }}
-                aria-label="Players online"
-                title="Players online"
-                className="flex cursor-pointer items-center justify-center rounded-[8px] py-1.5 transition hover:bg-app hover:text-ink"
-              >
-                <PairArrowsIcon size={16} />
-              </button>
-              <Link
-                href="/profile"
-                onClick={() => playTactileCue("tick")}
-                aria-label="Profile & ratings"
-                title="Profile & ratings"
-                className={`flex items-center justify-center rounded-[8px] py-1.5 transition hover:bg-app hover:text-ink ${
-                  active === "profile" ? "text-gold-ink" : ""
-                }`}
-              >
-                <ChatTileIcon size={16} />
-              </Link>
+            <div className="grid grid-cols-2 border-t border-line pt-1.5 text-muted-2">
               <button
                 type="button"
                 onClick={toggleSound}

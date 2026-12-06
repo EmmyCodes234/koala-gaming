@@ -7,6 +7,7 @@ import {
   sanitizeAchievements,
   type UserAchievement,
 } from "@/lib/achievements";
+import { DEFAULT_FORGE_RATING, DEFAULT_RATING, forgeRatingAfter } from "@/lib/elo";
 import { KoalaPreferences, mergePreferences, sanitizePreferences } from "@/lib/preferences";
 import { convexMutation, convexPublicQuery, convexQuery } from "./convex";
 
@@ -137,6 +138,15 @@ function timingSafeHexEqual(a: string, b: string): boolean {
 
 function signPayload(payload: string): string {
   return crypto.createHmac("sha256", getSessionSecret()).update(payload).digest("hex");
+}
+
+function defaultRatings() {
+  return {
+    cswRapid: DEFAULT_RATING,
+    cswRegular: DEFAULT_RATING,
+    cswBlitz: DEFAULT_RATING,
+    nwlRapid: DEFAULT_RATING,
+  };
 }
 
 export function isSafeAvatarUrl(url: string): boolean {
@@ -301,12 +311,7 @@ export async function createUserAccount(input: {
     bio: "New Koala club member.",
     passwordSalt: salt,
     passwordHash: await hashPassword(input.password, salt),
-    ratings: {
-      cswRapid: 1500,
-      cswRegular: 1500,
-      cswBlitz: 1500,
-      nwlRapid: 1500,
-    },
+    ratings: defaultRatings(),
     createdAt: now,
     lastSeenAt: now,
   };
@@ -347,12 +352,7 @@ export async function createGuestAccount(): Promise<{ user: PublicUser; token: s
     bio: "Playing as a guest on Koala.",
     passwordSalt: salt,
     passwordHash: await hashPassword(randomPw, salt),
-    ratings: {
-      cswRapid: 1500,
-      cswRegular: 1500,
-      cswBlitz: 1500,
-      nwlRapid: 1500,
-    },
+    ratings: defaultRatings(),
     isGuest: true,
     createdAt: now,
     lastSeenAt: now,
@@ -724,40 +724,6 @@ export async function updateUserProfile(
   return updated ? toPrivateUser(updated) : null;
 }
 
-export async function recordUserDailySolve(
-  userId: string,
-  dateKey: string,
-): Promise<{ dailyStreak: number; dailyBestStreak: number; alreadySolvedToday: boolean } | null> {
-  const user = await convexQuery<StoredUser | null>(api.users.getPrivate, { id: userId });
-  if (!user) return null;
-
-  const advanced = advanceDailyStreak({
-    currentStreak: user.dailyStreak,
-    bestStreak: user.dailyBestStreak,
-    lastSolvedDate: user.dailyLastSolvedDate,
-    solvedDates: user.dailySolvedDates,
-    dateKey,
-  });
-
-  if (!advanced.alreadySolvedToday) {
-    await convexMutation(api.users.update, {
-      id: userId,
-      patch: {
-        dailyStreak: advanced.dailyStreak,
-        dailyBestStreak: advanced.dailyBestStreak,
-        dailyLastSolvedDate: advanced.dailyLastSolvedDate,
-        dailySolvedDates: advanced.dailySolvedDates,
-        lastSeenAt: Date.now(),
-      },
-    });
-  }
-
-  return {
-    dailyStreak: advanced.dailyStreak,
-    dailyBestStreak: advanced.dailyBestStreak,
-    alreadySolvedToday: advanced.alreadySolvedToday,
-  };
-}
 
 export async function adjustUserRating(
   userId: string,
@@ -793,7 +759,7 @@ export async function recordUserForgeResult(
 
   if (params.isDaily && params.dateKey && user.forgeLastDailyDate === params.dateKey) {
     return {
-      rating: user.forgeRating ?? 1200,
+      rating: user.forgeRating ?? DEFAULT_FORGE_RATING,
       solved: user.forgeSolved ?? 0,
       attempted: user.forgeAttempted ?? 0,
       streak: user.forgeStreak ?? 0,
@@ -801,13 +767,10 @@ export async function recordUserForgeResult(
     };
   }
 
-  const currentRating = user.forgeRating ?? 1200;
-  const stars = Math.max(1, Math.min(5, Math.floor(params.stars)));
-  const puzzleRating = 1050 + stars * 190;
-  const expected = 1 / (1 + Math.pow(10, (puzzleRating - currentRating) / 400));
-  const rating = Math.max(
-    800,
-    Math.min(2400, Math.round(currentRating + 28 * ((params.won ? 1 : 0) - expected))),
+  const rating = forgeRatingAfter(
+    user.forgeRating ?? DEFAULT_FORGE_RATING,
+    params.stars,
+    params.won,
   );
 
   let streak = user.forgeStreak ?? 0;

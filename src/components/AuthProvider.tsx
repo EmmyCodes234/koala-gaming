@@ -40,16 +40,7 @@ interface AuthContextValue {
 const AUTH_HINT_KEY = "koala_auth_hint_v1";
 
 function toCachedPublicUser(u: PrivateUser | PublicUser): PublicUser {
-  return {
-    id: u.id,
-    handle: u.handle,
-    fullName: u.fullName,
-    countryCode: u.countryCode,
-    avatarUrl: u.avatarUrl,
-    bio: u.bio,
-    ratings: u.ratings,
-    online: u.online,
-  };
+  return u;
 }
 
 function readCachedUser(): PrivateUser | null {

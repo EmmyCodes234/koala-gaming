@@ -1,12 +1,20 @@
 import crypto from "crypto";
 import { api } from "../../convex/_generated/api";
 import { Board } from "@/lib/ackee/board";
+import { ARENA_MATCHUPS } from "@/lib/arena";
 import { LETTER_SCORES, TilePlacement, TILE_BAG_DISTRIBUTION } from "@/lib/ackee/constants";
 import { chooseAckeeBotMove, estimateBotThinkMs } from "@/lib/ackee/search";
 import { validateHumanPlacement } from "@/lib/ackee/validator";
 import { getDefaultAvatarUrl } from "@/lib/countries";
+import { formatHHMM } from "@/lib/date";
+import { DEFAULT_RATING, eloDelta, RATING_K_FACTOR } from "@/lib/elo";
 import { computeOvertimeMinutes, OVERTIME_MAX_SEC, OVERTIME_PENALTY_PER_MIN } from "@/lib/clock";
-import { getRatingBucket, type RatingBucketKey } from "@/lib/gameFormat";
+import {
+  getRatingBucket,
+  isChallengeRule,
+  type ChallengeRule,
+  type RatingBucketKey,
+} from "@/lib/gameFormat";
 import { getBotById, KOALA_BOTS } from "@/lib/scrabbleData";
 import { DictionaryName, getAckeeEvaluator, getKwgLexicon } from "./ackeePool";
 import { adjustUserRating, getPrivateUserByHandle, getUserById, PublicUser } from "./authStore";
@@ -94,7 +102,7 @@ export interface StoredGameRecord {
   mode: "bot" | "friend" | "seek" | "arena";
   dictionary: DictionaryName;
   minutesPerSide: number;
-  challengeRule: "void" | "single" | "double" | "five" | "ten" | "triple";
+  challengeRule: ChallengeRule;
   rated: boolean;
   status: "waiting" | "live" | "done";
   winnerIndex?: 0 | 1 | "draw";
@@ -263,11 +271,6 @@ function drawTiles(bag: string[], count: number, prefix: string): { drawn: RackT
   return { drawn, remaining: bag.slice(take) };
 }
 
-function nowHHMM(): string {
-  const d = new Date();
-  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-}
-
 function rackPointSum(rack: RackTile[]): number {
   return rack.reduce((sum, t) => sum + (t.letter === "?" ? 0 : (LETTER_SCORES[t.letter] ?? 0)), 0);
 }
@@ -325,10 +328,7 @@ function pruneViewersMap(
 }
 
 export function pickRating(user: PublicUser, dictionary: DictionaryName, minutes: number): number {
-  if (dictionary === "NWL23") return user.ratings.nwlRapid;
-  if (minutes <= 4) return user.ratings.cswBlitz;
-  if (minutes <= 12) return user.ratings.cswRapid;
-  return user.ratings.cswRegular;
+  return user.ratings[getRatingBucket(dictionary, minutes)];
 }
 
 function makePlayerSeatFromUser(
@@ -355,7 +355,7 @@ function makeOpenSeatPlaceholder(minutes: number): Omit<SeatPlayer, "rack"> {
     handle: "open-seat",
     avatarUrl: getDefaultAvatarUrl("open-seat"),
     countryCode: "NG",
-    rating: 1500,
+    rating: DEFAULT_RATING,
     score: 0,
     clockSec: minutes * 60,
   };
@@ -424,9 +424,6 @@ async function listUserActiveGames(userId: string): Promise<StoredGameRecord[]> 
   return await convexQuery<StoredGameRecord[]>(api.games.listUserActive, { userId });
 }
 
-async function listGameMeta(): Promise<GameMeta[]> {
-  return await convexQuery<GameMeta[]>(api.games.listMeta, {});
-}
 
 async function putGame(game: StoredGameRecord, expectedUpdatedAt?: number): Promise<void> {
   await convexMutation(api.games.put, { game, expectedUpdatedAt });
@@ -449,19 +446,6 @@ async function deleteGames(ids: string[]): Promise<void> {
   if (ids.length === 0) return;
   await convexMutation(api.games.remove, { ids });
 }
-
-const ARENA_MATCHUPS: {
-  slot: number;
-  aliasId: string;
-  bot1: string;
-  bot2: string;
-  dict: DictionaryName;
-  minutes: number;
-}[] = [
-  { slot: 1, aliasId: "arena-1", bot1: "gumleaf", bot2: "dropbear", dict: "CSW24", minutes: 10 },
-  { slot: 2, aliasId: "arena-2", bot1: "bramble", bot2: "gumleaf", dict: "NWL23", minutes: 15 },
-  { slot: 3, aliasId: "arena-3", bot1: "dozey", bot2: "bramble", dict: "CSW24", minutes: 5 },
-];
 
 const ARENA_SLOTS = ARENA_MATCHUPS.map((s) => s.slot);
 const ARENA_LEGACY_IDS = ARENA_MATCHUPS.map((s) => s.aliasId);
@@ -671,7 +655,7 @@ async function applyBotMoveInternal(game: StoredGameRecord): Promise<StoredGameR
       clockSecAfter: clockAfter,
       kind: "pass",
       ...buildSnapshotMeta(next),
-      time: nowHHMM(),
+      time: formatHHMM(),
     });
   } else if (decision.kind === "swap") {
     const swapLetters = [...decision.tiles];
@@ -714,7 +698,7 @@ async function applyBotMoveInternal(game: StoredGameRecord): Promise<StoredGameR
       clockSecAfter: clockAfter,
       kind: "swap",
       ...buildSnapshotMeta(next),
-      time: nowHHMM(),
+      time: formatHHMM(),
     });
   } else {
     const move = decision.move;
@@ -761,7 +745,7 @@ async function applyBotMoveInternal(game: StoredGameRecord): Promise<StoredGameR
       kind: "play",
       tilesPlaced: move.tilesPlaced,
       ...buildSnapshotMeta(next),
-      time: nowHHMM(),
+      time: formatHHMM(),
     });
 
     if (next.bag.length === 0 && nextMover.rack.length === 0) {
@@ -942,7 +926,7 @@ function appendSystemFeed(g: StoredGameRecord, text: string): void {
     countryCode: "",
     badge: "System",
     text: clean,
-    time: nowHHMM(),
+    time: formatHHMM(),
     createdAt: Date.now(),
   };
   g.playerChat = [...g.playerChat, msg].slice(-80);
@@ -1097,18 +1081,9 @@ async function finalizeOutplay(g: StoredGameRecord): Promise<StoredGameRecord> {
 }
 
 function computeEloChange(myRating: number, oppRating: number, score: 0 | 0.5 | 1): number {
-  const expected = 1 / (1 + Math.pow(10, (oppRating - myRating) / 400));
-  return Math.round(24 * (score - expected));
+  return eloDelta(myRating, oppRating, score, RATING_K_FACTOR);
 }
 
-function pruneGames(games: StoredGameRecord[]): StoredGameRecord[] {
-  const active = games.filter((g) => g.status !== "done");
-  const done = games
-    .filter((g) => g.status === "done")
-    .sort((a, b) => b.updatedAt - a.updatedAt)
-    .slice(0, 36);
-  return [...active, ...done];
-}
 
 export async function ensureAndAdvanceArenaGames(minIntervalMs = 0): Promise<StoredGameRecord[]> {
   if (!ARENA_ENABLED) return [];
@@ -1197,7 +1172,7 @@ export async function createGameRecord(input: {
   minutesPerSide?: number;
   overtimeMaxSec?: number;
   incrementSec?: number;
-  challengeRule?: "void" | "single" | "double" | "five" | "ten" | "triple";
+  challengeRule?: ChallengeRule;
   rated?: boolean;
   firstSeatIsBot?: boolean;
   seriesId?: string;
@@ -1214,14 +1189,7 @@ export async function createGameRecord(input: {
   const overtimeMaxSec = Math.max(60, Math.min(1800, Math.round(Math.max(1, rawOtMin) * 60)));
   const incRaw = input.incrementSec ?? 0;
   const incrementSec = Number.isFinite(incRaw) ? Math.max(0, Math.min(60, Math.round(incRaw))) : 0;
-  const rule =
-    input.challengeRule === "single" ||
-    input.challengeRule === "double" ||
-    input.challengeRule === "five" ||
-    input.challengeRule === "ten" ||
-    input.challengeRule === "triple"
-      ? input.challengeRule
-      : "void";
+  const rule = isChallengeRule(input.challengeRule) ? input.challengeRule : "void";
   // Bot games are never rated (prevents rating farming); direct friend games default unrated unless explicitly rated (e.g. rated rematch).
   const rated =
     input.mode === "bot"
@@ -1828,7 +1796,7 @@ async function commitPlayerActionOnce(
       clockSecAfter: mover.clockSec,
       kind: "overtime",
       ...buildSnapshotMeta(g),
-      time: nowHHMM(),
+      time: formatHHMM(),
     });
   }
   const prevScore = mover.score;
@@ -1866,7 +1834,7 @@ async function commitPlayerActionOnce(
       clockSecAfter: mover.clockSec,
       kind: "pass",
       ...buildSnapshotMeta(g),
-      time: nowHHMM(),
+      time: formatHHMM(),
     });
     notice = `${mover.name} passed.`;
   } else if (body.action === "swap") {
@@ -1916,7 +1884,7 @@ async function commitPlayerActionOnce(
       clockSecAfter: mover.clockSec,
       kind: "swap",
       ...buildSnapshotMeta(g),
-      time: nowHHMM(),
+      time: formatHHMM(),
     });
     notice = `${mover.name} exchanged ${toReturn.length} tile${toReturn.length > 1 ? "s" : ""}.`;
   } else {
@@ -1965,7 +1933,7 @@ async function commitPlayerActionOnce(
         challenged: true,
         challengeResult: "upheld",
         ...buildSnapshotMeta(g),
-        time: nowHHMM(),
+        time: formatHHMM(),
       });
       // Successful challenge: turn passes to the challenger (the bot).
       g.turnIndex = actorSeat === 0 ? 1 : 0;
@@ -2043,7 +2011,7 @@ async function commitPlayerActionOnce(
       invalidWords: val.invalidWords,
       drawnLetters: refill.drawn.map((t) => t.letter),
       ...buildSnapshotMeta(g),
-      time: nowHHMM(),
+      time: formatHHMM(),
     });
     notice = "";
 
@@ -2130,7 +2098,7 @@ export async function postGameChat(
     countryCode: sender.countryCode,
     badge,
     text: clean,
-    time: nowHHMM(),
+    time: formatHHMM(),
     createdAt: Date.now(),
   };
 

@@ -1,4 +1,5 @@
 import { api } from "../../convex/_generated/api";
+import type { ChallengeRule } from "@/lib/gameFormat";
 import { DictionaryName } from "./ackeePool";
 import { getUserById, PublicUser } from "./authStore";
 import { convexMutation, convexPublicQuery, convexQuery } from "./convex";
@@ -18,7 +19,7 @@ export interface OpenSeekRecord {
   overtimeMinutes?: number;
   /** Per-turn increment in seconds (defaults to 0). */
   incrementSec?: number;
-  challengeRule: "void" | "single" | "double" | "five" | "ten" | "triple";
+  challengeRule: ChallengeRule;
   rated: boolean;
   status: "open" | "matched" | "cancelled";
   matchedGameId?: string;
@@ -65,7 +66,7 @@ export async function createOpenSeek(
     minutesPerSide: number;
     overtimeMinutes?: number;
     incrementSec?: number;
-    challengeRule: "void" | "single" | "double" | "five" | "ten" | "triple";
+    challengeRule: ChallengeRule;
     rated: boolean;
     targetUser?: PublicUser | null;
     canopyEventId?: string;

@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { TilePlacement } from "@/lib/ackee/constants";
+import { DEFAULT_FORGE_RATING } from "@/lib/elo";
+import { formatSigned } from "@/lib/gameFormat";
 import type {
   ForgeGamePayload,
   ForgeMoveLogEntry,
@@ -857,17 +859,13 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="text-[13px] font-bold text-ink">How to play</div>
-                <ol className="mt-2 grid gap-1.5 text-[12px] leading-relaxed text-muted md:grid-cols-3 md:gap-4">
+                <ol className="mt-2 grid gap-1.5 text-[12px] leading-relaxed text-muted md:grid-cols-2 md:gap-4">
                   <li>
                     <span className="font-extrabold text-gold-ink">1.</span> Their rack is
                     open. Read the tiles.
                   </li>
                   <li>
-                    <span className="font-extrabold text-gold-ink">2.</span> Tap a tile, then a
-                    square. Drag works too.
-                  </li>
-                  <li>
-                    <span className="font-extrabold text-gold-ink">3.</span> Play the move.
+                    <span className="font-extrabold text-gold-ink">2.</span> Play the move.
                     Ackee answers. Lose and watch the winning line.
                   </li>
                 </ol>
@@ -1136,11 +1134,9 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
                         ? currentSolutionStep
                           ? `${currentSolutionStep.side === "you" ? "You" : "Ackee"}: ${stripHooks(currentSolutionStep.word)} ${currentSolutionStep.score ? `+${currentSolutionStep.score}` : ""}`
                           : "Starting position. Press Play or Step."
-                        : game.status === "won"
-                          ? `Final ${game.youScore} — ${game.themScore}`
-                          : game.status === "lost"
-                            ? `Final ${game.youScore} — ${game.themScore}`
-                            : gaveUp
+                        : game.status === "won" || game.status === "lost"
+                          ? "Game over."
+                          : gaveUp
                               ? "The winning line is ready to watch."
                               : feedback ?? "Build your play on the board."}
                     </div>
@@ -1150,7 +1146,7 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
                       Spread
                     </div>
                     <div className="text-lg font-extrabold tabular-nums text-ink">
-                      {diffLabel(youScoreForDisplay - themScoreForDisplay)}
+                      {formatSigned(youScoreForDisplay - themScoreForDisplay)}
                     </div>
                   </div>
                 </div>
@@ -1502,11 +1498,6 @@ function stripHooks(word: string): string {
   return word.replace(/[()]/g, "");
 }
 
-function diffLabel(spread: number): string {
-  if (spread > 0) return `+${spread}`;
-  return String(spread);
-}
-
 function ForgeLoading() {
   return (
     <div
@@ -1596,7 +1587,7 @@ function StatsCard({
   stats: TrainingStats | null;
   accuracy: number;
 }) {
-  const rating = stats?.rating ?? 1200;
+  const rating = stats?.rating ?? DEFAULT_FORGE_RATING;
   const attempted = stats?.attempted ?? 0;
   const solved = stats?.solved ?? 0;
   return (

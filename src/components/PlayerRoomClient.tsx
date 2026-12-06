@@ -11,9 +11,9 @@ import type {
 import { LETTER_SCORES, TilePlacement } from "@/lib/ackee/constants";
 import { isLowTimeClock, OVERTIME_MAX_SEC } from "@/lib/clock";
 import { formatChallengeDescription } from "@/lib/gameFormat";
-import { KOALA_BOTS, LETTER_POINTS, VOWELS } from "@/lib/scrabbleData";
+import { KOALA_BOTS, VOWELS } from "@/lib/scrabbleData";
 import { tileStyleClassName } from "@/lib/preferences";
-import { groupAlphabetical } from "@/lib/rack";
+import { groupAlphabetical, rackStrToTiles } from "@/lib/rack";
 import { playGameSound, playTactileCue } from "@/lib/soundEffects";
 import { useKoalaPreferences } from "@/lib/useKoalaPreferences";
 import type { BoardMap, ClientGameView, HeadToHeadSummary, RackTile } from "@/server/gameStore";
@@ -101,7 +101,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   const [rackDrag, setRackDrag] = useState<{ id: string; from: number; over: number } | null>(null);
 
   const [leftTab, setLeftTab] = useState<"players" | "chat" | "notes">("chat");
-  const [mobileTab, setMobileTab] = useState<"moves" | "bag" | "chat" | "notes">("moves");
+  const [mobileTab, setMobileTab] = useState<"moves" | "chat" | "notes">("moves");
   const [bagView, setBagView] = useState<"alpha" | "counts" | "hidden">("alpha");
   const [boardFlipped, setBoardFlipped] = useState(false);
   const [blindfold, setBlindfold] = useState(false);
@@ -742,11 +742,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
           ? mvAtPrev?.p1RackAfter
           : mvAtPrev?.p2RackAfter) ||
       "";
-    const rackTiles: RackTile[] = rawRack.split("").map((ch, idx) => ({
-      id: `replay_${viewPly}_${idx}_${ch}`,
-      letter: ch,
-      points: ch === "?" ? 0 : (LETTER_SCORES[ch] ?? 0),
-    }));
+    const rackTiles: RackTile[] = rackStrToTiles(rawRack, `replay_${viewPly}`);
 
     return {
       ply: viewPly,
@@ -2767,7 +2763,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               <div className="grid grid-cols-3 gap-1 rounded-[10px] bg-rail p-1 text-[11px] font-bold">
                 {(
                   [
-                    { id: "moves", label: `Turn ${game.turnCount}` },
+                    { id: "moves", label: "Moves" },
                     { id: "chat", label: `Chat (${game.playerChat.length})` },
                     { id: "notes", label: "Notes" },
                   ] as const
@@ -2829,7 +2825,6 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                         analyzing={analyzing}
                         curPly={curPly}
                         interactive={game.status === "done"}
-                        emptyText="Waiting for first word."
                         onSelectMove={(ply) => {
                           setAnalyzing(true);
                           setViewPly(ply);
@@ -2938,7 +2933,6 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   analyzing={analyzing}
                   curPly={curPly}
                   interactive={game.status === "done"}
-                  emptyText="Waiting for first word."
                   onSelectMove={(ply) => {
                     setAnalyzing(true);
                     setViewPly(ply);

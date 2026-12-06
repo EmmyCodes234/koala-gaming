@@ -1,3 +1,5 @@
+import type { ChallengeRule } from "./gameFormat";
+
 export type BoardTheme = "classic" | "walnut" | "slate" | "forest";
 export type TileStyle = "ivory" | "onyx" | "maple";
 export type SoundVolume = "soft" | "medium" | "crisp";
@@ -11,7 +13,7 @@ export interface KoalaPreferences {
   // Gameplay & Match Defaults
   defaultDictionary: "CSW24" | "NWL23";
   defaultMinutes: number;
-  defaultChallengeRule: "void" | "single" | "double" | "five" | "ten" | "triple";
+  defaultChallengeRule: ChallengeRule;
   defaultRated: boolean;
   confirmMoves: boolean;
   showLiveWordCheck: boolean;

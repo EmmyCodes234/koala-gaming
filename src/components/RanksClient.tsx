@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type { PublicUser } from "@/server/authStore";
+import { DEFAULT_FORGE_RATING } from "@/lib/elo";
 import { RATING_BUCKETS, type RatingBucketKey } from "@/lib/gameFormat";
 import { loadTrainingStats, weeklyTrainingAccuracy, type TrainingStats } from "@/lib/trainingStats";
 import { playTactileCue } from "@/lib/soundEffects";
@@ -28,7 +29,6 @@ export function RanksClient({ initialScope = "club" }: { initialScope?: Scope })
   const [scope, setScope] = useState<Scope>(initialScope);
   const [category, setCategory] = useState<Category>("cswRapid");
   const [players, setPlayers] = useState<RankedPlayer[]>([]);
-  const [you, setYou] = useState<RankedPlayer | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [stats, setStats] = useState<TrainingStats | null>(null);
@@ -45,21 +45,17 @@ export function RanksClient({ initialScope = "club" }: { initialScope?: Scope })
       const res = await fetch(`/api/ranks?${params.toString()}`, { cache: "no-store" });
       const data = (await res.json().catch(() => ({}))) as {
         players?: RankedPlayer[];
-        you?: RankedPlayer | null;
         error?: string;
       };
       if (!res.ok || !Array.isArray(data.players)) {
         setError(data.error ?? "Could not load the rankings.");
         setPlayers([]);
-        setYou(null);
         return;
       }
       setPlayers(data.players);
-      setYou(data.you ?? null);
     } catch {
       setError("Could not reach the clubhouse. Try again.");
       setPlayers([]);
-      setYou(null);
     } finally {
       setLoading(false);
     }
@@ -195,7 +191,7 @@ export function RanksClient({ initialScope = "club" }: { initialScope?: Scope })
               </div>
               <div className="mt-1 flex items-end gap-2">
                 <span className="text-[34px] leading-none font-extrabold tabular-nums text-ink">
-                  {stats?.rating ?? 1200}
+                  {stats?.rating ?? DEFAULT_FORGE_RATING}
                 </span>
                 <span className="pb-1 text-[11px] font-bold text-muted-2">
                   {stats?.solved ?? 0}/{stats?.attempted ?? 0} won
@@ -231,28 +227,6 @@ export function RanksClient({ initialScope = "club" }: { initialScope?: Scope })
                 </p>
               )}
             </div>
-
-            {you && (
-              <div className="rounded-[16px] border border-line bg-surface p-4">
-                <div className="flex items-center justify-between">
-                  <span className="text-[12px] font-bold text-emerald-ink">
-                    {scope === "forge" ? "Your Forge rank" : "Your clubhouse rank"}
-                  </span>
-                  <TrophyTileIcon size={16} className="text-emerald-ink" />
-                </div>
-                <div className="mt-1 flex items-end gap-2">
-                  <span className="text-[28px] leading-none font-extrabold tabular-nums text-ink">
-                    #{you.rank}
-                  </span>
-                  <span className="pb-0.5 text-[11px] font-bold text-muted-2">
-                    {you.rating} rating
-                  </span>
-                </div>
-                <p className="mt-1 text-[10.5px] text-faint">
-                  {activeLabel?.label} · {activeLabel?.short}
-                </p>
-              </div>
-            )}
 
           </div>
         </div>

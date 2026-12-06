@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { DEFAULT_RATING } from "@/lib/elo";
 import { getEloDelta } from "@/lib/gameFormat";
 import { playTactileCue } from "@/lib/soundEffects";
 import { AppShell, openAuthModal } from "./AppShell";
@@ -240,7 +241,7 @@ export function LobbyClient() {
     await refresh();
   };
 
-  const myRating = user?.ratings.cswRapid ?? 1500;
+  const myRating = user?.ratings.cswRapid ?? DEFAULT_RATING;
 
   return (
     <AppShell active="play">

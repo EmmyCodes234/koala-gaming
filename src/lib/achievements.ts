@@ -1,7 +1,6 @@
 export type BadgeRarity = "common" | "uncommon" | "rare" | "epic" | "legendary";
 export type BadgeKind = "trophy" | "badge";
 export type BadgeSymbol = "crown" | "leaf" | "star" | "laurel" | "flame";
-export type BadgeMetal = "gold" | "silver" | "bronze";
 
 export interface BadgeDefinition {
   id: string;
@@ -10,7 +9,6 @@ export interface BadgeDefinition {
   rarity: BadgeRarity;
   kind: BadgeKind;
   symbol: BadgeSymbol;
-  metal?: BadgeMetal;
   /** Higher wins the HUD slot. */
   priority: number;
 }
@@ -31,7 +29,6 @@ export const BADGES: Record<string, BadgeDefinition> = {
     rarity: "legendary",
     kind: "trophy",
     symbol: "crown",
-    metal: "gold",
     priority: 1000,
   },
   canopy_runner_up: {
@@ -41,7 +38,6 @@ export const BADGES: Record<string, BadgeDefinition> = {
     rarity: "epic",
     kind: "trophy",
     symbol: "laurel",
-    metal: "silver",
     priority: 900,
   },
   canopy_third: {
@@ -51,7 +47,6 @@ export const BADGES: Record<string, BadgeDefinition> = {
     rarity: "rare",
     kind: "trophy",
     symbol: "laurel",
-    metal: "bronze",
     priority: 800,
   },
   canopy_finalist: {

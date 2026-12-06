@@ -1,34 +1,43 @@
-/**
- * Display metadata for the always-on Koala Arena boards.
- *
- * The server owns the actual matchup configuration (`ARENA_MATCHUPS` in
- * `gameStore.ts`); this only supplies the spectator-facing labels used by the
- * Watch and Events pages.
- */
-export const ARENA_SLOTS = [
-  {
-    slot: 1,
-    name: "Championship",
-    blurb: "Gumleaf vs Dropbear · CSW24 · 10 min",
-    accent: "#F5B800",
-  },
-  {
-    slot: 2,
-    name: "Challenger",
-    blurb: "Bramble vs Gumleaf · NWL23 · 15 min",
-    accent: "#87B3D1",
-  },
-  {
-    slot: 3,
-    name: "Blitz",
-    blurb: "Dozey vs Bramble · CSW24 · 5 min",
-    accent: "#229968",
-  },
-] as const;
+import type { DictionaryName } from "./gameFormat";
+import { KOALA_BOTS } from "./scrabbleData";
 
-export type ArenaSlotMeta = (typeof ARENA_SLOTS)[number];
+/** The always-on arena boards. Shared by the server and the Watch page. */
+export const ARENA_MATCHUPS: {
+  slot: number;
+  aliasId: string;
+  bot1: string;
+  bot2: string;
+  dict: DictionaryName;
+  minutes: number;
+}[] = [
+  { slot: 1, aliasId: "arena-1", bot1: "gumleaf", bot2: "dropbear", dict: "CSW24", minutes: 10 },
+  { slot: 2, aliasId: "arena-2", bot1: "bramble", bot2: "gumleaf", dict: "NWL23", minutes: 15 },
+  { slot: 3, aliasId: "arena-3", bot1: "dozey", bot2: "bramble", dict: "CSW24", minutes: 5 },
+];
+
+const ARENA_ACCENTS: Record<number, string> = {
+  1: "#F5B800",
+  2: "#87B3D1",
+  3: "#229968",
+};
+
+export interface ArenaSlotMeta {
+  slot: number;
+  name: string;
+  blurb: string;
+  accent: string;
+}
 
 export function arenaMetaForSlot(slot: number | null | undefined): ArenaSlotMeta | null {
   if (slot == null) return null;
-  return ARENA_SLOTS.find((item) => item.slot === slot) ?? null;
+  const spec = ARENA_MATCHUPS.find((item) => item.slot === slot);
+  if (!spec) return null;
+  const first = KOALA_BOTS.find((bot) => bot.id === spec.bot1)?.name ?? spec.bot1;
+  const second = KOALA_BOTS.find((bot) => bot.id === spec.bot2)?.name ?? spec.bot2;
+  return {
+    slot: spec.slot,
+    name: spec.slot === 1 ? "Championship" : spec.slot === 2 ? "Challenger" : "Blitz",
+    blurb: `${first} vs ${second} · ${spec.dict} · ${spec.minutes} min`,
+    accent: ARENA_ACCENTS[spec.slot] ?? "#F5B800",
+  };
 }
