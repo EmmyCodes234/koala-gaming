@@ -10,7 +10,7 @@ import { AppShell } from "./AppShell";
 import { useAuth } from "./AuthProvider";
 import { CountryFlag } from "./CountryFlag";
 import { PlayerAvatar } from "./PlayerAvatar";
-import { TrophyTileIcon, StarSquareIcon } from "./ScrabbleIcons";
+import { TrophyTileIcon } from "./ScrabbleIcons";
 import { PageHeader } from "./lobby/LobbyBits";
 
 type Category = RatingBucketKey;
@@ -85,15 +85,6 @@ export function RanksClient({ initialScope = "club" }: { initialScope?: Scope })
             scope === "forge"
               ? "The endgame table. Every rated Forge position counts — daily and practice. Recently active members only."
               : "The clubhouse table, sorted by live ratings. Recently active members only — quiet accounts fall off the board until their next game."
-          }
-          action={
-            <Link
-              href="/train"
-              className="inline-flex min-h-[40px] items-center gap-2 text-[11.5px] font-semibold text-muted transition hover:text-ink"
-            >
-              <StarSquareIcon size={14} className="text-gold-ink" />
-              The Forge
-            </Link>
           }
         />
 

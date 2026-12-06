@@ -204,13 +204,6 @@ export function BotsClient() {
                     {defeatedCount} of {KOALA_BOTS.length} defeated
                   </div>
                 </div>
-                <Link
-                  href="/train"
-                  onClick={() => playTactileCue("tick")}
-                  className="text-[11.5px] font-semibold text-muted transition hover:text-ink"
-                >
-                  The Forge →
-                </Link>
               </div>
               <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-wash">
                 <div

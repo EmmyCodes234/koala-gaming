@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { BADGES } from "@/lib/achievements";
 import {
   CANOPY_MIN_GAMES_FOR_AWARDS,
   canopySpreadTone,
@@ -359,9 +360,7 @@ export function CanopyClient() {
                 </>
               ) : (
                 <p className="mt-3 text-[12.5px] leading-relaxed text-muted">
-                  {user
-                    ? "Your first Canopy game starts your record."
-                    : "Sign in to see your record and trophies."}
+                  {user ? "Your first Canopy game starts your record." : "No record yet."}
                 </p>
               )}
             </section>
@@ -377,28 +376,35 @@ export function CanopyClient() {
               </div>
               <div className="mt-3 space-y-2.5">
                 {[
-                  { rank: "1st place", reward: "Canopy Champion", detail: "First-place trophy", icon: CrownIcon, tone: "text-gold-ink", count: profile?.firstPlace ?? 0 },
-                  { rank: "2nd place", reward: "Silver trophy", detail: "Second-place trophy", icon: StarBadgeIcon, tone: "text-sky-ink", count: profile?.secondPlace ?? 0 },
-                  { rank: "3rd place", reward: "Bronze trophy", detail: "Third-place trophy", icon: StarBadgeIcon, tone: "text-bronze-ink", count: profile?.thirdPlace ?? 0 },
-                  { rank: "Top 10", reward: "Finalist badge", detail: `Minimum ${CANOPY_MIN_GAMES_FOR_AWARDS} games`, icon: StarBadgeIcon, tone: "text-muted-2", count: 0 },
-                ].map((item) => (
-                  <div key={item.rank} className="flex items-center gap-3">
-                    <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-rail ${item.tone}`}>
-                      <item.icon size={15} />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="text-[12.5px] font-bold text-ink">
-                        {item.rank} · {item.reward}
-                      </div>
-                      <div className="text-[10.5px] text-muted-2">{item.detail}</div>
-                    </div>
-                    {item.count > 0 ? (
-                      <span className="text-[12px] font-extrabold tabular-nums text-ink">
-                        ×{item.count}
+                  { badgeId: "canopy_champion", rank: "1st place", icon: CrownIcon, tone: "text-gold-ink", count: profile?.firstPlace ?? 0 },
+                  { badgeId: "canopy_runner_up", rank: "2nd place", icon: StarBadgeIcon, tone: "text-sky-ink", count: profile?.secondPlace ?? 0 },
+                  { badgeId: "canopy_third", rank: "3rd place", icon: StarBadgeIcon, tone: "text-bronze-ink", count: profile?.thirdPlace ?? 0 },
+                  { badgeId: "canopy_finalist", rank: "Top 10", icon: StarBadgeIcon, tone: "text-muted-2", count: 0 },
+                ].map((item) => {
+                  const badge = BADGES[item.badgeId];
+                  return (
+                    <div key={item.badgeId} className="flex items-center gap-3">
+                      <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-rail ${item.tone}`}>
+                        <item.icon size={15} />
                       </span>
-                    ) : null}
-                  </div>
-                ))}
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[12.5px] font-bold text-ink">
+                          {item.rank} · {badge.name}
+                        </div>
+                        <div className="text-[10.5px] text-muted-2">
+                          {item.badgeId === "canopy_finalist"
+                            ? `Minimum ${CANOPY_MIN_GAMES_FOR_AWARDS} games`
+                            : badge.description}
+                        </div>
+                      </div>
+                      {item.count > 0 ? (
+                        <span className="text-[12px] font-extrabold tabular-nums text-ink">
+                          ×{item.count}
+                        </span>
+                      ) : null}
+                    </div>
+                  );
+                })}
               </div>
             </section>
 
