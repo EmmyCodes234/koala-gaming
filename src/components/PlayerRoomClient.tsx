@@ -17,6 +17,7 @@ import { useKoalaPreferences } from "@/lib/useKoalaPreferences";
 import type { BoardMap, ClientGameView, HeadToHeadSummary, RackTile } from "@/server/gameStore";
 import { AnalyzedTurnMove, AnalyzerCard, toAnalyzedTurnMove } from "./AnalyzerCard";
 import { AppShell, openAuthModal } from "./AppShell";
+import { BadgeMedal } from "./badges/BadgeMedal";
 import { useAuth } from "./AuthProvider";
 import { ClockPill } from "./ClockPill";
 import { GameRevisionWatcher, convexRealtimeEnabled } from "./ConvexRealtime";
@@ -1890,12 +1891,12 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
           {/* ================= LEFT COLUMN (Desktop): Back + Players/Chat/Notes ================= */}
           <aside className="hidden flex-col gap-3 lg:col-span-3 lg:flex lg:min-h-0">
             <Link
-              href="/play"
+              href={game.canopyEventId ? "/canopy" : "/play"}
               className="flex shrink-0 items-center justify-between rounded-[16px] border border-line bg-surface px-4 py-3 text-[12.5px] font-bold text-ink transition hover:bg-surface-3"
             >
               <span className="inline-flex items-center gap-2">
                 <ArrowTileIcon size={15} direction="left" />
-                <span>Back to lobby</span>
+                <span>{game.canopyEventId ? "Back to Canopy" : "Back to lobby"}</span>
               </span>
               <span className="text-[10.5px] font-semibold text-muted-2">
                 {game.dictionary}
@@ -2102,6 +2103,11 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                             code={pl.countryCode}
                             size={12}
                             className="ml-1 inline-block align-middle"
+                          />
+                          <BadgeMedal
+                            badgeId={pl.highestBadgeId}
+                            size={15}
+                            className="ml-1 align-middle"
                           />
                         </div>
                       </div>
@@ -2323,7 +2329,8 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   analyzing={analyzing}
                   curPly={curPly}
                   totalMoves={totalMoves}
-                  exitHref="/play"
+                  exitHref={game.canopyEventId ? "/canopy?requeue=1" : "/play"}
+                  exitLabel={game.canopyEventId ? "Back to Canopy" : "Exit"}
                   onStartAnalyze={startAnalyzeMode}
                   onStepFirst={() => setViewPly(0)}
                   onStepPrev={() => setViewPly(Math.max(0, curPly - 1))}
@@ -2742,11 +2749,11 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
             </div>
 
             <Link
-              href="/play"
+              href={game.canopyEventId ? "/canopy" : "/play"}
               className="flex items-center justify-center gap-2 rounded-[14px] border border-line bg-surface py-3 text-[12.5px] font-bold text-ink lg:hidden"
             >
               <ArrowTileIcon size={14} direction="left" />
-              <span>Back to lobby</span>
+              <span>{game.canopyEventId ? "Back to Canopy" : "Back to lobby"}</span>
             </Link>
 
             {/* Mobile analyzer sits above the turns/chat tabs once Analyze is triggered to cut scrolling. */}
@@ -3101,6 +3108,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                           <div className="flex min-w-0 items-center gap-1.5 text-xs font-bold text-ink">
                             <span className="break-words">{pl.name}</span>
                             <CountryFlag code={pl.countryCode} size={13} />
+                            <BadgeMedal badgeId={pl.highestBadgeId} size={16} />
                             <span className="rounded bg-wash px-1 py-0.5 text-[9px] font-bold text-ink-3">
                               {turnOrderLabel}
                             </span>

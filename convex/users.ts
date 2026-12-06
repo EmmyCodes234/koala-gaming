@@ -20,6 +20,8 @@ function publicUser(u: AnyUser, now: number) {
     forgeAttempted: typeof u.forgeAttempted === "number" ? u.forgeAttempted : undefined,
     forgeStreak: typeof u.forgeStreak === "number" ? u.forgeStreak : undefined,
     forgeBestStreak: typeof u.forgeBestStreak === "number" ? u.forgeBestStreak : undefined,
+    achievements: Array.isArray(u.achievements) ? u.achievements : undefined,
+    highestBadgeId: typeof u.highestBadgeId === "string" ? u.highestBadgeId : undefined,
   };
 }
 

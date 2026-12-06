@@ -2,6 +2,18 @@
 
 Research and product blueprint for a recurring, non-cash competitive layer designed for retention.
 
+## Pilot update (implemented)
+
+The pilot deliberately simplified the proposal:
+
+- **Rated** 5-minute games, every two hours, with a one-hour lobby before each event.
+- Standings show only **Rank, Player, Wins, Losses, Spread**. A tie is **0.5 of a win**.
+- Rank by wins (including half-wins), then spread.
+- No Leaves, tiers, or streak scoring in the pilot. The terms are gone from the product.
+- Permanent **badges and trophies** use custom SVG medals, not emoji.
+- Public profiles get a trophy case; the highest earned badge appears in game HUDs.
+- Automatic pairing uses the existing seek/game layer, so no new Convex table is needed for the pilot.
+
 ## 1. What we studied
 
 ### Chess.com Arenas

@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { KOALA_BOTS, type KoalaBot } from "@/lib/scrabbleData";
 import { playTactileCue } from "@/lib/soundEffects";
 import { AppShell, openAuthModal } from "./AppShell";
+import { CanopyCard } from "./CanopyCard";
 import { LobbyRevisionWatcher } from "./ConvexRealtime";
 import { CountryFlag } from "./CountryFlag";
 import { PlayerAvatar } from "./PlayerAvatar";
@@ -317,6 +318,8 @@ export function LobbyClient() {
         </div>
 
         <ErrorBanner message={actionError} onDismiss={() => setActionError(null)} />
+
+        <CanopyCard />
 
         {seekNotice ? (
           <div className="mb-4 flex items-start justify-between gap-3 rounded-[10px] border border-emerald/40 bg-emerald/15 px-3.5 py-2.5 text-[11.5px] font-semibold text-emerald-ink">

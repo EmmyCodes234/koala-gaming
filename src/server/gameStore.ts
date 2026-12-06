@@ -84,6 +84,8 @@ export interface SeatPlayer {
   score: number;
   clockSec: number;
   overtimeMinutesApplied?: number;
+  /** Highest earned badge, shown beside the player in the game HUD. */
+  highestBadgeId?: string;
   rack: RackTile[];
 }
 
@@ -111,6 +113,8 @@ export interface StoredGameRecord {
   viewerCount: number;
   activeViewers?: Record<string, number>;
   arenaSlot?: number;
+  /** When set, this human game belongs to a Canopy arena event. */
+  canopyEventId?: string;
   initialP1Rack?: string;
   initialP2Rack?: string;
   botThinkStartedAt?: number | null;
@@ -187,6 +191,7 @@ export interface ClientGameView {
   /** Named registered viewers currently watching (watch mode only). */
   activeViewers?: { handle: string; name: string; avatarUrl: string; countryCode: string }[];
   nextArenaMatchId?: string | null;
+  canopyEventId?: string;
   inviteToken?: string;
   overtimeMaxSec?: number;
   incrementSec?: number;
@@ -340,6 +345,7 @@ function makePlayerSeatFromUser(
     rating: pickRating(user, dictionary, minutes),
     score: 0,
     clockSec: minutes * 60,
+    ...(user.highestBadgeId ? { highestBadgeId: user.highestBadgeId } : {}),
   };
 }
 
@@ -391,6 +397,14 @@ async function listAllGames(): Promise<StoredGameRecord[]> {
 
 async function getGameById(id: string): Promise<StoredGameRecord | null> {
   return await convexQuery<StoredGameRecord | null>(api.games.getRaw, { id });
+}
+
+/** Human games that belong to Canopy events. Phase 1 derives standings from these. */
+export async function listCanopyGames(): Promise<StoredGameRecord[]> {
+  const games = await listAllGames();
+  return games
+    .filter((g) => Boolean(g.canopyEventId))
+    .sort((a, b) => a.createdAt - b.createdAt);
 }
 
 async function listArenaGames(): Promise<StoredGameRecord[]> {
@@ -1190,6 +1204,7 @@ export async function createGameRecord(input: {
   seriesGameNumber?: number;
   swapSeatsOnJoin?: boolean;
   rematchTargetUserId?: string;
+  canopyEventId?: string;
 }): Promise<StoredGameRecord> {
   const dict: DictionaryName = input.dictionary ?? "CSW24";
   const minsRaw = input.minutesPerSide ?? 10;
@@ -1250,7 +1265,11 @@ export async function createGameRecord(input: {
     minutesPerSide: mins,
     overtimeMaxSec,
     incrementSec,
-    readySeats: input.mode === "friend" || input.mode === "seek" ? [false, false] : [true, true],
+    readySeats: input.canopyEventId
+      ? [true, true]
+      : input.mode === "friend" || input.mode === "seek"
+        ? [false, false]
+        : [true, true],
     challengeRule: rule,
     rated,
     status,
@@ -1280,6 +1299,7 @@ export async function createGameRecord(input: {
     ...(input.seriesGameNumber ? { seriesGameNumber: input.seriesGameNumber } : {}),
     ...(input.swapSeatsOnJoin ? { swapSeatsOnJoin: true } : {}),
     ...(input.rematchTargetUserId ? { rematchTargetUserId: input.rematchTargetUserId } : {}),
+    ...(input.canopyEventId ? { canopyEventId: input.canopyEventId } : {}),
   };
 
   if (input.mode === "bot" && record.playerOne.botId) {
@@ -2245,6 +2265,7 @@ export async function sanitizeGameForViewer(
     viewerCount: pruneViewersMap(game.activeViewers, now).count,
     activeViewers,
     nextArenaMatchId,
+    canopyEventId: game.canopyEventId,
     inviteToken:
       viewerSeat === 0 && game.mode === "friend" && game.status === "waiting"
         ? game.inviteToken

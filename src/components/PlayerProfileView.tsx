@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   formatChallengeBadge,
   formatCompactFormatTag,
@@ -13,6 +13,9 @@ import {
 import type { PublicUser } from "@/server/authStore";
 import type { UserGameHistoryItem } from "@/server/gameStore";
 import type { AuthStatsSummary } from "./AuthProvider";
+import type { CanopyProfile } from "@/server/canopyStore";
+import { TrophyCase } from "./badges/TrophyCase";
+import { CrownIcon, LeafIcon, StarBadgeIcon } from "./canopy/CanopyBits";
 import { CountryFlag } from "./CountryFlag";
 import { PlayerAvatar } from "./PlayerAvatar";
 
@@ -37,6 +40,26 @@ export function PlayerProfileView({
   profileExtras?: ReactNode;
   footerSection?: ReactNode;
 }) {
+  const [canopy, setCanopy] = useState<CanopyProfile | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void fetch(`/api/canopy?handle=${encodeURIComponent(profileUser.handle)}`, {
+      cache: "no-store",
+    })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const data = (await res.json()) as { profile?: CanopyProfile };
+        if (active && data.profile) setCanopy(data.profile);
+      })
+      .catch(() => {
+        // The profile still renders without a Canopy shelf.
+      });
+    return () => {
+      active = false;
+    };
+  }, [profileUser.handle]);
+
   const statBoxes = [
     { label: "Games played", value: String(stats?.gamesPlayed ?? 0) },
     { label: "Games won", value: String(stats?.gamesWon ?? 0) },
@@ -218,6 +241,74 @@ export function PlayerProfileView({
         </div>
       </section>
 
+      {canopy && canopy.eventsPlayed > 0 ? (
+        <section className="mt-10 rounded-[16px] border border-line bg-surface p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2">
+                <LeafIcon size={16} className="text-emerald-ink" />
+                <h2 className="text-[15px] font-bold text-ink">The Canopy</h2>
+              </div>
+              <p className="mt-1 text-[11.5px] text-muted">
+                {canopy.eventsPlayed} Canopies played · Best finish{" "}
+                {canopy.bestFinish ? `#${canopy.bestFinish}` : "—"}
+              </p>
+            </div>
+            <Link
+              href="/canopy"
+              className="text-[11.5px] font-semibold text-sky-ink hover:underline"
+            >
+              View standings →
+            </Link>
+          </div>
+          <div className="mt-4 grid grid-cols-3 gap-2">
+            {[
+              { label: "1st place", value: canopy.firstPlace, icon: CrownIcon, tone: "text-gold-ink" },
+              { label: "2nd place", value: canopy.secondPlace, icon: StarBadgeIcon, tone: "text-sky-ink" },
+              { label: "3rd place", value: canopy.thirdPlace, icon: StarBadgeIcon, tone: "text-bronze-ink" },
+            ].map((item) => (
+              <div key={item.label} className="rounded-[10px] bg-rail px-3 py-2.5">
+                <item.icon size={13} className={item.tone} />
+                <div className="mt-1 text-[17px] font-extrabold tabular-nums text-ink">
+                  {item.value}
+                </div>
+                <div className="text-[10px] font-semibold text-muted-2">{item.label}</div>
+              </div>
+            ))}
+          </div>
+          <p className="mt-3 text-[11px] text-muted-2">
+            This Canopy: {canopyWins(canopy.wins, canopy.draws)} wins · {canopy.losses} losses ·{" "}
+            {canopySpread(canopy.spread)} spread
+          </p>
+        </section>
+      ) : null}
+
+      {(profileUser.achievements?.length ?? 0) > 0 || isOwner ? (
+        <section className="mt-10 rounded-[16px] border border-line bg-surface p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-[15px] font-bold text-ink">Trophy case</h2>
+              <p className="mt-1 text-[11.5px] text-muted">
+                Permanent badges and trophies. Your highest badge appears beside your name at the board.
+              </p>
+            </div>
+            <span className="text-[11px] font-semibold text-muted-2">
+              {profileUser.achievements?.length ?? 0} earned
+            </span>
+          </div>
+          <div className="mt-4">
+            <TrophyCase
+              achievements={profileUser.achievements}
+              emptyText={
+                isOwner
+                  ? "Play a Canopy or win a rated game to earn your first badge."
+                  : "No badges yet."
+              }
+            />
+          </div>
+        </section>
+      ) : null}
+
       <section className="mt-10">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-[15px] font-bold text-ink">Recent games</h2>
@@ -373,4 +464,13 @@ export function PlayerProfileView({
       {footerSection}
     </div>
   );
+}
+
+function canopyWins(wins: number, draws: number): string {
+  const value = wins + draws * 0.5;
+  return Number.isInteger(value) ? String(value) : value.toFixed(1);
+}
+
+function canopySpread(spread: number): string {
+  return spread > 0 ? `+${spread}` : String(spread);
 }

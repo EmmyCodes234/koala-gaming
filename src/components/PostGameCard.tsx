@@ -21,6 +21,7 @@ export function PostGameCard({
   totalMoves,
   canAnalyze = true,
   exitHref,
+  exitLabel = "Exit",
   onStartAnalyze,
   onStepFirst,
   onStepPrev,
@@ -38,6 +39,7 @@ export function PostGameCard({
   totalMoves: number;
   canAnalyze?: boolean;
   exitHref: string;
+  exitLabel?: string;
   onStartAnalyze: () => void;
   onStepFirst: () => void;
   onStepPrev: () => void;
@@ -268,7 +270,7 @@ export function PostGameCard({
           href={exitHref}
           className="flex min-h-[34px] items-center justify-center whitespace-nowrap rounded-[8px] border border-line bg-rail px-3 text-[11.5px] font-semibold text-ink-3 transition hover:bg-surface-2 hover:text-ink"
         >
-          Exit
+          {exitLabel}
         </Link>
       </div>
     </div>

@@ -25,6 +25,7 @@ import type {
 import { AnalyzedTurnMove, AnalyzerCard, toAnalyzedTurnMove } from "./AnalyzerCard";
 import { AppShell, openAuthModal } from "./AppShell";
 import { useAuth } from "./AuthProvider";
+import { BadgeMedal } from "./badges/BadgeMedal";
 import { ClockPill } from "./ClockPill";
 import { GameRevisionWatcher, convexRealtimeEnabled } from "./ConvexRealtime";
 import { CountryFlag } from "./CountryFlag";
@@ -1011,6 +1012,11 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                           size={12}
                           className="ml-1 inline-block align-middle"
                         />
+                        <BadgeMedal
+                          badgeId={pl.highestBadgeId}
+                          size={15}
+                          className="ml-1 align-middle"
+                        />
                       </div>
                     </div>
                     <div className="mt-1 flex items-center gap-1.5 text-[10.5px] font-medium text-muted">
@@ -1619,6 +1625,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                           <div className="flex min-w-0 items-center gap-1.5 text-xs font-bold text-ink">
                             <span className="break-words">{pl.name}</span>
                             <CountryFlag code={pl.countryCode} size={13} />
+                            <BadgeMedal badgeId={pl.highestBadgeId} size={16} />
                           </div>
                           <div className="text-[10px] text-muted">
                             {pl.rating}

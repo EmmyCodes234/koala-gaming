@@ -25,6 +25,9 @@ export interface OpenSeekRecord {
   /** When set, only this player may see and accept the seek. */
   targetUserId?: string;
   targetHandle?: string;
+  /** When set, this seek belongs to a Canopy event and is auto-paired. */
+  canopyEventId?: string;
+  canopyWins?: number;
   createdAt: number;
 }
 
@@ -65,6 +68,8 @@ export async function createOpenSeek(
     challengeRule: "void" | "single" | "double" | "five" | "ten" | "triple";
     rated: boolean;
     targetUser?: PublicUser | null;
+    canopyEventId?: string;
+    canopyWins?: number;
   },
 ): Promise<OpenSeekRecord> {
   const seek: OpenSeekRecord = {
@@ -85,6 +90,8 @@ export async function createOpenSeek(
     ...(options.targetUser
       ? { targetUserId: options.targetUser.id, targetHandle: options.targetUser.handle }
       : {}),
+    ...(options.canopyEventId ? { canopyEventId: options.canopyEventId } : {}),
+    ...(typeof options.canopyWins === "number" ? { canopyWins: options.canopyWins } : {}),
     createdAt: Date.now(),
   };
 
@@ -144,6 +151,7 @@ export async function acceptOpenSeek(
       incrementSec: seek.incrementSec ?? 0,
       challengeRule: seek.challengeRule,
       rated: seek.rated,
+      ...(seek.canopyEventId ? { canopyEventId: seek.canopyEventId } : {}),
     });
     await convexMutation(api.seeks.markMatched, { id: seek.id, gameId: game.id });
     return { ok: true, gameId: game.id };

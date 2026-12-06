@@ -2,6 +2,11 @@ import crypto from "crypto";
 import { api } from "../../convex/_generated/api";
 import { COUNTRIES, getDefaultAvatarUrl } from "@/lib/countries";
 import { advanceDailyStreak, getPrevUtcDateKey } from "@/lib/dailyUtils";
+import {
+  highestBadgeId,
+  sanitizeAchievements,
+  type UserAchievement,
+} from "@/lib/achievements";
 import { KoalaPreferences, mergePreferences, sanitizePreferences } from "@/lib/preferences";
 import { convexMutation, convexPublicQuery, convexQuery } from "./convex";
 
@@ -49,6 +54,7 @@ export interface StoredUser {
   createdAt: number;
   lastSeenAt: number;
   preferences?: Partial<KoalaPreferences>;
+  achievements?: UserAchievement[];
 }
 
 export interface PublicUser {
@@ -69,6 +75,8 @@ export interface PublicUser {
   forgeAttempted?: number;
   forgeStreak?: number;
   forgeBestStreak?: number;
+  achievements?: UserAchievement[];
+  highestBadgeId?: string;
 }
 
 /** The currently authenticated user, who may see their own private fields. */
@@ -169,6 +177,8 @@ export function isSafeAvatarUrl(url: string): boolean {
 }
 
 export function toPublicUser(u: StoredUser): PublicUser {
+  const achievements = sanitizeAchievements(u.achievements);
+  const highest = highestBadgeId(achievements);
   return {
     id: u.id,
     handle: u.handle,
@@ -187,6 +197,8 @@ export function toPublicUser(u: StoredUser): PublicUser {
     ...(typeof u.forgeAttempted === "number" ? { forgeAttempted: u.forgeAttempted } : {}),
     ...(typeof u.forgeStreak === "number" ? { forgeStreak: u.forgeStreak } : {}),
     ...(typeof u.forgeBestStreak === "number" ? { forgeBestStreak: u.forgeBestStreak } : {}),
+    ...(highest ? { highestBadgeId: highest } : {}),
+    ...(achievements.length ? { achievements } : {}),
   };
 }
 
