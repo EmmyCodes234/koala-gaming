@@ -7,6 +7,7 @@ import {
   listLobbyGamesSummary,
   pickRating,
 } from "@/server/gameStore";
+import { leaveCanopyQueue } from "@/server/canopyStore";
 import { getCurrentUser, isSameOriginRequest } from "@/server/httpAuth";
 import { acceptOpenSeek, listActiveSeeks } from "@/server/seekStore";
 import { readJsonBody, safeInteger } from "@/server/httpBody";
@@ -53,6 +54,10 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: "Invalid request." }, { status: 400 });
   }
+
+  // Starting any non-Canopy board leaves the Canopy queue, so a player cannot
+  // be paired into two games at once.
+  await leaveCanopyQueue(user.id).catch(() => null);
 
   if (typeof body.rematchFromGameId === "string" && body.rematchFromGameId.trim()) {
     const rematch = await createOrJoinRematch(body.rematchFromGameId.trim(), user);

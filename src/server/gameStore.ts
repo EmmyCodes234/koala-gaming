@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { api } from "../../convex/_generated/api";
 import { Board } from "@/lib/ackee/board";
 import { ARENA_MATCHUPS } from "@/lib/arena";
+import { CANOPY_START_GRACE_MS } from "@/lib/canopy";
 import { LETTER_SCORES, TilePlacement, TILE_BAG_DISTRIBUTION } from "@/lib/ackee/constants";
 import { chooseAckeeBotMove, estimateBotThinkMs } from "@/lib/ackee/search";
 import { validateHumanPlacement } from "@/lib/ackee/validator";
@@ -420,7 +421,7 @@ async function listUserGames(userId: string): Promise<StoredGameRecord[]> {
   return await convexQuery<StoredGameRecord[]>(api.games.listUserGames, { userId });
 }
 
-async function listUserActiveGames(userId: string): Promise<StoredGameRecord[]> {
+export async function listUserActiveGames(userId: string): Promise<StoredGameRecord[]> {
   return await convexQuery<StoredGameRecord[]>(api.games.listUserActive, { userId });
 }
 
@@ -1202,6 +1203,7 @@ export async function createGameRecord(input: {
   const d1 = drawTiles(fullBag, 7, "p1");
   const d2 = drawTiles(d1.remaining, 7, "p2");
   const now = Date.now();
+  const firstTurnAt = input.canopyEventId ? now + CANOPY_START_GRACE_MS : now;
 
   let p1Seat: SeatPlayer;
   let p2Seat: SeatPlayer;
@@ -1260,8 +1262,8 @@ export async function createGameRecord(input: {
     botThinkUntil: null,
     createdAt: now,
     updatedAt: now,
-    lastAutoTickAt: now,
-    turnStartedAt: now,
+    lastAutoTickAt: firstTurnAt,
+    turnStartedAt: firstTurnAt,
     inviteToken: crypto.randomBytes(16).toString("hex"),
     ...(input.seriesId ? { seriesId: input.seriesId } : {}),
     ...(input.seriesGameNumber ? { seriesGameNumber: input.seriesGameNumber } : {}),

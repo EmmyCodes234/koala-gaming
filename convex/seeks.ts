@@ -14,7 +14,7 @@ export const listActive = query({
       .query("seeks")
       .withIndex("by_status", (q) => q.eq("status", "open"))
       .order("desc")
-      .take(50);
+      .take(200);
     return rows.filter((r) => r.createdAt > cutoff).map((r) => r.data);
   },
 });
@@ -72,12 +72,18 @@ export const create = mutation({
     assertServerKey(args.serverKey);
     const seek = args.seek as AnySeek;
     if (!seek || typeof seek.id !== "string") throw new Error("INVALID_SEEK");
+    const incomingCanopy = Boolean(seek.canopyEventId);
     const existing = await ctx.db
       .query("seeks")
       .withIndex("by_creatorUserId", (q) => q.eq("creatorUserId", String(seek.creatorUserId)))
       .take(20);
     for (const row of existing) {
-      if (row.status === "open" || row.status === "matched") {
+      // Never delete a matched seek: its game may still be in flight. A normal
+      // open table leaves the Canopy queue; a new Canopy seek only replaces
+      // another Canopy seek.
+      if (row.status !== "open") continue;
+      const rowCanopy = Boolean((row.data as AnySeek).canopyEventId);
+      if (!incomingCanopy || rowCanopy) {
         await ctx.db.delete(row._id);
       }
     }

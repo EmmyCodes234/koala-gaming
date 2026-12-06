@@ -19,21 +19,75 @@ import { CrownIcon, LeafIcon, StarBadgeIcon } from "./canopy/CanopyBits";
 import { PlayerAvatar } from "./PlayerAvatar";
 import { ErrorBanner, PageHeader } from "./lobby/LobbyBits";
 
+interface CanopyLastEvent {
+  id: string;
+  startsAt: number;
+  endsAt: number;
+  standings: CanopyStanding[];
+  gameCount: number;
+}
+
 interface CanopyStatus {
   event: CanopyEvent;
   standings: CanopyStanding[];
   profile: CanopyProfile;
   playerCount: number;
+  queuedCount: number;
+  queued: boolean;
+  activeGameId: string | null;
   gameCount: number;
+  liveGameCount: number;
+  lastEvent: CanopyLastEvent | null;
 }
 
 interface QueueResponse {
-  status: "waiting" | "matched" | "closed";
+  status: "waiting" | "matched" | "closed" | "error";
   gameId?: string;
   event?: CanopyEvent;
   profile?: CanopyProfile;
   playerCount?: number;
+  queuedCount?: number;
   error?: string;
+}
+
+function StandingRow({ entry, isMe }: { entry: CanopyStanding; isMe: boolean }) {
+  return (
+    <div
+      className={`grid grid-cols-[24px_minmax(0,1fr)_36px_46px_50px] items-center gap-2 px-4 py-3 sm:px-5 ${
+        isMe ? "bg-gold/8" : ""
+      }`}
+    >
+      <span
+        className={`text-right text-[11px] font-bold tabular-nums ${
+          isMe ? "text-gold-ink" : "text-muted-2"
+        }`}
+      >
+        {entry.queued ? "—" : entry.rank}
+      </span>
+      <div className="flex min-w-0 items-center gap-2">
+        <PlayerAvatar src={entry.avatarUrl} name={entry.name} size={26} />
+        <div className="min-w-0">
+          <div className="break-words text-[12.5px] font-bold text-ink">{entry.name}</div>
+          <div className="text-[10px] text-muted-2">
+            {entry.queued ? "In queue" : `@${entry.handle}`}
+          </div>
+        </div>
+      </div>
+      <span className="text-right text-[12.5px] font-extrabold tabular-nums text-ink">
+        {formatCanopyWins(entry.wins, entry.draws)}
+      </span>
+      <span className="text-right text-[12.5px] font-semibold tabular-nums text-muted">
+        {entry.losses}
+      </span>
+      <span
+        className={`text-right text-[12.5px] font-bold tabular-nums ${canopySpreadTone(
+          entry.spread,
+        )}`}
+      >
+        {formatCanopySpread(entry.spread)}
+      </span>
+    </div>
+  );
 }
 
 export function CanopyClient() {
@@ -52,7 +106,10 @@ export function CanopyClient() {
     try {
       const res = await fetch("/api/canopy", { cache: "no-store" });
       if (!res.ok) return;
-      setStatus((await res.json()) as CanopyStatus);
+      const data = (await res.json()) as CanopyStatus;
+      setStatus(data);
+      if (data.queued) setQueued(true);
+      else if (data.activeGameId) setQueued(false);
     } catch {
       // Keep the last known state.
     } finally {
@@ -95,6 +152,7 @@ export function CanopyClient() {
         await refresh();
         return;
       }
+      setQueued(false);
       setError(data.error ?? "Could not enter the Canopy.");
     } catch {
       setError("Could not reach the Canopy. Try again.");
@@ -108,6 +166,7 @@ export function CanopyClient() {
     if (searchParams.get("requeue") !== "1") return;
     if (!user || user.isGuest) return;
     if (!status?.event.joinable) return;
+    if (status.queued) return;
     autoJoinedRef.current = true;
     void join();
   }, [join, searchParams, status?.event.joinable, user]);
@@ -126,6 +185,10 @@ export function CanopyClient() {
         } else if (data.status === "closed") {
           setQueued(false);
           setError("This Canopy has ended. The next one starts soon.");
+          await refresh();
+        } else if (data.status === "error") {
+          setQueued(false);
+          setError(data.error ?? "Could not enter the Canopy.");
           await refresh();
         }
       } catch {
@@ -154,14 +217,25 @@ export function CanopyClient() {
   const profile = user ? status?.profile ?? null : null;
   const standings = status?.standings ?? [];
   const live = event?.live ?? false;
+  const activeGameId = status?.activeGameId ?? null;
   const canJoin = Boolean(
-    (live || event?.joinable) && user && !user.isGuest && !queued,
+    !activeGameId && (live || event?.joinable) && user && !user.isGuest && !queued,
   );
   const myRank = profile?.rank ?? null;
+  const topStandings = standings.slice(0, 10);
+  const myEntry = user ? standings.find((entry) => entry.userId === user.id) : undefined;
+  const myEntryShown =
+    !myEntry || topStandings.some((entry) => entry.userId === myEntry.userId);
+  const lastEvent = status?.lastEvent ?? null;
+  const myLastEntry =
+    user && lastEvent
+      ? lastEvent.standings.find((entry) => entry.userId === user.id)
+      : undefined;
   const startsInMs = event ? Math.max(0, event.startsAt - now) : 0;
   const timeLeftMs = event ? Math.max(0, event.endsAt - now) : 0;
   const joinDisabled =
-    joining || (status !== null && Boolean(user) && !user?.isGuest && !canJoin);
+    !activeGameId &&
+    (joining || (status !== null && Boolean(user) && !user?.isGuest && !canJoin));
 
   return (
     <AppShell active="play">
@@ -205,7 +279,7 @@ export function CanopyClient() {
               </div>
 
               <div className="mt-5 flex flex-col gap-3 border-t border-line px-5 py-4 sm:flex-row sm:flex-wrap sm:items-center sm:px-6">
-                {queued ? (
+                {queued && !activeGameId ? (
                   <>
                     <div className="flex min-h-[44px] w-full items-center gap-3 rounded-[10px] bg-emerald/10 px-4 text-[12.5px] font-bold text-emerald-ink sm:flex-1">
                       <span className="h-2 w-2 animate-live-breath rounded-full bg-emerald" />
@@ -224,25 +298,37 @@ export function CanopyClient() {
                     <button
                       type="button"
                       disabled={joinDisabled}
-                      onClick={() => void join()}
+                      onClick={() => {
+                        if (activeGameId) {
+                          router.push(`/game/${activeGameId}`);
+                          return;
+                        }
+                        void join();
+                      }}
                       className="koala-btn-amber inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] px-5 text-[13px] font-extrabold disabled:cursor-default sm:w-auto"
                     >
                       <LeafIcon size={16} />
-                      {!user || user.isGuest
-                        ? "Sign in to play"
-                        : live
-                          ? joining
-                            ? "Entering…"
-                            : "Enter Canopy"
-                          : "Join lobby"}
+                      {activeGameId
+                        ? "Return to game"
+                        : !user || user.isGuest
+                          ? "Sign in to play"
+                          : live
+                            ? joining
+                              ? "Entering…"
+                              : "Enter Canopy"
+                            : "Join lobby"}
                     </button>
-                    {live ? (
-                      <span className="text-center text-[11.5px] text-muted-2 sm:text-left">
-                        {status?.playerCount ?? 0}{" "}
-                        {status?.playerCount === 1 ? "player" : "players"} ·{" "}
-                        {status?.gameCount ?? 0} {status?.gameCount === 1 ? "game" : "games"}
-                      </span>
-                    ) : null}
+                    <span className="text-center text-[11.5px] text-muted-2 sm:text-left">
+                      {live
+                        ? `${status?.playerCount ?? 0} ${
+                            status?.playerCount === 1 ? "player" : "players"
+                          } · ${status?.gameCount ?? 0} finished${
+                            status?.liveGameCount
+                              ? ` · ${status.liveGameCount} live`
+                              : ""
+                          }`
+                        : `${status?.queuedCount ?? 0} in queue`}
+                    </span>
                   </>
                 )}
               </div>
@@ -276,53 +362,60 @@ export function CanopyClient() {
                 </p>
               ) : (
                 <div className="divide-y divide-line">
-                  {standings.slice(0, 10).map((entry) => {
-                    const isMe = entry.userId === user?.id;
-                    return (
-                      <div
-                        key={entry.userId}
-                        className={`grid grid-cols-[24px_minmax(0,1fr)_36px_46px_50px] items-center gap-2 px-4 py-3 sm:px-5 ${
-                          isMe ? "bg-gold/8" : ""
-                        }`}
-                      >
-                        <span
-                          className={`text-right text-[11px] font-bold tabular-nums ${
-                            isMe ? "text-gold-ink" : "text-muted-2"
-                          }`}
-                        >
-                          {entry.rank}
-                        </span>
-                        <div className="flex min-w-0 items-center gap-2">
-                          <PlayerAvatar src={entry.avatarUrl} name={entry.name} size={26} />
-                          <div className="min-w-0">
-                            <div className="break-words text-[12.5px] font-bold text-ink">
-                              {entry.name}
-                            </div>
-                            <div className="text-[10px] text-muted-2">@{entry.handle}</div>
-                          </div>
-                        </div>
-                        <span className="text-right text-[12.5px] font-extrabold tabular-nums text-ink">
-                          {formatCanopyWins(entry.wins, entry.draws)}
-                        </span>
-                        <span className="text-right text-[12.5px] font-semibold tabular-nums text-muted">
-                          {entry.losses}
-                        </span>
-                        <span
-                          className={`text-right text-[12.5px] font-bold tabular-nums ${canopySpreadTone(
-                            entry.spread,
-                          )}`}
-                        >
-                          {formatCanopySpread(entry.spread)}
-                        </span>
-                      </div>
-                    );
-                  })}
+                  {topStandings.map((entry) => (
+                    <StandingRow
+                      key={entry.userId}
+                      entry={entry}
+                      isMe={entry.userId === user?.id}
+                    />
+                  ))}
+                  {myEntry && !myEntryShown ? (
+                    <div className="border-t border-line">
+                      <StandingRow entry={myEntry} isMe />
+                    </div>
+                  ) : null}
                 </div>
               )}
             </section>
           </div>
 
           <div className="space-y-5 lg:col-span-5">
+            {!live && lastEvent ? (
+              <section className="rounded-[16px] border border-line bg-surface p-5">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-[15px] font-bold text-ink">Last Canopy</h2>
+                  <span className="text-[10.5px] text-muted-2">
+                    {lastEvent.gameCount} {lastEvent.gameCount === 1 ? "game" : "games"}
+                  </span>
+                </div>
+                <div className="mt-3 space-y-2">
+                  {lastEvent.standings.slice(0, 3).map((entry) => (
+                    <div key={entry.userId} className="flex items-center gap-2.5">
+                      <span className="w-6 shrink-0 text-right text-[11px] font-bold tabular-nums text-muted-2">
+                        #{entry.rank}
+                      </span>
+                      <PlayerAvatar src={entry.avatarUrl} name={entry.name} size={24} />
+                      <div className="min-w-0 flex-1">
+                        <div className="break-words text-[12px] font-bold text-ink">
+                          {entry.name}
+                        </div>
+                        <div className="text-[10px] text-muted-2">@{entry.handle}</div>
+                      </div>
+                      <span className="shrink-0 text-[11.5px] font-extrabold tabular-nums text-ink">
+                        {formatCanopyWins(entry.wins, entry.draws)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                {myLastEntry ? (
+                  <p className="mt-3 text-[11px] text-muted-2">
+                    You finished #{myLastEntry.rank} with{" "}
+                    {formatCanopyWins(myLastEntry.wins, myLastEntry.draws)} wins.
+                  </p>
+                ) : null}
+              </section>
+            ) : null}
+
             <section className="rounded-[16px] border border-line bg-surface p-5">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-[15px] font-bold text-ink">Trophies</h2>
@@ -371,11 +464,13 @@ export function CanopyClient() {
               <h2 className="text-[15px] font-bold text-ink">How it works</h2>
               <ol className="mt-3 space-y-2.5 text-[12.5px] leading-relaxed text-muted">
                 <li>
-                  <span className="font-bold text-ink">Join.</span> Opens every 2 hours for 60
-                  minutes.
+                  <span className="font-bold text-ink">Join.</span> The queue opens an hour before
+                  each Canopy and stays open through the hour.
                 </li>
                 <li>
-                  <span className="font-bold text-ink">Play.</span> You are paired automatically.
+                  <span className="font-bold text-ink">Play.</span> 5-minute rated games with the
+                  Void challenge. You are paired automatically. Games that start before the hour
+                  ends count.
                 </li>
                 <li>
                   <span className="font-bold text-ink">Score.</span> Win 1 · Tie 0.5 · Loss 0.
@@ -383,6 +478,10 @@ export function CanopyClient() {
                 <li>
                   <span className="font-bold text-ink">Spread.</span> Your points minus your
                   opponents&apos;. Breaks ties.
+                </li>
+                <li>
+                  <span className="font-bold text-ink">Win.</span> Most wins takes first. Play{" "}
+                  {CANOPY_MIN_GAMES_FOR_AWARDS} games to qualify for trophies.
                 </li>
               </ol>
             </section>

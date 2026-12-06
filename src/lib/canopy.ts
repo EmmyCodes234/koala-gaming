@@ -12,6 +12,20 @@ export const CANOPY_GAME_MINUTES = 5;
 export const CANOPY_DURATION_MINUTES = 60;
 export const CANOPY_INTERVAL_HOURS = 2;
 export const CANOPY_MIN_GAMES_FOR_AWARDS = 3;
+/** Players must be present in the queue recently; polls refresh this. */
+export const CANOPY_QUEUE_STALE_MS = 30_000;
+/** A short grace before the first Canopy clock starts, so both clients can load. */
+export const CANOPY_START_GRACE_MS = 15_000;
+/** Wait for overtime games to finish before locking trophies. */
+export const CANOPY_FINALIZE_GRACE_MS = 15 * 60_000;
+/** Placement trophies need at least two qualified players. */
+export const CANOPY_MIN_PLAYERS_FOR_PLACEMENTS = 2;
+
+export function canopyEventWindow(eventId: string): { start: number; end: number } | null {
+  const start = Number(eventId.replace("canopy-", ""));
+  if (!Number.isFinite(start)) return null;
+  return { start, end: start + CANOPY_DURATION_MINUTES * 60_000 };
+}
 
 export interface CanopyEvent {
   id: string;

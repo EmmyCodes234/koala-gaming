@@ -2351,7 +2351,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   onStepNext={() => setViewPly(Math.min(totalMoves, curPly + 1))}
                   onStepLast={() => setViewPly(totalMoves)}
                   onExitAnalyze={exitAnalyzeMode}
-                  onRematch={handleRematch}
+                  onRematch={game.canopyEventId ? undefined : handleRematch}
                   rematchLabel={
                     game.mode !== "bot" && game.rematchGameId ? "Accept Rematch →" : "Rematch"
                   }
