@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { AnalyzeWorkspaceClient } from "@/components/AnalyzeWorkspaceClient";
 
 export const metadata: Metadata = {
-  title: "GCG Analyzer & Study Room",
+  title: "Ackee Lab — GCG Study & Review",
   description:
-    "Import standard .gcg Scrabble games, compute full-match Ackee accuracy reports, and run 5-ply simulations and endgame solvers.",
+    "Import a finished .gcg game to review every turn, Ackee accuracy, the best plays, and endgame lines.",
 };
 
 export default function AnalyzePage() {

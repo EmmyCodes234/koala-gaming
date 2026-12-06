@@ -19,19 +19,8 @@ import { MatchReportCard } from "./MatchReportCard";
 import { MoveLogList } from "./MoveLogList";
 import { PageHeader } from "./lobby/LobbyBits";
 
-const SAMPLE_GCG = `#character-encoding UTF-8
-#title Sample Club Match (Dropbear vs Opus)
-#player1 dropbear Dropbear
-#player2 opus Opus
-#note Lexicon: CSW24 · 10/1
->dropbear: AEINSTX 8D TAXINES +90 90
->opus: CDEILOR H7 .OLDCORE +74 74
->dropbear: AEGJRUZ 10E JAU.ER +36 126
->opus: AEFINRT 15A FAINTER +83 157
-`;
-
 export function AnalyzeWorkspaceClient() {
-  const [gcgInput, setGcgInput] = useState(SAMPLE_GCG);
+  const [gcgInput, setGcgInput] = useState("");
   const [dictOverride, setDictOverride] = useState<"auto" | "CSW24" | "NWL23">("auto");
   const [curPly, setCurPly] = useState(0);
   const [rackOverride, setRackOverride] = useState("");
@@ -339,16 +328,115 @@ export function AnalyzeWorkspaceClient() {
     .filter((ch) => ch === "?" || (ch >= "A" && ch <= "Z"))
     .slice(0, 7);
 
+  if (totalMoves === 0) {
+    return (
+      <AppShell active="play">
+        <div className="mx-auto w-full max-w-[1120px] px-5 pt-6 pb-12 sm:px-7 sm:pt-8 lg:pb-16">
+          <PageHeader
+            title="Ackee Lab"
+            description="Import a finished .gcg game to review every turn, accuracy, and the best plays."
+            action={
+              <Link
+                href="/play"
+                className="text-[11.5px] font-semibold text-muted transition hover:text-ink"
+              >
+                Back to lobby
+              </Link>
+            }
+          />
+
+          <div className="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-12">
+            <section className="lg:col-span-7">
+              <div className="rounded-[16px] border border-line bg-surface p-6">
+                <div className="text-[11px] font-bold text-muted-2">Start a study</div>
+                <h2 className="mt-1 text-[22px] font-bold text-ink">Import a finished game</h2>
+                <p className="mt-2 max-w-[520px] text-[13px] leading-relaxed text-muted">
+                  Paste a standard Quackle or Woogles .gcg transcript, or upload the file. The
+                  board, accuracy report, and best plays will appear here.
+                </p>
+
+                <div className="mt-5 flex flex-wrap items-center gap-2">
+                  <label className="koala-btn-amber flex min-h-[42px] cursor-pointer items-center rounded-[10px] px-4 text-[12px] font-extrabold">
+                    Upload .gcg
+                    <input
+                      type="file"
+                      accept=".gcg,.txt"
+                      className="hidden"
+                      onChange={(e) => handleFileUpload(e.target.files?.[0] ?? null)}
+                    />
+                  </label>
+                  <select
+                    aria-label="Lexicon"
+                    value={dictOverride}
+                    onChange={(e) => setDictOverride(e.target.value as "auto" | "CSW24" | "NWL23")}
+                    className="h-[42px] rounded-[10px] border border-line bg-rail px-3 text-[12px] font-semibold text-ink-2"
+                  >
+                    <option value="auto">Auto ({parsed.dictionary})</option>
+                    <option value="CSW24">CSW24</option>
+                    <option value="NWL23">NWL23</option>
+                  </select>
+                </div>
+
+                <textarea
+                  value={gcgInput}
+                  onChange={(e) => {
+                    setGcgInput(e.target.value);
+                    setCurPly(0);
+                    setRackOverride("");
+                  }}
+                  rows={10}
+                  placeholder="Paste standard .gcg text here..."
+                  className="mt-4 w-full rounded-[12px] border border-line bg-rail p-3 font-mono text-[11.5px] leading-relaxed text-ink-2 placeholder:text-faint focus:border-gold focus:outline-none"
+                />
+
+                {gcgInput.trim() ? (
+                  <p className="mt-2 text-[11.5px] leading-relaxed text-muted">
+                    No play lines found yet. A .gcg line looks like{" "}
+                    <span className="font-mono text-ink-2">&gt;player: RACK 8D WORD +90 90</span>.
+                  </p>
+                ) : (
+                  <p className="mt-2 text-[11.5px] text-muted-2">
+                    Nothing is preloaded. Your transcript stays in this browser.
+                  </p>
+                )}
+              </div>
+            </section>
+
+            <aside className="lg:col-span-5">
+              <div className="rounded-[16px] border border-line bg-surface p-6">
+                <h2 className="text-[15px] font-bold text-ink">What you get</h2>
+                <ul className="mt-3 space-y-2 text-[12.5px] leading-relaxed text-muted">
+                  <li>Turn-by-turn board replay</li>
+                  <li>Ackee accuracy and estimated rating</li>
+                  <li>Best play and points left on the table</li>
+                  <li>5-ply simulations and endgame solving</li>
+                </ul>
+                <div className="mt-5 flex flex-wrap gap-4 border-t border-line pt-4 text-[11.5px] font-semibold">
+                  <Link href="/watch" className="text-sky-ink hover:underline">
+                    Watch a real game →
+                  </Link>
+                  <Link href="/play" className="text-muted transition hover:text-ink">
+                    Play a game →
+                  </Link>
+                </div>
+              </div>
+            </aside>
+          </div>
+        </div>
+      </AppShell>
+    );
+  }
+
   return (
     <AppShell active="play">
       <div className="mx-auto w-full max-w-[1240px] px-5 pt-6 pb-12 sm:px-7 sm:pt-8 lg:pb-16">
         <PageHeader
-          title="GCG Study & Ackee Lab"
-          description="Paste or upload any standard Quackle / Woogles .gcg file to compute full-game accuracy, inspect turns, and run 5-ply simulations."
+          title="Ackee Lab"
+          description="Step through every turn, compare the best plays, and see where the game turned."
           action={
             <Link
               href="/play"
-              className="koala-btn-slate inline-flex min-h-[38px] items-center rounded-[10px] px-3.5 text-xs font-bold"
+              className="text-[11.5px] font-semibold text-muted transition hover:text-ink"
             >
               Back to lobby
             </Link>
@@ -384,9 +472,24 @@ export function AnalyzeWorkspaceClient() {
               />
             </div>
 
-            {/* Lab tools: What-If, overlays, inference, export */}
-            <div className="rounded-[16px] border border-line bg-surface p-4">
-              <div className="flex flex-wrap items-center gap-2">
+            {/* Study tools: collapsed by default */}
+            <details className="group rounded-[16px] border border-line bg-surface">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3.5">
+                <div>
+                  <div className="text-[13px] font-bold text-ink">Study tools</div>
+                  <div className="mt-0.5 text-[11px] text-muted-2">
+                    What-If, hooks, threats, rack inference, export
+                  </div>
+                </div>
+                <span
+                  aria-hidden="true"
+                  className="text-[11px] text-muted-2 transition group-open:rotate-180"
+                >
+                  ⌄
+                </span>
+              </summary>
+              <div className="border-t border-line p-4">
+                <div className="flex flex-wrap items-center gap-2">
                 <div className="inline-flex items-center gap-0.5 rounded-[10px] bg-rail p-1">
                   {[
                     { id: "whatif" as const, label: "What-If", active: whatIfOn },
@@ -512,9 +615,28 @@ export function AnalyzeWorkspaceClient() {
                   </p>
                 </div>
               )}
-            </div>
 
-            {/* Ply Navigation + Rack Override */}
+                <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-3">
+                  <label htmlFor="rack-override" className="text-[11.5px] font-semibold text-muted">
+                    Rack override
+                  </label>
+                  <input
+                    id="rack-override"
+                    type="text"
+                    maxLength={7}
+                    value={rackOverride}
+                    onChange={(e) => setRackOverride(e.target.value.toUpperCase())}
+                    placeholder={mvAtPly?.rackStr || "AEIRST?"}
+                    className="h-9 w-28 rounded-[8px] border border-line bg-rail px-2.5 font-mono text-xs font-bold tracking-wider uppercase text-ink placeholder:text-faint focus:border-gold focus:outline-none"
+                  />
+                  <span className="text-[10.5px] text-muted-2">
+                    Leave blank to use the .gcg rack.
+                  </span>
+                </div>
+              </div>
+            </details>
+
+            {/* Ply Navigation */}
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-[16px] border border-line bg-surface p-3.5 tabular-nums">
               <div className="flex items-center gap-1.5">
                 <button
@@ -555,20 +677,9 @@ export function AnalyzeWorkspaceClient() {
                 </button>
               </div>
 
-              <div className="flex items-center gap-2">
-                <label htmlFor="rack-override" className="text-[11px] font-semibold text-muted">
-                  Rack
-                </label>
-                <input
-                  id="rack-override"
-                  type="text"
-                  maxLength={7}
-                  value={rackOverride}
-                  onChange={(e) => setRackOverride(e.target.value.toUpperCase())}
-                  placeholder={mvAtPly?.rackStr || "AEIRST?"}
-                  className="h-9 w-28 rounded-[8px] border border-line bg-rail px-2.5 font-mono text-xs font-bold tracking-wider uppercase text-ink placeholder:text-faint focus:border-gold focus:outline-none"
-                />
-              </div>
+              <span className="text-[11.5px] font-semibold text-muted-2">
+                Turn {clampedPly} / {totalMoves}
+              </span>
             </div>
           </div>
 
@@ -594,7 +705,7 @@ export function AnalyzeWorkspaceClient() {
               onSelect={(idx) => setPinnedCandIdx((prev) => (prev === idx ? null : idx))}
             />
 
-            <div className="rounded-[14px] border border-line bg-surface p-3">
+            <div className="rounded-[16px] border border-line bg-surface p-4">
               <div className="mb-2 flex items-center justify-between text-xs font-bold text-ink">
                 <span>Moves ({totalMoves})</span>
                 <span className="text-[11px] font-semibold text-muted-2">Click any turn to inspect</span>
@@ -612,11 +723,24 @@ export function AnalyzeWorkspaceClient() {
               </div>
             </div>
 
-            {/* GCG Paste / Upload Card */}
-            <div className="rounded-[14px] border border-line bg-surface p-3.5">
-              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-bold text-ink">Import .gcg transcript</span>
-                <div className="flex flex-wrap items-center gap-1.5">
+            {/* Replace game */}
+            <details className="group rounded-[16px] border border-line bg-surface">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3.5">
+                <div>
+                  <div className="text-[13px] font-bold text-ink">Replace game</div>
+                  <div className="mt-0.5 text-[11px] text-muted-2">
+                    {parsed.dictionary} · {totalMoves} turns
+                  </div>
+                </div>
+                <span
+                  aria-hidden="true"
+                  className="text-[11px] text-muted-2 transition group-open:rotate-180"
+                >
+                  ⌄
+                </span>
+              </summary>
+              <div className="border-t border-line p-4">
+                <div className="flex flex-wrap items-center gap-2">
                   <select
                     aria-label="Lexicon"
                     value={dictOverride}
@@ -646,18 +770,18 @@ export function AnalyzeWorkspaceClient() {
                     {copiedGcg ? "Copied" : "Copy .gcg"}
                   </button>
                 </div>
+                <textarea
+                  value={gcgInput}
+                  onChange={(e) => {
+                    setGcgInput(e.target.value);
+                    setCurPly(0);
+                  }}
+                  rows={5}
+                  placeholder="Paste standard .gcg text here..."
+                  className="mt-3 w-full rounded-[10px] border border-line bg-rail p-2.5 font-mono text-[11px] text-ink-2 placeholder:text-faint focus:border-gold focus:outline-none"
+                />
               </div>
-              <textarea
-                value={gcgInput}
-                onChange={(e) => {
-                  setGcgInput(e.target.value);
-                  setCurPly(0);
-                }}
-                rows={5}
-                placeholder="Paste standard .gcg text here..."
-                className="w-full rounded-[10px] border border-line bg-rail p-2.5 font-mono text-[11px] text-ink-2 placeholder:text-faint focus:border-gold focus:outline-none"
-              />
-            </div>
+            </details>
           </div>
         </div>
       </div>
