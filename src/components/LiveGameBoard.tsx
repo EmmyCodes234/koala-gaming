@@ -26,6 +26,7 @@ export const LiveGameBoard = memo(function LiveGameBoard({
   onCellClick,
   onTileDrop,
   onDraftDragStart,
+  draftTitle,
 }: {
   board: BoardMap;
   ghostBoard?: Record<string, GhostBoardTile>;
@@ -42,6 +43,8 @@ export const LiveGameBoard = memo(function LiveGameBoard({
   onCellClick?: (row: number, col: number) => void;
   onTileDrop?: (row: number, col: number, e: React.DragEvent<HTMLButtonElement>) => void;
   onDraftDragStart?: (key: string, e: React.DragEvent<HTMLButtonElement>) => void;
+  /** Tooltip shown on uncommitted tiles, e.g. how to withdraw them. */
+  draftTitle?: string;
 }) {
   const [prefs] = useKoalaPreferences();
   const theme = BOARD_THEMES[prefs.boardTheme];
@@ -148,6 +151,7 @@ export const LiveGameBoard = memo(function LiveGameBoard({
                   onDragOver={(e) => interactive && e.preventDefault()}
                   onDrop={(e) => interactive && onTileDrop?.(r, c, e)}
                   onClick={() => interactive && onCellClick?.(r, c)}
+                  title={isDraft ? draftTitle : undefined}
                   aria-label={`${tile.letter}${tile.isBlank ? " blank" : ""} tile`}
                   className={`relative flex min-h-0 min-w-0 items-center justify-center p-[1px] ${seamClasses}`}
                   style={{ backgroundColor: theme.gridBg }}

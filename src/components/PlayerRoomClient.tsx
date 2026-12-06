@@ -953,6 +953,26 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     setNotice(null);
   }, [drafted]);
 
+  const recallDraftAt = useCallback(
+    (r: number, c: number) => {
+      const idx = drafted.findIndex((d) => d.r === r && d.c === c);
+      if (idx === -1) return;
+      const removed = drafted[idx];
+      playTactileCue("tick");
+      setDrafted((prev) => prev.filter((_, i) => i !== idx));
+      setLocalRack((prev) => [
+        ...prev,
+        {
+          id: removed.tileId,
+          letter: removed.isBlank ? "?" : removed.letter,
+          points: removed.isBlank ? 0 : removed.points,
+        },
+      ]);
+      setAimCell((prev) => ({ r, c, dir: prev?.dir ?? "H" }));
+    },
+    [drafted],
+  );
+
   const handleShuffle = useCallback(() => {
     playTactileCue("tile");
     setLocalRack((prev) => {
@@ -1013,21 +1033,8 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     (r: number, c: number) => {
       if (!game || !canDraft) return;
       setNotice(null);
-      const existingDraftIdx = drafted.findIndex((d) => d.r === r && d.c === c);
-      if (existingDraftIdx !== -1) {
-        // Click a drafted tile to return it cleanly to rack
-        const removed = drafted[existingDraftIdx];
-        playTactileCue("tick");
-        setDrafted((prev) => prev.filter((_, i) => i !== existingDraftIdx));
-        setLocalRack((prev) => [
-          ...prev,
-          {
-            id: removed.tileId,
-            letter: removed.isBlank ? "?" : removed.letter,
-            points: removed.isBlank ? 0 : removed.points,
-          },
-        ]);
-        setAimCell((prev) => ({ r, c, dir: prev?.dir ?? "H" }));
+      if (drafted.some((d) => d.r === r && d.c === c)) {
+        recallDraftAt(r, c);
         return;
       }
 
@@ -1061,7 +1068,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
         return { r, c, dir: prev?.dir ?? "H" };
       });
     },
-    [game, canDraft, drafted, selectedRackId, localRack, placeRackTileAt],
+    [game, canDraft, drafted, recallDraftAt, selectedRackId, localRack, placeRackTileAt],
   );
 
   const handleBoardDrop = useCallback(
@@ -2183,6 +2190,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 interactive={canDraft}
                 flipped={boardFlipped}
                 blindfold={blindfold}
+                draftTitle="Click, or drag back to your rack, to withdraw this tile"
                 onCellClick={handleCellClick}
                 onTileDrop={handleBoardDrop}
                 onDraftDragStart={(key, e) => {
@@ -2210,14 +2218,24 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 type="button"
                 onClick={handleRecall}
                 disabled={analyzing}
-                aria-label="Recall tiles"
-                title="Recall drafted tiles (Esc / Down Arrow)"
+                aria-label="Recall all drafted tiles"
+                title="Recall all drafted tiles (Esc / Down Arrow)"
                 className="koala-btn-slate flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[10px] disabled:opacity-40 sm:h-10 sm:w-10"
               >
                 <ArrowTileIcon size={16} direction="down" />
               </button>
 
-              <div className="flex min-w-0 flex-1 items-center justify-center gap-1 sm:gap-1.5">
+              <div
+                className="flex min-w-0 flex-1 items-center justify-center gap-1 sm:gap-1.5"
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  const draftKey = e.dataTransfer.getData("koala-draft-key");
+                  if (!draftKey) return;
+                  e.preventDefault();
+                  const [dr, dc] = draftKey.split(",").map(Number);
+                  if (Number.isFinite(dr) && Number.isFinite(dc)) recallDraftAt(dr, dc);
+                }}
+              >
                 {displayedRack.map((tile, idx) => {
                   const selected = tile.id === selectedRackId;
                   const dragging = rackDrag?.id === tile.id;
@@ -2238,6 +2256,13 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                       }}
                       onDragOver={(e) => e.preventDefault()}
                       onDrop={(e) => {
+                        e.stopPropagation();
+                        const draftKey = e.dataTransfer.getData("koala-draft-key");
+                        if (draftKey) {
+                          const [dr, dc] = draftKey.split(",").map(Number);
+                          if (Number.isFinite(dr) && Number.isFinite(dc)) recallDraftAt(dr, dc);
+                          return;
+                        }
                         const srcStr = e.dataTransfer.getData("koala-rack-idx");
                         if (srcStr !== "") {
                           const srcIdx = Number(srcStr);
@@ -2298,6 +2323,12 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 <ShuffleTileIcon size={16} />
               </button>
             </div>
+
+            {canDraft && drafted.length > 0 && (
+              <p className="mt-1 text-center text-[10px] font-semibold text-muted-2">
+                Tap or drag a placed tile to take it back.
+              </p>
+            )}
 
             {/* Action Bar: Live Play controls OR Woogles-style Post-Game Result Card + Actions */}
             {game.status === "done" ? (

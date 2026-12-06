@@ -93,10 +93,16 @@ export function AuthModal({
 
   if (!open) return null;
 
+  const countryQuery = countrySearch.trim().toLowerCase();
+  const normalizeCountry = (value: string) =>
+    value
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase();
   const filteredCountries = COUNTRIES.filter(
     (c) =>
-      c.name.toLowerCase().includes(countrySearch.toLowerCase()) ||
-      c.code.toLowerCase().includes(countrySearch.toLowerCase()),
+      normalizeCountry(c.name).includes(normalizeCountry(countryQuery)) ||
+      c.code.toLowerCase().includes(countryQuery),
   );
 
   const selectedCountry =
