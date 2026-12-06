@@ -215,15 +215,17 @@ export function CanopyClient() {
     (live || event?.joinable) && user && !user.isGuest && !queued,
   );
   const myRank = profile?.rank ?? null;
-  const startsInMs = Math.max(0, (event?.startsAt ?? now) - now);
-  const timeLeftMs = Math.max(0, (event?.endsAt ?? now) - now);
+  const startsInMs = event ? Math.max(0, event.startsAt - now) : 0;
+  const timeLeftMs = event ? Math.max(0, event.endsAt - now) : 0;
+  const joinDisabled =
+    joining || (status !== null && Boolean(user) && !user?.isGuest && !canJoin);
 
   return (
     <AppShell active="play">
       <div className="mx-auto w-full max-w-[1120px] px-5 pt-6 pb-10 sm:px-7 sm:pt-8 lg:pb-14">
         <PageHeader
           title="The Canopy"
-          description="Fast 5-minute games, every two hours. The player with the most wins takes first place."
+          description="Rated 5-minute games every two hours. Most wins takes first."
           action={
             <Link
               href="/play"
@@ -237,33 +239,33 @@ export function CanopyClient() {
         <div className="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-12">
           <div className="space-y-5 lg:col-span-7">
             <section className="overflow-hidden rounded-[16px] border border-line bg-surface">
-              <div className="flex flex-wrap items-start justify-between gap-4 px-6 pt-6">
+              <div className="flex flex-col gap-4 px-5 pt-5 sm:flex-row sm:items-start sm:justify-between sm:px-6 sm:pt-6">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 text-[11px] font-bold text-muted-2">
                     <LeafIcon size={14} className="text-emerald-ink" />
                     Canopy Open
                   </div>
-                  <h2 className="mt-1 text-[26px] font-bold tracking-[-0.02em] text-ink">
+                  <h2 className="mt-1 text-[24px] font-bold tracking-[-0.02em] text-ink sm:text-[26px]">
                     {live ? "Live now" : event?.joinable ? "Lobby open" : "Next Canopy"}
                   </h2>
                   <p className="mt-1.5 text-[12.5px] text-muted">
-                    {CANOPY_GAME_MINUTES}-minute rated games · every 2 hours
+                    Rated {CANOPY_GAME_MINUTES}-minute games · every 2 hours
                   </p>
                 </div>
-                <div className="text-right">
+                <div className="flex items-baseline justify-between gap-3 border-t border-line pt-3 sm:block sm:border-0 sm:pt-0 sm:text-right">
                   <div className="text-[11px] font-semibold text-muted-2">
                     {live ? "Time left" : "Starts in"}
                   </div>
-                  <div className="mt-1 text-[24px] font-extrabold tabular-nums text-ink">
+                  <div className="text-[22px] font-extrabold tabular-nums text-ink sm:mt-1 sm:text-[24px]">
                     {event ? formatCanopyCountdown(live ? timeLeftMs : startsInMs) : "—"}
                   </div>
                 </div>
               </div>
 
-              <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-line px-6 py-4">
+              <div className="mt-5 flex flex-col gap-3 border-t border-line px-5 py-4 sm:flex-row sm:flex-wrap sm:items-center sm:px-6">
                 {queued ? (
                   <>
-                    <div className="flex min-h-[44px] flex-1 items-center gap-3 rounded-[10px] bg-emerald/10 px-4 text-[12.5px] font-bold text-emerald-ink">
+                    <div className="flex min-h-[44px] w-full items-center gap-3 rounded-[10px] bg-emerald/10 px-4 text-[12.5px] font-bold text-emerald-ink sm:flex-1">
                       <span className="h-2 w-2 animate-live-breath rounded-full bg-emerald" />
                       {live
                         ? "Finding an opponent…"
@@ -272,7 +274,7 @@ export function CanopyClient() {
                     <button
                       type="button"
                       onClick={() => void leave()}
-                      className="min-h-[44px] cursor-pointer rounded-[10px] px-4 text-[12px] font-bold text-muted transition hover:bg-wash hover:text-ink"
+                      className="min-h-[44px] w-full cursor-pointer rounded-[10px] px-4 text-[12px] font-bold text-muted transition hover:bg-wash hover:text-ink sm:w-auto"
                     >
                       Leave queue
                     </button>
@@ -281,9 +283,9 @@ export function CanopyClient() {
                   <>
                     <button
                       type="button"
-                      disabled={joining || (!canJoin && Boolean(user) && !user?.isGuest)}
+                      disabled={joinDisabled}
                       onClick={() => void join()}
-                      className="koala-btn-amber inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-[10px] px-5 text-[13px] font-extrabold disabled:cursor-default"
+                      className="koala-btn-amber inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] px-5 text-[13px] font-extrabold disabled:cursor-default sm:w-auto"
                     >
                       <LeafIcon size={16} />
                       {!user || user.isGuest
@@ -294,14 +296,16 @@ export function CanopyClient() {
                             : "Enter Canopy"
                           : "Join lobby"}
                     </button>
-                    <span className="text-[11.5px] text-muted-2">
+                    <span className="text-center text-[11.5px] text-muted-2 sm:text-left">
                       {live
                         ? `${status?.playerCount ?? 0} ${
                             status?.playerCount === 1 ? "player" : "players"
                           } · ${status?.gameCount ?? 0} ${
                             status?.gameCount === 1 ? "game" : "games"
                           }`
-                        : `Games start in ${formatCanopyCountdown(startsInMs)}`}
+                        : event
+                          ? `Games start in ${formatCanopyCountdown(startsInMs)}`
+                          : "Every 2 hours"}
                     </span>
                   </>
                 )}
@@ -309,7 +313,7 @@ export function CanopyClient() {
             </section>
 
             <section className="rounded-[16px] border border-line bg-surface">
-              <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
+              <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-4 sm:px-5">
                 <div>
                   <h2 className="text-[15px] font-bold text-ink">Standings</h2>
                   <p className="mt-0.5 text-[11.5px] text-muted-2">
@@ -323,7 +327,7 @@ export function CanopyClient() {
                 ) : null}
               </div>
 
-              <div className="grid grid-cols-[24px_minmax(0,1fr)_38px_44px_50px] items-center gap-2 border-b border-line px-5 py-2.5 text-[10px] font-bold tracking-[0.06em] text-muted-2 uppercase">
+              <div className="grid grid-cols-[24px_minmax(0,1fr)_36px_46px_50px] items-center gap-2 border-b border-line px-4 py-2.5 text-[10px] font-bold tracking-[0.06em] text-muted-2 uppercase sm:px-5">
                 <span className="text-right">#</span>
                 <span>Player</span>
                 <span className="text-right">Wins</span>
@@ -338,7 +342,7 @@ export function CanopyClient() {
                   ))}
                 </div>
               ) : standings.length === 0 ? (
-                <p className="px-5 py-10 text-center text-[13px] text-muted">
+                <p className="px-4 py-10 text-center text-[13px] text-muted sm:px-5">
                   No games yet. Be the first to play.
                 </p>
               ) : (
@@ -348,7 +352,7 @@ export function CanopyClient() {
                     return (
                       <div
                         key={entry.userId}
-                        className={`grid grid-cols-[24px_minmax(0,1fr)_38px_44px_50px] items-center gap-2 px-5 py-3 ${
+                        className={`grid grid-cols-[24px_minmax(0,1fr)_36px_46px_50px] items-center gap-2 px-4 py-3 sm:px-5 ${
                           isMe ? "bg-gold/8" : ""
                         }`}
                       >
@@ -487,23 +491,23 @@ export function CanopyClient() {
               <h2 className="text-[15px] font-bold text-ink">How it works</h2>
               <ol className="mt-3 space-y-2.5 text-[12.5px] leading-relaxed text-muted">
                 <li>
-                  <span className="font-bold text-ink">Join.</span> The Canopy opens every two
-                  hours for 60 minutes.
+                  <span className="font-bold text-ink">Join.</span> Opens every 2 hours for 60
+                  minutes.
                 </li>
                 <li>
-                  <span className="font-bold text-ink">Play.</span> Five-minute rated games. You
-                  are paired automatically.
+                  <span className="font-bold text-ink">Play.</span> 5-minute rated games. You are
+                  paired automatically.
                 </li>
                 <li>
-                  <span className="font-bold text-ink">Score.</span> Win = 1. Tie = 0.5. Loss = 0.
+                  <span className="font-bold text-ink">Score.</span> Win 1 · Tie 0.5 · Loss 0.
                 </li>
                 <li>
-                  <span className="font-bold text-ink">Spread.</span> Your total points minus your
-                  opponents&apos; total. It breaks ties.
+                  <span className="font-bold text-ink">Spread.</span> Your points minus your
+                  opponents&apos;. Breaks ties.
                 </li>
                 <li>
-                  <span className="font-bold text-ink">Win.</span> Most wins takes first place.
-                  Play {CANOPY_MIN_GAMES_FOR_AWARDS} games to qualify for trophies.
+                  <span className="font-bold text-ink">Win.</span> Most wins takes first. Play{" "}
+                  {CANOPY_MIN_GAMES_FOR_AWARDS} games for trophies.
                 </li>
               </ol>
             </section>
