@@ -14,7 +14,12 @@ import { ErrorBanner, PageHeader, Panel, RuleLabel } from "./lobby/LobbyBits";
 import { TimeControlPicker } from "./lobby/TimeControlPicker";
 import { useGameSetup } from "./lobby/useGameSetup";
 import { useLobbyData } from "./lobby/useLobbyData";
-import { ensureGuestSession, startBotGame } from "./lobby/lobbyApi";
+import {
+  CHALLENGE_RULE_OPTIONS,
+  DICTIONARY_OPTIONS,
+  ensureGuestSession,
+  startBotGame,
+} from "./lobby/lobbyApi";
 
 export function BotsClient() {
   const router = useRouter();
@@ -126,21 +131,21 @@ export function BotsClient() {
               <div>
                 <span className="block text-xs font-semibold text-muted">Word list</span>
                 <div className="mt-1.5 grid grid-cols-2 rounded-[10px] bg-rail p-1 text-xs font-bold">
-                  {(["CSW24", "NWL23"] as const).map((dictionary) => (
+                  {DICTIONARY_OPTIONS.map((option) => (
                     <button
-                      key={dictionary}
+                      key={option.value}
                       type="button"
                       onClick={() => {
                         playTactileCue("tick");
-                        setup.setDictionary(dictionary);
+                        setup.setDictionary(option.value);
                       }}
                       className={`min-h-[36px] cursor-pointer rounded-[8px] py-1.5 transition ${
-                        setup.dictionary === dictionary
+                        setup.dictionary === option.value
                           ? "bg-surface-4 text-ink"
                           : "text-muted-2 hover:text-ink"
                       }`}
                     >
-                      {dictionary}
+                      {option.label}
                     </button>
                   ))}
                 </div>
@@ -162,25 +167,16 @@ export function BotsClient() {
               <div>
                 <span className="block text-xs font-semibold text-muted">Challenge rule</span>
                 <div className="mt-1.5 grid grid-cols-3 gap-0.5 rounded-[10px] bg-rail p-1 text-xs font-bold">
-                  {(
-                    [
-                      { id: "void", label: "Void" },
-                      { id: "single", label: "Single" },
-                      { id: "double", label: "Double" },
-                      { id: "five", label: "+5 pts" },
-                      { id: "ten", label: "+10 pts" },
-                      { id: "triple", label: "Triple" },
-                    ] as const
-                  ).map((rule) => (
+                  {CHALLENGE_RULE_OPTIONS.map((rule) => (
                     <button
-                      key={rule.id}
+                      key={rule.value}
                       type="button"
                       onClick={() => {
                         playTactileCue("tick");
-                        setup.setChallengeRule(rule.id);
+                        setup.setChallengeRule(rule.value);
                       }}
                       className={`min-h-[36px] cursor-pointer rounded-[8px] px-1 py-1.5 transition ${
-                        setup.challengeRule === rule.id
+                        setup.challengeRule === rule.value
                           ? "bg-surface-4 text-ink"
                           : "text-muted-2 hover:text-ink"
                       }`}

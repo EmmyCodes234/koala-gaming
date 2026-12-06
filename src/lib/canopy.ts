@@ -72,4 +72,20 @@ export function formatCanopyCountdown(ms: number): string {
   return minutes === 0 ? `${hours}h` : `${hours}h ${minutes}m`;
 }
 
+/** A tie scores half a win in the Canopy standings. */
+export function formatCanopyWins(wins: number, draws: number): string {
+  const value = wins + draws * 0.5;
+  return Number.isInteger(value) ? String(value) : value.toFixed(1);
+}
+
+export function formatCanopySpread(spread: number): string {
+  return spread > 0 ? `+${spread}` : String(spread);
+}
+
+export function canopySpreadTone(spread: number): string {
+  if (spread > 0) return "text-emerald-ink";
+  if (spread < 0) return "text-crimson-ink";
+  return "text-muted-2";
+}
+
 

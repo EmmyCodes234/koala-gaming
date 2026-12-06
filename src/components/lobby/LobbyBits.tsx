@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ReactNode } from "react";
+import { formatChallengeRuleShort } from "@/lib/gameFormat";
 import { playTactileCue } from "@/lib/soundEffects";
 import type { PublicUser } from "@/server/authStore";
 import { openAuthModal } from "../AppShell";
@@ -22,21 +23,7 @@ export function LexiconBadge({ dictionary }: { dictionary: DictionaryChoice }) {
 }
 
 export function RuleLabel({ rule }: { rule: ChallengeRule }) {
-  return (
-    <>
-      {rule === "void"
-        ? "Void"
-        : rule === "single"
-          ? "Single"
-          : rule === "double"
-            ? "Double"
-            : rule === "five"
-              ? "+5pt"
-              : rule === "ten"
-                ? "+10pt"
-                : "Triple"}
-    </>
-  );
+  return <>{formatChallengeRuleShort(rule)}</>;
 }
 
 export function AccountStrip({

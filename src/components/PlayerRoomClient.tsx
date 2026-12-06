@@ -10,6 +10,7 @@ import type {
 } from "@/lib/ackee/analyzer";
 import { LETTER_SCORES, TilePlacement } from "@/lib/ackee/constants";
 import { isLowTimeClock, OVERTIME_MAX_SEC } from "@/lib/clock";
+import { formatChallengeDescription } from "@/lib/gameFormat";
 import { KOALA_BOTS, LETTER_POINTS, VOWELS } from "@/lib/scrabbleData";
 import { tileStyleClassName } from "@/lib/preferences";
 import { playGameSound, playTactileCue } from "@/lib/soundEffects";
@@ -17,11 +18,11 @@ import { useKoalaPreferences } from "@/lib/useKoalaPreferences";
 import type { BoardMap, ClientGameView, HeadToHeadSummary, RackTile } from "@/server/gameStore";
 import { AnalyzedTurnMove, AnalyzerCard, toAnalyzedTurnMove } from "./AnalyzerCard";
 import { AppShell, openAuthModal } from "./AppShell";
-import { BadgeMedal } from "./badges/BadgeMedal";
 import { useAuth } from "./AuthProvider";
 import { ClockPill } from "./ClockPill";
 import { GameRevisionWatcher, convexRealtimeEnabled } from "./ConvexRealtime";
 import { CountryFlag } from "./CountryFlag";
+import { SeatNameLine } from "./SeatNameLine";
 import { GameInfoStrip } from "./GameInfoStrip";
 import { GhostBoardTile, LiveGameBoard } from "./LiveGameBoard";
 import { ensureGuestSession } from "./lobby/lobbyApi";
@@ -2098,16 +2099,10 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                       <div className="flex items-start gap-2">
                         <PlayerAvatar src={pl.avatarUrl} name={pl.name} size={24} />
                         <div className="min-w-0 flex-1 text-[12px] font-bold leading-snug text-ink">
-                          <span className="break-words">{pl.name}</span>
-                          <CountryFlag
-                            code={pl.countryCode}
-                            size={12}
-                            className="ml-1 inline-block align-middle"
-                          />
-                          <BadgeMedal
-                            badgeId={pl.highestBadgeId}
-                            size={15}
-                            className="ml-1 align-middle"
+                          <SeatNameLine
+                            name={pl.name}
+                            countryCode={pl.countryCode}
+                            highestBadgeId={pl.highestBadgeId}
                           />
                         </div>
                       </div>
@@ -3106,12 +3101,20 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                         <PlayerAvatar src={pl.avatarUrl} name={pl.name} size={28} />
                         <div className="min-w-0 leading-tight">
                           <div className="flex min-w-0 items-center gap-1.5 text-xs font-bold text-ink">
-                            <span className="break-words">{pl.name}</span>
-                            <CountryFlag code={pl.countryCode} size={13} />
-                            <BadgeMedal badgeId={pl.highestBadgeId} size={16} />
-                            <span className="rounded bg-wash px-1 py-0.5 text-[9px] font-bold text-ink-3">
-                              {turnOrderLabel}
-                            </span>
+                            <SeatNameLine
+                              name={pl.name}
+                              countryCode={pl.countryCode}
+                              highestBadgeId={pl.highestBadgeId}
+                              flagSize={13}
+                              badgeSize={16}
+                              flagClassName=""
+                              badgeClassName=""
+                              trailing={
+                                <span className="rounded bg-wash px-1 py-0.5 text-[9px] font-bold text-ink-3">
+                                  {turnOrderLabel}
+                                </span>
+                              }
+                            />
                           </div>
                           <div className="text-[10px] text-muted">
                             {pl.rating} · @{pl.handle}
@@ -3547,17 +3550,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 Challenge {oppPlayer.name}&apos;s last play?
               </h3>
               <p className="mt-1.5 text-xs leading-relaxed text-ink-3">
-                {game.challengeRule === "single"
-                  ? "Single challenge: challenge freely. If their play is valid, you keep your turn."
-                  : game.challengeRule === "double"
-                    ? "Double challenge: if their play is valid, you lose your next turn."
-                    : game.challengeRule === "five"
-                      ? "Five-point challenge: if their play is valid, they gain 5 points."
-                      : game.challengeRule === "ten"
-                        ? "Ten-point challenge: if their play is valid, they gain 10 points."
-                        : game.challengeRule === "triple"
-                          ? "Triple challenge: whoever is wrong immediately loses the game."
-                          : "If their play is phony it is removed and you keep your turn. If it is valid, play continues."}
+                {formatChallengeDescription(game.challengeRule)}
               </p>
               <div className="mt-5 grid grid-cols-2 gap-2.5">
                 <button

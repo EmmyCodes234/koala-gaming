@@ -7,7 +7,6 @@ import type { PublicUser } from "@/server/authStore";
 import type { UserGameHistoryItem } from "@/server/gameStore";
 import { AppShell, openAuthModal } from "./AppShell";
 import { useAuth } from "./AuthProvider";
-import { PasswordSecurityForm } from "./PasswordSecurityForm";
 import { PlayerProfileView } from "./PlayerProfileView";
 import { KoalaIcon } from "./ScrabbleIcons";
 import { SkeletonList } from "./skeleton/Skeleton";
@@ -362,19 +361,6 @@ export function ProfileClient() {
     </>
   );
 
-  const footerSection = (
-    <section className="mt-10 rounded-[18px] border border-line bg-surface p-6">
-      <PasswordSecurityForm
-        emailHint={user.email}
-        onSignedOut={() => {
-          setAuthUser(null);
-          setHistory([]);
-          window.dispatchEvent(new CustomEvent("koala-auth-changed", { detail: null }));
-        }}
-      />
-    </section>
-  );
-
   return (
     <AppShell active="profile">
       <PlayerProfileView
@@ -386,7 +372,6 @@ export function ProfileClient() {
         avatarOverride={editing ? avatarUrl : user.avatarUrl}
         headerActions={headerActions}
         profileExtras={profileExtras}
-        footerSection={footerSection}
       />
     </AppShell>
   );

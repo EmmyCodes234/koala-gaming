@@ -1,15 +1,16 @@
 "use client";
 
 import { ReactNode, useEffect, useState } from "react";
-import type { KoalaBot } from "@/lib/scrabbleData";
 import { playTactileCue } from "@/lib/soundEffects";
 import type { PublicUser } from "@/server/authStore";
 import { CountryFlag } from "../CountryFlag";
 import { PlayerAvatar } from "../PlayerAvatar";
-import { ArrowTileIcon, KoalaIcon, PlusTileIcon } from "../ScrabbleIcons";
+import { ArrowTileIcon, PlusTileIcon } from "../ScrabbleIcons";
 import { TimeControlPicker } from "./TimeControlPicker";
 import type { GameSetupState } from "./useGameSetup";
 import {
+  CHALLENGE_RULE_OPTIONS,
+  DICTIONARY_OPTIONS,
   searchPlayers,
   type ChallengeRule,
   type DictionaryChoice,
@@ -141,138 +142,6 @@ function RatedToggle({ rated, onChange }: { rated: boolean; onChange: (value: bo
         {rated ? "Rated" : "Casual"}
       </button>
     </div>
-  );
-}
-
-export function BotPickerModal({
-  open,
-  bots,
-  selectedBot,
-  onSelectBot,
-  setup,
-  busy,
-  error,
-  onClose,
-  onStart,
-}: {
-  open: boolean;
-  bots: readonly KoalaBot[];
-  selectedBot: KoalaBot;
-  onSelectBot: (bot: KoalaBot) => void;
-  setup: GameSetupState;
-  busy: boolean;
-  error: string | null;
-  onClose: () => void;
-  onStart: () => void;
-}) {
-  if (!open) return null;
-
-  return (
-    <ModalShell label="Face a Koala" onClose={onClose}>
-      <ModalHeader
-        title="Pick your Koala"
-        subtitle="Choose a level, then start a bot game with your saved settings."
-        onClose={onClose}
-      />
-
-      {error ? (
-        <div className="mt-3 rounded-[10px] border border-crimson/35 bg-crimson/15 px-3 py-2 text-[11px] font-semibold text-crimson-ink">
-          {error}
-        </div>
-      ) : null}
-
-      <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
-        {bots.map((bot) => {
-          const picked = selectedBot.id === bot.id;
-          return (
-            <button
-              key={bot.id}
-              type="button"
-              onClick={() => {
-                playTactileCue("tile");
-                onSelectBot(bot);
-              }}
-              aria-pressed={picked}
-              className={`cursor-pointer rounded-[14px] border p-3.5 text-left transition duration-150 ${
-                picked
-                  ? "border-line-strong bg-wash-soft"
-                  : "border-line bg-surface-2 hover:border-line-strong"
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <PlayerAvatar src={bot.avatarUrl} name={bot.name} size={36} />
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 text-[14px] font-bold text-ink">
-                    <span className="break-words">{bot.name}</span>
-                    <CountryFlag code={bot.countryCode} size={12} />
-                  </div>
-                  <div className="mt-0.5 text-[11.5px] tabular-nums text-muted">
-                    {bot.rating} · {bot.tag}
-                  </div>
-                </div>
-              </div>
-              <p className="mt-2.5 text-[11.5px] leading-relaxed text-muted">{bot.blurb}</p>
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <OptionGrid<DictionaryChoice>
-          label="Words"
-          value={setup.dictionary}
-          columns="grid-cols-2"
-          options={[
-            { value: "CSW24", label: "CSW24" },
-            { value: "NWL23", label: "NWL23" },
-          ]}
-          onChange={setup.setDictionary}
-        />
-        <div className="sm:col-span-2">
-          <TimeControlPicker
-            minutes={setup.minutes}
-            incrementSec={setup.incrementSec}
-            maxOvertimeMin={setup.maxOvertimeMin}
-            onChangeMinutes={setup.setMinutes}
-            onChangeIncrementSec={setup.setIncrementSec}
-            onChangeMaxOvertimeMin={setup.setMaxOvertimeMin}
-            showIncrement
-            showOvertime
-          />
-        </div>
-        <OptionGrid<ChallengeRule>
-          label="Challenge rule"
-          value={setup.challengeRule}
-          columns="grid-cols-3"
-          options={[
-            { value: "void", label: "Void" },
-            { value: "single", label: "Single" },
-            { value: "double", label: "Double" },
-            { value: "five", label: "5 pts" },
-            { value: "ten", label: "10 pts" },
-            { value: "triple", label: "Triple" },
-          ]}
-          onChange={setup.setChallengeRule}
-        />
-        <div className="flex items-end">
-          <div className="w-full rounded-[10px] bg-rail px-3 py-2 text-[11px] leading-relaxed text-muted">
-            Bot games are <span className="font-bold text-ink-2">unrated</span>. Your rating
-            stays safe while you practise.
-          </div>
-        </div>
-      </div>
-
-      <button
-        type="button"
-        disabled={busy}
-        onClick={onStart}
-        className="koala-btn-amber mt-5 inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-[12px] py-3 text-sm font-extrabold disabled:opacity-60"
-      >
-        <KoalaIcon size={16} />
-        <span>{busy ? "Opening board…" : `Play ${selectedBot.name}`}</span>
-        <ArrowTileIcon size={15} direction="right" />
-      </button>
-    </ModalShell>
   );
 }
 
@@ -517,10 +386,7 @@ export function SeekModal({
           label="Word list"
           value={setup.dictionary}
           columns="grid-cols-2"
-          options={[
-            { value: "CSW24", label: "CSW24" },
-            { value: "NWL23", label: "NWL23" },
-          ]}
+          options={DICTIONARY_OPTIONS}
           onChange={setup.setDictionary}
         />
         <TimeControlPicker
@@ -537,14 +403,7 @@ export function SeekModal({
           label="Challenge rule"
           value={setup.challengeRule}
           columns="grid-cols-3"
-          options={[
-            { value: "void", label: "Void" },
-            { value: "single", label: "Single" },
-            { value: "double", label: "Double" },
-            { value: "five", label: "5 pts" },
-            { value: "ten", label: "10 pts" },
-            { value: "triple", label: "Triple" },
-          ]}
+          options={CHALLENGE_RULE_OPTIONS}
           onChange={setup.setChallengeRule}
         />
         <RatedToggle rated={setup.rated} onChange={setup.setRated} />

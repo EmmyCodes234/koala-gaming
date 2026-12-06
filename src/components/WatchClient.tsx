@@ -60,7 +60,7 @@ export function WatchClient() {
       <div className="mx-auto w-full max-w-[1120px] px-5 pt-6 pb-10 sm:px-7 sm:pt-8 lg:pb-14">
         <PageHeader
           title="Watch live"
-          description="Open any board to follow every move in real time. Crowd chat stays separate from the players, and arena bots run around the clock."
+          description="Open any board to follow every move in real time."
           action={
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <Link
@@ -69,13 +69,6 @@ export function WatchClient() {
                 className="text-[11.5px] font-semibold text-muted transition hover:text-ink"
               >
                 Import .gcg
-              </Link>
-              <Link
-                href="/streams"
-                onClick={() => playTactileCue("tick")}
-                className="text-[11.5px] font-semibold text-muted transition hover:text-ink"
-              >
-                Streams
               </Link>
               <Link
                 href="/play"

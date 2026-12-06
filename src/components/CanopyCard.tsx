@@ -61,7 +61,7 @@ export function CanopyCard() {
           </p>
         </div>
 
-        <span className="koala-btn-amber col-span-2 inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-[10px] px-4 text-[12.5px] font-extrabold sm:col-span-1 sm:w-auto">
+        <span className="koala-btn-emerald col-span-2 inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-[10px] px-4 text-[12.5px] font-extrabold sm:col-span-1 sm:w-auto">
           {live ? "Play now" : "Join lobby"}
           <svg
             width="14"

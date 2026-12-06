@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type { PublicUser } from "@/server/authStore";
+import { RATING_BUCKETS, type RatingBucketKey } from "@/lib/gameFormat";
 import { loadTrainingStats, weeklyTrainingAccuracy, type TrainingStats } from "@/lib/trainingStats";
 import { playTactileCue } from "@/lib/soundEffects";
 import { AppShell } from "./AppShell";
@@ -12,16 +13,15 @@ import { PlayerAvatar } from "./PlayerAvatar";
 import { TrophyTileIcon, StarSquareIcon } from "./ScrabbleIcons";
 import { PageHeader } from "./lobby/LobbyBits";
 
-type Category = "cswRapid" | "cswRegular" | "cswBlitz" | "nwlRapid";
+type Category = RatingBucketKey;
 type Scope = "club" | "forge";
 type RankedPlayer = PublicUser & { rank: number; rating: number };
 
-const CATEGORY_LABELS: { id: Category; label: string; short: string }[] = [
-  { id: "cswRapid", label: "CSW Rapid", short: "International" },
-  { id: "cswRegular", label: "CSW Regular", short: "International" },
-  { id: "cswBlitz", label: "CSW Blitz", short: "International" },
-  { id: "nwlRapid", label: "NWL Rapid", short: "North America" },
-];
+const CATEGORY_LABELS = RATING_BUCKETS.map((bucket) => ({
+  id: bucket.id,
+  label: bucket.rankLabel,
+  short: bucket.region,
+}));
 
 export function RanksClient({ initialScope = "club" }: { initialScope?: Scope }) {
   const { user } = useAuth();
@@ -263,14 +263,6 @@ export function RanksClient({ initialScope = "club" }: { initialScope?: Scope })
               </div>
             )}
 
-            <div className="rounded-[16px] border border-line bg-surface p-4">
-              <div className="text-[12.5px] font-bold text-ink">How the table works</div>
-              <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted-2">
-                Ratings move after rated games. This table shows recently active members, so play
-                and you are on it. Forge rating is separate: it tracks how well you win hard
-                endgames.
-              </p>
-            </div>
           </div>
         </div>
       </div>

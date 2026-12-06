@@ -3,6 +3,19 @@ import { OVERTIME_MAX_SEC } from "./clock";
 export type DictionaryName = "CSW24" | "NWL23";
 export type RatingBucketKey = "cswRapid" | "cswRegular" | "cswBlitz" | "nwlRapid";
 
+/** Shared labels for the four live rating buckets. */
+export const RATING_BUCKETS: {
+  id: RatingBucketKey;
+  profileTitle: string;
+  rankLabel: string;
+  region: string;
+}[] = [
+  { id: "cswRapid", profileTitle: "CSW24 (Rapid)", rankLabel: "CSW Rapid", region: "International" },
+  { id: "cswRegular", profileTitle: "CSW24 (Regular)", rankLabel: "CSW Regular", region: "International" },
+  { id: "cswBlitz", profileTitle: "CSW24 (Blitz)", rankLabel: "CSW Blitz", region: "International" },
+  { id: "nwlRapid", profileTitle: "NWL23 (Rapid)", rankLabel: "NWL Rapid", region: "North America" },
+];
+
 /** Map a game's dictionary and time control to the corresponding Koala rating bucket. */
 export function getRatingBucket(dictionary: DictionaryName, minutesPerSide: number): RatingBucketKey {
   if (dictionary === "NWL23") return "nwlRapid";
@@ -49,38 +62,77 @@ export function formatCompactFormatTag(opts: {
   return `${opts.dictionary} · ${bracket} ${opts.minutesPerSide}${inc}/${otMin}`;
 }
 
+const CHALLENGE_COPY: Record<
+  string,
+  { badge: string; short: string; label: string; description: string }
+> = {
+  void: {
+    badge: "VOID",
+    short: "Void",
+    label: "Void challenge",
+    description:
+      "If their play is phony it is removed and you keep your turn. If it is valid, play continues.",
+  },
+  single: {
+    badge: "1X",
+    short: "Single",
+    label: "Single challenge",
+    description:
+      "Single challenge: challenge freely. If their play is valid, you keep your turn.",
+  },
+  double: {
+    badge: "2X",
+    short: "Double",
+    label: "Lose turn challenge",
+    description: "Double challenge: if their play is valid, you lose your next turn.",
+  },
+  five: {
+    badge: "+5",
+    short: "+5pt",
+    label: "+5pt challenge",
+    description: "Five-point challenge: if their play is valid, they gain 5 points.",
+  },
+  ten: {
+    badge: "+10",
+    short: "+10pt",
+    label: "+10pt challenge",
+    description: "Ten-point challenge: if their play is valid, they gain 10 points.",
+  },
+  triple: {
+    badge: "3X",
+    short: "Triple",
+    label: "Triple challenge",
+    description: "Triple challenge: whoever is wrong immediately loses the game.",
+  },
+};
+
+function challengeCopy(rule: string) {
+  return CHALLENGE_COPY[rule] ?? CHALLENGE_COPY.double;
+}
+
 export function formatChallengeRuleLabel(rule: string): string {
-  switch (rule) {
-    case "void":
-      return "Void challenge";
-    case "five":
-      return "+5pt challenge";
-    case "ten":
-      return "+10pt challenge";
-    case "single":
-      return "Single challenge";
-    case "triple":
-      return "Triple challenge";
-    default:
-      return "Lose turn challenge";
-  }
+  return challengeCopy(rule).label;
+}
+
+export function formatChallengeRuleShort(rule: string): string {
+  return challengeCopy(rule).short;
 }
 
 export function formatChallengeBadge(rule: string): string {
-  switch (rule) {
-    case "void":
-      return "VOID";
-    case "five":
-      return "+5";
-    case "ten":
-      return "+10";
-    case "single":
-      return "1X";
-    case "triple":
-      return "3X";
-    default:
-      return "2X";
-  }
+  return challengeCopy(rule).badge;
+}
+
+export function formatChallengeDescription(rule: string): string {
+  return challengeCopy(rule).description;
+}
+
+/** Expected rating swing shown on an open seek before joining. */
+export function getEloDelta(myRating: number, opponentRating: number) {
+  const expected = 1 / (1 + Math.pow(10, (opponentRating - myRating) / 400));
+  return {
+    win: Math.max(2, Math.round(24 * (1 - expected))),
+    loss: Math.max(2, Math.round(24 * expected)),
+  };
 }
 
 export function formatRatingDelta(delta: number): string {

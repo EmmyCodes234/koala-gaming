@@ -4,14 +4,17 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  CANOPY_GAME_MINUTES,
   CANOPY_MIN_GAMES_FOR_AWARDS,
+  canopySpreadTone,
+  formatCanopyCountdown,
+  formatCanopySpread,
+  formatCanopyWins,
   type CanopyEvent,
 } from "@/lib/canopy";
-import { formatCanopyCountdown } from "@/lib/canopy";
 import type { CanopyProfile, CanopyStanding } from "@/server/canopyStore";
 import { AppShell, openAuthModal } from "./AppShell";
 import { useAuth } from "./AuthProvider";
+import { CrownIcon, LeafIcon, StarBadgeIcon } from "./canopy/CanopyBits";
 import { PlayerAvatar } from "./PlayerAvatar";
 import { PageHeader } from "./lobby/LobbyBits";
 
@@ -30,67 +33,6 @@ interface QueueResponse {
   profile?: CanopyProfile;
   playerCount?: number;
   error?: string;
-}
-
-function LeafIcon({ size = 18, className = "" }: { size?: number; className?: string }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      className={className}
-      aria-hidden="true"
-    >
-      <path
-        d="M20 4.5C12.5 4.5 5.5 8 5.5 15c0 2 1.1 3.7 2.9 4.7 6.6-1.2 11.6-5.2 11.6-15.2Z"
-        fill="currentColor"
-        opacity="0.9"
-      />
-      <path
-        d="M5 20c3-6.2 7.2-9.4 12-11.5"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-        opacity="0.55"
-      />
-    </svg>
-  );
-}
-
-function CrownIcon({ size = 18, className = "" }: { size?: number; className?: string }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      className={className}
-      aria-hidden="true"
-    >
-      <path
-        d="m4 8 3.2 2.8L12 5l4.8 5.8L20 8v9.5H4V8Z"
-        fill="currentColor"
-        opacity="0.9"
-      />
-      <path d="M5 20h14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function formatWins(wins: number, draws: number): string {
-  const value = wins + draws * 0.5;
-  return Number.isInteger(value) ? String(value) : value.toFixed(1);
-}
-
-function formatSpread(spread: number): string {
-  return spread > 0 ? `+${spread}` : String(spread);
-}
-
-function spreadTone(spread: number): string {
-  if (spread > 0) return "text-emerald-ink";
-  if (spread < 0) return "text-crimson-ink";
-  return "text-muted-2";
 }
 
 export function CanopyClient() {
@@ -248,9 +190,6 @@ export function CanopyClient() {
                   <h2 className="mt-1 text-[24px] font-bold tracking-[-0.02em] text-ink sm:text-[26px]">
                     {live ? "Live now" : event?.joinable ? "Lobby open" : "Next Canopy"}
                   </h2>
-                  <p className="mt-1.5 text-[12.5px] text-muted">
-                    Rated {CANOPY_GAME_MINUTES}-minute games · every 2 hours
-                  </p>
                 </div>
                 <div className="flex items-baseline justify-between gap-3 border-t border-line pt-3 sm:block sm:border-0 sm:pt-0 sm:text-right">
                   <div className="text-[11px] font-semibold text-muted-2">
@@ -267,9 +206,7 @@ export function CanopyClient() {
                   <>
                     <div className="flex min-h-[44px] w-full items-center gap-3 rounded-[10px] bg-emerald/10 px-4 text-[12.5px] font-bold text-emerald-ink sm:flex-1">
                       <span className="h-2 w-2 animate-live-breath rounded-full bg-emerald" />
-                      {live
-                        ? "Finding an opponent…"
-                        : `Lobby open — games start in ${formatCanopyCountdown(startsInMs)}`}
+                      {live ? "Finding an opponent…" : "In queue · pairing starts soon"}
                     </div>
                     <button
                       type="button"
@@ -296,17 +233,13 @@ export function CanopyClient() {
                             : "Enter Canopy"
                           : "Join lobby"}
                     </button>
-                    <span className="text-center text-[11.5px] text-muted-2 sm:text-left">
-                      {live
-                        ? `${status?.playerCount ?? 0} ${
-                            status?.playerCount === 1 ? "player" : "players"
-                          } · ${status?.gameCount ?? 0} ${
-                            status?.gameCount === 1 ? "game" : "games"
-                          }`
-                        : event
-                          ? `Games start in ${formatCanopyCountdown(startsInMs)}`
-                          : "Every 2 hours"}
-                    </span>
+                    {live ? (
+                      <span className="text-center text-[11.5px] text-muted-2 sm:text-left">
+                        {status?.playerCount ?? 0}{" "}
+                        {status?.playerCount === 1 ? "player" : "players"} ·{" "}
+                        {status?.gameCount ?? 0} {status?.gameCount === 1 ? "game" : "games"}
+                      </span>
+                    ) : null}
                   </>
                 )}
               </div>
@@ -314,14 +247,7 @@ export function CanopyClient() {
 
             <section className="rounded-[16px] border border-line bg-surface">
               <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-4 sm:px-5">
-                <div>
-                  <h2 className="text-[15px] font-bold text-ink">Standings</h2>
-                  <p className="mt-0.5 text-[11.5px] text-muted-2">
-                    {status?.playerCount ?? 0}{" "}
-                    {status?.playerCount === 1 ? "player" : "players"} ·{" "}
-                    {status?.gameCount ?? 0} {status?.gameCount === 1 ? "game" : "games"}
-                  </p>
-                </div>
+                <h2 className="text-[15px] font-bold text-ink">Standings</h2>
                 {myRank ? (
                   <span className="text-[11.5px] font-bold text-gold-ink">You are #{myRank}</span>
                 ) : null}
@@ -373,17 +299,17 @@ export function CanopyClient() {
                           </div>
                         </div>
                         <span className="text-right text-[12.5px] font-extrabold tabular-nums text-ink">
-                          {formatWins(entry.wins, entry.draws)}
+                          {formatCanopyWins(entry.wins, entry.draws)}
                         </span>
                         <span className="text-right text-[12.5px] font-semibold tabular-nums text-muted">
                           {entry.losses}
                         </span>
                         <span
-                          className={`text-right text-[12.5px] font-bold tabular-nums ${spreadTone(
+                          className={`text-right text-[12.5px] font-bold tabular-nums ${canopySpreadTone(
                             entry.spread,
                           )}`}
                         >
-                          {formatSpread(entry.spread)}
+                          {formatCanopySpread(entry.spread)}
                         </span>
                       </div>
                     );
@@ -404,7 +330,7 @@ export function CanopyClient() {
                   <div className="mt-4 grid grid-cols-3 gap-2 rounded-[10px] bg-rail px-3 py-3 text-center">
                     <div>
                       <div className="text-[20px] font-extrabold tabular-nums text-ink">
-                        {formatWins(profile.wins, profile.draws)}
+                        {formatCanopyWins(profile.wins, profile.draws)}
                       </div>
                       <div className="text-[10px] font-semibold text-muted-2">Wins</div>
                     </div>
@@ -416,37 +342,14 @@ export function CanopyClient() {
                     </div>
                     <div>
                       <div
-                        className={`text-[20px] font-extrabold tabular-nums ${spreadTone(
+                        className={`text-[20px] font-extrabold tabular-nums ${canopySpreadTone(
                           profile.spread,
                         )}`}
                       >
-                        {formatSpread(profile.spread)}
+                        {formatCanopySpread(profile.spread)}
                       </div>
                       <div className="text-[10px] font-semibold text-muted-2">Spread</div>
                     </div>
-                  </div>
-
-                  <div className="mt-4 flex items-center justify-between gap-2">
-                    <span className="text-[11.5px] font-bold text-muted">Trophies</span>
-                    <span className="text-[10.5px] text-muted-2">
-                      {profile.eventsPlayed} Canopy
-                      {profile.eventsPlayed === 1 ? "" : "s"} played
-                    </span>
-                  </div>
-                  <div className="mt-2 grid grid-cols-3 gap-2">
-                    {[
-                      { label: "1st place", value: profile.firstPlace, icon: CrownIcon, tone: "text-gold-ink" },
-                      { label: "2nd place", value: profile.secondPlace, icon: StarBadgeIcon, tone: "text-sky-ink" },
-                      { label: "3rd place", value: profile.thirdPlace, icon: StarBadgeIcon, tone: "text-bronze-ink" },
-                    ].map((item) => (
-                      <div key={item.label} className="rounded-[10px] bg-rail px-2.5 py-2 text-center">
-                        <item.icon size={14} className={`mx-auto ${item.tone}`} />
-                        <div className="mt-1 text-[15px] font-extrabold tabular-nums text-ink">
-                          {item.value}
-                        </div>
-                        <div className="text-[10px] font-semibold text-muted-2">{item.label}</div>
-                      </div>
-                    ))}
                   </div>
 
                   <p className="mt-3 text-[11px] text-muted-2">
@@ -464,16 +367,23 @@ export function CanopyClient() {
             </section>
 
             <section className="rounded-[16px] border border-line bg-surface p-5">
-              <h2 className="text-[15px] font-bold text-ink">Trophies</h2>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-[15px] font-bold text-ink">Trophies</h2>
+                {profile ? (
+                  <span className="text-[10.5px] text-muted-2">
+                    {profile.eventsPlayed} Canop{profile.eventsPlayed === 1 ? "y" : "ies"} played
+                  </span>
+                ) : null}
+              </div>
               <div className="mt-3 space-y-2.5">
                 {[
-                  { rank: "1st place", reward: "Canopy Champion", detail: "First-place trophy", icon: CrownIcon, tone: "text-gold-ink" },
-                  { rank: "2nd place", reward: "Silver trophy", detail: "Second-place trophy", icon: StarBadgeIcon, tone: "text-sky-ink" },
-                  { rank: "3rd place", reward: "Bronze trophy", detail: "Third-place trophy", icon: StarBadgeIcon, tone: "text-bronze-ink" },
-                  { rank: "Top 10", reward: "Finalist badge", detail: `Minimum ${CANOPY_MIN_GAMES_FOR_AWARDS} games`, icon: StarBadgeIcon, tone: "text-muted-2" },
+                  { rank: "1st place", reward: "Canopy Champion", detail: "First-place trophy", icon: CrownIcon, tone: "text-gold-ink", count: profile?.firstPlace ?? 0 },
+                  { rank: "2nd place", reward: "Silver trophy", detail: "Second-place trophy", icon: StarBadgeIcon, tone: "text-sky-ink", count: profile?.secondPlace ?? 0 },
+                  { rank: "3rd place", reward: "Bronze trophy", detail: "Third-place trophy", icon: StarBadgeIcon, tone: "text-bronze-ink", count: profile?.thirdPlace ?? 0 },
+                  { rank: "Top 10", reward: "Finalist badge", detail: `Minimum ${CANOPY_MIN_GAMES_FOR_AWARDS} games`, icon: StarBadgeIcon, tone: "text-muted-2", count: 0 },
                 ].map((item) => (
                   <div key={item.rank} className="flex items-center gap-3">
-                    <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-gold/10 ${item.tone}`}>
+                    <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-rail ${item.tone}`}>
                       <item.icon size={15} />
                     </span>
                     <div className="min-w-0 flex-1">
@@ -482,6 +392,11 @@ export function CanopyClient() {
                       </div>
                       <div className="text-[10.5px] text-muted-2">{item.detail}</div>
                     </div>
+                    {item.count > 0 ? (
+                      <span className="text-[12px] font-extrabold tabular-nums text-ink">
+                        ×{item.count}
+                      </span>
+                    ) : null}
                   </div>
                 ))}
               </div>
@@ -495,8 +410,7 @@ export function CanopyClient() {
                   minutes.
                 </li>
                 <li>
-                  <span className="font-bold text-ink">Play.</span> 5-minute rated games. You are
-                  paired automatically.
+                  <span className="font-bold text-ink">Play.</span> You are paired automatically.
                 </li>
                 <li>
                   <span className="font-bold text-ink">Score.</span> Win 1 · Tie 0.5 · Loss 0.
@@ -505,34 +419,11 @@ export function CanopyClient() {
                   <span className="font-bold text-ink">Spread.</span> Your points minus your
                   opponents&apos;. Breaks ties.
                 </li>
-                <li>
-                  <span className="font-bold text-ink">Win.</span> Most wins takes first. Play{" "}
-                  {CANOPY_MIN_GAMES_FOR_AWARDS} games for trophies.
-                </li>
               </ol>
             </section>
           </div>
         </div>
       </div>
     </AppShell>
-  );
-}
-
-function StarBadgeIcon({ size = 15, className = "" }: { size?: number; className?: string }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      className={className}
-      aria-hidden="true"
-    >
-      <path
-        d="m12 3 2.6 5.4 6 .9-4.3 4.2 1 5.9-5.3-2.8-5.3 2.8 1-5.9L3.4 9.3l6-.9L12 3Z"
-        fill="currentColor"
-        opacity="0.9"
-      />
-    </svg>
   );
 }

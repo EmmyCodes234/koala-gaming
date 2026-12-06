@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { KOALA_BOTS, type KoalaBot } from "@/lib/scrabbleData";
+import { getEloDelta } from "@/lib/gameFormat";
 import { playTactileCue } from "@/lib/soundEffects";
 import { AppShell, openAuthModal } from "./AppShell";
 import { CanopyCard } from "./CanopyCard";
@@ -18,27 +18,21 @@ import {
   RatingPill,
   SetupPills,
 } from "./lobby/LobbyBits";
-import { BotPickerModal, SeekModal, type SeekAudience } from "./lobby/LobbyModals";
+import { SeekModal, type SeekAudience } from "./lobby/LobbyModals";
 import { LobbySocialCard } from "./lobby/LobbySocialCard";
+import { SeekFormatLine } from "./lobby/SeekFormatLine";
 import { useGameSetup } from "./lobby/useGameSetup";
 import { useLobbyData } from "./lobby/useLobbyData";
 import {
   cancelOpenTable,
+  CHALLENGE_RULES,
   createFriendInviteTable,
   ensureGuestSession,
   joinOpenTable,
   publishOpenTable,
   quickStart,
   sendLobbyChatMessage,
-  startBotGame,
 } from "./lobby/lobbyApi";
-
-function getEloDelta(myRating: number, opponentRating: number) {
-  const expected = 1 / (1 + Math.pow(10, (opponentRating - myRating) / 400));
-  const win = Math.max(2, Math.round(24 * (1 - expected)));
-  const loss = Math.max(2, Math.round(24 * expected));
-  return { win, loss };
-}
 
 export function LobbyClient() {
   const router = useRouter();
@@ -66,7 +60,6 @@ export function LobbyClient() {
   const {
     user,
     userGamesPlayed,
-    onlinePlayers,
     liveWatchGames,
     userActiveGames,
     openSeeks,
@@ -82,26 +75,21 @@ export function LobbyClient() {
 
   const setup = useGameSetup(overrideMinutes ? { minutes: overrideMinutes } : undefined);
 
-  const [botModalOpen, setBotModalOpen] = useState(false);
   const [seekModalOpen, setSeekModalOpen] = useState(false);
   const [seekAudience, setSeekAudience] = useState<SeekAudience>("anyone");
   const [seekNotice, setSeekNotice] = useState<string | null>(null);
-  const [selectedBot, setSelectedBot] = useState<KoalaBot>(KOALA_BOTS[1]);
   const [busyAction, setBusyAction] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [chatInput, setChatInput] = useState("");
 
   useEffect(() => {
-    if (!botModalOpen && !seekModalOpen) return;
+    if (!seekModalOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setBotModalOpen(false);
-        setSeekModalOpen(false);
-      }
+      if (e.key === "Escape") setSeekModalOpen(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [botModalOpen, seekModalOpen]);
+  }, [seekModalOpen]);
 
   const openSeekSetup = (audience: SeekAudience) => {
     playTactileCue("tick");
@@ -139,36 +127,6 @@ export function LobbyClient() {
     }
     if (result.data.gameId) router.push(`/game/${result.data.gameId}`);
     else setActionError(result.data.error ?? "Could not start game.");
-  };
-
-  const handleStartBot = async (bot: KoalaBot) => {
-    playTactileCue("start");
-    setBusyAction(true);
-    setActionError(null);
-    if (!user) {
-      const guestRes = await ensureGuestSession();
-      if (!guestRes.ok) {
-        setBusyAction(false);
-        setBotModalOpen(false);
-        openAuthModal("signup");
-        return;
-      }
-      window.dispatchEvent(new CustomEvent("koala-auth-changed", { detail: guestRes.data.user }));
-    }
-    const result = await startBotGame(bot.id, setup);
-    setBusyAction(false);
-    if (!result.ok) {
-      if (result.unauthorized) {
-        setBotModalOpen(false);
-        openAuthModal("signup");
-        return;
-      }
-      setActionError(result.error);
-      return;
-    }
-    setBotModalOpen(false);
-    if (result.data.gameId) router.push(`/game/${result.data.gameId}`);
-    else setActionError(result.data.error ?? "Could not start bot game.");
   };
 
   const handleCreateInviteLink = async () => {
@@ -282,11 +240,6 @@ export function LobbyClient() {
     await refresh();
   };
 
-  const handleSocialBot = (bot: KoalaBot) => {
-    setSelectedBot(bot);
-    setBotModalOpen(true);
-  };
-
   const myRating = user?.ratings.cswRapid ?? 1500;
 
   return (
@@ -304,9 +257,8 @@ export function LobbyClient() {
                 setup.setDictionary(setup.dictionary === "CSW24" ? "NWL23" : "CSW24")
               }
               onCycleRule={() => {
-                const order = ["void", "single", "double", "five", "ten", "triple"] as const;
-                const idx = order.indexOf(setup.challengeRule);
-                setup.setChallengeRule(order[(idx + 1) % order.length]);
+                const idx = CHALLENGE_RULES.indexOf(setup.challengeRule);
+                setup.setChallengeRule(CHALLENGE_RULES[(idx + 1) % CHALLENGE_RULES.length]);
               }}
             />
             {user ? (
@@ -405,31 +357,15 @@ export function LobbyClient() {
                   </button>
                 </div>
 
-                <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11.5px] font-semibold text-muted">
-                  <button
-                    type="button"
-                    onClick={() => openSeekSetup("anyone")}
-                    className="cursor-pointer transition hover:text-ink"
-                  >
-                    Open a table
-                  </button>
-                  <span className="text-ink/20">·</span>
+                <div className="mt-4 text-[11.5px] font-semibold text-muted">
                   <button
                     type="button"
                     disabled={busyAction}
                     onClick={() => openSeekSetup("direct")}
                     className="cursor-pointer transition hover:text-ink disabled:opacity-50"
                   >
-                    Play a friend
+                    Challenge a friend →
                   </button>
-                  <span className="text-ink/20">·</span>
-                  <Link
-                    href="/bots"
-                    onClick={() => playTactileCue("tick")}
-                    className="transition hover:text-ink"
-                  >
-                    Play a Koala
-                  </Link>
                 </div>
               </Panel>
 
@@ -514,12 +450,10 @@ export function LobbyClient() {
 
                 <div className="divide-y divide-line">
                   {openSeeks.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center gap-4 px-6 py-10 text-center">
+                    <div className="flex flex-col items-center justify-center px-6 py-10 text-center">
                       <p className="max-w-sm text-[13px] leading-relaxed text-muted">
-                        No open human tables right now. Publish one, or challenge a Koala while
-                        you wait.
+                        No open tables right now.
                       </p>
-
                     </div>
                   ) : (
                     openSeeks.map((seek) => {
@@ -543,21 +477,7 @@ export function LobbyClient() {
                                 </span>
                               </div>
                               <div className="mt-1 text-[11.5px] leading-relaxed tabular-nums text-muted">
-                                {seek.dictionary} · {seek.minutesPerSide}
-                                {seek.incrementSec ? `+${seek.incrementSec}` : "m"} · +
-                                {seek.overtimeMinutes ?? 5}m OT ·{" "}
-                                {seek.challengeRule === "void"
-                                  ? "Void"
-                                  : seek.challengeRule === "single"
-                                    ? "Single"
-                                    : seek.challengeRule === "double"
-                                      ? "Double"
-                                      : seek.challengeRule === "five"
-                                        ? "+5pt"
-                                        : seek.challengeRule === "ten"
-                                          ? "+10pt"
-                                          : "Triple"}{" "}
-                                · {seek.rated ? "Rated" : "Casual"}
+                                <SeekFormatLine seek={seek} />
                                 {seek.targetHandle ? ` · Direct → @${seek.targetHandle}` : ""}
                                 {!isMine ? ` · +${delta.win}/-${delta.loss}` : ""}
                               </div>
@@ -590,13 +510,10 @@ export function LobbyClient() {
 
               <LobbySocialCard
                 user={user}
-                onlinePlayers={onlinePlayers}
                 lobbyChat={lobbyChat}
                 chatInput={chatInput}
                 onChatInputChange={setChatInput}
                 onSendChat={handleSendChat}
-                onInvite={() => openSeekSetup("anyone")}
-                onPlayBot={handleSocialBot}
                 onSignIn={() => openAuthModal("signin")}
                 onSignUp={() => openAuthModal("signup")}
               />
@@ -604,18 +521,6 @@ export function LobbyClient() {
           </>
         )}
       </div>
-
-      <BotPickerModal
-        open={botModalOpen}
-        bots={KOALA_BOTS}
-        selectedBot={selectedBot}
-        onSelectBot={setSelectedBot}
-        setup={setup}
-        busy={busyAction}
-        error={actionError}
-        onClose={() => setBotModalOpen(false)}
-        onStart={() => void handleStartBot(selectedBot)}
-      />
 
       <SeekModal
         open={seekModalOpen}

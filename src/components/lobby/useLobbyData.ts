@@ -43,7 +43,7 @@ export function useLobbyData({
   pollMs,
 }: UseLobbyDataOptions = {}) {
   const router = useRouter();
-  const { user, onlinePlayers, stats, authLoaded, refreshAuth } = useAuth();
+  const { user, stats, authLoaded, refreshAuth } = useAuth();
 
   const [liveWatchGames, setLiveWatchGames] = useState<LobbyWatchCard[]>([]);
   const [userActiveGames, setUserActiveGames] = useState<ActiveGameRow[]>([]);
@@ -146,7 +146,6 @@ export function useLobbyData({
   return {
     user,
     userGamesPlayed: user ? (stats?.gamesPlayed ?? 0) : 0,
-    onlinePlayers,
     liveWatchGames,
     userActiveGames,
     openSeeks,

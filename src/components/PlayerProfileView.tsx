@@ -8,8 +8,9 @@ import {
   formatRatingDelta,
   formatRelativeTime,
   formatShortDate,
-  type RatingBucketKey,
+  RATING_BUCKETS,
 } from "@/lib/gameFormat";
+import { formatCanopySpread, formatCanopyWins } from "@/lib/canopy";
 import type { PublicUser } from "@/server/authStore";
 import type { UserGameHistoryItem } from "@/server/gameStore";
 import type { AuthStatsSummary } from "./AuthProvider";
@@ -28,7 +29,6 @@ export function PlayerProfileView({
   avatarOverride,
   headerActions,
   profileExtras,
-  footerSection,
 }: {
   profileUser: PublicUser;
   stats: AuthStatsSummary | null;
@@ -38,7 +38,6 @@ export function PlayerProfileView({
   avatarOverride?: string;
   headerActions?: ReactNode;
   profileExtras?: ReactNode;
-  footerSection?: ReactNode;
 }) {
   const [canopy, setCanopy] = useState<CanopyProfile | null>(null);
 
@@ -69,37 +68,11 @@ export function PlayerProfileView({
     { label: "Challenges won", value: String(stats?.challengesWon ?? 0) },
   ];
 
-  const ratingCards: {
-    key: RatingBucketKey;
-    title: string;
-    rating: number;
-    accent: string;
-  }[] = [
-    {
-      key: "cswRapid",
-      title: "CSW24 (Rapid)",
-      rating: profileUser.ratings.cswRapid ?? 1500,
-      accent: "var(--color-sky-ink)",
-    },
-    {
-      key: "cswRegular",
-      title: "CSW24 (Regular)",
-      rating: profileUser.ratings.cswRegular ?? 1500,
-      accent: "var(--color-emerald-ink)",
-    },
-    {
-      key: "cswBlitz",
-      title: "CSW24 (Blitz)",
-      rating: profileUser.ratings.cswBlitz ?? 1500,
-      accent: "var(--color-gold-ink)",
-    },
-    {
-      key: "nwlRapid",
-      title: "NWL23 (Rapid)",
-      rating: profileUser.ratings.nwlRapid ?? 1500,
-      accent: "var(--color-crimson-ink)",
-    },
-  ];
+  const ratingCards = RATING_BUCKETS.map((bucket) => ({
+    key: bucket.id,
+    title: bucket.profileTitle,
+    rating: profileUser.ratings[bucket.id] ?? 1500,
+  }));
 
   return (
     <div className="mx-auto w-full max-w-[1120px] px-5 py-8 sm:px-7 lg:py-10">
@@ -157,16 +130,11 @@ export function PlayerProfileView({
         </div>
 
         {/* 3x2 Career Stats */}
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:col-span-7">
-          {statBoxes.map((stat, idx) => (
-            <div
-              key={stat.label}
-              className="rounded-[16px] border border-line bg-surface p-5 text-center tabular-nums"
-            >
+        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-[16px] border border-line bg-line sm:grid-cols-3 md:col-span-7">
+          {statBoxes.map((stat) => (
+            <div key={stat.label} className="bg-surface px-4 py-5 text-center tabular-nums">
               <div
-                className={`text-2xl font-extrabold tracking-tight sm:text-3xl ${
-                  idx === 0 ? "text-gold-ink" : "text-ink"
-                }`}
+                className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl"
                 style={{ fontVariationSettings: '"wght" 780, "ROND" 100' }}
               >
                 {stat.value}
@@ -181,21 +149,11 @@ export function PlayerProfileView({
 
       {/* Game Ratings */}
       <section className="mt-10">
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="mb-5 flex items-center gap-2">
           <h2 className="text-[15px] font-bold text-ink">Game ratings</h2>
-          <div className="flex flex-wrap items-center gap-3 text-[12px] text-muted">
-            <span>
-              Avg game: <strong className="tabular-nums text-ink">{stats?.averageGame ?? 0}</strong> pts
-            </span>
-            <span className="text-ink/25">·</span>
-            <span>
-              High game: <strong className="tabular-nums text-ink">{stats?.highGame ?? 0}</strong>
-            </span>
-            <span className="text-ink/25">·</span>
-            <span>
-              Best play: <strong className="tabular-nums text-ink">{stats?.bestPlay ?? 0}</strong>
-            </span>
-          </div>
+          <span className="rounded-full bg-emerald/10 px-2 py-0.5 text-[10px] font-bold text-emerald-ink">
+            Live
+          </span>
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -206,14 +164,13 @@ export function PlayerProfileView({
                 key={card.title}
                 className="flex flex-col overflow-hidden rounded-[16px] border border-line bg-surface"
               >
-                <div className="flex items-center justify-between border-b border-line px-4 py-3.5">
+                <div className="border-b border-line px-4 py-3.5">
                   <span className="text-[12.5px] font-bold text-ink">{card.title}</span>
-                  <span className="text-[10.5px] font-semibold text-muted-2">Live</span>
                 </div>
                 <div className="flex-1 p-4">
                   <div
-                    className="text-3xl font-extrabold leading-none tracking-tight tabular-nums"
-                    style={{ color: card.accent, fontVariationSettings: '"wght" 820, "ROND" 100' }}
+                    className="text-3xl font-extrabold leading-none tracking-tight tabular-nums text-ink"
+                    style={{ fontVariationSettings: '"wght" 820, "ROND" 100' }}
                   >
                     {card.rating}
                   </div>
@@ -221,19 +178,21 @@ export function PlayerProfileView({
                     {bucket?.lastUpdatedAt ? `on ${formatShortDate(bucket.lastUpdatedAt)}` : "Unplayed yet"}
                   </div>
 
-                  <div className="mt-3.5 space-y-1.5 border-t border-line pt-3 text-[11.5px] tabular-nums">
-                    {[
-                      { label: "games played", val: bucket?.gamesPlayed ?? 0 },
-                      { label: "average game", val: bucket?.averageGame ?? 0 },
-                      { label: "high game", val: bucket?.highGame ?? 0 },
-                      { label: "best play", val: bucket?.bestPlay ?? 0 },
-                    ].map((row) => (
-                      <div key={row.label} className="flex items-center justify-between">
-                        <span className="text-muted">{row.label}</span>
-                        <span className="font-bold text-ink">{row.val}</span>
-                      </div>
-                    ))}
-                  </div>
+                  {(bucket?.gamesPlayed ?? 0) > 0 ? (
+                    <div className="mt-3.5 space-y-1.5 border-t border-line pt-3 text-[11.5px] tabular-nums">
+                      {[
+                        { label: "games played", val: bucket?.gamesPlayed ?? 0 },
+                        { label: "average game", val: bucket?.averageGame ?? 0 },
+                        { label: "high game", val: bucket?.highGame ?? 0 },
+                        { label: "best play", val: bucket?.bestPlay ?? 0 },
+                      ].map((row) => (
+                        <div key={row.label} className="flex items-center justify-between">
+                          <span className="text-muted">{row.label}</span>
+                          <span className="font-bold text-ink">{row.val}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
                 </div>
               </div>
             );
@@ -250,8 +209,8 @@ export function PlayerProfileView({
                 <h2 className="text-[15px] font-bold text-ink">The Canopy</h2>
               </div>
               <p className="mt-1 text-[11.5px] text-muted">
-                {canopy.eventsPlayed} Canopies played · Best finish{" "}
-                {canopy.bestFinish ? `#${canopy.bestFinish}` : "—"}
+                {canopy.eventsPlayed} Canop{canopy.eventsPlayed === 1 ? "y" : "ies"} played · Best
+                finish {canopy.bestFinish ? `#${canopy.bestFinish}` : "—"}
               </p>
             </div>
             <Link
@@ -277,8 +236,8 @@ export function PlayerProfileView({
             ))}
           </div>
           <p className="mt-3 text-[11px] text-muted-2">
-            This Canopy: {canopyWins(canopy.wins, canopy.draws)} wins · {canopy.losses} losses ·{" "}
-            {canopySpread(canopy.spread)} spread
+            This Canopy: {formatCanopyWins(canopy.wins, canopy.draws)} wins · {canopy.losses} losses ·{" "}
+            {formatCanopySpread(canopy.spread)} spread
           </p>
         </section>
       ) : null}
@@ -353,7 +312,6 @@ export function PlayerProfileView({
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {history.map((game) => {
-              const headerTint = "border-line";
               const badgeTone =
                 game.result === "win"
                   ? "bg-emerald text-white"
@@ -368,7 +326,7 @@ export function PlayerProfileView({
                   key={game.id}
                   className="flex flex-col overflow-hidden rounded-[16px] border border-line bg-surface transition hover:border-line-strong"
                 >
-                  <div className={`flex items-start justify-between gap-2 border-b px-4 py-3 ${headerTint}`}>
+                  <div className="flex items-start justify-between gap-2 border-b border-line px-4 py-3">
                     <div className="min-w-0">
                       <div className="text-base font-extrabold leading-tight tabular-nums text-ink">
                         {game.myScore} – {game.opponentScore}
@@ -460,17 +418,7 @@ export function PlayerProfileView({
           </div>
         )}
       </section>
-
-      {footerSection}
     </div>
   );
 }
 
-function canopyWins(wins: number, draws: number): string {
-  const value = wins + draws * 0.5;
-  return Number.isInteger(value) ? String(value) : value.toFixed(1);
-}
-
-function canopySpread(spread: number): string {
-  return spread > 0 ? `+${spread}` : String(spread);
-}

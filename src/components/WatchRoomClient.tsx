@@ -25,10 +25,10 @@ import type {
 import { AnalyzedTurnMove, AnalyzerCard, toAnalyzedTurnMove } from "./AnalyzerCard";
 import { AppShell, openAuthModal } from "./AppShell";
 import { useAuth } from "./AuthProvider";
-import { BadgeMedal } from "./badges/BadgeMedal";
 import { ClockPill } from "./ClockPill";
 import { GameRevisionWatcher, convexRealtimeEnabled } from "./ConvexRealtime";
 import { CountryFlag } from "./CountryFlag";
+import { SeatNameLine } from "./SeatNameLine";
 import { GameInfoStrip } from "./GameInfoStrip";
 import { GhostBoardTile, LiveGameBoard } from "./LiveGameBoard";
 import { MoveLogList } from "./MoveLogList";
@@ -1006,16 +1006,10 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                     <div className="flex items-start gap-2">
                       <PlayerAvatar src={pl.avatarUrl} name={pl.name} size={24} />
                       <div className="min-w-0 flex-1 text-[12px] font-bold leading-snug text-ink">
-                        <span className="break-words">{pl.name}</span>
-                        <CountryFlag
-                          code={pl.countryCode}
-                          size={12}
-                          className="ml-1 inline-block align-middle"
-                        />
-                        <BadgeMedal
-                          badgeId={pl.highestBadgeId}
-                          size={15}
-                          className="ml-1 align-middle"
+                        <SeatNameLine
+                          name={pl.name}
+                          countryCode={pl.countryCode}
+                          highestBadgeId={pl.highestBadgeId}
                         />
                       </div>
                     </div>
@@ -1623,9 +1617,15 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                         <PlayerAvatar src={pl.avatarUrl} name={pl.name} size={28} />
                         <div className="min-w-0 leading-tight">
                           <div className="flex min-w-0 items-center gap-1.5 text-xs font-bold text-ink">
-                            <span className="break-words">{pl.name}</span>
-                            <CountryFlag code={pl.countryCode} size={13} />
-                            <BadgeMedal badgeId={pl.highestBadgeId} size={16} />
+                            <SeatNameLine
+                              name={pl.name}
+                              countryCode={pl.countryCode}
+                              highestBadgeId={pl.highestBadgeId}
+                              flagSize={13}
+                              badgeSize={16}
+                              flagClassName=""
+                              badgeClassName=""
+                            />
                           </div>
                           <div className="text-[10px] text-muted">
                             {pl.rating}

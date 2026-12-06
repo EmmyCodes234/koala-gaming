@@ -5,6 +5,29 @@ import type { PublicUser } from "@/server/authStore";
 export type DictionaryChoice = "CSW24" | "NWL23";
 export type ChallengeRule = "void" | "single" | "double" | "five" | "ten" | "triple";
 
+export const DICTIONARY_OPTIONS: { value: DictionaryChoice; label: string }[] = [
+  { value: "CSW24", label: "CSW24" },
+  { value: "NWL23", label: "NWL23" },
+];
+
+export const CHALLENGE_RULES: ChallengeRule[] = [
+  "void",
+  "single",
+  "double",
+  "five",
+  "ten",
+  "triple",
+];
+
+export const CHALLENGE_RULE_OPTIONS: { value: ChallengeRule; label: string }[] = [
+  { value: "void", label: "Void" },
+  { value: "single", label: "Single" },
+  { value: "double", label: "Double" },
+  { value: "five", label: "5 pts" },
+  { value: "ten", label: "10 pts" },
+  { value: "triple", label: "Triple" },
+];
+
 export interface GameSetup {
   dictionary: DictionaryChoice;
   minutes: number;

@@ -3,26 +3,20 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { getEloDelta } from "@/lib/gameFormat";
 import { playTactileCue } from "@/lib/soundEffects";
 import type { OpenSeekRecord } from "@/server/seekStore";
 import { AppShell, openAuthModal } from "./AppShell";
 import { CountryFlag } from "./CountryFlag";
 import { PlayerAvatar } from "./PlayerAvatar";
 import { PlusTileIcon } from "./ScrabbleIcons";
-import { AccountStrip, ErrorBanner, Panel, RuleLabel } from "./lobby/LobbyBits";
+import { AccountStrip, ErrorBanner, Panel } from "./lobby/LobbyBits";
+import { SeekFormatLine } from "./lobby/SeekFormatLine";
 import { SkeletonList } from "./skeleton/Skeleton";
 import { SeekModal, type SeekAudience } from "./lobby/LobbyModals";
 import { useGameSetup } from "./lobby/useGameSetup";
 import { useLobbyData } from "./lobby/useLobbyData";
 import { cancelOpenTable, joinOpenTable, publishOpenTable } from "./lobby/lobbyApi";
-
-function getEloDelta(myRating: number, opponentRating: number) {
-  const expected = 1 / (1 + Math.pow(10, (opponentRating - myRating) / 400));
-  return {
-    win: Math.max(2, Math.round(24 * (1 - expected))),
-    loss: Math.max(2, Math.round(24 * expected)),
-  };
-}
 
 interface SeekGroup {
   seek: OpenSeekRecord;
@@ -107,9 +101,7 @@ function SeekCard({
             ) : null}
           </div>
           <div className="mt-1 text-[11.5px] leading-relaxed tabular-nums text-muted">
-            {seek.dictionary} · {seek.minutesPerSide}
-            {seek.incrementSec ? `+${seek.incrementSec}` : "m"} · +{seek.overtimeMinutes ?? 5}m OT ·{" "}
-            <RuleLabel rule={seek.challengeRule} /> · {seek.rated ? "Rated" : "Casual"}
+            <SeekFormatLine seek={seek} />
             {seek.targetHandle
               ? direct
                 ? " · Direct to you"
