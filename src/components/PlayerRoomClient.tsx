@@ -2284,10 +2284,26 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                           );
                           return;
                         }
+                        if (selectedRackId && selectedRackId !== tile.id) {
+                          const sourceIdx = displayedRack.findIndex(
+                            (item) => item.id === selectedRackId,
+                          );
+                          if (sourceIdx !== -1) {
+                            playTactileCue("tile");
+                            handleReorderRack(sourceIdx, idx);
+                            setSelectedRackId(tile.id);
+                            return;
+                          }
+                        }
                         playTactileCue("tile");
                         setSelectedRackId((prev) => (prev === tile.id ? null : tile.id));
                       }}
                       style={{ touchAction: "pan-y" }}
+                      title={
+                        selected
+                          ? "Tap another tile to move this one there"
+                          : "Tap to select, or drag to reorder"
+                      }
                       className={`${tileStyleClassName(
                         prefs.tileStyle,
                       )} relative flex aspect-square flex-1 max-w-[44px] select-none cursor-pointer items-center justify-center rounded-[10px] transition duration-150 ${
