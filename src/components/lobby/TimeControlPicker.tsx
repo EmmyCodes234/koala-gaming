@@ -1,9 +1,31 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { playTactileCue } from "@/lib/soundEffects";
 
 const QUICK_PICKS = [3, 5, 10, 20, 25] as const;
+
+function TimePill({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`min-h-[36px] min-w-[40px] cursor-pointer rounded-[8px] px-3 text-[11.5px] font-bold transition ${
+        active ? "bg-wash text-ink" : "text-muted hover:text-ink"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
 
 export function TimeControlPicker({
   minutes,
@@ -69,23 +91,18 @@ export function TimeControlPicker({
           {QUICK_PICKS.map((m) => {
             const active = minutes === m && !customFocused;
             return (
-              <button
+              <TimePill
                 key={m}
-                type="button"
+                active={active}
                 onClick={() => {
                   playTactileCue("tick");
                   setCustomInput("");
                   onChangeMinutes(m);
                   customRef.current?.blur();
                 }}
-                className={`min-h-[36px] min-w-[40px] cursor-pointer rounded-[8px] px-3 text-[11.5px] font-bold transition ${
-                  active
-                    ? "bg-wash text-ink"
-                    : "text-muted hover:text-ink"
-                }`}
               >
                 {m}m
-              </button>
+              </TimePill>
             );
           })}
 
@@ -144,21 +161,16 @@ export function TimeControlPicker({
             {[0, 3, 5, 10, 15].map((s) => {
               const active = incrementSec === s;
               return (
-                <button
+                <TimePill
                   key={s}
-                  type="button"
+                  active={active}
                   onClick={() => {
                     playTactileCue("tick");
                     onChangeIncrementSec(s);
                   }}
-                  className={`min-h-[36px] min-w-[40px] cursor-pointer rounded-[8px] px-3 text-[11.5px] font-bold transition ${
-                    active
-                      ? "bg-wash text-ink"
-                      : "text-muted hover:text-ink"
-                  }`}
                 >
                   +{s}s
-                </button>
+                </TimePill>
               );
             })}
           </div>
@@ -176,23 +188,18 @@ export function TimeControlPicker({
             {[3, 5, 10].map((m) => {
               const active = maxOvertimeMin === m && !overtimeFocused;
               return (
-                <button
+                <TimePill
                   key={m}
-                  type="button"
+                  active={active}
                   onClick={() => {
                     playTactileCue("tick");
                     setOvertimeInput("");
                     onChangeMaxOvertimeMin(m);
                     overtimeRef.current?.blur();
                   }}
-                  className={`min-h-[36px] min-w-[40px] cursor-pointer rounded-[8px] px-3 text-[11.5px] font-bold transition ${
-                    active
-                      ? "bg-wash text-ink"
-                      : "text-muted hover:text-ink"
-                  }`}
                 >
                   {m}m
-                </button>
+                </TimePill>
               );
             })}
             <div className="relative flex items-center">
