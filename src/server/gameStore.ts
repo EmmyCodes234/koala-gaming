@@ -16,6 +16,7 @@ import {
   type ChallengeRule,
   type RatingBucketKey,
 } from "@/lib/gameFormat";
+import { alphagramRack } from "@/lib/rack";
 import { getBotById, KOALA_BOTS } from "@/lib/scrabbleData";
 import { DictionaryName, getAckeeEvaluator, getKwgLexicon } from "./ackeePool";
 import { adjustUserRating, getPrivateUserByHandle, getUserById, PublicUser } from "./authStore";
@@ -269,7 +270,7 @@ function drawTiles(bag: string[], count: number, prefix: string): { drawn: RackT
     letter: ch,
     points: LETTER_SCORES[ch] ?? 0,
   }));
-  return { drawn, remaining: bag.slice(take) };
+  return { drawn: alphagramRack(drawn), remaining: bag.slice(take) };
 }
 
 function rackPointSum(rack: RackTile[]): number {
@@ -680,7 +681,7 @@ async function applyBotMoveInternal(game: StoredGameRecord): Promise<StoredGameR
       [newBag[i], newBag[j]] = [newBag[j], newBag[i]];
     }
     next.bag = newBag;
-    nextMover.rack = [...remainingRack, ...drawn.drawn];
+    nextMover.rack = alphagramRack([...remainingRack, ...drawn.drawn]);
     next.consecutivePasses += 1;
 
     next.moves.push({
@@ -724,7 +725,7 @@ async function applyBotMoveInternal(game: StoredGameRecord): Promise<StoredGameR
 
     const refill = drawTiles(next.bag, Math.max(0, 7 - remainingRack.length), "bot");
     next.bag = refill.remaining;
-    nextMover.rack = [...remainingRack, ...refill.drawn];
+    nextMover.rack = alphagramRack([...remainingRack, ...refill.drawn]);
     nextMover.score = prevScore + move.score;
     next.lastWordKeys = playedKeys;
     next.consecutivePasses = 0;
@@ -1054,7 +1055,7 @@ function restoreChallengedPlay(
     points: LETTER_SCORES[ch] ?? 0,
   }));
 
-  mover.rack = restoredRack;
+  mover.rack = alphagramRack(restoredRack);
   mover.score = mover.score - (last.points ?? 0);
 
   // return drawn tiles to the bag (conserve total tile count)
@@ -1867,7 +1868,7 @@ async function commitPlayerActionOnce(
       [newBag[i], newBag[j]] = [newBag[j], newBag[i]];
     }
     g.bag = newBag;
-    mover.rack = [...kept, ...drawn.drawn];
+    mover.rack = alphagramRack([...kept, ...drawn.drawn]);
     g.consecutivePasses += 1;
 
     g.moves.push({
@@ -1988,7 +1989,7 @@ async function commitPlayerActionOnce(
 
     const refill = drawTiles(g.bag, Math.max(0, 7 - remainingRack.length), "p");
     g.bag = refill.remaining;
-    mover.rack = [...remainingRack, ...refill.drawn];
+    mover.rack = alphagramRack([...remainingRack, ...refill.drawn]);
     mover.score = prevScore + val.score;
     g.lastWordKeys = playedKeys;
     g.consecutivePasses = 0;

@@ -10,6 +10,15 @@ export function rackStrToTiles(rackStr: string | undefined, prefix: string): Rac
   }));
 }
 
+/** Alphabetical rack order with a blank at the end. */
+export function alphagramRack<T extends { letter: string }>(rack: readonly T[]): T[] {
+  return [...rack].sort((a, b) => {
+    if (a.letter === "?" && b.letter !== "?") return 1;
+    if (b.letter === "?" && a.letter !== "?") return -1;
+    return a.letter.localeCompare(b.letter);
+  });
+}
+
 /** Group letters into alphabetical runs, e.g. ["A","A","B"] -> ["AA","B"]. */
 export function groupAlphabetical(letters: string[]): string[] {
   const counts: Record<string, number> = {};

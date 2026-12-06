@@ -13,7 +13,7 @@ import { isLowTimeClock, OVERTIME_MAX_SEC } from "@/lib/clock";
 import { formatChallengeDescription } from "@/lib/gameFormat";
 import { KOALA_BOTS, VOWELS } from "@/lib/scrabbleData";
 import { tileStyleClassName } from "@/lib/preferences";
-import { groupAlphabetical, rackStrToTiles } from "@/lib/rack";
+import { alphagramRack, groupAlphabetical, rackStrToTiles } from "@/lib/rack";
 import { playGameSound, playTactileCue } from "@/lib/soundEffects";
 import { useKoalaPreferences } from "@/lib/useKoalaPreferences";
 import type { BoardMap, ClientGameView, HeadToHeadSummary, RackTile } from "@/server/gameStore";
@@ -52,14 +52,16 @@ type LiveWordEval = {
 function applySavedRackOrder(gameId: string, rack: RackTile[]): RackTile[] {
   try {
     const raw = window.localStorage.getItem(`rack_${gameId}`);
-    if (!raw) return rack;
+    if (!raw) return alphagramRack(rack);
     const saved = JSON.parse(raw) as unknown;
-    if (!Array.isArray(saved)) return rack;
+    if (!Array.isArray(saved)) return alphagramRack(rack);
     const order = new Map<string, number>();
     saved.forEach((id, idx) => {
       if (typeof id === "string") order.set(id, idx);
     });
-    if (order.size === 0) return rack;
+    if (order.size === 0) return alphagramRack(rack);
+    // A new tile means a draw happened; sort the whole rack again.
+    if (rack.some((tile) => !order.has(tile.id))) return alphagramRack(rack);
     return [...rack].sort((a, b) => {
       const ai = order.get(a.id) ?? Number.MAX_SAFE_INTEGER;
       const bi = order.get(b.id) ?? Number.MAX_SAFE_INTEGER;
@@ -817,14 +819,16 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
       for (const d of removed) nextBackup[`${d.r},${d.c}`] = d;
       premoveBackupRef.current = nextBackup;
       setDrafted(currentDrafted.filter((d) => !board[`${d.r},${d.c}`]));
-      setLocalRack((rack) => [
-        ...rack,
-        ...removed.map((d) => ({
-          id: d.tileId,
-          letter: d.isBlank ? "?" : d.letter,
-          points: d.isBlank ? 0 : d.points,
-        })),
-      ]);
+      setLocalRack((rack) =>
+        alphagramRack([
+          ...rack,
+          ...removed.map((d) => ({
+            id: d.tileId,
+            letter: d.isBlank ? "?" : d.letter,
+            points: d.isBlank ? 0 : d.points,
+          })),
+        ]),
+      );
     }
 
     // Restore a queued pre-move when the contested square clears again.
@@ -948,7 +952,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
       letter: d.isBlank ? "?" : d.letter,
       points: d.isBlank ? 0 : d.points,
     }));
-    setLocalRack((prev) => [...prev, ...restored]);
+    setLocalRack((prev) => alphagramRack([...prev, ...restored]));
     setDrafted([]);
     setNotice(null);
   }, [drafted]);
@@ -960,14 +964,16 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
       const removed = drafted[idx];
       playTactileCue("tick");
       setDrafted((prev) => prev.filter((_, i) => i !== idx));
-      setLocalRack((prev) => [
-        ...prev,
-        {
-          id: removed.tileId,
-          letter: removed.isBlank ? "?" : removed.letter,
-          points: removed.isBlank ? 0 : removed.points,
-        },
-      ]);
+      setLocalRack((prev) =>
+        alphagramRack([
+          ...prev,
+          {
+            id: removed.tileId,
+            letter: removed.isBlank ? "?" : removed.letter,
+            points: removed.isBlank ? 0 : removed.points,
+          },
+        ]),
+      );
       setAimCell((prev) => ({ r, c, dir: prev?.dir ?? "H" }));
     },
     [drafted],
@@ -1278,14 +1284,16 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
         const last = drafted[drafted.length - 1];
         playTactileCue("tick");
         setDrafted((prev) => prev.slice(0, -1));
-        setLocalRack((prev) => [
-          ...prev,
-          {
-            id: last.tileId,
-            letter: last.isBlank ? "?" : last.letter,
-            points: last.isBlank ? 0 : last.points,
-          },
-        ]);
+        setLocalRack((prev) =>
+          alphagramRack([
+            ...prev,
+            {
+              id: last.tileId,
+              letter: last.isBlank ? "?" : last.letter,
+              points: last.isBlank ? 0 : last.points,
+            },
+          ]),
+        );
         setAimCell((prev) => ({ r: last.r, c: last.c, dir: prev?.dir ?? "H" }));
         return;
       }
