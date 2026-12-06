@@ -794,27 +794,27 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
       <div className="mx-auto w-full max-w-[1120px] px-5 pt-6 pb-28 sm:px-7 sm:pt-8 lg:pb-12">
         <PageHeader
           title="The Forge"
-          description="Their whole rack is open. Play the winning sequence, and Ackee answers every move. When the game ends, watch the exact line on the board."
+          description="Their rack is open. Play the winning sequence; Ackee answers every move."
         />
 
-        <div className="mb-4 flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between">
-          <div className="inline-flex w-full max-w-[360px] rounded-[12px] border border-white/[0.08] bg-[#21201D] p-1">
+        <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div className="inline-flex w-full max-w-[360px] rounded-[11px] border border-white/[0.05] bg-[#21201D] p-1">
             <Link
               href="/daily"
-              className={`flex min-h-[36px] flex-1 items-center justify-center whitespace-nowrap rounded-[9px] px-2 text-center text-xs font-extrabold transition ${
+              className={`flex min-h-[38px] flex-1 items-center justify-center whitespace-nowrap rounded-[8px] px-2 text-center text-xs font-extrabold transition ${
                 initialMode === "daily"
-                  ? "bg-[#F5B800] text-[#181715]"
-                  : "text-[#C8C3B8] hover:bg-[#2E2C28] hover:text-white"
+                  ? "bg-white/[0.06] text-white"
+                  : "text-[#C8C3B8] hover:text-white"
               }`}
             >
               Today&apos;s Forge
             </Link>
             <Link
               href="/train"
-              className={`flex min-h-[36px] flex-1 items-center justify-center whitespace-nowrap rounded-[9px] px-2 text-center text-xs font-extrabold transition ${
+              className={`flex min-h-[38px] flex-1 items-center justify-center whitespace-nowrap rounded-[8px] px-2 text-center text-xs font-extrabold transition ${
                 initialMode === "practice"
-                  ? "bg-[#F5B800] text-[#181715]"
-                  : "text-[#C8C3B8] hover:bg-[#2E2C28] hover:text-white"
+                  ? "bg-white/[0.06] text-white"
+                  : "text-[#C8C3B8] hover:text-white"
               }`}
             >
               Practice
@@ -822,40 +822,42 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
           </div>
 
           {initialMode === "practice" && (
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="shrink-0 text-[11px] font-bold text-[#8C877D]">Level</span>
-              {[
-                { stars: 0, label: "Any" },
-                { stars: 2, label: "Sharp" },
-                { stars: 3, label: "Hard" },
-                { stars: 4, label: "Brutal" },
-              ].map((level) => (
-                <button
-                  key={level.stars}
-                  type="button"
-                  onClick={() => {
-                    playTactileCue("tick");
-                    setPracticeStars(level.stars);
-                  }}
-                  className={`min-h-[34px] shrink-0 cursor-pointer rounded-[9px] border px-2.5 text-[11px] font-bold transition ${
-                    practiceStars === level.stars
-                      ? "border-[#F5B800]/50 bg-[#F5B800]/15 text-[#F5B800]"
-                      : "border-white/[0.08] bg-[#21201D] text-[#A9A499] hover:text-white"
-                  }`}
-                >
-                  {level.label}
-                </button>
-              ))}
+              <div className="inline-flex items-center gap-0.5 rounded-[10px] bg-[#21201D] p-1">
+                {[
+                  { stars: 0, label: "Any" },
+                  { stars: 2, label: "Sharp" },
+                  { stars: 3, label: "Hard" },
+                  { stars: 4, label: "Brutal" },
+                ].map((level) => (
+                  <button
+                    key={level.stars}
+                    type="button"
+                    onClick={() => {
+                      playTactileCue("tick");
+                      setPracticeStars(level.stars);
+                    }}
+                    className={`min-h-[34px] shrink-0 cursor-pointer rounded-[8px] px-2.5 text-[11px] font-bold transition ${
+                      practiceStars === level.stars
+                        ? "bg-white/[0.06] text-white"
+                        : "text-[#9E998E] hover:text-white"
+                    }`}
+                  >
+                    {level.label}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
         </div>
 
         {showGuide && (
-          <div className="mb-3 rounded-[14px] border border-[#87B3D1]/20 bg-[#21201D] px-3.5 py-3">
+          <div className="mb-4 rounded-[16px] border border-white/[0.05] bg-[#21201D] px-4 py-4">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <div className="text-xs font-bold text-white">How to play</div>
-                <ol className="mt-1.5 grid gap-1 text-[11px] leading-relaxed text-[#A9A499] md:grid-cols-3 md:gap-3">
+                <div className="text-[13px] font-bold text-white">How to play</div>
+                <ol className="mt-2 grid gap-1.5 text-[12px] leading-relaxed text-[#A9A499] md:grid-cols-3 md:gap-4">
                   <li>
                     <span className="font-extrabold text-[#F5B800]">1.</span> Their rack is
                     open. Read the tiles.
@@ -873,7 +875,7 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
               <button
                 type="button"
                 onClick={dismissGuide}
-                className="min-h-[30px] shrink-0 cursor-pointer rounded-[8px] border border-white/[0.08] bg-[#2E2C28] px-2.5 text-[10.5px] font-bold text-[#C8C3B8] hover:text-white"
+                className="min-h-[30px] shrink-0 cursor-pointer rounded-[8px] px-2 text-[11px] font-bold text-[#9E998E] transition hover:text-white"
               >
                 Got it
               </button>
@@ -1617,8 +1619,7 @@ function StatsCard({
         <MiniStat label="This week" value={attempted === 0 ? "—" : `${accuracy}%`} />
       </div>
       <p className="mt-2 text-[10.5px] leading-relaxed text-[#6E6A61]">
-        Beating harder endgames moves your rating more. The daily counts once; practice counts
-        every game. Signed-in results also feed the global Forge table.
+        Harder endgames move your rating more. Daily counts once; practice counts every game.
       </p>
       <Link
         href="/ranks?scope=forge"

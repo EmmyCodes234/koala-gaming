@@ -191,23 +191,23 @@ export function ProfileClient() {
           >
             {user?.isGuest ? "Claim your Koala profile" : "Sign in to view your profile"}
           </h1>
-          <p className="mt-2 text-sm text-[#9E998E]">
+          <p className="mt-2 max-w-md text-[13.5px] leading-relaxed text-[#9E998E]">
             {user?.isGuest
-              ? "You are currently playing as a guest. Create a handle to keep your recent games, earn CSW24/NWL23 ratings, and appear on leaderboards."
-              : "Create your Koala handle to track ratings across CSW24 and NWL23, customize your avatar, and challenge open tables."}
+              ? "You are playing as a guest. Create a handle to keep your games, earn ratings, and appear on leaderboards."
+              : "Create a Koala handle to track ratings, customize your avatar, and challenge open tables."}
           </p>
-          <div className="mt-6 flex gap-3">
+          <div className="mt-6 flex items-center gap-4">
             <button
               type="button"
               onClick={() => openAuthModal("signup")}
-              className="koala-btn-amber cursor-pointer rounded-[12px] px-5 py-2.5 text-sm font-extrabold"
+              className="koala-btn-amber cursor-pointer rounded-[10px] px-5 py-2.5 text-[13px] font-extrabold"
             >
               Create account
             </button>
             <button
               type="button"
               onClick={() => openAuthModal("signin")}
-              className="koala-btn-slate cursor-pointer rounded-[12px] px-5 py-2.5 text-sm font-bold"
+              className="cursor-pointer text-[12px] font-semibold text-[#9E998E] transition hover:text-white"
             >
               Sign in
             </button>
@@ -217,31 +217,20 @@ export function ProfileClient() {
     );
   }
 
+  const actionClass =
+    "flex min-h-[38px] items-center justify-center rounded-[9px] border border-white/[0.05] px-2.5 text-[11.5px] font-semibold whitespace-nowrap text-[#9E998E] transition hover:bg-white/[0.05] hover:text-white";
   const headerActions = (
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-      <Link
-        href="/ranks"
-        className="flex min-h-[34px] items-center justify-center rounded-[8px] bg-[#33312D] px-2.5 py-1.5 text-[11px] font-bold whitespace-nowrap text-[#F5B800] hover:bg-[#3D3A35]"
-      >
+      <Link href="/ranks" className={actionClass}>
         Ranks
       </Link>
-      <Link
-        href="/analyze"
-        className="flex min-h-[34px] items-center justify-center rounded-[8px] bg-[#33312D] px-2.5 py-1.5 text-[11px] font-bold whitespace-nowrap text-[#87B3D1] hover:bg-[#3D3A35]"
-      >
+      <Link href="/analyze" className={actionClass}>
         Study .gcg
       </Link>
-      <Link
-        href="/settings"
-        className="flex min-h-[34px] items-center justify-center rounded-[8px] bg-[#33312D] px-2.5 py-1.5 text-[11px] font-bold whitespace-nowrap text-[#F5B800] hover:bg-[#3D3A35]"
-      >
+      <Link href="/settings" className={actionClass}>
         Settings
       </Link>
-      <button
-        type="button"
-        onClick={handleLogout}
-        className="flex min-h-[34px] cursor-pointer items-center justify-center rounded-[8px] bg-[#33312D] px-2.5 py-1.5 text-[11px] font-bold whitespace-nowrap text-[#9E998E] hover:text-white"
-      >
+      <button type="button" onClick={handleLogout} className={`${actionClass} cursor-pointer`}>
         Sign out
       </button>
     </div>
@@ -255,13 +244,13 @@ export function ProfileClient() {
             key={st.id}
             type="button"
             onClick={() => handleRandomAvatar(st.id)}
-            className="cursor-pointer rounded-[7px] bg-[#33312D] px-2 py-1 text-[10.5px] font-bold text-[#D8D3C8] hover:bg-[#3D3A35] hover:text-white"
+            className="cursor-pointer rounded-[8px] px-2 py-1.5 text-[11px] font-semibold text-[#9E998E] transition hover:bg-white/[0.05] hover:text-white"
           >
             New {st.label}
           </button>
         ))}
         {editing && (
-          <label className="cursor-pointer rounded-[7px] bg-[#33312D] px-2 py-1 text-[10.5px] font-bold text-[#F5B800] hover:bg-[#3D3A35]">
+          <label className="cursor-pointer rounded-[8px] px-2 py-1.5 text-[11px] font-semibold text-[#9E998E] transition hover:bg-white/[0.05] hover:text-white">
             Upload photo
             <input
               type="file"
@@ -287,9 +276,9 @@ export function ProfileClient() {
       )}
 
       {editing ? (
-        <form onSubmit={handleSave} className="mt-4 space-y-3 border-t border-white/[0.06] pt-4">
+        <form onSubmit={handleSave} className="mt-5 space-y-4 border-t border-white/[0.05] pt-5">
           <div>
-            <label htmlFor="koala-profile-name" className="text-[11px] font-semibold text-[#9E998E]">
+            <label htmlFor="koala-profile-name" className="text-[11.5px] font-semibold text-[#9E998E]">
               Full name
             </label>
             <input
@@ -297,18 +286,18 @@ export function ProfileClient() {
               type="text"
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
-              className="mt-1 w-full rounded-[9px] border border-white/[0.1] bg-[#21201D] px-3 py-1.5 text-xs text-white"
+              className="mt-1.5 w-full rounded-[10px] border border-white/[0.06] bg-[#21201D] px-3 py-2.5 text-[13px] text-white"
             />
           </div>
           <div>
-            <label htmlFor="koala-profile-country" className="text-[11px] font-semibold text-[#9E998E]">
+            <label htmlFor="koala-profile-country" className="text-[11.5px] font-semibold text-[#9E998E]">
               Country
             </label>
             <select
               id="koala-profile-country"
               value={countryCode}
               onChange={(e) => setCountryCode(e.target.value)}
-              className="mt-1 w-full rounded-[9px] border border-white/[0.1] bg-[#21201D] px-3 py-1.5 text-xs text-white"
+              className="mt-1.5 w-full rounded-[10px] border border-white/[0.06] bg-[#21201D] px-3 py-2.5 text-[13px] text-white"
             >
               {COUNTRIES.map((c) => (
                 <option key={c.code} value={c.code}>
@@ -318,7 +307,7 @@ export function ProfileClient() {
             </select>
           </div>
           <div>
-            <label htmlFor="koala-profile-bio" className="text-[11px] font-semibold text-[#9E998E]">
+            <label htmlFor="koala-profile-bio" className="text-[11.5px] font-semibold text-[#9E998E]">
               Bio
             </label>
             <input
@@ -326,11 +315,11 @@ export function ProfileClient() {
               type="text"
               value={bio}
               onChange={(e) => setBio(e.target.value)}
-              className="mt-1 w-full rounded-[9px] border border-white/[0.1] bg-[#21201D] px-3 py-1.5 text-xs text-white"
+              className="mt-1.5 w-full rounded-[10px] border border-white/[0.06] bg-[#21201D] px-3 py-2.5 text-[13px] text-white"
             />
           </div>
           <div>
-            <label htmlFor="koala-profile-avatar" className="text-[11px] font-semibold text-[#9E998E]">
+            <label htmlFor="koala-profile-avatar" className="text-[11.5px] font-semibold text-[#9E998E]">
               Avatar URL
             </label>
             <input
@@ -338,7 +327,7 @@ export function ProfileClient() {
               type="text"
               value={avatarUrl}
               onChange={(e) => setAvatarUrl(e.target.value)}
-              className="mt-1 w-full rounded-[9px] border border-white/[0.1] bg-[#21201D] px-3 py-1.5 text-xs text-white"
+              className="mt-1.5 w-full rounded-[10px] border border-white/[0.06] bg-[#21201D] px-3 py-2.5 text-[13px] text-white"
             />
           </div>
           <div className="flex gap-2">
@@ -374,7 +363,7 @@ export function ProfileClient() {
   );
 
   const footerSection = (
-    <section className="mt-8 rounded-[18px] border border-white/[0.08] bg-[#262421] p-6">
+    <section className="mt-10 rounded-[18px] border border-white/[0.05] bg-[#262421] p-6">
       <PasswordSecurityForm
         emailHint={user.email}
         onSignedOut={() => {

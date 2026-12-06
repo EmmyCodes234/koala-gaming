@@ -86,9 +86,9 @@ export function PlayerProfileView({
   return (
     <div className="mx-auto w-full max-w-[1120px] px-5 py-8 sm:px-7 lg:py-10">
       <section className="grid grid-cols-1 items-start gap-5 md:grid-cols-12">
-        <div className="rounded-[18px] border border-white/[0.08] bg-[#262421] p-4 sm:p-6 md:col-span-5">
-          <div className="flex flex-col gap-3.5">
-            <div className="flex min-w-0 items-center gap-3.5 sm:gap-4">
+        <div className="rounded-[18px] border border-white/[0.05] bg-[#262421] p-5 sm:p-6 md:col-span-5">
+          <div className="flex flex-col gap-4">
+            <div className="flex min-w-0 items-center gap-4 sm:gap-4">
               <PlayerAvatar
                 src={avatarOverride ?? profileUser.avatarUrl}
                 name={profileUser.fullName}
@@ -98,15 +98,15 @@ export function PlayerProfileView({
               <div className="min-w-0 flex-1">
                 <div className="flex min-w-0 items-center gap-2">
                   <h1
-                    className="truncate text-lg font-bold tracking-tight text-white sm:text-xl"
+                    className="min-w-0 break-words text-lg font-bold tracking-tight text-white sm:text-xl"
                     style={{ fontVariationSettings: '"wght" 780, "ROND" 100' }}
                   >
                     {profileUser.fullName}
                   </h1>
                   <CountryFlag code={profileUser.countryCode} size={17} />
                 </div>
-                <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#9E998E]">
-                  <span className="truncate">@{profileUser.handle}</span>
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12.5px] text-[#9E998E]">
+                  <span className="break-words">@{profileUser.handle}</span>
                   {profileUser.online && (
                     <>
                       <span>·</span>
@@ -143,23 +143,17 @@ export function PlayerProfileView({
           {statBoxes.map((stat, idx) => (
             <div
               key={stat.label}
-              className={`rounded-[16px] border p-5 text-center tabular-nums ${
-                idx === 0
-                  ? "border-[#F5B800]/40 bg-[#F5B800] text-[#181715]"
-                  : "border-white/[0.08] bg-[#262421] text-white"
-              }`}
+              className="rounded-[16px] border border-white/[0.05] bg-[#262421] p-5 text-center tabular-nums"
             >
               <div
-                className="text-2xl font-extrabold tracking-tight sm:text-3xl"
+                className={`text-2xl font-extrabold tracking-tight sm:text-3xl ${
+                  idx === 0 ? "text-[#F5B800]" : "text-white"
+                }`}
                 style={{ fontVariationSettings: '"wght" 780, "ROND" 100' }}
               >
                 {stat.value}
               </div>
-              <div
-                className={`mt-1 text-xs font-semibold ${
-                  idx === 0 ? "text-[#181715]/75" : "text-[#9E998E]"
-                }`}
-              >
+              <div className="mt-1 text-[11.5px] font-semibold text-[#9E998E]">
                 {stat.label}
               </div>
             </div>
@@ -168,12 +162,10 @@ export function PlayerProfileView({
       </section>
 
       {/* Game Ratings */}
-      <section className="mt-8">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-xs font-bold uppercase tracking-[0.08em] text-[#9E998E]">
-            Game ratings
-          </h2>
-          <div className="flex flex-wrap items-center gap-3 text-xs text-[#9E998E]">
+      <section className="mt-10">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-[15px] font-bold text-white">Game ratings</h2>
+          <div className="flex flex-wrap items-center gap-3 text-[12px] text-[#9E998E]">
             <span>
               Avg game: <strong className="tabular-nums text-white">{stats?.averageGame ?? 0}</strong> pts
             </span>
@@ -194,16 +186,11 @@ export function PlayerProfileView({
             return (
               <div
                 key={card.title}
-                className="flex flex-col overflow-hidden rounded-[16px] border border-white/[0.08] bg-[#262421]"
+                className="flex flex-col overflow-hidden rounded-[16px] border border-white/[0.05] bg-[#262421]"
               >
-                <div
-                  className="flex items-center justify-between border-b border-white/[0.07] px-4 py-3"
-                  style={{ backgroundColor: card.softBg }}
-                >
-                  <span className="text-xs font-bold text-white">{card.title}</span>
-                  <span className="text-[10.5px] font-bold" style={{ color: card.accent }}>
-                    Live
-                  </span>
+                <div className="flex items-center justify-between border-b border-white/[0.05] px-4 py-3.5">
+                  <span className="text-[12.5px] font-bold text-white">{card.title}</span>
+                  <span className="text-[10.5px] font-semibold text-[#8C877D]">Live</span>
                 </div>
                 <div className="flex-1 p-4">
                   <div
@@ -216,14 +203,12 @@ export function PlayerProfileView({
                     {bucket?.lastUpdatedAt ? `on ${formatShortDate(bucket.lastUpdatedAt)}` : "Unplayed yet"}
                   </div>
 
-                  <div className="mt-3.5 space-y-1 border-t border-white/[0.06] pt-3 text-xs tabular-nums">
+                  <div className="mt-3.5 space-y-1.5 border-t border-white/[0.05] pt-3 text-[11.5px] tabular-nums">
                     {[
                       { label: "games played", val: bucket?.gamesPlayed ?? 0 },
                       { label: "average game", val: bucket?.averageGame ?? 0 },
-                      { label: "average play", val: bucket?.averagePlay ?? 0 },
                       { label: "high game", val: bucket?.highGame ?? 0 },
                       { label: "best play", val: bucket?.bestPlay ?? 0 },
-                      { label: "bingos", val: bucket?.bingos ?? 0 },
                     ].map((row) => (
                       <div key={row.label} className="flex items-center justify-between">
                         <span className="text-[#9E998E]">{row.label}</span>
@@ -238,18 +223,16 @@ export function PlayerProfileView({
         </div>
       </section>
 
-      <section className="mt-8">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-xs font-bold uppercase tracking-[0.08em] text-[#9E998E]">
-            Recent games
-          </h2>
-          <span className="text-xs text-[#9E998E]">
+      <section className="mt-10">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-[15px] font-bold text-white">Recent games</h2>
+          <span className="text-[12px] text-[#9E998E]">
             <strong className="tabular-nums text-white">{history.length}</strong> finished games
           </span>
         </div>
 
         {historyLoading ? (
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {[0, 1, 2, 3].map((i) => (
               <div
                 key={i}
@@ -265,8 +248,8 @@ export function PlayerProfileView({
             ))}
           </div>
         ) : history.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-3 rounded-[16px] border border-white/[0.08] bg-[#262421] px-5 py-10 text-center">
-            <p className="max-w-sm text-xs leading-relaxed text-[#9E998E]">
+          <div className="flex flex-col items-center justify-center gap-4 rounded-[16px] border border-white/[0.05] bg-[#262421] px-6 py-14 text-center">
+            <p className="max-w-sm text-[13px] leading-relaxed text-[#9E998E]">
               No finished games yet.
               {isOwner
                 ? " Once a game ends it will appear here so you can reopen the board and review it move by move."
@@ -282,14 +265,9 @@ export function PlayerProfileView({
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {history.map((game) => {
-              const headerTint =
-                game.result === "win"
-                  ? "border-[#229968]/25 bg-[#229968]/16"
-                  : game.result === "loss"
-                    ? "border-[#E03E52]/25 bg-[#E03E52]/14"
-                    : "border-white/[0.07] bg-white/[0.04]";
+              const headerTint = "border-white/[0.05]";
               const badgeTone =
                 game.result === "win"
                   ? "bg-[#229968] text-white"
@@ -302,7 +280,7 @@ export function PlayerProfileView({
               return (
                 <div
                   key={game.id}
-                  className="flex flex-col overflow-hidden rounded-[16px] border border-white/[0.08] bg-[#262421] transition hover:border-white/[0.14]"
+                  className="flex flex-col overflow-hidden rounded-[16px] border border-white/[0.05] bg-[#262421] transition hover:border-white/[0.1]"
                 >
                   <div className={`flex items-start justify-between gap-2 border-b px-4 py-3 ${headerTint}`}>
                     <div className="min-w-0">

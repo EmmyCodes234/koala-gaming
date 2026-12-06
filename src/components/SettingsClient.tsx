@@ -34,12 +34,12 @@ function ToggleSwitch({
   description: string;
 }) {
   return (
-    <div className="flex items-start justify-between gap-4 rounded-[12px] border border-white/[0.06] bg-[#21201D] px-4 py-3">
+    <div className="flex items-start justify-between gap-4 rounded-[12px] border border-white/[0.05] bg-[#21201D] px-4 py-3.5">
       <div>
-        <label htmlFor={id} className="cursor-pointer text-xs font-bold text-white">
+        <label htmlFor={id} className="cursor-pointer text-[12.5px] font-bold text-white">
           {label}
         </label>
-        <p className="mt-0.5 text-[11px] leading-relaxed text-[#9E998E]">{description}</p>
+        <p className="mt-1 text-[11.5px] leading-relaxed text-[#9E998E]">{description}</p>
       </div>
       <button
         id={id}
@@ -138,12 +138,12 @@ export function SettingsClient() {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h1
-              className="text-2xl tracking-[-0.02em] text-white"
+              className="text-[28px] leading-none tracking-[-0.02em] text-white sm:text-[34px]"
               style={{ fontVariationSettings: '"wght" 780, "ROND" 100' }}
             >
               Settings &amp; Preferences
             </h1>
-            <p className="mt-1 text-xs text-[#9E998E]">
+            <p className="mt-2.5 max-w-[560px] text-[13px] leading-relaxed text-[#9E998E]">
               {loadingUser
                 ? "Loading preferences..."
                 : user
@@ -164,7 +164,7 @@ export function SettingsClient() {
             )}
             <Link
               href="/play"
-              className="koala-btn-slate rounded-[10px] px-3.5 py-2 text-xs font-bold"
+              className="text-[11.5px] font-semibold text-[#9E998E] transition hover:text-white"
             >
               Back to lobby
             </Link>
@@ -188,7 +188,7 @@ export function SettingsClient() {
         )}
 
         {/* Section Tabs */}
-        <div className="mt-5 flex flex-wrap gap-1.5 border-b border-white/[0.08] pb-3">
+        <div className="mt-6 flex flex-wrap gap-1 rounded-[11px] bg-[#21201D] p-1">
           {tabs.map((tab) => (
             <button
               key={tab.id}
@@ -197,10 +197,10 @@ export function SettingsClient() {
                 playTactileCue("tick");
                 setActiveTab(tab.id);
               }}
-              className={`cursor-pointer rounded-[10px] px-3 py-1.5 text-xs font-bold transition ${
+              className={`min-h-[36px] cursor-pointer rounded-[8px] px-3 text-[11.5px] font-bold transition ${
                 activeTab === tab.id
-                  ? "bg-[#F5B800] text-[#181715]"
-                  : "bg-[#262421] text-[#C8C3B8] hover:bg-[#33312D] hover:text-white"
+                  ? "bg-white/[0.06] text-white"
+                  : "text-[#9E998E] hover:text-white"
               }`}
             >
               {tab.label}
@@ -208,20 +208,20 @@ export function SettingsClient() {
           ))}
         </div>
 
-        <div className="mt-6 space-y-6">
+        <div className="mt-8 space-y-8">
           {/* 1. GAMEPLAY & DEFAULTS */}
           {showSection("gameplay") && (
-            <section className="rounded-[18px] border border-white/[0.08] bg-[#262421] p-6">
-              <h2 className="text-xs font-bold uppercase tracking-[0.08em] text-[#9E998E]">
+            <section className="rounded-[16px] border border-white/[0.05] bg-[#262421] p-6">
+              <h2 className="text-[15px] font-bold text-white">
                 Gameplay &amp; lobby defaults
               </h2>
-              <p className="mt-1 text-xs text-[#C8C3B8]">
+              <p className="mt-1 text-[12.5px] leading-relaxed text-[#9E998E]">
                 Pre-fill new game tables, quick start speed, and move safety controls.
               </p>
 
               <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <div>
-                  <label htmlFor="pref-dict" className="text-[11px] font-bold text-[#9E998E]">
+                  <label htmlFor="pref-dict" className="text-[11.5px] font-bold text-[#9E998E]">
                     Default lexicon
                   </label>
                   <select
@@ -232,7 +232,7 @@ export function SettingsClient() {
                         defaultDictionary: e.target.value === "NWL23" ? "NWL23" : "CSW24",
                       })
                     }
-                    className="mt-1.5 w-full rounded-[10px] border border-white/[0.1] bg-[#21201D] px-3 py-2 text-xs font-bold text-white focus:border-[#F5B800] focus:outline-none"
+                    className="mt-1.5 w-full rounded-[10px] border border-white/[0.06] bg-[#21201D] px-3 py-2.5 text-[13px] font-bold text-white focus:border-[#F5B800] focus:outline-none"
                   >
                     <option value="CSW24">CSW24 (International)</option>
                     <option value="NWL23">NWL23 (North America)</option>
@@ -240,7 +240,7 @@ export function SettingsClient() {
                 </div>
 
                 <div>
-                  <label htmlFor="pref-mins" className="text-[11px] font-bold text-[#9E998E]">
+                  <label htmlFor="pref-mins" className="text-[11.5px] font-bold text-[#9E998E]">
                     Default clock
                   </label>
                   <select
@@ -251,7 +251,7 @@ export function SettingsClient() {
                         defaultMinutes: Number(e.target.value) as PreferredMinutes,
                       })
                     }
-                    className="mt-1.5 w-full rounded-[10px] border border-white/[0.1] bg-[#21201D] px-3 py-2 text-xs font-bold text-white focus:border-[#F5B800] focus:outline-none"
+                    className="mt-1.5 w-full rounded-[10px] border border-white/[0.06] bg-[#21201D] px-3 py-2.5 text-[13px] font-bold text-white focus:border-[#F5B800] focus:outline-none"
                   >
                     <option value={3}>3 min (Blitz)</option>
                     <option value={5}>5 min (Fast)</option>
@@ -262,7 +262,7 @@ export function SettingsClient() {
                 </div>
 
                 <div>
-                  <label htmlFor="pref-rule" className="text-[11px] font-bold text-[#9E998E]">
+                  <label htmlFor="pref-rule" className="text-[11.5px] font-bold text-[#9E998E]">
                     Challenge rule
                   </label>
                   <select
@@ -273,7 +273,7 @@ export function SettingsClient() {
                         defaultChallengeRule: e.target.value as KoalaPreferences["defaultChallengeRule"],
                       })
                     }
-                    className="mt-1.5 w-full rounded-[10px] border border-white/[0.1] bg-[#21201D] px-3 py-2 text-xs font-bold text-white focus:border-[#F5B800] focus:outline-none"
+                    className="mt-1.5 w-full rounded-[10px] border border-white/[0.06] bg-[#21201D] px-3 py-2.5 text-[13px] font-bold text-white focus:border-[#F5B800] focus:outline-none"
                   >
                     <option value="void">Void (instant reject)</option>
                     <option value="single">Single (free challenge)</option>
@@ -321,13 +321,13 @@ export function SettingsClient() {
 
           {/* 2. BOARD & TILES */}
           {showSection("board") && (
-            <section className="rounded-[18px] border border-white/[0.08] bg-[#262421] p-6">
+            <section className="rounded-[16px] border border-white/[0.05] bg-[#262421] p-6">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
-                  <h2 className="text-xs font-bold uppercase tracking-[0.08em] text-[#9E998E]">
+                  <h2 className="text-[15px] font-bold text-white">
                     Board &amp; tile appearance
                   </h2>
-                  <p className="mt-1 text-xs text-[#C8C3B8]">
+                  <p className="mt-1 text-[12.5px] leading-relaxed text-[#9E998E]">
                     Applies across live matches, replays, and Watch Live boards.
                   </p>
                 </div>
@@ -336,7 +336,7 @@ export function SettingsClient() {
               <div className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-12">
                 <div className="space-y-4 lg:col-span-7">
                   <div>
-                    <div className="text-[11px] font-bold text-[#9E998E]">Board palette</div>
+                    <div className="text-[11.5px] font-bold text-[#9E998E]">Board palette</div>
                     <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
                       {(Object.entries(BOARD_THEMES) as [BoardTheme, (typeof BOARD_THEMES)[BoardTheme]][]).map(
                         ([key, cfg]) => {
@@ -348,8 +348,8 @@ export function SettingsClient() {
                               onClick={() => void applyPatch({ boardTheme: key })}
                               className={`flex cursor-pointer items-center gap-3 rounded-[12px] border p-3 text-left transition ${
                                 selected
-                                  ? "border-[#F5B800] bg-[#2F2C27]"
-                                  : "border-white/[0.08] bg-[#21201D] hover:border-white/20"
+                                  ? "border-white/20 bg-white/[0.04]"
+                                  : "border-white/[0.05] bg-[#21201D] hover:border-white/10"
                               }`}
                             >
                               <div
@@ -363,7 +363,7 @@ export function SettingsClient() {
                               </div>
                               <div className="min-w-0">
                                 <div className="text-xs font-bold text-white">{cfg.label}</div>
-                                <div className="truncate text-[10.5px] text-[#9E998E]">
+                                <div className="break-words text-[11px] leading-snug text-[#9E998E]">
                                   {cfg.description}
                                 </div>
                               </div>
@@ -375,7 +375,7 @@ export function SettingsClient() {
                   </div>
 
                   <div>
-                    <div className="text-[11px] font-bold text-[#9E998E]">Tile finish</div>
+                    <div className="text-[11.5px] font-bold text-[#9E998E]">Tile finish</div>
                     <div className="mt-2 grid grid-cols-3 gap-2">
                       {(
                         [
@@ -427,7 +427,7 @@ export function SettingsClient() {
 
                 {/* Live Board Mini-Preview */}
                 <div className="lg:col-span-5">
-                  <div className="text-[11px] font-bold text-[#9E998E]">Live preview</div>
+                  <div className="text-[11.5px] font-bold text-[#9E998E]">Live preview</div>
                   <div
                     className="mt-2 rounded-[14px] border border-white/[0.08] p-3 shadow-lg"
                     style={{ backgroundColor: theme.frameBg }}
@@ -545,11 +545,11 @@ export function SettingsClient() {
 
           {/* 3. SPECTATOR & PRIVACY */}
           {showSection("spectator") && (
-            <section className="rounded-[18px] border border-white/[0.08] bg-[#262421] p-6">
-              <h2 className="text-xs font-bold uppercase tracking-[0.08em] text-[#9E998E]">
+            <section className="rounded-[16px] border border-white/[0.05] bg-[#262421] p-6">
+              <h2 className="text-[15px] font-bold text-white">
                 Spectator &amp; fair-play privacy
               </h2>
-              <p className="mt-1 text-xs text-[#C8C3B8]">
+              <p className="mt-1 text-[12.5px] leading-relaxed text-[#9E998E]">
                 Control what is visible when watching live tables or reviewing finished matches.
               </p>
 
@@ -580,13 +580,13 @@ export function SettingsClient() {
 
           {/* 4. AUDIO */}
           {showSection("audio") && (
-            <section className="rounded-[18px] border border-white/[0.08] bg-[#262421] p-6">
+            <section className="rounded-[16px] border border-white/[0.05] bg-[#262421] p-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-xs font-bold uppercase tracking-[0.08em] text-[#9E998E]">
+                  <h2 className="text-[15px] font-bold text-white">
                     Audio &amp; tactile cues
                   </h2>
-                  <p className="mt-1 text-xs text-[#C8C3B8]">
+                  <p className="mt-1 text-[12.5px] leading-relaxed text-[#9E998E]">
                     Wood-tile placement clacks, match start chimes, and UI ticks.
                   </p>
                 </div>
@@ -640,13 +640,13 @@ export function SettingsClient() {
 
           {/* 5. ACCOUNT & DATA */}
           {showSection("account") && (
-            <section className="rounded-[18px] border border-white/[0.08] bg-[#262421] p-6">
+            <section className="rounded-[16px] border border-white/[0.05] bg-[#262421] p-6">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h2 className="text-xs font-bold uppercase tracking-[0.08em] text-[#9E998E]">
+                  <h2 className="text-[15px] font-bold text-white">
                     Account &amp; notifications
                   </h2>
-                  <p className="mt-1 text-xs text-[#C8C3B8]">
+                  <p className="mt-1 text-[12.5px] leading-relaxed text-[#9E998E]">
                     {user
                       ? `${user.fullName} (@${user.handle}) · ${user.email}`
                       : "Sign in to manage your password, challenge emails, and devices."}
