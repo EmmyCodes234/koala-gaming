@@ -1110,6 +1110,13 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   const handleRackPointerDown = useCallback(
     (e: React.PointerEvent<HTMLButtonElement>, tile: RackTile, idx: number) => {
       if (e.pointerType === "mouse" || !canDraft || analyzing || replayState) return;
+      // Capture immediately so the drag keeps tracking even when the finger
+      // leaves the tile it started on.
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // pointer capture is best-effort
+      }
       rackDragRef.current = {
         pointerId: e.pointerId,
         id: tile.id,
@@ -1129,11 +1136,6 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     if (!drag.active) {
       if (Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < 8) return;
       drag.active = true;
-      try {
-        e.currentTarget.setPointerCapture(e.pointerId);
-      } catch {
-        // pointer capture is best-effort
-      }
     }
     e.preventDefault();
     const target = document
@@ -2284,26 +2286,12 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                           );
                           return;
                         }
-                        if (selectedRackId && selectedRackId !== tile.id) {
-                          const sourceIdx = displayedRack.findIndex(
-                            (item) => item.id === selectedRackId,
-                          );
-                          if (sourceIdx !== -1) {
-                            playTactileCue("tile");
-                            handleReorderRack(sourceIdx, idx);
-                            setSelectedRackId(tile.id);
-                            return;
-                          }
-                        }
                         playTactileCue("tile");
                         setSelectedRackId((prev) => (prev === tile.id ? null : tile.id));
                       }}
-                      style={{ touchAction: "pan-y" }}
-                      title={
-                        selected
-                          ? "Tap another tile to move this one there"
-                          : "Tap to select, or drag to reorder"
-                      }
+                      style={{ touchAction: canDraft ? "none" : "pan-y" }}
+                      onContextMenu={(e) => e.preventDefault()}
+                      title="Drag to reorder"
                       className={`${tileStyleClassName(
                         prefs.tileStyle,
                       )} relative flex aspect-square flex-1 max-w-[44px] select-none cursor-pointer items-center justify-center rounded-[10px] transition duration-150 ${
