@@ -710,7 +710,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
 
   if (loadError) {
     return (
-      <AppShell active="watch" compact lockDesktopHeight>
+      <AppShell active="watch" compact lockDesktopHeight focus>
         {realtimeWatcher}
         <div className="flex h-full items-center justify-center text-xs font-bold text-muted" role="alert">
           {loadError}
@@ -721,7 +721,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
 
   if (!game || !viewState) {
     return (
-      <AppShell active="watch" compact lockDesktopHeight>
+      <AppShell active="watch" compact lockDesktopHeight focus>
         {realtimeWatcher}
         <SkeletonRoomInner />
       </AppShell>
@@ -740,7 +740,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
   const stepLive = () => setViewPly(null);
 
   return (
-    <AppShell active="watch" compact lockDesktopHeight>
+    <AppShell active="watch" compact lockDesktopHeight focus>
       {realtimeWatcher}
       <div className="h-full overflow-y-auto pb-16 lg:overflow-hidden lg:pb-0">
         <main className="mx-auto grid w-full max-w-[1280px] grid-cols-1 gap-4 p-4 lg:h-full lg:grid-cols-12 lg:gap-5 lg:p-5">

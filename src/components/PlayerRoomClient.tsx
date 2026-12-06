@@ -1775,7 +1775,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   if (!game || !myPlayer || !oppPlayer) {
     if (authGateMsg) {
       return (
-        <AppShell active="play" compact lockDesktopHeight>
+        <AppShell active="play" compact lockDesktopHeight focus>
           {realtimeWatcher}
           <div className="flex h-full items-center justify-center px-4">
             <div className="w-full max-w-[440px] rounded-[20px] border border-line-strong bg-surface p-6 text-center shadow-float">
@@ -1830,7 +1830,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     }
 
     return (
-      <AppShell active="play" compact lockDesktopHeight>
+      <AppShell active="play" compact lockDesktopHeight focus>
         {realtimeWatcher}
         <SkeletonRoomInner />
       </AppShell>
@@ -1886,7 +1886,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   };
 
   return (
-    <AppShell active="play" compact lockDesktopHeight>
+    <AppShell active="play" compact lockDesktopHeight focus>
       {realtimeWatcher}
       <div className="h-full overflow-y-auto lg:overflow-hidden">
         <main className="mx-auto grid w-full max-w-[1280px] grid-cols-1 gap-4 p-4 lg:h-full lg:grid-cols-12 lg:gap-5 lg:p-5">

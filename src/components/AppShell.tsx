@@ -30,11 +30,14 @@ export function AppShell({
   active,
   compact = false,
   lockDesktopHeight = false,
+  focus = false,
   children,
 }: {
   active: NavSection;
   compact?: boolean;
   lockDesktopHeight?: boolean;
+  /** Hide the global navigation for an immersive, focused board. */
+  focus?: boolean;
   children: ReactNode;
 }) {
   const { user, onlinePlayers, authLoaded, setAuthUser } = useAuth();
@@ -104,6 +107,7 @@ export function AppShell({
       }`}
     >
       {/* Fixed Viewport-Height Espresso Rail */}
+      {!focus && (
       <aside
         className={`hidden shrink-0 flex-col justify-between border-r border-line bg-rail lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:h-dvh ${
           compact ? "w-[72px] items-center px-2 py-4" : "w-[188px] px-3 py-4"
@@ -252,14 +256,20 @@ export function AppShell({
           )}
         </div>
       </aside>
+      )}
 
       {/* Main Content */}
       <div
-        className={`flex min-w-0 flex-1 flex-col pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0 ${
-          lockDesktopHeight ? "lg:h-dvh" : "min-h-dvh"
-        } ${compact ? "lg:pl-[72px]" : "lg:pl-[188px]"}`}
+        className={`flex min-w-0 flex-1 flex-col ${
+          focus
+            ? "pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
+            : "pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0"
+        } ${lockDesktopHeight ? "lg:h-dvh" : "min-h-dvh"} ${
+          focus ? "" : compact ? "lg:pl-[72px]" : "lg:pl-[188px]"
+        }`}
       >
         {/* Mobile Top Bar */}
+        {!focus && (
         <header className="flex h-[60px] shrink-0 items-center justify-between gap-2.5 border-b border-line bg-rail px-4 sm:px-5 lg:hidden">
           <Link
             href="/"
@@ -316,11 +326,13 @@ export function AppShell({
             )}
           </div>
         </header>
+        )}
 
         <div className={lockDesktopHeight ? "min-h-0 flex-1" : "flex-1"}>{children}</div>
       </div>
 
       {/* Mobile Bottom Dock */}
+      {!focus && (
       <nav className="fixed right-0 bottom-0 left-0 z-40 grid grid-cols-5 border-t border-line bg-rail/95 px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden">
         {navItems.map(({ id, label, href, Icon }) => {
           const isCurrent = active === id;
@@ -340,6 +352,7 @@ export function AppShell({
           );
         })}
       </nav>
+      )}
 
       {/* Real Registered Players Drawer */}
       {friendsDrawerOpen && (
