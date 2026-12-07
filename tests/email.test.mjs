@@ -80,3 +80,20 @@ test("password reset, challenge, and security emails avoid internal jargon and l
   assert.match(security.html, /\/email\/banner-security\.png/);
   assert.ok(!/revoke|session|hash/i.test(security.text), "Security email must stay plain-language");
 });
+
+test("weekly PostHog-style digest escapes handles, embeds mascot art, and spotlights Top 3", async () => {
+  const { buildWeeklyDigestEmail } = await loadTsModule("src/server/email/templates.ts");
+  const digest = buildWeeklyDigestEmail({
+    fullName: "Ada <Okafor>",
+    handle: "ada_ok",
+  });
+  assert.match(digest.subject, /What we shipped on Koala this week/);
+  assert.match(digest.html, /\/email\/banner-weekly\.png/);
+  assert.match(digest.html, /\/email\/mascot-arena\.png/);
+  assert.match(digest.html, /\/email\/mascot-craft\.png/);
+  assert.match(digest.html, /@LifeGoesOn/);
+  assert.match(digest.html, /@Chelsea/);
+  assert.match(digest.html, /@Spacenet/);
+  assert.ok(!digest.html.includes("<Okafor>"), "Recipient name must be HTML escaped");
+  assert.match(digest.text, /STARRILY/);
+});

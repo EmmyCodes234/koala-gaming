@@ -373,3 +373,218 @@ export function buildRematchEmail(params: {
     text,
   };
 }
+
+export interface WeeklySpotlightPlayer {
+  rank: number;
+  name: string;
+  handle: string;
+  wins: number;
+  summary: string;
+  bestWord: string;
+}
+
+export function buildWeeklyDigestEmail(params: {
+  fullName: string;
+  handle: string;
+  topPlayers?: WeeklySpotlightPlayer[];
+}): { subject: string; html: string; text: string } {
+  const baseUrl = getPublicSiteUrl();
+  const firstName = params.fullName.trim().split(/\s+/)[0] || params.handle;
+  const playUrl = `${baseUrl}/play`;
+
+  const defaultTop: WeeklySpotlightPlayer[] = [
+    {
+      rank: 1,
+      name: "Emmanuel Ede",
+      handle: "LifeGoesOn",
+      wins: 5,
+      summary: "6,578 pts · 582 high · 39 bingos",
+      bestWord: "STARRILY · 140",
+    },
+    {
+      rank: 2,
+      name: "Babajide Alagbada",
+      handle: "Chelsea",
+      wins: 5,
+      summary: "608 high (#1 game score) · 22 bingos",
+      bestWord: "KINEMAS · 110",
+    },
+    {
+      rank: 3,
+      name: "Adeyemi Adeosun",
+      handle: "Spacenet",
+      wins: 3,
+      summary: "5,017 pts · 513 high · 25 bingos",
+      bestWord: "ATABRINE · 140",
+    },
+  ];
+  const players = params.topPlayers && params.topPlayers.length > 0 ? params.topPlayers : defaultTop;
+
+  const arenaMascotUrl = `${baseUrl}/email/mascot-arena.png`;
+  const craftMascotUrl = `${baseUrl}/email/mascot-craft.png`;
+
+  const spotlightRowsHtml = players
+    .map((p) => {
+      const isFirst = p.rank === 1;
+      const bg = isFirst ? "#FFF9D6" : "#FAF8F3";
+      const border = isFirst ? "#FFD200" : "#EAE6DC";
+      const badgeBg = isFirst ? "#FFD200" : "#FFFFFF";
+      return `
+        <tr>
+          <td style="padding-bottom:8px;">
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:${bg};border:1px solid ${border};border-radius:12px;">
+              <tr>
+                <td style="padding:12px 14px;">
+                  <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+                    <tr>
+                      <td width="34" valign="middle">
+                        <span style="display:inline-block;width:28px;height:28px;line-height:28px;text-align:center;border-radius:8px;background-color:${badgeBg};font-size:12px;font-weight:800;color:#141413;">
+                          #${p.rank}
+                        </span>
+                      </td>
+                      <td valign="middle" style="padding-left:10px;">
+                        <div style="font-size:14px;font-weight:800;color:#141413;line-height:1.25;">
+                          ${escapeHtml(p.name)} <span style="font-weight:600;color:#6E6A61;">@${escapeHtml(p.handle)}</span>
+                        </div>
+                        <div style="margin-top:2px;font-size:12px;color:#55524B;">
+                          ${escapeHtml(p.summary)}
+                        </div>
+                      </td>
+                      <td align="right" valign="middle" style="white-space:nowrap;padding-left:8px;">
+                        <div style="font-size:13px;font-weight:800;color:#141413;">${p.wins} wins</div>
+                        <div style="margin-top:2px;font-size:11px;font-weight:700;color:#6E6A61;">${escapeHtml(p.bestWord)}</div>
+                      </td>
+                    </tr>
+                  </table>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>`;
+    })
+    .join("");
+
+  const bodyHtml = `
+    <p style="margin:0 0 12px 0;">
+      Hey ${escapeHtml(firstName)},
+    </p>
+    <p style="margin:0 0 18px 0;">
+      Busy week on Koala. We basically lived in the editor so you could have faster arena games, a proper endgame trainer, and a theme that won&apos;t burn your retinas at noon. No fluff — here&apos;s what just went live.
+    </p>
+
+    <!-- Block 1: PostHog-style mascot spot + Canopy & Forge -->
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 16px 0;background-color:#FAF8F3;border:1px solid #EFECE4;border-radius:14px;">
+      <tr>
+        <td style="padding:16px 18px;">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+            <tr>
+              <td width="76" valign="top" style="padding-right:14px;">
+                <img src="${escapeHtml(arenaMascotUrl)}" alt="Koala cheering with arena trophy" width="76" height="76" style="display:block;width:76px;height:76px;border-radius:12px;background:#FFFFFF;border:1px solid #EFECE4;" />
+              </td>
+              <td valign="top">
+                <div style="font-size:15px;font-weight:800;color:#141413;margin:0 0 5px 0;">
+                  1. The Canopy Arena &amp; The Forge
+                </div>
+                <p style="margin:0 0 8px 0;font-size:13.5px;line-height:1.5;color:#3D3A34;">
+                  Stop waiting around in the lobby for a match. Jump into <strong>The Canopy</strong> for non-stop queued arena games, live streaks, ratings, and trophies.
+                </p>
+                <p style="margin:0;font-size:13.5px;line-height:1.5;color:#3D3A34;">
+                  We also built <strong>The Forge</strong> — playable endgame drills against Ackee that animate the winning line after every attempt, plus a Forge daily challenge.
+                </p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+
+    <!-- Block 2: PostHog-style mascot spot + Light mode, Ackee Lab & Craft -->
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 20px 0;background-color:#FAF8F3;border:1px solid #EFECE4;border-radius:14px;">
+      <tr>
+        <td style="padding:16px 18px;">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+            <tr>
+              <td width="76" valign="top" style="padding-right:14px;">
+                <img src="${escapeHtml(craftMascotUrl)}" alt="Koala testing light mode and crisp board craft" width="76" height="76" style="display:block;width:76px;height:76px;border-radius:12px;background:#FFFFFF;border:1px solid #EFECE4;" />
+              </td>
+              <td valign="top">
+                <div style="font-size:15px;font-weight:800;color:#141413;margin:0 0 5px 0;">
+                  2. Light Mode, Smarter Bots &amp; 5-Ply Analysis
+                </div>
+                <p style="margin:0 0 8px 0;font-size:13.5px;line-height:1.5;color:#3D3A34;">
+                  Flip between dark clubroom and crisp landing-page <strong>Light Mode</strong> in Settings. Meanwhile, <strong>Dropbear &amp; Gumleaf</strong> got deeper full-table search, and <strong>Ackee Lab</strong> now runs accuracy %, turning points, 5-ply sims, and <code>.gcg</code> imports.
+                </p>
+                <p style="margin:0;font-size:13.5px;line-height:1.5;color:#3D3A34;">
+                  On mobile: finger tile dragging actually sticks now, recalled racks stay in alphagram order, and finished boards show clean rating deltas &amp; tenth-of-a-second clocks.
+                </p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+
+    <!-- Block 3: Uncluttered Top 3 Spotlight -->
+    <div style="font-size:15px;font-weight:800;color:#141413;margin:0 0 8px 0;">
+      Top 3 on Koala last week
+    </div>
+    <p style="margin:0 0 12px 0;font-size:13px;color:#55524B;">
+      299 completed matches across the clubroom — tip your hat to last week&apos;s top scorers:
+    </p>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 14px 0;">
+      ${spotlightRowsHtml}
+    </table>
+
+    <p style="margin:8px 0 0 0;font-size:14px;">
+      See something annoying or have a feature wish? Just hit reply — I read every message.<br/><br/>
+      <strong style="color:#141413;">Emmanuel Enyi</strong><br/>
+      <span style="color:#6E6A61;font-size:13px;">Founder, Koala</span>
+    </p>
+  `;
+
+  const html = renderEmailShell({
+    preheader: "Canopy Arena, Light Mode, Ackee 5-ply reports & last week's Top 3 players — Emmanuel",
+    bannerPath: "/email/banner-weekly.png",
+    bannerAlt: "Koala weekly dispatch banner",
+    headline: "What we shipped this week",
+    bodyHtml,
+    ctaLabel: "Jump onto a board",
+    ctaUrl: playUrl,
+    ctaTone: "gold",
+    footnote: `Signed in as @${params.handle}. You can mute product updates anytime in Settings.`,
+  });
+
+  const text = [
+    `Hey ${firstName},`,
+    "",
+    "Busy week on Koala. Here is what just went live (minus the fluff):",
+    "",
+    "1. The Canopy Arena & The Forge",
+    "- Jump into The Canopy for continuous queued matchmaking, live streaks, ratings, and trophies.",
+    "- Try The Forge for playable endgame drills against Ackee with animated winning lines and daily challenges.",
+    "",
+    "2. Light Mode, Smarter Bots & 5-Ply Analysis",
+    "- Switch between Dark Clubroom and Light Mode in Settings.",
+    "- Deeper search on Dozey, Bramble, Gumleaf, and Dropbear.",
+    "- Full-game Ackee accuracy reports, turning-point jumps, 5-ply sims, and .gcg imports.",
+    "- Smoother finger rack tile dragging, alphagram rack sorting, sub-10s tenths, and rating delta cards.",
+    "",
+    "Top 3 Players Last Week (299 completed matches):",
+    ...players.map(
+      (p) => `#${p.rank} ${p.name} (@${p.handle}) — ${p.wins} wins · ${p.summary} · Best: ${p.bestWord}`,
+    ),
+    "",
+    `Jump onto a board: ${playUrl}`,
+    "",
+    "Hit reply if anything feels off or you have an idea.",
+    "",
+    "Emmanuel Enyi",
+    "Founder, Koala (koalas.lol)",
+  ].join("\n");
+
+  return {
+    subject: "What we shipped on Koala this week (+ last week's Top 3)",
+    html,
+    text,
+  };
+}

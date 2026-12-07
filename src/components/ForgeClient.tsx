@@ -584,7 +584,7 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
         isDaily: nextGame.isDaily,
       });
       if (nextGame.status === "won") playGameSound("bingo");
-      else playTactileCue("tick");
+      else playGameSound("puzzleWrong");
     },
     [reportForgeResult],
   );
@@ -620,7 +620,7 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
         if (res.status === 404) {
           setError("That position has expired. Load a fresh one.");
         } else {
-          playGameSound("challengeDenied");
+          playGameSound("puzzleWrong");
           setFeedback(data.error ?? "That move was not accepted.");
         }
         return;

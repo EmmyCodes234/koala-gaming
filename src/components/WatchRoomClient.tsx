@@ -367,7 +367,9 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
     if (lastMoveSoundKeyRef.current === lastMoveSoundKey) return;
     lastMoveSoundKeyRef.current = lastMoveSoundKey;
 
-    if (lastMove.challengeResult === "upheld") {
+    if (game?.status === "done") {
+      playGameSound("endGame");
+    } else if (lastMove.challengeResult === "upheld") {
       playGameSound("challengeUpheld");
     } else if (lastMove.challengeResult === "denied") {
       playGameSound("challengeDenied");
@@ -377,8 +379,10 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
       !(lastMove.challenged && lastMove.challengeResult === "upheld")
     ) {
       playGameSound("bingo");
+    } else {
+      playGameSound(lastMove.playerIndex === 0 ? "makeMove" : "oppMove");
     }
-  }, [lastMove, lastMoveSoundKey]);
+  }, [lastMove, lastMoveSoundKey, game?.status]);
 
   // Keyboard Left/Right arrows for quick move stepping while Analyzer is active
   useEffect(() => {

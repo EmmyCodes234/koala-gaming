@@ -12,7 +12,7 @@ import {
   TileStyle,
   tileStyleClassName,
 } from "@/lib/preferences";
-import { playTactileCue } from "@/lib/soundEffects";
+import { playGameSound, playTactileCue } from "@/lib/soundEffects";
 import { saveUserPreferences, useKoalaPreferences } from "@/lib/useKoalaPreferences";
 import { AppShell, openAuthModal } from "./AppShell";
 import { PageHeader } from "./lobby/LobbyBits";
@@ -669,16 +669,39 @@ export function SettingsClient() {
                     Audio &amp; tactile cues
                   </h2>
                   <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
-                    Wood-tile placement clacks, match start chimes, and UI ticks.
+                    Maple tile clacks, warm electric-piano turn chimes, and clock alerts that mix cleanly with your music.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => playTactileCue("tile")}
-                  className="koala-btn-slate cursor-pointer rounded-[10px] px-3.5 py-2 text-xs font-bold"
-                >
-                  Test tile sound
-                </button>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => playTactileCue("tile")}
+                    className="koala-btn-slate cursor-pointer rounded-[9px] px-2.5 py-1.5 text-[11px] font-bold"
+                  >
+                    Tile
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => playGameSound("makeMove")}
+                    className="koala-btn-slate cursor-pointer rounded-[9px] px-2.5 py-1.5 text-[11px] font-bold"
+                  >
+                    Your move
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => playGameSound("oppMove")}
+                    className="koala-btn-slate cursor-pointer rounded-[9px] px-2.5 py-1.5 text-[11px] font-bold"
+                  >
+                    Opp move
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => playGameSound("bingo")}
+                    className="koala-btn-slate cursor-pointer rounded-[9px] px-2.5 py-1.5 text-[11px] font-bold"
+                  >
+                    Bingo
+                  </button>
+                </div>
               </div>
 
               <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">

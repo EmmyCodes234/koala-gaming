@@ -406,7 +406,6 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
         if (res.ok) {
           const data = (await res.json()) as { game?: ClientGameView };
           if (data.game) {
-            playTactileCue("tile");
             setGame(data.game);
           }
         }
@@ -473,7 +472,9 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     if (lastMoveSoundKeyRef.current === lastMoveSoundKey) return;
     lastMoveSoundKeyRef.current = lastMoveSoundKey;
 
-    if (lastMove.challengeResult === "upheld") {
+    if (game?.status === "done") {
+      playGameSound("endGame");
+    } else if (lastMove.challengeResult === "upheld") {
       playGameSound("challengeUpheld");
     } else if (lastMove.challengeResult === "denied") {
       playGameSound("challengeDenied");
@@ -483,8 +484,10 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
       !(lastMove.challenged && lastMove.challengeResult === "upheld")
     ) {
       playGameSound("bingo");
+    } else {
+      playGameSound(lastMove.playerIndex === mySeat ? "makeMove" : "oppMove");
     }
-  }, [lastMove, lastMoveSoundKey]);
+  }, [lastMove, lastMoveSoundKey, game?.status, mySeat]);
 
   // Auto-scroll mobile chat & show unread indicator if viewing another tab
   useEffect(() => {
@@ -495,12 +498,18 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
       if (mobileChatRef.current) {
         mobileChatRef.current.scrollTop = mobileChatRef.current.scrollHeight;
       }
-      if (prevLen >= 0 && mobileTab !== "chat") {
-        setUnreadChat(true);
+      if (prevLen >= 0) {
+        const newest = game.playerChat[curLen - 1];
+        if (newest && newest.handle !== myPlayer?.handle) {
+          playGameSound("chat");
+        }
+        if (mobileTab !== "chat") {
+          setUnreadChat(true);
+        }
       }
     }
     prevChatLenRef.current = curLen;
-  }, [game?.playerChat.length, mobileTab]);
+  }, [game?.playerChat.length, mobileTab, myPlayer?.handle]);
 
   const postGameActivePly =
     game && analyzing ? (viewPly === null ? game.moves.length : viewPly) : null;
@@ -1207,8 +1216,6 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
         setNotice(data.error ?? "Invalid move.");
         return;
       }
-      // Bingo fanfare is fired by the move watcher; avoid stacking a second cue.
-      if (drafted.length !== 7) playTactileCue("start");
       const nextMy = data.game.viewerSeat === 1 ? data.game.playerTwo : data.game.playerOne;
       setGame(data.game);
       setLocalRack(applySavedRackOrder(gameId, nextMy.rack));
