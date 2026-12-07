@@ -787,6 +787,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
 
   const totalMoves = game.moves.length;
   const curPly = viewPly === null ? totalMoves : viewPly;
+  const postGameAnalysis = game.status === "done" && analyzing;
   const stepFirst = () => setViewPly(0);
   const stepPrev = () => setViewPly(Math.max(0, curPly - 1));
   const stepNext = () => {
@@ -816,6 +817,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
               </span>
             </Link>
 
+            {!postGameAnalysis && (
             <div className="flex min-h-0 flex-1 flex-col rounded-[16px] border border-line bg-surface">
               <div className="grid shrink-0 grid-cols-2 border-b border-line text-[12.5px] font-bold">
                 <button
@@ -990,6 +992,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                 </div>
               )}
             </div>
+            )}
 
             {/* Bottom-Left Woogles-Style Analyzer Card — Shown Only When Analyzing */}
             {analyzing && (
@@ -1007,24 +1010,6 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                   onHover={setHoveredCandIdx}
                   onSelect={handleSelectCandidate}
                 />
-                {game.status === "done" && (
-                  <>
-                    <KoachCard
-                      gameId={resolvedGameId}
-                      analysis={koachBySeat[activeKoachSeat] ?? null}
-                      loading={koachLoading}
-                      error={koachError}
-                      eligible={koachEligible}
-                      seats={humanSeats.length > 1 ? humanSeats : undefined}
-                      activeSeat={activeKoachSeat}
-                      onSelectSeat={setKoachSeat}
-                      onJumpToPly={jumpToPly}
-                      activePly={viewPly}
-                      savedLeaksCount={koachLeaksSaved}
-                      canDrillLeaks={!currentUser?.isGuest && !!currentUser}
-                    />
-                  </>
-                )}
               </>
             )}
           </aside>
@@ -1280,37 +1265,58 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
 
           {/* ================= RIGHT COLUMN: Match Info + Turn Log + Bag + Stacked Scores ================= */}
           <aside className="flex flex-col gap-3.5 lg:col-span-3 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
-            <div className="hidden shrink-0 space-y-2 lg:block">
-              <GameInfoStrip
-                dictionary={game.dictionary}
-                minutesPerSide={game.minutesPerSide}
-                overtimeMaxSec={game.overtimeMaxSec}
-                incrementSec={game.incrementSec}
-                challengeRule={game.challengeRule}
-                rated={game.rated}
-              />
-              {seriesStats &&
-                (seriesStats.totalGames > 0 ||
-                  Boolean(game.seriesId) ||
-                  (game.seriesGameNumber ?? 1) > 1) && (
-                  <div className="rounded-[12px] border border-line bg-surface px-4 py-2 text-[11px] tabular-nums">
-                    <span className="font-bold text-muted">
-                      {game.seriesId || (game.seriesGameNumber ?? 1) > 1
-                        ? `Series #${game.seriesGameNumber ?? 1}: `
-                        : "H2H: "}
-                    </span>
-                    <span className="font-extrabold text-ink">
-                      {seriesStats.leftName}{" "}
-                      <span className="text-gold-ink">
+            {postGameAnalysis && (
+              <div className="hidden shrink-0 lg:block">
+                <KoachCard
+                  gameId={resolvedGameId}
+                  analysis={koachBySeat[activeKoachSeat] ?? null}
+                  loading={koachLoading}
+                  error={koachError}
+                  eligible={koachEligible}
+                  seats={humanSeats.length > 1 ? humanSeats : undefined}
+                  activeSeat={activeKoachSeat}
+                  onSelectSeat={setKoachSeat}
+                  onJumpToPly={jumpToPly}
+                  activePly={viewPly}
+                  savedLeaksCount={koachLeaksSaved}
+                  canDrillLeaks={!currentUser?.isGuest && !!currentUser}
+                />
+              </div>
+            )}
+
+            {!postGameAnalysis && (
+              <div className="hidden shrink-0 space-y-2 lg:block">
+                <GameInfoStrip
+                  dictionary={game.dictionary}
+                  minutesPerSide={game.minutesPerSide}
+                  overtimeMaxSec={game.overtimeMaxSec}
+                  incrementSec={game.incrementSec}
+                  challengeRule={game.challengeRule}
+                  rated={game.rated}
+                />
+                {seriesStats &&
+                  (seriesStats.totalGames > 0 ||
+                    Boolean(game.seriesId) ||
+                    (game.seriesGameNumber ?? 1) > 1) && (
+                    <div className="rounded-[12px] border border-line bg-surface px-4 py-2 text-[11px] tabular-nums">
+                      <span className="font-bold text-muted">
                         {game.seriesId || (game.seriesGameNumber ?? 1) > 1
-                          ? `${seriesStats.seriesLeftWins}–${seriesStats.seriesRightWins}`
-                          : `${seriesStats.leftWins}–${seriesStats.rightWins}`}
-                      </span>{" "}
-                      {seriesStats.rightName}
-                    </span>
-                  </div>
-                )}
-            </div>
+                          ? `Series #${game.seriesGameNumber ?? 1}: `
+                          : "H2H: "}
+                      </span>
+                      <span className="font-extrabold text-ink">
+                        {seriesStats.leftName}{" "}
+                        <span className="text-gold-ink">
+                          {game.seriesId || (game.seriesGameNumber ?? 1) > 1
+                            ? `${seriesStats.seriesLeftWins}–${seriesStats.seriesRightWins}`
+                            : `${seriesStats.leftWins}–${seriesStats.rightWins}`}
+                        </span>{" "}
+                        {seriesStats.rightName}
+                      </span>
+                    </div>
+                  )}
+              </div>
+            )}
 
             <div className="mx-auto w-full max-w-[540px] lg:hidden">
               <GameInfoStrip
@@ -1552,9 +1558,15 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                   </div>
                 )}
                 {mobileTab === "bag" && (
-                  <div className="flex flex-wrap gap-1.5 font-mono text-xs font-bold tracking-wider text-ink-2">
-                    {bagDisplay.groups.map((grp, idx) => (
-                      <span key={idx}>{grp}</span>
+                  <div className="grid grid-cols-9 gap-1">
+                    {bagDisplay.groups.map((grp) => (
+                      <div
+                        key={grp[0]}
+                        className="flex items-center justify-between gap-0.5 rounded-[5px] bg-surface-2 px-1 py-1 font-mono text-[10.5px] leading-none"
+                      >
+                        <span className="font-bold text-ink-2">{grp[0]}</span>
+                        <span className="text-[9px] tabular-nums text-muted-2">{grp.length}</span>
+                      </div>
                     ))}
                   </div>
                 )}
@@ -1562,6 +1574,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
             </div>
 
             {/* Desktop Turn Log */}
+            {!postGameAnalysis && (
             <div className="hidden min-h-0 flex-1 flex-col rounded-[16px] border border-line bg-surface lg:flex">
               <div className="flex shrink-0 items-center justify-between border-b border-line px-4 py-2.5">
                 <span className="text-xs font-bold text-ink">
@@ -1587,7 +1600,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
 
               <div
                 ref={desktopMovesRef}
-                className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-3 tabular-nums"
+                className="min-h-0 flex-1 space-y-1.5 overflow-y-auto overflow-x-hidden p-3 tabular-nums"
                 style={{ scrollbarGutter: "stable" }}
               >
                 <MoveLogList
@@ -1606,24 +1619,32 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                 />
               </div>
             </div>
+            )}
 
             {/* Desktop Physical Tile Bag Tracker */}
+            {!postGameAnalysis && (
             <div className="hidden shrink-0 rounded-[16px] border border-line bg-surface p-3.5 lg:block">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold tabular-nums text-ink">
                   {bagDisplay.count} tiles in bag
                 </span>
-                <span className="text-[11px] font-medium text-muted">Alphabetical</span>
+                <span className="text-[11px] font-medium text-muted">A–Z</span>
               </div>
-              <div className="mt-2 flex max-h-16 flex-wrap gap-x-2 gap-y-0.5 overflow-y-auto font-mono text-[11px] font-bold leading-relaxed tracking-wider text-ink-2">
-                {bagDisplay.groups.map((grp, idx) => (
-                  <span key={idx}>{grp}</span>
+              <div className="mt-2 grid grid-cols-9 gap-1">
+                {bagDisplay.groups.map((grp) => (
+                  <div
+                    key={grp[0]}
+                    className="flex items-center justify-between gap-0.5 rounded-[5px] bg-surface-2 px-1 py-0.5 font-mono text-[10px] leading-none"
+                  >
+                    <span className="font-bold text-ink-2">{grp[0]}</span>
+                    <span className="text-[9px] tabular-nums text-muted-2">{grp.length}</span>
+                  </div>
                 ))}
               </div>
               <div className="mt-2.5 overflow-hidden rounded-full bg-rail">
                 <div className="flex h-5 text-[10px] font-bold uppercase tabular-nums">
                   <div
-                    className="flex items-center justify-center bg-sky/35 text-sky-ink"
+                    className="flex min-w-0 items-center justify-center overflow-hidden whitespace-nowrap bg-sky/35 text-sky-ink"
                     style={{
                       width: `${Math.max(
                         24,
@@ -1633,19 +1654,42 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                   >
                     {bagDisplay.vowels} vowels
                   </div>
-                  <div className="flex flex-1 items-center justify-center bg-surface-4 text-ink">
+                  <div className="flex min-w-0 flex-1 items-center justify-center overflow-hidden whitespace-nowrap bg-surface-4 text-ink">
                     {bagDisplay.consonants} consonants
                   </div>
                   {bagDisplay.blanks > 0 && (
-                    <div className="flex items-center justify-center bg-surface-3 px-2 text-ink-3">
+                    <div className="flex shrink-0 items-center justify-center whitespace-nowrap bg-surface-3 px-1.5 text-ink-3">
                       {bagDisplay.blanks}?
                     </div>
                   )}
                 </div>
               </div>
             </div>
+            )}
 
             {/* Desktop Stacked Symmetrical Player HUD */}
+            {postGameAnalysis ? (
+              <div className="hidden shrink-0 grid-cols-2 gap-2 tabular-nums lg:grid">
+                {[
+                  { pl: game.playerOne, score: viewState.p1Score },
+                  { pl: game.playerTwo, score: viewState.p2Score },
+                ].map(({ pl, score }) => (
+                  <div
+                    key={`post-${pl.handle}`}
+                    className="flex min-w-0 items-center gap-2 rounded-[12px] border border-line bg-surface px-2.5 py-2"
+                  >
+                    <PlayerAvatar src={pl.avatarUrl} name={pl.name} size={22} />
+                    <div className="min-w-0 flex-1 leading-tight">
+                      <div className="truncate text-[11px] font-bold text-ink">{pl.name}</div>
+                      <div className="text-[9.5px] tabular-nums text-muted">{pl.rating}</div>
+                    </div>
+                    <span className="shrink-0 text-sm font-extrabold tabular-nums text-ink">
+                      {score}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
             <div className="hidden shrink-0 space-y-2 tabular-nums lg:block">
               {[
                 { pl: game.playerTwo, score: viewState.p2Score, seatIdx: 1 },
@@ -1721,6 +1765,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                 );
               })}
             </div>
+            )}
           </aside>
         </main>
       </div>

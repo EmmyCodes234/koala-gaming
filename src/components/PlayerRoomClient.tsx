@@ -1907,6 +1907,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
       : "Play";
   const totalMoves = game.moves.length;
   const curPly = viewPly === null ? totalMoves : viewPly;
+  const postGameAnalysis = game.status === "done" && analyzing;
   const displayedRack = replayState ? replayState.rackTiles : localRack;
   const displayedP1Score = replayState ? replayState.p1Score : game.playerOne.score;
   const displayedP2Score = replayState ? replayState.p2Score : game.playerTwo.score;
@@ -1965,6 +1966,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               </span>
             </Link>
 
+            {!postGameAnalysis && (
             <div className="flex min-h-0 flex-1 flex-col rounded-[16px] border border-line bg-surface">
               <div className="grid shrink-0 grid-cols-3 border-b border-line text-[12.5px] font-bold">
                 {(["players", "chat", "notes"] as const).map((t) => (
@@ -2080,37 +2082,22 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 </div>
               )}
             </div>
+            )}
 
             {game.status === "done" && analyzing && (
-              <>
-                <AnalyzerCard
-                  candidates={analysisCandidates}
-                  loading={analysisLoading}
-                  hoveredIdx={hoveredCandIdx}
-                  pinnedIdx={pinnedCandIdx}
-                  playedMove={playedMove}
-                  deepMode={deepAnalysis}
-                  simIterations={analysisMeta.simIterations}
-                  endgameSolved={analysisMeta.endgameSolved}
-                  onToggleDeep={() => setDeepAnalysis((v) => !v)}
-                  onHover={setHoveredCandIdx}
-                  onSelect={handleSelectCandidate}
-                />
-                <KoachCard
-                  gameId={game.id}
-                  analysis={koachBySeat[activeKoachSeat] ?? null}
-                  loading={koachLoading}
-                  error={koachError}
-                  eligible={koachEligible}
-                  seats={humanSeats.length > 1 ? humanSeats : undefined}
-                  activeSeat={activeKoachSeat}
-                  onSelectSeat={setKoachSeat}
-                  onJumpToPly={jumpToPly}
-                  activePly={viewPly}
-                  savedLeaksCount={koachLeaksSaved}
-                  canDrillLeaks={!currentUser?.isGuest && !!currentUser}
-                />
-              </>
+              <AnalyzerCard
+                candidates={analysisCandidates}
+                loading={analysisLoading}
+                hoveredIdx={hoveredCandIdx}
+                pinnedIdx={pinnedCandIdx}
+                playedMove={playedMove}
+                deepMode={deepAnalysis}
+                simIterations={analysisMeta.simIterations}
+                endgameSolved={analysisMeta.endgameSolved}
+                onToggleDeep={() => setDeepAnalysis((v) => !v)}
+                onHover={setHoveredCandIdx}
+                onSelect={handleSelectCandidate}
+              />
             )}
           </aside>
 
@@ -2715,7 +2702,27 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
           </section>
 
           {/* ================= RIGHT COLUMN (Desktop) + MOBILE BELOW-BOARD DECK ================= */}
-          <aside className="flex flex-col gap-2.5 lg:col-span-3 lg:min-h-0">
+          <aside className="flex flex-col gap-2.5 lg:col-span-3 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
+            {postGameAnalysis && (
+              <div className="hidden shrink-0 lg:block">
+                <KoachCard
+                  gameId={game.id}
+                  analysis={koachBySeat[activeKoachSeat] ?? null}
+                  loading={koachLoading}
+                  error={koachError}
+                  eligible={koachEligible}
+                  seats={humanSeats.length > 1 ? humanSeats : undefined}
+                  activeSeat={activeKoachSeat}
+                  onSelectSeat={setKoachSeat}
+                  onJumpToPly={jumpToPly}
+                  activePly={viewPly}
+                  savedLeaksCount={koachLeaksSaved}
+                  canDrillLeaks={!currentUser?.isGuest && !!currentUser}
+                />
+              </div>
+            )}
+
+            {!postGameAnalysis && (
             <div className="hidden shrink-0 lg:block">
               <GameInfoStrip
                 dictionary={game.dictionary}
@@ -2757,6 +2764,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 }
               />
             </div>
+            )}
 
             <div className="mx-auto w-full max-w-[540px] lg:hidden">
               <GameInfoStrip
@@ -2803,9 +2811,15 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 </div>
               </div>
               {bagView === "alpha" && (
-                <div className="mt-2 flex flex-wrap gap-1.5 font-mono text-[11px] font-bold tracking-wider text-ink-2">
-                  {bagDisplay.groups.map((grp, idx) => (
-                    <span key={idx}>{grp}</span>
+                <div className="mt-2 grid grid-cols-9 gap-1">
+                  {bagDisplay.groups.map((grp) => (
+                    <div
+                      key={grp[0]}
+                      className="flex items-center justify-between gap-0.5 rounded-[5px] bg-surface-2 px-1 py-1 font-mono text-[10.5px] leading-none"
+                    >
+                      <span className="font-bold text-ink-2">{grp[0]}</span>
+                      <span className="text-[9px] tabular-nums text-muted-2">{grp.length}</span>
+                    </div>
                   ))}
                 </div>
               )}
@@ -3022,6 +3036,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
             </div>
 
             {/* Desktop: Detailed Turn Log (Woogles Hooked Notation + Rack + Clock) */}
+            {!postGameAnalysis && (
             <div className="hidden min-h-0 flex-1 flex-col rounded-[14px] border border-line bg-surface lg:flex">
               <div className="flex shrink-0 items-center justify-between border-b border-line px-4 py-2.5">
                 <span className="text-xs font-bold text-ink">
@@ -3047,7 +3062,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
 
               <div
                 ref={desktopMovesRef}
-                className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-3 tabular-nums"
+                className="min-h-0 flex-1 space-y-1.5 overflow-y-auto overflow-x-hidden p-3 tabular-nums"
                 style={{ scrollbarGutter: "stable" }}
               >
                 <MoveLogList
@@ -3065,8 +3080,10 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 />
               </div>
             </div>
+            )}
 
             {/* Desktop: Unseen Tile Bag Tracker */}
+            {!postGameAnalysis && (
             <div className="hidden shrink-0 rounded-[14px] border border-line bg-surface p-3.5 lg:block">
               <div className="flex items-center justify-between gap-2">
                 <span className="min-w-0 truncate text-xs font-bold tabular-nums text-ink">
@@ -3105,9 +3122,15 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               </div>
 
               {bagView === "alpha" && (
-                <div className="mt-2 flex max-h-16 flex-wrap gap-x-2 gap-y-0.5 overflow-y-auto font-mono text-[11px] font-bold leading-relaxed tracking-wider text-ink-2">
-                  {bagDisplay.groups.map((grp, idx) => (
-                    <span key={idx}>{grp}</span>
+                <div className="mt-2 grid grid-cols-9 gap-1">
+                  {bagDisplay.groups.map((grp) => (
+                    <div
+                      key={grp[0]}
+                      className="flex items-center justify-between gap-0.5 rounded-[5px] bg-surface-2 px-1 py-0.5 font-mono text-[10px] leading-none"
+                    >
+                      <span className="font-bold text-ink-2">{grp[0]}</span>
+                      <span className="text-[9px] tabular-nums text-muted-2">{grp.length}</span>
+                    </div>
                   ))}
                 </div>
               )}
@@ -3116,7 +3139,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 <div className="mt-2.5 overflow-hidden rounded-full bg-rail">
                   <div className="flex h-5 text-[10px] font-bold uppercase tabular-nums">
                     <div
-                      className="flex items-center justify-center bg-sky/35 text-sky-ink"
+                      className="flex min-w-0 items-center justify-center overflow-hidden whitespace-nowrap bg-sky/35 text-sky-ink"
                       style={{
                         width: `${Math.max(
                           24,
@@ -3128,11 +3151,11 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                     >
                       {bagDisplay.vowels} vowels
                     </div>
-                    <div className="flex flex-1 items-center justify-center bg-surface-4 text-ink">
+                    <div className="flex min-w-0 flex-1 items-center justify-center overflow-hidden whitespace-nowrap bg-surface-4 text-ink">
                       {bagDisplay.consonants} consonants
                     </div>
                     {bagDisplay.blanks > 0 && (
-                      <div className="flex items-center justify-center bg-surface-3 px-2 text-ink-3">
+                      <div className="flex shrink-0 items-center justify-center whitespace-nowrap bg-surface-3 px-1.5 text-ink-3">
                         {bagDisplay.blanks}?
                       </div>
                     )}
@@ -3146,9 +3169,11 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 </p>
               )}
             </div>
+            )}
 
             {/* Desktop: Series / Head-to-Head Scoreboard + Symmetrical HUD (Turn-order: 1st Top, 2nd Bottom) */}
-            {seriesStats &&
+            {!postGameAnalysis &&
+              seriesStats &&
               (seriesStats.totalGames > 0 ||
                 Boolean(game.seriesId) ||
                 (game.seriesGameNumber ?? 1) > 1) && (
@@ -3187,6 +3212,29 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 </div>
               )}
 
+            {postGameAnalysis ? (
+              <div className="hidden shrink-0 grid-cols-2 gap-2 tabular-nums lg:grid">
+                {orderedHudSeats.map(({ seat, player: pl, score, isSelf }) => (
+                  <div
+                    key={`post-${seat}`}
+                    className={`flex min-w-0 items-center gap-2 rounded-[12px] border px-2.5 py-2 ${
+                      isSelf ? "border-emerald/40 bg-emerald/5" : "border-line bg-surface"
+                    }`}
+                  >
+                    <PlayerAvatar src={pl.avatarUrl} name={pl.name} size={22} />
+                    <div className="min-w-0 flex-1 leading-tight">
+                      <div className="truncate text-[11px] font-bold text-ink">
+                        {isSelf ? "You" : pl.name}
+                      </div>
+                      <div className="text-[9.5px] tabular-nums text-muted">{pl.rating}</div>
+                    </div>
+                    <span className="shrink-0 text-sm font-extrabold tabular-nums text-ink">
+                      {score}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
             <div className="hidden shrink-0 space-y-2 tabular-nums lg:block">
               {orderedHudSeats.map(({ seat, player: pl, score, isSelf, turnOrderLabel }) => {
                 const isTurn = game.status === "live" && game.turnIndex === seat;
@@ -3278,6 +3326,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 );
               })}
             </div>
+            )}
           </aside>
         </main>
 

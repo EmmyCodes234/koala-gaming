@@ -62,14 +62,14 @@ export const MoveLogList = memo(function MoveLogList({
               }`}
             >
               <div className="min-w-0 flex-1">
-                <div className="flex items-baseline gap-1">
+                <div className="flex min-w-0 flex-wrap items-baseline gap-1">
                   {!isOvertime && m.coord && m.coord !== "—" && (
                     <span className="shrink-0 font-mono text-[10px] font-bold text-muted">
                       {m.coord}
                     </span>
                   )}
                   <span
-                    className={`break-words font-extrabold ${
+                    className={`min-w-0 [overflow-wrap:anywhere] font-extrabold ${
                       isOvertime ? "text-crimson-ink" : "text-ink"
                     }`}
                   >
@@ -137,7 +137,7 @@ export const MoveLogList = memo(function MoveLogList({
                     </span>
                   )}
                   <span
-                    className={`break-words font-extrabold ${
+                    className={`min-w-0 [overflow-wrap:anywhere] font-extrabold ${
                       isOvertime ? "text-crimson-ink" : "text-ink"
                     }`}
                   >

@@ -136,7 +136,9 @@ export const AnalyzerCard = memo(function AnalyzerCard({
           <span className="absolute left-0 top-0 bottom-0 w-[3px] bg-gold" aria-hidden="true" />
           <div className="flex min-w-0 items-center gap-2">
             <span className="shrink-0 font-bold text-gold-ink">{playedMove.coord}</span>
-            <span className="break-words font-bold text-ink">{playedMove.hookedWord}</span>
+            <span className="min-w-0 truncate font-bold text-ink" title={playedMove.hookedWord}>
+              {playedMove.hookedWord}
+            </span>
             <span className="shrink-0 font-sans text-[10px] font-semibold text-muted">played</span>
           </div>
           <span className="shrink-0 font-bold text-gold-ink">
@@ -194,11 +196,16 @@ export const AnalyzerCard = memo(function AnalyzerCard({
                     <span className={isPlayed ? "font-bold text-gold-ink" : "text-muted"}>
                       {cand.coord}
                     </span>
-                    <span className="break-words font-bold leading-snug text-ink">
+                    <span className="min-w-0 truncate font-bold leading-snug text-ink" title={cand.hookedWord}>
                       {cand.hookedWord}
                     </span>
                     <span className="text-right font-bold text-ink-3">{cand.score}</span>
-                    <span className="break-words text-right text-muted">{cand.leave || ""}</span>
+                    <span
+                      className="whitespace-nowrap text-right text-muted"
+                      title={cand.leave || undefined}
+                    >
+                      {cand.leave || ""}
+                    </span>
                     <span className="text-right font-bold text-sky-ink">
                       {cand.totalEquity.toFixed(1)}
                     </span>
