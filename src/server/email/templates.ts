@@ -387,10 +387,16 @@ export function buildWeeklyDigestEmail(params: {
   fullName: string;
   handle: string;
   topPlayers?: WeeklySpotlightPlayer[];
+  totalGamesPlayed?: number;
+  totalWordsPlayed?: number;
+  totalBingosPlayed?: number;
 }): { subject: string; html: string; text: string } {
   const baseUrl = getPublicSiteUrl();
   const firstName = params.fullName.trim().split(/\s+/)[0] || params.handle;
   const playUrl = `${baseUrl}/play`;
+  const totalGames = params.totalGamesPlayed ?? 323;
+  const totalWords = params.totalWordsPlayed ?? 6114;
+  const totalBingos = params.totalBingosPlayed ?? 894;
 
   const defaultTop: WeeklySpotlightPlayer[] = [
     {
@@ -468,9 +474,27 @@ export function buildWeeklyDigestEmail(params: {
     <p style="margin:0 0 12px 0;">
       Hey ${escapeHtml(firstName)},
     </p>
-    <p style="margin:0 0 18px 0;">
+    <p style="margin:0 0 16px 0;">
       Busy week on Koala. We basically lived in the editor so you could have faster arena games, a proper endgame trainer, and a theme that won&apos;t burn your retinas at noon. No fluff — here&apos;s what just went live.
     </p>
+
+    <!-- Since Launch Milestone Strip -->
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 18px 0;background-color:#FFFFFF;border:1px solid #EFECE4;border-radius:12px;">
+      <tr>
+        <td width="33.3%" align="center" style="padding:12px 8px;border-right:1px solid #EFECE4;">
+          <div style="font-size:20px;font-weight:800;color:#141413;line-height:1.1;">${totalGames.toLocaleString("en-US")}</div>
+          <div style="margin-top:3px;font-size:11px;font-weight:700;color:#6E6A61;text-transform:uppercase;letter-spacing:0.04em;">Games played</div>
+        </td>
+        <td width="33.3%" align="center" style="padding:12px 8px;border-right:1px solid #EFECE4;">
+          <div style="font-size:20px;font-weight:800;color:#141413;line-height:1.1;">${totalWords.toLocaleString("en-US")}</div>
+          <div style="margin-top:3px;font-size:11px;font-weight:700;color:#6E6A61;text-transform:uppercase;letter-spacing:0.04em;">Words played</div>
+        </td>
+        <td width="33.3%" align="center" style="padding:12px 8px;">
+          <div style="font-size:20px;font-weight:800;color:#141413;line-height:1.1;">${totalBingos.toLocaleString("en-US")}</div>
+          <div style="margin-top:3px;font-size:11px;font-weight:700;color:#6E6A61;text-transform:uppercase;letter-spacing:0.04em;">Bingos</div>
+        </td>
+      </tr>
+    </table>
 
     <!-- Block 1: PostHog-style mascot spot + Canopy & Forge -->
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 16px 0;background-color:#FAF8F3;border:1px solid #EFECE4;border-radius:14px;">
@@ -558,6 +582,7 @@ export function buildWeeklyDigestEmail(params: {
     `Hey ${firstName},`,
     "",
     "Busy week on Koala. Here is what just went live (minus the fluff):",
+    `Since launch: ${totalGames.toLocaleString("en-US")} completed games · ${totalWords.toLocaleString("en-US")} words played · ${totalBingos.toLocaleString("en-US")} bingos.`,
     "",
     "1. The Canopy Arena & The Forge",
     "- Jump into The Canopy for continuous queued matchmaking, live streaks, ratings, and trophies.",

@@ -94,6 +94,8 @@ test("weekly PostHog-style digest escapes handles, embeds mascot art, and spotli
   assert.match(digest.html, /@LifeGoesOn/);
   assert.match(digest.html, /@Chelsea/);
   assert.match(digest.html, /@Spacenet/);
+  assert.match(digest.html, /323/);
+  assert.match(digest.html, /6,114/);
   assert.ok(!digest.html.includes("<Okafor>"), "Recipient name must be HTML escaped");
   assert.match(digest.text, /STARRILY/);
 });
