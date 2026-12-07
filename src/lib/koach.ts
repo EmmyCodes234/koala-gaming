@@ -15,6 +15,13 @@ export interface KoachSkillMetric {
   note: string;
 }
 
+export interface KoachMovePreview {
+  coord: string;
+  word: string;
+  score: number;
+  tilesPlaced: TilePlacement[];
+}
+
 export interface KoachKeyMoment {
   ply: number;
   turnNumber: number;
@@ -23,7 +30,12 @@ export interface KoachKeyMoment {
   explanation: string;
   playedSummary: string;
   bestSummary: string;
+  playedMove?: KoachMovePreview;
+  bestMove?: KoachMovePreview | null;
 }
+
+/** Bump when the persisted report shape gains required preview data. */
+export const KOACH_ANALYSIS_VERSION = 2;
 
 export interface KoachAnalysis {
   seatIndex: 0 | 1;
@@ -39,6 +51,7 @@ export interface KoachAnalysis {
   keyMoments: KoachKeyMoment[];
   nextPracticeFocus: string;
   generatedAt: number;
+  analysisVersion?: number;
 }
 
 export interface PersonalLeak {
@@ -86,6 +99,7 @@ export interface TurnTelemetry {
   bestIsBingo: boolean;
   bestLeave: string;
   bestTilesPlaced: TilePlacement[];
+  playedTilesPlaced?: TilePlacement[];
   equityLoss: number;
   scoreDelta: number;
   /** Compact list of tiles on board right before this turn (only stored when needed). */
@@ -131,4 +145,43 @@ export function isKoachEligibleGame(game: {
 export function clampScore100(n: number): number {
   if (!Number.isFinite(n)) return 65;
   return Math.max(25, Math.min(99, Math.round(n)));
+}
+
+/**
+ * Attach the concrete played/best tile placements to each narrative moment so
+ * the board can compare the two moves without re-running analysis.
+ */
+export function attachKoachMovePreviews(
+  analysis: KoachAnalysis,
+  telemetry: SeatTelemetry,
+): KoachAnalysis {
+  const turnsByPly = new Map(telemetry.keyTurns.map((t) => [t.ply, t]));
+  const keyMoments = analysis.keyMoments.map((moment) => {
+    const turn = turnsByPly.get(moment.ply);
+    if (!turn) return moment;
+
+    const playedMove: KoachMovePreview = {
+      coord: turn.playedCoord,
+      word: turn.playedWord,
+      score: turn.playedScore,
+      tilesPlaced: turn.playedTilesPlaced ?? [],
+    };
+    const bestMove: KoachMovePreview | null =
+      turn.bestTilesPlaced.length > 0
+        ? {
+            coord: turn.bestCoord,
+            word: turn.bestWord,
+            score: turn.bestScore,
+            tilesPlaced: turn.bestTilesPlaced,
+          }
+        : null;
+
+    return { ...moment, playedMove, bestMove };
+  });
+
+  return {
+    ...analysis,
+    keyMoments,
+    analysisVersion: KOACH_ANALYSIS_VERSION,
+  };
 }

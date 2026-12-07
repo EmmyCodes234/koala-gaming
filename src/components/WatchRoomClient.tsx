@@ -9,7 +9,8 @@ import type {
 } from "@/lib/ackee/analyzer";
 import { LETTER_SCORES } from "@/lib/ackee/constants";
 import { OVERTIME_MAX_SEC } from "@/lib/clock";
-import { isKoachEligibleGame, type KoachAnalysis } from "@/lib/koach";
+import { isKoachEligibleGame, type KoachAnalysis, type KoachKeyMoment } from "@/lib/koach";
+import { useKoachBoardCompare } from "@/lib/useKoachBoardCompare";
 import { VOWELS } from "@/lib/scrabbleData";
 import { tileStyleClassName } from "@/lib/preferences";
 import { groupAlphabetical, rackStrToTiles } from "@/lib/rack";
@@ -32,6 +33,7 @@ import { GameInfoStrip } from "./GameInfoStrip";
 import { GhostBoardTile, LiveGameBoard } from "./LiveGameBoard";
 import { MoveLogList } from "./MoveLogList";
 import { KoachCard } from "./KoachCard";
+import { KoachBoardCompareBar } from "./KoachBoardCompareBar";
 import { PlayerAvatar } from "./PlayerAvatar";
 import { PostGameCard } from "./PostGameCard";
 import { ArrowTileIcon, KoalaIcon } from "./ScrabbleIcons";
@@ -496,6 +498,19 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
     };
   }, [game, viewPly]);
 
+  const {
+    compare: koachCompareActive,
+    overlay: koachOverlay,
+    show: showKoachMoment,
+    toggleMode: toggleKoachCompareMode,
+    close: closeKoachCompare,
+  } = useKoachBoardCompare({
+    board: viewState?.board ?? {},
+    moveCount: game?.moves.length ?? 0,
+    viewPly,
+    setViewPly,
+  });
+
   useEffect(() => {
     if (!game || game.mode === "arena") {
       setSeriesStats(null);
@@ -681,15 +696,18 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
   }, [analyzing, game, koachEligible, resolvedGameId, activeKoachSeat, koachBySeat]);
 
   const handleSelectCandidate = useCallback((idx: number) => {
+    closeKoachCompare();
     setPinnedCandIdx((prev) => (prev === idx ? null : idx));
-  }, []);
+  }, [closeKoachCompare]);
 
   const enterAnalyzer = () => {
+    closeKoachCompare();
     setAnalyzing(true);
     setViewPly(game ? game.moves.length : null);
   };
 
   const exitAnalyzer = () => {
+    closeKoachCompare();
     setAnalyzing(false);
     setViewPly(null);
     lastAnalyzedKeyRef.current = "";
@@ -791,6 +809,35 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
   const totalMoves = game.moves.length;
   const curPly = viewPly === null ? totalMoves : viewPly;
   const postGameAnalysis = game.status === "done" && analyzing;
+  const handleShowKoachMoment = (moment: KoachKeyMoment) => {
+    setHoveredCandIdx(null);
+    setPinnedCandIdx(null);
+    showKoachMoment(moment);
+    requestAnimationFrame(() => {
+      boardRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+  };
+  const handleCandHover = (idx: number | null) => {
+    if (idx !== null) closeKoachCompare();
+    setHoveredCandIdx(idx);
+  };
+  const handleSelectKoachSeat = (seat: 0 | 1) => {
+    closeKoachCompare();
+    setKoachSeat(seat);
+  };
+  const candidateGhostIdx = hoveredCandIdx ?? pinnedCandIdx;
+  const analyzerGhostActive =
+    analyzing && candidateGhostIdx !== null && !!candidates[candidateGhostIdx];
+  const compareActive = analyzing ? koachCompareActive : null;
+  const boardGhost = analyzerGhostActive
+    ? activeGhostBoard
+    : compareActive
+      ? (koachOverlay?.ghostBoard ?? {})
+      : {};
+  const bestCompareMode = compareActive?.mode === "best";
+  const centerWidthClass = compareActive
+    ? "lg:w-[min(100%,calc(100dvh-212px))]"
+    : "lg:w-[min(100%,calc(100dvh-168px))]";
   const stepFirst = () => setViewPly(0);
   const stepPrev = () => setViewPly(Math.max(0, curPly - 1));
   const stepNext = () => {
@@ -1010,7 +1057,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                   simIterations={analysisMeta.simIterations}
                   endgameSolved={analysisMeta.endgameSolved}
                   onToggleDeep={() => setDeepAnalysis((v) => !v)}
-                  onHover={setHoveredCandIdx}
+                  onHover={handleCandHover}
                   onSelect={handleSelectCandidate}
                 />
               </>
@@ -1085,15 +1132,40 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
 
             <div
               ref={boardRef}
-              className="relative w-full max-w-[540px] lg:w-[min(100%,calc(100dvh-168px))]"
+              className={`relative w-full max-w-[540px] ${centerWidthClass}`}
             >
               <LiveGameBoard
                 board={viewState.board}
-                ghostBoard={activeGhostBoard}
-                lastWordKeys={viewState.lastWordKeys}
-                forceLastMoveHighlight={analyzing}
+                ghostBoard={boardGhost}
+                ghostTone={compareActive && koachOverlay && !analyzerGhostActive ? "best" : "analyzer"}
+                sharedBestKeys={compareActive && !analyzerGhostActive && koachOverlay ? koachOverlay.sharedKeys : []}
+                conflictBoard={compareActive && !analyzerGhostActive && koachOverlay ? koachOverlay.conflictBoard : {}}
+                lastWordKeys={bestCompareMode ? [] : viewState.lastWordKeys}
+                forceLastMoveHighlight={analyzing && !bestCompareMode}
               />
             </div>
+
+            {compareActive ? (
+              <div className={`w-full max-w-[540px] ${centerWidthClass}`}>
+                <KoachBoardCompareBar
+                  played={compareActive.moment.playedMove}
+                  best={compareActive.moment.bestMove}
+                  playedSummary={compareActive.moment.playedSummary}
+                  bestSummary={compareActive.moment.bestSummary}
+                  mode={compareActive.mode}
+                  conflicts={koachOverlay?.conflicts ?? 0}
+                  onToggleMode={toggleKoachCompareMode}
+                  onClose={() => {
+                    if (bestCompareMode) {
+                      setViewPly(
+                        Math.min(totalMoves, (compareActive.moment.ply ?? 0) + 1),
+                      );
+                    }
+                    closeKoachCompare();
+                  }}
+                />
+              </div>
+            ) : null}
 
             {/* Spectator Single Active-Turn Rack — Cleanly Beneath the Board (just like Woogles) */}
             {(() => {
@@ -1105,7 +1177,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
               const isThinking = !viewState.isHistorical && game.status === "live" && game.isBotThinking;
               const tileClass = tileStyleClassName(prefs.tileStyle);
               return (
-                <div className="mt-2 flex w-full max-w-[540px] flex-col items-center gap-1.5 lg:w-[min(100%,calc(100dvh-168px))]">
+                <div className={`mt-2 flex w-full max-w-[540px] flex-col items-center gap-1.5 ${centerWidthClass}`}>
                   <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center text-[11px]">
                     <PlayerAvatar src={activePlayer.avatarUrl} name={activePlayer.name} size={18} />
                     <span className="font-bold text-ink">{activePlayer.name}&apos;s rack</span>
@@ -1162,7 +1234,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
             {game.status === "done" && game.rematchGameId && (
               <Link
                 href={`/watch/${game.rematchGameId}`}
-                className="flex w-full max-w-[540px] items-center justify-between gap-2 rounded-[12px] border border-emerald/40 bg-emerald/15 px-3.5 py-2.5 text-xs text-ink transition hover:bg-emerald/25 lg:w-[min(100%,calc(100dvh-168px))]"
+                className={`flex w-full max-w-[540px] items-center justify-between gap-2 rounded-[12px] border border-emerald/40 bg-emerald/15 px-3.5 py-2.5 text-xs text-ink transition hover:bg-emerald/25 ${centerWidthClass}`}
               >
                 <span className="inline-flex items-center gap-2 font-bold">
                   <span className="animate-live-breath h-1.5 w-1.5 rounded-full bg-emerald" />
@@ -1278,9 +1350,12 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                   eligible={koachEligible}
                   seats={viewingSeat === null && humanSeats.length > 1 ? humanSeats : undefined}
                   activeSeat={activeKoachSeat}
-                  onSelectSeat={viewingSeat === null ? setKoachSeat : undefined}
+                  onSelectSeat={viewingSeat === null ? handleSelectKoachSeat : undefined}
                   onJumpToPly={jumpToPly}
+                  onShowMoment={handleShowKoachMoment}
                   activePly={viewPly ?? totalMoves}
+                  activeMomentPly={compareActive?.moment.ply ?? null}
+                  comparing={Boolean(compareActive)}
                   savedLeaksCount={koachLeaksSaved}
                   canDrillLeaks={!currentUser?.isGuest && !!currentUser}
                 />
@@ -1350,7 +1425,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                   simIterations={analysisMeta.simIterations}
                   endgameSolved={analysisMeta.endgameSolved}
                   onToggleDeep={() => setDeepAnalysis((v) => !v)}
-                  onHover={setHoveredCandIdx}
+                  onHover={handleCandHover}
                   onSelect={handleSelectCandidate}
                 />
                 {game.status === "done" && (
@@ -1363,9 +1438,12 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                       eligible={koachEligible}
                       seats={viewingSeat === null && humanSeats.length > 1 ? humanSeats : undefined}
                       activeSeat={activeKoachSeat}
-                      onSelectSeat={viewingSeat === null ? setKoachSeat : undefined}
+                      onSelectSeat={viewingSeat === null ? handleSelectKoachSeat : undefined}
                       onJumpToPly={jumpToPly}
+                      onShowMoment={handleShowKoachMoment}
                       activePly={viewPly ?? totalMoves}
+                      activeMomentPly={compareActive?.moment.ply ?? null}
+                      comparing={Boolean(compareActive)}
                       savedLeaksCount={koachLeaksSaved}
                       canDrillLeaks={!currentUser?.isGuest && !!currentUser}
                     />

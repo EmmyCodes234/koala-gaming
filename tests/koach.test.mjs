@@ -159,6 +159,126 @@ test("computeKoachMatchTelemetry detects missed bingo and builds playable Person
   assert.equal(sharpPlay.events.status, "won");
 });
 
+test("attachKoachMovePreviews attaches played and best tiles and the overlay handles shared squares", async () => {
+  const { getKwgLexicon, getAckeeEvaluator } = await loadTsModule("src/server/ackeePool.ts");
+  const { computeKoachMatchTelemetry } = await loadTsModule("src/lib/ackee/analyzer.ts");
+  const { attachKoachMovePreviews, KOACH_ANALYSIS_VERSION } = await loadTsModule("src/lib/koach.ts");
+  const { buildKoachBoardOverlay, hasDistinctBest } = await loadTsModule("src/lib/koachPreview.ts");
+
+  const kwg = getKwgLexicon("CSW24");
+  const evaluator = getAckeeEvaluator("CSW24", true);
+  const gameMoves = [
+    {
+      playerIndex: 0,
+      kind: "play",
+      coord: "8H",
+      word: "AT",
+      points: 4,
+      totalScore: 4,
+      rackStr: "AEIRSTN",
+      tilesPlaced: [
+        { r: 7, c: 7, letter: "A", isBlank: false },
+        { r: 7, c: 8, letter: "T", isBlank: false },
+      ],
+    },
+  ];
+
+  const { seats } = computeKoachMatchTelemetry({
+    gameMoves,
+    playerOneName: "Ada",
+    playerTwoName: "Dropbear",
+    kwg,
+    evaluator,
+  });
+
+  const turn = seats[0].keyTurns[0];
+  assert.ok(turn, "a missed bingo must produce at least one key turn");
+  assert.equal(turn.playedTilesPlaced.length, 2);
+  assert.ok(turn.bestTilesPlaced.length >= 7, "notable miss stores the best bingo tiles");
+
+  const analysis = attachKoachMovePreviews(
+    {
+      seatIndex: 0,
+      playerName: "Ada",
+      opponentName: "Dropbear",
+      outcome: "lost",
+      provider: "fallback",
+      model: "test",
+      headline: "Test",
+      verdict: "Test",
+      howToWinNext: [],
+      skills: [],
+      keyMoments: [
+        {
+          ply: turn.ply,
+          turnNumber: turn.turnNumber,
+          tag: "missed_bingo",
+          title: "Missed bonus",
+          explanation: "Test",
+          playedSummary: "8H AT",
+          bestSummary: "8F ASTERIN",
+        },
+      ],
+      nextPracticeFocus: "Test",
+      generatedAt: 1,
+    },
+    seats[0],
+  );
+
+  assert.equal(analysis.analysisVersion, KOACH_ANALYSIS_VERSION);
+  assert.deepEqual(analysis.keyMoments[0].playedMove.tilesPlaced, gameMoves[0].tilesPlaced);
+  assert.ok(analysis.keyMoments[0].bestMove.tilesPlaced.length >= 7);
+
+  // Fixed overlay fixture: KI played, PUKU best, with K/I shared.
+  const syntheticPlayed = {
+    coord: "8H",
+    word: "KI",
+    score: 12,
+    tilesPlaced: [
+      { r: 7, c: 7, letter: "K", isBlank: false },
+      { r: 7, c: 8, letter: "I", isBlank: false },
+    ],
+  };
+  const syntheticBest = {
+    coord: "8F",
+    word: "PUKU",
+    score: 20,
+    tilesPlaced: [
+      { r: 7, c: 5, letter: "P", isBlank: false },
+      { r: 7, c: 6, letter: "U", isBlank: false },
+      { r: 7, c: 7, letter: "K", isBlank: false },
+      { r: 7, c: 8, letter: "I", isBlank: false },
+    ],
+  };
+  assert.equal(hasDistinctBest(syntheticBest, syntheticPlayed), true);
+  assert.equal(hasDistinctBest(syntheticBest, syntheticBest), false);
+
+  const board = {
+    "7,7": { letter: "K" },
+    "7,8": { letter: "I" },
+  };
+  const overlay = buildKoachBoardOverlay({ best: syntheticBest, mode: "both", board });
+  assert.deepEqual(overlay.sharedKeys.sort(), ["7,7", "7,8"]);
+  assert.deepEqual(Object.keys(overlay.ghostBoard).sort(), ["7,5", "7,6"]);
+  assert.equal(overlay.conflicts, 0);
+
+  // A different letter on a played square is a conflict; best-only still renders it.
+  const conflict = buildKoachBoardOverlay({
+    best: syntheticBest,
+    mode: "both",
+    board: {
+      "7,7": { letter: "Z" },
+      "7,8": { letter: "I" },
+    },
+  });
+  assert.equal(conflict.conflicts, 1);
+  assert.deepEqual(conflict.sharedKeys, ["7,8"]);
+  assert.equal(conflict.conflictBoard["7,7"].letter, "K");
+
+  const bestOnly = buildKoachBoardOverlay({ best: syntheticBest, mode: "best", board: {} });
+  assert.equal(Object.keys(bestOnly.ghostBoard).length, 4);
+});
+
 test("resolveKoachLlmConfig switches cleanly between Groq and DeepSeek and falls back safely", async () => {
   const { resolveKoachLlmConfig, generateKoachNarrative } = await loadTsModule(
     "src/server/koach/llm.ts",

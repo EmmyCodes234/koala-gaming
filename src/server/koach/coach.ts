@@ -3,7 +3,9 @@ import {
   type MatchReportResult,
 } from "@/lib/ackee/analyzer";
 import {
+  attachKoachMovePreviews,
   isKoachEligibleGame,
+  KOACH_ANALYSIS_VERSION,
   type KoachAnalysis,
   type PersonalLeak,
   type SeatTelemetry,
@@ -134,11 +136,38 @@ export async function runKoachForGame(params: {
       const leaks = await getUserPersonalLeaks(cachedSeatObj.userId).catch(() => []);
       cachedLeakCount = leaks.filter((leak) => leak.gameId === game.id).length;
     }
+
+    // Older cached reports predate board move previews. Rebuild the turn
+    // telemetry once (no LLM call) and persist the enriched report.
+    const needsPreviewUpgrade =
+      cachedReport.analysisVersion !== KOACH_ANALYSIS_VERSION;
+
+    let analysis = cachedReport;
+    if (needsPreviewUpgrade) {
+      try {
+        const kwg = getKwgLexicon(game.dictionary);
+        const evaluator = getAckeeEvaluator(game.dictionary, true);
+        const { seats } = computeKoachMatchTelemetry({
+          gameMoves: game.moves,
+          playerOneName: game.playerOne.name,
+          playerTwoName: game.playerTwo.name,
+          kwg,
+          evaluator,
+        });
+        analysis = attachKoachMovePreviews(cachedReport, seats[seat]);
+        await saveGameKoachReport(game.id, seatKey, analysis).catch(() => {
+          // Non-fatal: the response still carries the previews.
+        });
+      } catch {
+        analysis = cachedReport;
+      }
+    }
+
     return {
       eligible: true,
       cached: true,
       seatIndex: seat,
-      analysis: cachedReport,
+      analysis,
       savedLeaksCount: cachedLeakCount,
     };
   }

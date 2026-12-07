@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import type { KoachAnalysis, KoachMomentTag } from "@/lib/koach";
+import type { KoachAnalysis, KoachKeyMoment, KoachMomentTag } from "@/lib/koach";
 
 const TAG_META: Record<KoachMomentTag, { label: string; tone: string }> = {
   turning_point: { label: "Turning point", tone: "text-crimson-ink" },
@@ -21,7 +21,10 @@ export function KoachCard({
   activeSeat,
   onSelectSeat,
   onJumpToPly,
+  onShowMoment,
   activePly = null,
+  activeMomentPly = null,
+  comparing = false,
   savedLeaksCount = 0,
   canDrillLeaks = true,
 }: {
@@ -34,7 +37,10 @@ export function KoachCard({
   activeSeat?: 0 | 1;
   onSelectSeat?: (seat: 0 | 1) => void;
   onJumpToPly: (ply: number) => void;
+  onShowMoment?: (moment: KoachKeyMoment) => void;
   activePly?: number | null;
+  activeMomentPly?: number | null;
+  comparing?: boolean;
   savedLeaksCount?: number;
   canDrillLeaks?: boolean;
 }) {
@@ -153,12 +159,21 @@ export function KoachCard({
             {analysis.keyMoments.map((m) => {
               const meta = TAG_META[m.tag] ?? TAG_META.turning_point;
               const momentViewPly = m.ply + 1;
-              const active = activePly === momentViewPly;
+              const active =
+                activeMomentPly !== null && activeMomentPly !== undefined
+                  ? activeMomentPly === m.ply
+                  : activePly === momentViewPly;
               return (
                 <button
                   key={`${m.ply}-${m.tag}`}
                   type="button"
-                  onClick={() => onJumpToPly(momentViewPly)}
+                  onClick={() => {
+                    if (onShowMoment) {
+                      onShowMoment(m);
+                    } else {
+                      onJumpToPly(momentViewPly);
+                    }
+                  }}
                   aria-pressed={active}
                   className={`block w-full cursor-pointer rounded-[10px] border px-3 py-2 text-left transition ${
                     active
@@ -178,18 +193,28 @@ export function KoachCard({
                     {m.explanation}
                   </p>
                   <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[9.5px] tabular-nums text-muted-2">
-                    <span className="whitespace-nowrap">Played {m.playedSummary}</span>
+                    <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                      <span className="h-1.5 w-1.5 rounded-full bg-gold" aria-hidden="true" />
+                      <span>Played {m.playedSummary}</span>
+                    </span>
                     <span className="text-muted" aria-hidden>
                       ·
                     </span>
-                    <span className="whitespace-nowrap">Best {m.bestSummary}</span>
+                    <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald" aria-hidden="true" />
+                      <span>Best {m.bestSummary}</span>
+                    </span>
                   </div>
                   <div
                     className={`mt-1 text-right text-[10px] font-extrabold ${
                       active ? "text-emerald-ink" : "text-sky-ink"
                     }`}
                   >
-                    {active ? "Showing on board" : "View on board →"}
+                    {active
+                      ? comparing
+                        ? "Comparing on board"
+                        : "Showing on board"
+                      : "View on board →"}
                   </div>
                 </button>
               );

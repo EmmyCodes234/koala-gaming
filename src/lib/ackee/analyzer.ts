@@ -561,6 +561,7 @@ function walkGameForAnalysis(params: {
               bestIsBingo: top.isBingo,
               bestLeave: top.leave,
               bestTilesPlaced: isNotableMiss ? top.tilesPlaced : [],
+              playedTilesPlaced: isValidPlay ? (mv.tilesPlaced ?? []) : [],
               equityLoss: Number(loss.toFixed(1)),
               scoreDelta,
               ...(isNotableMiss ? { boardTilesBefore: snapshotBoardTiles(board) } : {}),

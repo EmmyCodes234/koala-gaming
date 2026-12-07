@@ -23,6 +23,9 @@ export const LiveGameBoard = memo(function LiveGameBoard({
   blindfold = false,
   highlightKeys = [],
   highlightTone = "sky",
+  ghostTone = "analyzer",
+  sharedBestKeys = [],
+  conflictBoard = {},
   onCellClick,
   onTileDrop,
   onDraftDragStart,
@@ -41,6 +44,12 @@ export const LiveGameBoard = memo(function LiveGameBoard({
   /** Squares to outline, e.g. hooks or threats. */
   highlightKeys?: string[];
   highlightTone?: "sky" | "emerald" | "amber";
+  /** Visual style for ghost/preview tiles. */
+  ghostTone?: "analyzer" | "best";
+  /** Played squares also used by the best move (emerald ring). */
+  sharedBestKeys?: string[];
+  /** Best-move letters for squares occupied by a different played tile. */
+  conflictBoard?: Record<string, GhostBoardTile>;
   onCellClick?: (row: number, col: number) => void;
   onTileDrop?: (row: number, col: number, e: React.DragEvent<HTMLButtonElement>) => void;
   onDraftDragStart?: (key: string, e: React.DragEvent<HTMLButtonElement>) => void;
@@ -57,6 +66,7 @@ export const LiveGameBoard = memo(function LiveGameBoard({
       ? new Set(lastWordKeys)
       : new Set<string>();
   const highlightSet = new Set(highlightKeys);
+  const sharedBestSet = new Set(sharedBestKeys);
   const highlightRing =
     highlightTone === "emerald"
       ? "ring-emerald"
@@ -113,6 +123,7 @@ export const LiveGameBoard = memo(function LiveGameBoard({
             const bonus = BONUS_MAP[key] ?? null;
             const tile = board[key];
             const ghost = !tile ? ghostBoard[key] : undefined;
+            const conflictGhost = tile ? conflictBoard[key] : undefined;
             const isLastMove = lastSet.has(key);
             const isAim = aimCell && aimCell.r === r && aimCell.c === c;
             const isHighlight = highlightSet.has(key);
@@ -157,7 +168,13 @@ export const LiveGameBoard = memo(function LiveGameBoard({
                   onDragOver={(e) => interactive && e.preventDefault()}
                   onDrop={(e) => interactive && onTileDrop?.(r, c, e)}
                   onClick={() => interactive && onCellClick?.(r, c)}
-                  title={isDraft ? draftTitle : undefined}
+                  title={
+                    conflictGhost
+                      ? `You played ${tile.letter}; the best move places ${conflictGhost.letter} here`
+                      : isDraft
+                        ? draftTitle
+                        : undefined
+                  }
                   aria-label={`${tile.letter}${tile.isBlank ? " blank" : ""} tile`}
                   className={`relative flex min-h-0 min-w-0 items-center justify-center p-[1px] ${seamClasses}`}
                   style={{ backgroundColor: theme.gridBg }}
@@ -169,7 +186,7 @@ export const LiveGameBoard = memo(function LiveGameBoard({
                         : isLastMove
                           ? "koala-tile-gold"
                           : tileSurfaceClass
-                    }`}
+                    } ${sharedBestSet.has(key) ? "ring-2 ring-emerald ring-inset" : ""}`}
                   >
                     <span className="text-[9.5px] font-extrabold leading-none sm:text-[12.5px]">
                       {blindfold ? "•" : tile.letter}
@@ -177,6 +194,14 @@ export const LiveGameBoard = memo(function LiveGameBoard({
                     {!tile.isBlank && !blindfold && (
                       <span className="absolute right-[1.5px] bottom-[1px] text-[5px] font-bold leading-none tabular-nums opacity-65 sm:text-[6px]">
                         {tile.points}
+                      </span>
+                    )}
+                    {conflictGhost && (
+                      <span
+                        title={`Best move places ${conflictGhost.letter} here`}
+                        className="absolute right-0 top-0 z-10 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-emerald px-0.5 text-[6.5px] font-extrabold leading-none text-white ring-1 ring-white/80 sm:h-4 sm:min-w-4 sm:text-[7px]"
+                      >
+                        {conflictGhost.letter}
                       </span>
                     )}
                   </span>
@@ -194,7 +219,8 @@ export const LiveGameBoard = memo(function LiveGameBoard({
                   <span
                     className={`relative flex h-full w-full items-center justify-center ${
                       ghost.isBlank ? "rounded-full" : "rounded-[3px] sm:rounded-[4px]"
-                    } koala-tile-ghost`}
+                    } ${ghostTone === "best" ? "koala-tile-best" : "koala-tile-ghost"}`}
+                    title={ghostTone === "best" ? "Best move" : undefined}
                   >
                     <span className="text-[9.5px] font-extrabold leading-none sm:text-[12.5px]">
                       {blindfold ? "•" : ghost.letter}

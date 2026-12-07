@@ -1,9 +1,10 @@
-import type {
-  KoachAnalysis,
-  KoachKeyMoment,
-  KoachMomentTag,
-  KoachSkillMetric,
-  SeatTelemetry,
+import {
+  attachKoachMovePreviews,
+  type KoachAnalysis,
+  type KoachKeyMoment,
+  type KoachMomentTag,
+  type KoachSkillMetric,
+  type SeatTelemetry,
 } from "@/lib/koach";
 
 export interface KoachLlmConfig {
@@ -165,16 +166,17 @@ function buildFallbackKoachReport(params: {
     });
   }
 
-  return {
-    seatIndex: telemetry.seat,
-    playerName: telemetry.name,
-    opponentName,
-    outcome,
-    provider: params.provider ?? "fallback",
-    model: params.model ?? "ackee-deterministic",
-    headline,
-    verdict,
-    howToWinNext,
+  return attachKoachMovePreviews(
+    {
+      seatIndex: telemetry.seat,
+      playerName: telemetry.name,
+      opponentName,
+      outcome,
+      provider: params.provider ?? "fallback",
+      model: params.model ?? "ackee-deterministic",
+      headline,
+      verdict,
+      howToWinNext,
     skills: [
       {
         key: "bingoVision",
@@ -212,8 +214,10 @@ function buildFallbackKoachReport(params: {
       telemetry.bingosMissed > 0
         ? "Drill missed 7-letter racks in The Forge so those patterns jump out immediately."
         : "Replay your biggest turning point in The Forge and spot the stronger lane without rushing.",
-    generatedAt: Date.now(),
-  };
+      generatedAt: Date.now(),
+    },
+    telemetry,
+  );
 }
 
 function normalizeTag(raw: unknown): KoachMomentTag {
@@ -376,22 +380,25 @@ export async function generateKoachNarrative(params: {
       return note ? { ...s, note } : s;
     });
 
-    return {
-      seatIndex: telemetry.seat,
-      playerName: telemetry.name,
-      opponentName,
-      outcome,
-      provider: cfg.provider,
-      model: cfg.model,
-      headline,
-      verdict,
-      howToWinNext: howToWinNext.length > 0 ? howToWinNext : fallback.howToWinNext,
-      skills,
-      keyMoments: parsedMoments.length > 0 ? parsedMoments : fallback.keyMoments,
-      nextPracticeFocus:
-        cleanStr(parsed.nextPracticeFocus, 240) || fallback.nextPracticeFocus,
-      generatedAt: Date.now(),
-    };
+    return attachKoachMovePreviews(
+      {
+        seatIndex: telemetry.seat,
+        playerName: telemetry.name,
+        opponentName,
+        outcome,
+        provider: cfg.provider,
+        model: cfg.model,
+        headline,
+        verdict,
+        howToWinNext: howToWinNext.length > 0 ? howToWinNext : fallback.howToWinNext,
+        skills,
+        keyMoments: parsedMoments.length > 0 ? parsedMoments : fallback.keyMoments,
+        nextPracticeFocus:
+          cleanStr(parsed.nextPracticeFocus, 240) || fallback.nextPracticeFocus,
+        generatedAt: Date.now(),
+      },
+      telemetry,
+    );
   } catch {
     return fallback;
   }

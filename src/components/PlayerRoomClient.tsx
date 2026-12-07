@@ -10,12 +10,13 @@ import type {
 import { LETTER_SCORES, TilePlacement } from "@/lib/ackee/constants";
 import { isLowTimeClock, OVERTIME_MAX_SEC } from "@/lib/clock";
 import { formatChallengeDescription } from "@/lib/gameFormat";
-import { isKoachEligibleGame, type KoachAnalysis } from "@/lib/koach";
+import { isKoachEligibleGame, type KoachAnalysis, type KoachKeyMoment } from "@/lib/koach";
 import { KOALA_BOTS, VOWELS } from "@/lib/scrabbleData";
 import { tileStyleClassName } from "@/lib/preferences";
 import { alphagramRack, groupAlphabetical, rackStrToTiles } from "@/lib/rack";
 import { playGameSound, playTactileCue } from "@/lib/soundEffects";
 import { useKoalaPreferences } from "@/lib/useKoalaPreferences";
+import { useKoachBoardCompare } from "@/lib/useKoachBoardCompare";
 import type { BoardMap, ClientGameView, HeadToHeadSummary, RackTile } from "@/server/gameStore";
 import { AnalyzedTurnMove, AnalyzerCard, toAnalyzedTurnMove } from "./AnalyzerCard";
 import { AppShell, openAuthModal } from "./AppShell";
@@ -29,6 +30,7 @@ import { GhostBoardTile, LiveGameBoard } from "./LiveGameBoard";
 import { ensureGuestSession } from "./lobby/lobbyApi";
 import { MoveLogList } from "./MoveLogList";
 import { KoachCard } from "./KoachCard";
+import { KoachBoardCompareBar } from "./KoachBoardCompareBar";
 import { PlayerAvatar } from "./PlayerAvatar";
 import { PostGameCard } from "./PostGameCard";
 import {
@@ -830,6 +832,19 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     }
     return b;
   }, [game, drafted, replayState]);
+
+  const {
+    compare: koachCompareActive,
+    overlay: koachOverlay,
+    show: showKoachMoment,
+    toggleMode: toggleKoachCompareMode,
+    close: closeKoachCompare,
+  } = useKoachBoardCompare({
+    board: mergedBoard,
+    moveCount: game?.moves.length ?? 0,
+    viewPly,
+    setViewPly,
+  });
 
   // Pre-move support: placing tiles is allowed on any live turn. Cancelled/recalled logic
   // needs game status, seat, and analyze state rather than "is it my turn".
@@ -1902,6 +1917,35 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   const totalMoves = game.moves.length;
   const curPly = viewPly === null ? totalMoves : viewPly;
   const postGameAnalysis = game.status === "done" && analyzing;
+  const compareActive = analyzing ? koachCompareActive : null;
+  const handleShowKoachMoment = (moment: KoachKeyMoment) => {
+    setHoveredCandIdx(null);
+    setPinnedCandIdx(null);
+    showKoachMoment(moment);
+    requestAnimationFrame(() => {
+      boardRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+  };
+  const handleCandHover = (idx: number | null) => {
+    if (idx !== null) closeKoachCompare();
+    setHoveredCandIdx(idx);
+  };
+  const handleCandSelect = (idx: number) => {
+    closeKoachCompare();
+    handleSelectCandidate(idx);
+  };
+  const candidateGhostIdx = hoveredCandIdx ?? pinnedCandIdx;
+  const analyzerGhostActive =
+    analyzing && candidateGhostIdx !== null && !!analysisCandidates[candidateGhostIdx];
+  const boardGhost = analyzerGhostActive
+    ? activeGhostBoard
+    : compareActive
+      ? (koachOverlay?.ghostBoard ?? {})
+      : {};
+  const bestCompareMode = compareActive?.mode === "best";
+  const centerWidthClass = compareActive
+    ? "lg:w-[min(100%,calc(100dvh-224px))]"
+    : "lg:w-[min(100%,calc(100dvh-180px))]";
   const displayedRack = replayState ? replayState.rackTiles : localRack;
   const displayedP1Score = replayState ? replayState.p1Score : game.playerOne.score;
   const displayedP2Score = replayState ? replayState.p2Score : game.playerTwo.score;
@@ -1929,10 +1973,12 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   ];
 
   const startAnalyzeMode = () => {
+    closeKoachCompare();
     setAnalyzing(true);
     setViewPly(totalMoves > 0 && myPlayer.rack.length === 0 ? totalMoves - 1 : totalMoves);
   };
   const exitAnalyzeMode = () => {
+    closeKoachCompare();
     setAnalyzing(false);
     setViewPly(null);
     lastAnalyzedKeyRef.current = "";
@@ -2089,8 +2135,8 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 simIterations={analysisMeta.simIterations}
                 endgameSolved={analysisMeta.endgameSolved}
                 onToggleDeep={() => setDeepAnalysis((v) => !v)}
-                onHover={setHoveredCandIdx}
-                onSelect={handleSelectCandidate}
+                onHover={handleCandHover}
+                onSelect={handleCandSelect}
               />
             )}
           </aside>
@@ -2243,17 +2289,26 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
 
             <div
               ref={boardRef}
-              className="relative w-full max-w-[540px] lg:w-[min(100%,calc(100dvh-180px))]"
+              className={`relative w-full max-w-[540px] ${centerWidthClass}`}
             >
               <LiveGameBoard
                 board={mergedBoard}
-                ghostBoard={activeGhostBoard}
-                lastWordKeys={replayState ? replayState.lastWordKeys : game.lastWordKeys}
+                ghostBoard={boardGhost}
+                ghostTone={compareActive && koachOverlay && !analyzerGhostActive ? "best" : "analyzer"}
+                sharedBestKeys={compareActive && !analyzerGhostActive && koachOverlay ? koachOverlay.sharedKeys : []}
+                conflictBoard={compareActive && !analyzerGhostActive && koachOverlay ? koachOverlay.conflictBoard : {}}
+                lastWordKeys={
+                  bestCompareMode
+                    ? []
+                    : replayState
+                      ? replayState.lastWordKeys
+                      : game.lastWordKeys
+                }
                 aimCell={canDraft ? aimCell : null}
                 interactive={canDraft}
                 flipped={boardFlipped}
                 blindfold={blindfold}
-                forceLastMoveHighlight={analyzing && viewPly !== null}
+                forceLastMoveHighlight={analyzing && viewPly !== null && !bestCompareMode}
                 draftTitle="Click, or drag back to your rack, to withdraw this tile"
                 onCellClick={handleCellClick}
                 onTileDrop={handleBoardDrop}
@@ -2262,6 +2317,28 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 }}
               />
             </div>
+
+            {compareActive ? (
+              <div className={`w-full max-w-[540px] ${centerWidthClass}`}>
+                <KoachBoardCompareBar
+                  played={compareActive.moment.playedMove}
+                  best={compareActive.moment.bestMove}
+                  playedSummary={compareActive.moment.playedSummary}
+                  bestSummary={compareActive.moment.bestSummary}
+                  mode={compareActive.mode}
+                  conflicts={koachOverlay?.conflicts ?? 0}
+                  onToggleMode={toggleKoachCompareMode}
+                  onClose={() => {
+                    if (bestCompareMode) {
+                      setViewPly(
+                        Math.min(totalMoves, (compareActive?.moment.ply ?? 0) + 1),
+                      );
+                    }
+                    closeKoachCompare();
+                  }}
+                />
+              </div>
+            ) : null}
 
             {notice && (
               <div className="mt-1.5 w-full max-w-[540px] rounded-[10px] bg-rail px-3 py-1.5 text-center text-[11px] font-bold leading-snug text-gold-ink ring-1 ring-line lg:w-[min(100%,calc(100dvh-180px))]">
@@ -2277,7 +2354,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
             )}
 
             {/* Woogles Rack Row: Recall (↓) + 7 Draggable Tiles + Shuffle (↻) */}
-            <div className="mt-2.5 flex w-full max-w-[540px] items-center justify-between gap-2 lg:w-[min(100%,calc(100dvh-180px))]">
+            <div className={`mt-2.5 flex w-full max-w-[540px] items-center justify-between gap-2 ${centerWidthClass}`}>
               <button
                 type="button"
                 onClick={handleRecall}
@@ -2706,7 +2783,10 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   error={koachError}
                   eligible={koachEligible}
                   onJumpToPly={jumpToPly}
+                  onShowMoment={handleShowKoachMoment}
                   activePly={viewPly ?? totalMoves}
+                  activeMomentPly={compareActive?.moment.ply ?? null}
+                  comparing={Boolean(compareActive)}
                   savedLeaksCount={koachLeaksSaved}
                   canDrillLeaks={!currentUser?.isGuest && !!currentUser}
                 />
@@ -2869,8 +2949,8 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   simIterations={analysisMeta.simIterations}
                   endgameSolved={analysisMeta.endgameSolved}
                   onToggleDeep={() => setDeepAnalysis((v) => !v)}
-                  onHover={setHoveredCandIdx}
-                  onSelect={handleSelectCandidate}
+                  onHover={handleCandHover}
+                  onSelect={handleCandSelect}
                 />
                 <KoachCard
                   gameId={game.id}
@@ -2879,7 +2959,10 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   error={koachError}
                   eligible={koachEligible}
                   onJumpToPly={jumpToPly}
+                  onShowMoment={handleShowKoachMoment}
                   activePly={viewPly ?? totalMoves}
+                  activeMomentPly={compareActive?.moment.ply ?? null}
+                  comparing={Boolean(compareActive)}
                   savedLeaksCount={koachLeaksSaved}
                   canDrillLeaks={!currentUser?.isGuest && !!currentUser}
                 />
