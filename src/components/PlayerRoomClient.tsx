@@ -141,7 +141,6 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   const [deepAnalysis, setDeepAnalysis] = useState(false);
   const [analysisMeta, setAnalysisMeta] = useState<{ simIterations?: number; endgameSolved?: boolean }>({});
   const [koachBySeat, setKoachBySeat] = useState<Partial<Record<0 | 1, KoachAnalysis>>>({});
-  const [koachSeat, setKoachSeat] = useState<0 | 1>(0);
   const [koachLoading, setKoachLoading] = useState(false);
   const [koachError, setKoachError] = useState<string | null>(null);
   const [koachLeaksSaved, setKoachLeaksSaved] = useState(0);
@@ -566,14 +565,9 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   }, [game]);
   const activeKoachSeat: 0 | 1 = useMemo(() => {
     if (!game) return 0;
-    if (humanSeats.some((s) => s.index === koachSeat)) return koachSeat;
     if (isSeatedPlayer && humanSeats.some((s) => s.index === mySeat)) return mySeat;
     return humanSeats[0]?.index ?? 0;
-  }, [game, humanSeats, koachSeat, isSeatedPlayer, mySeat]);
-
-  useEffect(() => {
-    if (isSeatedPlayer) setKoachSeat(mySeat);
-  }, [isSeatedPlayer, mySeat]);
+  }, [game, humanSeats, isSeatedPlayer, mySeat]);
 
   useEffect(() => {
     if (!analyzing || !isGameDone || !koachEligible) return;
@@ -2711,11 +2705,8 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   loading={koachLoading}
                   error={koachError}
                   eligible={koachEligible}
-                  seats={humanSeats.length > 1 ? humanSeats : undefined}
-                  activeSeat={activeKoachSeat}
-                  onSelectSeat={setKoachSeat}
                   onJumpToPly={jumpToPly}
-                  activePly={viewPly}
+                  activePly={viewPly ?? totalMoves}
                   savedLeaksCount={koachLeaksSaved}
                   canDrillLeaks={!currentUser?.isGuest && !!currentUser}
                 />
@@ -2887,11 +2878,8 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   loading={koachLoading}
                   error={koachError}
                   eligible={koachEligible}
-                  seats={humanSeats.length > 1 ? humanSeats : undefined}
-                  activeSeat={activeKoachSeat}
-                  onSelectSeat={setKoachSeat}
                   onJumpToPly={jumpToPly}
-                  activePly={viewPly}
+                  activePly={viewPly ?? totalMoves}
                   savedLeaksCount={koachLeaksSaved}
                   canDrillLeaks={!currentUser?.isGuest && !!currentUser}
                 />

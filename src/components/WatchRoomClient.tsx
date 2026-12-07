@@ -632,14 +632,17 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
     if (!game.playerTwo.botId) list.push({ index: 1, name: game.playerTwo.name });
     return list;
   }, [game]);
+  const viewingSeat = useMemo<0 | 1 | null>(() => {
+    if (!game || !currentUser?.id) return null;
+    if (game.playerOne.userId === currentUser.id && !game.playerOne.botId) return 0;
+    if (game.playerTwo.userId === currentUser.id && !game.playerTwo.botId) return 1;
+    return null;
+  }, [game, currentUser?.id]);
   const activeKoachSeat: 0 | 1 = useMemo(() => {
+    if (viewingSeat !== null) return viewingSeat;
     if (humanSeats.some((s) => s.index === koachSeat)) return koachSeat;
-    if (currentUser?.id && game) {
-      if (game.playerOne.userId === currentUser.id && !game.playerOne.botId) return 0;
-      if (game.playerTwo.userId === currentUser.id && !game.playerTwo.botId) return 1;
-    }
     return humanSeats[0]?.index ?? 0;
-  }, [humanSeats, koachSeat, currentUser?.id, game]);
+  }, [viewingSeat, humanSeats, koachSeat]);
 
   useEffect(() => {
     if (!analyzing || !game || game.status !== "done" || !koachEligible) return;
@@ -1273,11 +1276,11 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                   loading={koachLoading}
                   error={koachError}
                   eligible={koachEligible}
-                  seats={humanSeats.length > 1 ? humanSeats : undefined}
+                  seats={viewingSeat === null && humanSeats.length > 1 ? humanSeats : undefined}
                   activeSeat={activeKoachSeat}
-                  onSelectSeat={setKoachSeat}
+                  onSelectSeat={viewingSeat === null ? setKoachSeat : undefined}
                   onJumpToPly={jumpToPly}
-                  activePly={viewPly}
+                  activePly={viewPly ?? totalMoves}
                   savedLeaksCount={koachLeaksSaved}
                   canDrillLeaks={!currentUser?.isGuest && !!currentUser}
                 />
@@ -1358,11 +1361,11 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                       loading={koachLoading}
                       error={koachError}
                       eligible={koachEligible}
-                      seats={humanSeats.length > 1 ? humanSeats : undefined}
+                      seats={viewingSeat === null && humanSeats.length > 1 ? humanSeats : undefined}
                       activeSeat={activeKoachSeat}
-                      onSelectSeat={setKoachSeat}
+                      onSelectSeat={viewingSeat === null ? setKoachSeat : undefined}
                       onJumpToPly={jumpToPly}
-                      activePly={viewPly}
+                      activePly={viewPly ?? totalMoves}
                       savedLeaksCount={koachLeaksSaved}
                       canDrillLeaks={!currentUser?.isGuest && !!currentUser}
                     />

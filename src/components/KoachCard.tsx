@@ -152,12 +152,13 @@ export function KoachCard({
           <div className="space-y-1.5">
             {analysis.keyMoments.map((m) => {
               const meta = TAG_META[m.tag] ?? TAG_META.turning_point;
-              const active = activePly === m.ply;
+              const momentViewPly = m.ply + 1;
+              const active = activePly === momentViewPly;
               return (
                 <button
                   key={`${m.ply}-${m.tag}`}
                   type="button"
-                  onClick={() => onJumpToPly(m.ply)}
+                  onClick={() => onJumpToPly(momentViewPly)}
                   aria-pressed={active}
                   className={`block w-full cursor-pointer rounded-[10px] border px-3 py-2 text-left transition ${
                     active
