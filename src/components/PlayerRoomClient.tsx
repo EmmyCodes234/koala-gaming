@@ -11,6 +11,7 @@ import type {
 import { LETTER_SCORES, TilePlacement } from "@/lib/ackee/constants";
 import { isLowTimeClock, OVERTIME_MAX_SEC } from "@/lib/clock";
 import { formatChallengeDescription } from "@/lib/gameFormat";
+import { isKoachEligibleGame, type KoachAnalysis } from "@/lib/koach";
 import { KOALA_BOTS, VOWELS } from "@/lib/scrabbleData";
 import { tileStyleClassName } from "@/lib/preferences";
 import { alphagramRack, groupAlphabetical, rackStrToTiles } from "@/lib/rack";
@@ -28,6 +29,7 @@ import { GameInfoStrip } from "./GameInfoStrip";
 import { GhostBoardTile, LiveGameBoard } from "./LiveGameBoard";
 import { ensureGuestSession } from "./lobby/lobbyApi";
 import { MoveLogList } from "./MoveLogList";
+import { KoachCard } from "./KoachCard";
 import { MatchReportCard } from "./MatchReportCard";
 import { PlayerAvatar } from "./PlayerAvatar";
 import { PostGameCard } from "./PostGameCard";
@@ -143,6 +145,12 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   const [matchReport, setMatchReport] = useState<MatchReportResult | null>(null);
   const [matchReportLoading, setMatchReportLoading] = useState(false);
   const matchReportFetchedRef = useRef<string>("");
+  const [koachBySeat, setKoachBySeat] = useState<Partial<Record<0 | 1, KoachAnalysis>>>({});
+  const [koachSeat, setKoachSeat] = useState<0 | 1>(0);
+  const [koachLoading, setKoachLoading] = useState(false);
+  const [koachError, setKoachError] = useState<string | null>(null);
+  const [koachLeaksSaved, setKoachLeaksSaved] = useState(0);
+  const koachFetchedRef = useRef<string>("");
   const [hoveredCandIdx, setHoveredCandIdx] = useState<number | null>(null);
   const [pinnedCandIdx, setPinnedCandIdx] = useState<number | null>(null);
   const optionsRef = useRef<HTMLDivElement>(null);
@@ -569,6 +577,61 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
       })
       .finally(() => setMatchReportLoading(false));
   }, [analyzing, isGameDone, gameId]);
+
+  const koachEligible = !!game && isKoachEligibleGame(game);
+  const humanSeats = useMemo(() => {
+    if (!game) return [] as Array<{ index: 0 | 1; name: string }>;
+    const list: Array<{ index: 0 | 1; name: string }> = [];
+    if (!game.playerOne.botId) list.push({ index: 0, name: game.playerOne.name });
+    if (!game.playerTwo.botId) list.push({ index: 1, name: game.playerTwo.name });
+    return list;
+  }, [game]);
+  const activeKoachSeat: 0 | 1 = useMemo(() => {
+    if (!game) return 0;
+    if (humanSeats.some((s) => s.index === koachSeat)) return koachSeat;
+    if (isSeatedPlayer && humanSeats.some((s) => s.index === mySeat)) return mySeat;
+    return humanSeats[0]?.index ?? 0;
+  }, [game, humanSeats, koachSeat, isSeatedPlayer, mySeat]);
+
+  useEffect(() => {
+    if (isSeatedPlayer) setKoachSeat(mySeat);
+  }, [isSeatedPlayer, mySeat]);
+
+  useEffect(() => {
+    if (!analyzing || !isGameDone || !koachEligible) return;
+    const key = `${gameId}:${activeKoachSeat}`;
+    if (koachFetchedRef.current === key || koachBySeat[activeKoachSeat]) return;
+    koachFetchedRef.current = key;
+    setKoachLoading(true);
+    setKoachError(null);
+    void fetch(`/api/games/${encodeURIComponent(gameId)}/koach`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ seat: activeKoachSeat }),
+    })
+      .then(async (res) => {
+        const data = (await res.json().catch(() => ({}))) as {
+          eligible?: boolean;
+          analysis?: KoachAnalysis;
+          savedLeaksCount?: number;
+          error?: string;
+        };
+        if (!res.ok) {
+          setKoachError(data.error ?? "Koach could not load right now.");
+          return;
+        }
+        if (data.eligible && data.analysis) {
+          setKoachBySeat((prev) => ({ ...prev, [activeKoachSeat]: data.analysis! }));
+          if (typeof data.savedLeaksCount === "number" && data.savedLeaksCount > 0) {
+            setKoachLeaksSaved(data.savedLeaksCount);
+          }
+        }
+      })
+      .catch(() => {
+        setKoachError("Koach could not reach the server.");
+      })
+      .finally(() => setKoachLoading(false));
+  }, [analyzing, isGameDone, koachEligible, gameId, activeKoachSeat, koachBySeat]);
 
   const handleSelectCandidate = useCallback((idx: number) => {
     setPinnedCandIdx((prev) => (prev === idx ? null : idx));
@@ -2048,6 +2111,19 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   loading={matchReportLoading}
                   onJumpToPly={(ply) => setViewPly(ply)}
                 />
+                <KoachCard
+                  gameId={game.id}
+                  analysis={koachBySeat[activeKoachSeat] ?? null}
+                  loading={koachLoading}
+                  error={koachError}
+                  eligible={koachEligible}
+                  seats={humanSeats.length > 1 ? humanSeats : undefined}
+                  activeSeat={activeKoachSeat}
+                  onSelectSeat={setKoachSeat}
+                  onJumpToPly={(ply) => setViewPly(ply)}
+                  savedLeaksCount={koachLeaksSaved}
+                  canDrillLeaks={!currentUser?.isGuest && !!currentUser}
+                />
               </>
             )}
           </aside>
@@ -2805,6 +2881,19 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   report={matchReport}
                   loading={matchReportLoading}
                   onJumpToPly={(ply) => setViewPly(ply)}
+                />
+                <KoachCard
+                  gameId={game.id}
+                  analysis={koachBySeat[activeKoachSeat] ?? null}
+                  loading={koachLoading}
+                  error={koachError}
+                  eligible={koachEligible}
+                  seats={humanSeats.length > 1 ? humanSeats : undefined}
+                  activeSeat={activeKoachSeat}
+                  onSelectSeat={setKoachSeat}
+                  onJumpToPly={(ply) => setViewPly(ply)}
+                  savedLeaksCount={koachLeaksSaved}
+                  canDrillLeaks={!currentUser?.isGuest && !!currentUser}
                 />
               </div>
             )}

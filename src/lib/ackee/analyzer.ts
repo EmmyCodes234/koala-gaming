@@ -1,3 +1,8 @@
+import {
+  clampScore100,
+  type SeatTelemetry,
+  type TurnTelemetry,
+} from "@/lib/koach";
 import { Board } from "./board";
 import { TILE_BAG_DISTRIBUTION, TilePlacement } from "./constants";
 import { Evaluator } from "./eval";
@@ -361,6 +366,8 @@ export interface GameMoveForReport {
   coord: string;
   word: string;
   points: number;
+  totalScore?: number;
+  bagCountAfter?: number;
   rackStr?: string;
   challenged?: boolean;
   challengeResult?: "upheld" | "denied";
@@ -390,25 +397,52 @@ function sameMovePlacement(
   return false;
 }
 
-/**
- * Walks an entire recorded game turn-by-turn with Ackee Top-1 evaluation to produce
- * accuracy %, average equity loss, estimated rating, best plays, and key turning point.
- */
-export function computeWholeGameReport(params: {
+function snapshotBoardTiles(
+  board: Board,
+): Array<{ r: number; c: number; letter: string; isBlank?: boolean }> {
+  const out: Array<{ r: number; c: number; letter: string; isBlank?: boolean }> = [];
+  for (let idx = 0; idx < 225; idx++) {
+    const cell = board.grid[idx];
+    if (!cell) continue;
+    out.push({
+      r: Math.floor(idx / 15),
+      c: idx % 15,
+      letter: cell.letter,
+      ...(cell.isBlank ? { isBlank: true } : {}),
+    });
+  }
+  return out;
+}
+
+function walkGameForAnalysis(params: {
   gameMoves: GameMoveForReport[];
   playerOneName: string;
   playerTwoName: string;
   kwg: KwgLexicon;
   evaluator: Evaluator;
-}): MatchReportResult {
+  collectTelemetry: boolean;
+}): {
+  report: MatchReportResult;
+  seats: [SeatTelemetry, SeatTelemetry];
+} {
   const t0 = performance.now();
-  const { gameMoves, playerOneName, playerTwoName, kwg, evaluator } = params;
+  const { gameMoves, playerOneName, playerTwoName, kwg, evaluator, collectTelemetry } = params;
   const board = new Board();
 
   const lossTotals = [0, 0];
   const turnCounts = [0, 0];
   const bestCounts = [0, 0];
   const bingoCounts = [0, 0];
+  const bingoAvailCounts = [0, 0];
+  const bingoMissCounts = [0, 0];
+  const leaveErrorTotals = [0, 0];
+  const scoreErrorTotals = [0, 0];
+  const endgameLossTotals = [0, 0];
+  const endgameTurnCounts = [0, 0];
+  const scores = [0, 0];
+  let tilesOnBoard = 0;
+
+  const seatTurns: [TurnTelemetry[], TurnTelemetry[]] = [[], []];
   const bestPlays: [PlayerMatchSummary["bestPlay"], PlayerMatchSummary["bestPlay"]] = [null, null];
   const biggestMistakes: [PlayerMatchSummary["biggestMistake"], PlayerMatchSummary["biggestMistake"]] = [null, null];
   let turningPoint: MatchReportResult["turningPoint"] = null;
@@ -418,6 +452,12 @@ export function computeWholeGameReport(params: {
     const mv = gameMoves[i];
     const seat = mv.playerIndex;
     const isValidPlay = mv.kind === "play" && !(mv.challenged && mv.challengeResult === "upheld");
+    const bagBefore =
+      i > 0 && typeof gameMoves[i - 1]?.bagCountAfter === "number"
+        ? (gameMoves[i - 1].bagCountAfter as number)
+        : Math.max(0, 86 - tilesOnBoard);
+    const pScoreBefore = scores[seat];
+    const oppScoreBefore = scores[seat === 0 ? 1 : 0];
 
     if ((mv.kind === "play" || mv.kind === "swap" || mv.kind === "pass") && mv.rackStr) {
       const rack = mv.rackStr.split("").filter((ch) => ch === "?" || (ch >= "A" && ch <= "Z"));
@@ -427,17 +467,25 @@ export function computeWholeGameReport(params: {
         if (top) {
           totalPliesAnalyzed += 1;
           turnCounts[seat] += 1;
+          if (top.isBingo) bingoAvailCounts[seat] += 1;
 
           let playedEq = 0;
+          let playedLeaveEq = 0;
+          const playedScore = isValidPlay ? mv.points : 0;
+          const playedIsBingo = isValidPlay && (mv.tilesPlaced?.length ?? 0) === 7;
+
           if (isValidPlay) {
             const matched = res.candidates.find((c) => sameMovePlacement(c, mv));
             if (matched) {
               playedEq = matched.totalEquity;
+              playedLeaveEq = matched.leaveEquity;
             } else {
               const leave = evaluator.getRemainingLeave(rack, mv.tilesPlaced ?? []);
-              playedEq = mv.points + evaluator.calculateLeaveEquity(leave);
+              playedLeaveEq = evaluator.calculateLeaveEquity(leave);
+              playedEq = mv.points + playedLeaveEq;
             }
-            if ((mv.tilesPlaced?.length ?? 0) === 7) bingoCounts[seat] += 1;
+            if (playedIsBingo) bingoCounts[seat] += 1;
+            else if (top.isBingo) bingoMissCounts[seat] += 1;
 
             const prevBest = bestPlays[seat];
             if (!prevBest || playedEq > prevBest.equity) {
@@ -451,12 +499,21 @@ export function computeWholeGameReport(params: {
               };
             }
           } else {
-            // Pass / swap: approximate leave equity preserved
-            playedEq = mv.kind === "pass" ? evaluator.calculateLeaveEquity(rack) : 0;
+            playedLeaveEq = mv.kind === "pass" ? evaluator.calculateLeaveEquity(rack) : 0;
+            playedEq = playedLeaveEq;
+            if (top.isBingo) bingoMissCounts[seat] += 1;
           }
 
           const loss = Math.max(0, Number((top.totalEquity - playedEq).toFixed(2)));
+          const scoreDelta = Math.max(0, top.score - playedScore);
+          const leaveGap = Math.max(0, top.leaveEquity - playedLeaveEq);
           lossTotals[seat] += loss;
+          scoreErrorTotals[seat] += scoreDelta;
+          leaveErrorTotals[seat] += leaveGap;
+          if (bagBefore <= 9) {
+            endgameTurnCounts[seat] += 1;
+            endgameLossTotals[seat] += loss;
+          }
           if (loss <= 0.75) bestCounts[seat] += 1;
 
           const mistakeCandidate = {
@@ -464,7 +521,7 @@ export function computeWholeGameReport(params: {
             turnNumber: i + 1,
             playedWord: isValidPlay ? mv.word : mv.kind === "swap" ? "Swap" : "Pass",
             playedCoord: isValidPlay ? mv.coord : "-",
-            playedPoints: isValidPlay ? mv.points : 0,
+            playedPoints: playedScore,
             bestWord: top.word,
             bestCoord: top.coord,
             bestPoints: top.score,
@@ -482,13 +539,47 @@ export function computeWholeGameReport(params: {
               playerName: seat === 0 ? playerOneName : playerTwoName,
             };
           }
+
+          if (collectTelemetry) {
+            const isNotableMiss = loss >= 7 || (top.isBingo && !playedIsBingo);
+            seatTurns[seat].push({
+              ply: i,
+              turnNumber: i + 1,
+              seat,
+              kind: mv.kind === "swap" ? "swap" : mv.kind === "pass" ? "pass" : "play",
+              rackStr: rack.join(""),
+              bagCountBefore: bagBefore,
+              playerScoreBefore: pScoreBefore,
+              opponentScoreBefore: oppScoreBefore,
+              playedWord: mistakeCandidate.playedWord,
+              playedCoord: mistakeCandidate.playedCoord,
+              playedScore,
+              playedIsBingo,
+              bestWord: top.word,
+              bestCoord: top.coord,
+              bestScore: top.score,
+              bestIsBingo: top.isBingo,
+              bestLeave: top.leave,
+              bestTilesPlaced: isNotableMiss ? top.tilesPlaced : [],
+              equityLoss: Number(loss.toFixed(1)),
+              scoreDelta,
+              ...(isNotableMiss ? { boardTilesBefore: snapshotBoardTiles(board) } : {}),
+            });
+          }
         }
       }
+    }
+
+    if (typeof mv.totalScore === "number") {
+      scores[seat] = mv.totalScore;
+    } else if (isValidPlay) {
+      scores[seat] += mv.points;
     }
 
     if (isValidPlay && mv.tilesPlaced) {
       for (const tp of mv.tilesPlaced) {
         board.placeTile(tp.r, tp.c, tp.letter, !!tp.isBlank);
+        tilesOnBoard += 1;
       }
     }
   }
@@ -511,11 +602,105 @@ export function computeWholeGameReport(params: {
     };
   };
 
-  return {
-    lexicon: kwg.name,
-    totalPliesAnalyzed,
-    players: [buildPlayerSummary(0, playerOneName), buildPlayerSummary(1, playerTwoName)],
-    turningPoint,
-    computeTimeMs: Number((performance.now() - t0).toFixed(1)),
+  const p1Summary = buildPlayerSummary(0, playerOneName);
+  const p2Summary = buildPlayerSummary(1, playerTwoName);
+
+  const buildSeatTelemetry = (idx: 0 | 1, summary: PlayerMatchSummary): SeatTelemetry => {
+    const n = Math.max(1, summary.turnsAnalyzed);
+    const turns = seatTurns[idx];
+    const avgScoreGap = scoreErrorTotals[idx] / n;
+    const avgLeaveGap = leaveErrorTotals[idx] / n;
+    const egN = endgameTurnCounts[idx];
+    const avgEgLoss = egN > 0 ? endgameLossTotals[idx] / egN : summary.avgEquityLoss;
+    const bingoOpportunities = bingoCounts[idx] + bingoMissCounts[idx];
+    const bingoVision =
+      bingoOpportunities > 0
+        ? clampScore100(55 + (bingoCounts[idx] / bingoOpportunities) * 44)
+        : clampScore100(72 + Math.min(20, bingoCounts[idx] * 6));
+    const rackDiscipline = clampScore100(97 - avgLeaveGap * 7.5);
+    const boardCraft = clampScore100(96 - avgScoreGap * 3.2);
+    const endgamePrecision = clampScore100(97 - avgEgLoss * 3.4);
+
+    // Highlight top missed plays + best brilliant/bingo moments for LLM narration.
+    const sortedByLoss = [...turns]
+      .filter((t) => t.equityLoss >= 6 || (t.bestIsBingo && !t.playedIsBingo))
+      .sort((a, b) => b.equityLoss - a.equityLoss);
+    const highlights = sortedByLoss.slice(0, 5);
+    const bestMoment = [...turns]
+      .filter((t) => t.kind === "play" && t.equityLoss <= 2 && t.playedScore >= 36)
+      .sort((a, b) => b.playedScore - a.playedScore)[0];
+    if (bestMoment && !highlights.some((h) => h.ply === bestMoment.ply)) {
+      highlights.push(bestMoment);
+    }
+    highlights.sort((a, b) => a.ply - b.ply);
+
+    const leakCandidates = sortedByLoss
+      .filter((t) => (t.equityLoss >= 8 || (t.bestIsBingo && !t.playedIsBingo)) && t.bestTilesPlaced.length > 0 && t.boardTilesBefore)
+      .slice(0, 3);
+
+    return {
+      seat: idx,
+      name: summary.name,
+      finalScore: scores[idx],
+      opponentFinalScore: scores[idx === 0 ? 1 : 0],
+      turnsAnalyzed: summary.turnsAnalyzed,
+      accuracyPct: summary.accuracyPct,
+      avgEquityLoss: summary.avgEquityLoss,
+      estimatedElo: summary.estimatedElo,
+      bingosPlayed: bingoCounts[idx],
+      bingosMissed: bingoMissCounts[idx],
+      endgameLoss: Number(endgameLossTotals[idx].toFixed(1)),
+      totalLoss: Number(lossTotals[idx].toFixed(1)),
+      skills: {
+        bingoVision,
+        rackDiscipline,
+        boardCraft,
+        endgamePrecision,
+      },
+      keyTurns: highlights,
+      leakCandidates,
+    };
   };
+
+  return {
+    report: {
+      lexicon: kwg.name,
+      totalPliesAnalyzed,
+      players: [p1Summary, p2Summary],
+      turningPoint,
+      computeTimeMs: Number((performance.now() - t0).toFixed(1)),
+    },
+    seats: [buildSeatTelemetry(0, p1Summary), buildSeatTelemetry(1, p2Summary)],
+  };
+}
+
+/**
+ * Walks an entire recorded game turn-by-turn with Ackee Top-1 evaluation to produce
+ * accuracy %, average equity loss, estimated rating, best plays, and key turning point.
+ */
+export function computeWholeGameReport(params: {
+  gameMoves: GameMoveForReport[];
+  playerOneName: string;
+  playerTwoName: string;
+  kwg: KwgLexicon;
+  evaluator: Evaluator;
+}): MatchReportResult {
+  return walkGameForAnalysis({ ...params, collectTelemetry: false }).report;
+}
+
+/**
+ * Computes both the MatchReportResult and rich per-seat Koach telemetry + Forge leak snapshots
+ * in a single board walk.
+ */
+export function computeKoachMatchTelemetry(params: {
+  gameMoves: GameMoveForReport[];
+  playerOneName: string;
+  playerTwoName: string;
+  kwg: KwgLexicon;
+  evaluator: Evaluator;
+}): {
+  report: MatchReportResult;
+  seats: [SeatTelemetry, SeatTelemetry];
+} {
+  return walkGameForAnalysis({ ...params, collectTelemetry: true });
 }

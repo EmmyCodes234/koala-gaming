@@ -39,14 +39,20 @@ import {
 } from "./ScrabbleIcons";
 import { PageHeader } from "./lobby/LobbyBits";
 
-type ForgeMode = "daily" | "practice";
+type ForgeMode = "daily" | "practice" | "leaks";
 type DraftTile = TilePlacement & { tileId: string; points: number };
 type AimCell = { r: number; c: number; dir: "H" | "V" };
 
 const STARS = ["", "★", "★★", "★★★", "★★★★", "★★★★★"];
 
-export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode }) {
-  const { user } = useAuth();
+export function ForgeClient({
+  initialMode = "daily",
+  initialLeakGameId,
+}: {
+  initialMode?: ForgeMode;
+  initialLeakGameId?: string;
+}) {
+  const { user, refreshAuth } = useAuth();
   const [prefs] = useKoalaPreferences();
   const [practiceStars, setPracticeStars] = useState(0);
   const [game, setGame] = useState<ForgeGamePayload | null>(null);
@@ -64,6 +70,8 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [leaksEmpty, setLeaksEmpty] = useState(false);
+  const [leaksNeedsAuth, setLeaksNeedsAuth] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [stats, setStats] = useState<TrainingStats | null>(null);
   const [solution, setSolution] = useState<ForgeSolution | null>(null);
@@ -122,7 +130,7 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
   );
 
   const loadGame = useCallback(
-    async (mode: ForgeMode, stars = 0) => {
+    async (mode: ForgeMode, stars = 0, options?: { skipLeakId?: string; leakGameId?: string }) => {
       const seq = ++requestSeq.current;
       abortRef.current?.abort();
       const controller = new AbortController();
@@ -131,6 +139,8 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
 
       setLoading(true);
       setError(null);
+      setLeaksEmpty(false);
+      setLeaksNeedsAuth(false);
       setFeedback(null);
       setGame(null);
       setDrafted([]);
@@ -152,6 +162,10 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
         if (mode === "practice") {
           params.set("seed", String(randomSeed()));
           if (stars > 0) params.set("stars", String(stars));
+        } else if (mode === "leaks") {
+          params.set("seed", String(randomSeed()));
+          if (options?.leakGameId) params.set("game", options.leakGameId);
+          if (options?.skipLeakId) params.set("skip", options.skipLeakId);
         }
         const res = await fetch(`/api/train?${params.toString()}`, {
           cache: "no-store",
@@ -159,9 +173,19 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
         });
         const data = (await res.json().catch(() => ({}))) as {
           game?: ForgeGamePayload;
+          emptyLeaks?: boolean;
+          needsAuth?: boolean;
           error?: string;
         };
         if (seq !== requestSeq.current) return;
+        if (data.needsAuth || res.status === 401) {
+          setLeaksNeedsAuth(true);
+          return;
+        }
+        if (data.emptyLeaks) {
+          setLeaksEmpty(true);
+          return;
+        }
         if (!res.ok || !data.game) {
           setError(data.error ?? "The forge could not build a position. Try again.");
           return;
@@ -186,8 +210,8 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
   );
 
   useEffect(() => {
-    void loadGame(initialMode, practiceStars);
-  }, [initialMode, practiceStars, loadGame]);
+    void loadGame(initialMode, practiceStars, { leakGameId: initialLeakGameId });
+  }, [initialMode, practiceStars, initialLeakGameId, loadGame]);
 
   const mergedBoard = useMemo<BoardMap>(() => {
     if (!game) return {};
@@ -565,6 +589,13 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
       if (recordedRef.current) return;
       recordedRef.current = true;
 
+      if (nextGame.leakMeta) {
+        void refreshAuth();
+        if (nextGame.status === "won") playGameSound("bingo");
+        else playGameSound("puzzleWrong");
+        return;
+      }
+
       const current = loadTrainingStats();
       const next = recordTrainingResult({
         stats: current,
@@ -788,19 +819,29 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
 
   const nextPractice = useCallback(() => {
     playTactileCue("tick");
-    void loadGame("practice", practiceStars);
-  }, [loadGame, practiceStars]);
+    if (initialMode === "leaks") {
+      void loadGame("leaks", 0, { skipLeakId: game?.leakMeta?.leakId });
+    } else {
+      void loadGame("practice", practiceStars);
+    }
+  }, [loadGame, practiceStars, initialMode, game?.leakMeta?.leakId]);
+
+  const activeLeaksCount = user && !user.isGuest ? (user.personalLeakCount ?? 0) : 0;
 
   return (
     <AppShell active="daily">
       <div className="mx-auto w-full max-w-[1120px] px-5 pt-6 pb-28 sm:px-7 sm:pt-8 lg:pb-12">
         <PageHeader
           title="The Forge"
-          description="Their rack is open. Play the winning sequence; Ackee answers every move."
+          description={
+            initialMode === "leaks"
+              ? "Missed turns saved by Koach from your finished games. Find the stronger move."
+              : "Their rack is open. Play the winning sequence; Ackee answers every move."
+          }
         />
 
         <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <div className="inline-flex w-full max-w-[360px] rounded-[11px] border border-line bg-rail p-1">
+          <div className="inline-flex w-full max-w-[440px] rounded-[11px] border border-line bg-rail p-1">
             <Link
               href="/daily"
               className={`flex min-h-[38px] flex-1 items-center justify-center whitespace-nowrap rounded-[8px] px-2 text-center text-xs font-extrabold transition ${
@@ -820,6 +861,21 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
               }`}
             >
               Practice
+            </Link>
+            <Link
+              href="/train?mode=leaks"
+              className={`flex min-h-[38px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[8px] px-2 text-center text-xs font-extrabold transition ${
+                initialMode === "leaks"
+                  ? "bg-wash text-ink"
+                  : "text-ink-3 hover:text-ink"
+              }`}
+            >
+              <span>My Leaks</span>
+              {activeLeaksCount > 0 && (
+                <span className="rounded-full bg-gold/20 px-1.5 py-0.5 text-[10px] font-extrabold text-gold-ink tabular-nums">
+                  {activeLeaksCount}
+                </span>
+              )}
             </Link>
           </div>
 
@@ -883,6 +939,41 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
 
         {loading ? (
           <ForgeLoading />
+        ) : leaksNeedsAuth ? (
+          <div className="rounded-[16px] border border-line bg-surface p-6 text-center">
+            <p className="text-sm font-bold text-ink">Sign in to drill your personal leaks</p>
+            <p className="mt-1.5 text-xs text-muted">
+              Every time you click Analyze after a finished game, Koach saves your biggest missed plays here automatically.
+            </p>
+            <button
+              type="button"
+              onClick={() => openAuthModal("signin")}
+              className="koala-btn-amber mt-4 h-9 cursor-pointer rounded-[9px] px-4 text-xs font-extrabold"
+            >
+              Sign in
+            </button>
+          </div>
+        ) : leaksEmpty ? (
+          <div className="rounded-[16px] border border-line bg-surface p-6 text-center">
+            <p className="text-sm font-bold text-ink">No missed plays queued yet</p>
+            <p className="mt-1.5 text-xs text-muted">
+              Finish any game against a player or Koala bot and click Analyze — Koach will drop your biggest missed bingos and turning points straight into this deck.
+            </p>
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+              <Link
+                href="/play"
+                className="koala-btn-amber flex h-9 items-center rounded-[9px] px-4 text-xs font-extrabold"
+              >
+                Play a match
+              </Link>
+              <Link
+                href="/train"
+                className="koala-btn-slate flex h-9 items-center rounded-[9px] px-4 text-xs font-bold"
+              >
+                Try endgame practice
+              </Link>
+            </div>
+          </div>
         ) : error ? (
           <div className="rounded-[16px] border border-crimson/30 bg-surface p-6 text-center">
             <p className="text-sm font-bold text-crimson-ink">{error}</p>
@@ -1053,28 +1144,44 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
                   </div>
                 )}
 
-                <div className="mt-3 flex items-center justify-between gap-2 border-t border-line pt-2.5">
-                  <div className="flex items-center gap-1.5 text-[11.5px] font-bold text-ink-3">
-                    <EyeTileIcon size={14} />
-                    Their rack — open
-                  </div>
-                  <span className="text-[10.5px] text-faint">
-                    {themRackForDisplay.length} tiles
-                  </span>
-                </div>
-                <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                  {themRackForDisplay.map((letter, index) => (
-                    <div
-                      key={`${letter}-${index}`}
-                      className={`relative flex h-9 w-9 items-center justify-center rounded-[8px] text-sm font-extrabold ring-1 ring-sky/45 sm:h-10 sm:w-10 sm:text-base ${tileSurfaceClass}`}
+                {game.leakMeta ? (
+                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-line pt-2.5 text-[11px]">
+                    <span className="font-semibold text-muted-2">
+                      In your game: {game.leakMeta.playedCoord} {game.leakMeta.playedWord} (+{game.leakMeta.playedScore})
+                    </span>
+                    <Link
+                      href={`/watch/${game.leakMeta.gameId}?analyze=1`}
+                      className="font-bold text-sky-ink hover:underline"
                     >
-                      <span className="leading-none">{letter === "?" ? "?" : letter}</span>
-                      <span className="absolute right-1 bottom-0.5 text-[8px] font-extrabold opacity-70">
-                        {LETTER_POINTS[letter.toUpperCase()] ?? 0}
+                      Open match replay →
+                    </Link>
+                  </div>
+                ) : (
+                  <>
+                    <div className="mt-3 flex items-center justify-between gap-2 border-t border-line pt-2.5">
+                      <div className="flex items-center gap-1.5 text-[11.5px] font-bold text-ink-3">
+                        <EyeTileIcon size={14} />
+                        Their rack — open
+                      </div>
+                      <span className="text-[10.5px] text-faint">
+                        {themRackForDisplay.length} tiles
                       </span>
                     </div>
-                  ))}
-                </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      {themRackForDisplay.map((letter, index) => (
+                        <div
+                          key={`${letter}-${index}`}
+                          className={`relative flex h-9 w-9 items-center justify-center rounded-[8px] text-sm font-extrabold ring-1 ring-sky/45 sm:h-10 sm:w-10 sm:text-base ${tileSurfaceClass}`}
+                        >
+                          <span className="leading-none">{letter === "?" ? "?" : letter}</span>
+                          <span className="absolute right-1 bottom-0.5 text-[8px] font-extrabold opacity-70">
+                            {LETTER_POINTS[letter.toUpperCase()] ?? 0}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
               </div>
             </div>
 
@@ -1345,7 +1452,7 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
                         onClick={nextPractice}
                         className="koala-btn-emerald h-9 w-full cursor-pointer rounded-[9px] text-[11px] font-extrabold"
                       >
-                        New position
+                        {initialMode === "leaks" ? "Next leak drill" : "New position"}
                       </button>
                     )}
                   </div>
@@ -1373,13 +1480,13 @@ export function ForgeClient({ initialMode = "daily" }: { initialMode?: ForgeMode
                       >
                         {copied ? "Copied result" : "Share result"}
                       </button>
-                      {initialMode === "practice" ? (
+                      {initialMode === "practice" || initialMode === "leaks" ? (
                         <button
                           type="button"
                           onClick={nextPractice}
                           className="koala-btn-emerald h-9 flex-1 cursor-pointer rounded-[9px] text-[11px] font-extrabold"
                         >
-                          New position
+                          {initialMode === "leaks" ? "Next leak drill" : "New position"}
                         </button>
                       ) : (
                         <Link

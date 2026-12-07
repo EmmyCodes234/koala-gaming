@@ -10,6 +10,7 @@ import type {
 } from "@/lib/ackee/analyzer";
 import { LETTER_SCORES } from "@/lib/ackee/constants";
 import { OVERTIME_MAX_SEC } from "@/lib/clock";
+import { isKoachEligibleGame, type KoachAnalysis } from "@/lib/koach";
 import { VOWELS } from "@/lib/scrabbleData";
 import { tileStyleClassName } from "@/lib/preferences";
 import { groupAlphabetical, rackStrToTiles } from "@/lib/rack";
@@ -31,6 +32,7 @@ import { SeatNameLine } from "./SeatNameLine";
 import { GameInfoStrip } from "./GameInfoStrip";
 import { GhostBoardTile, LiveGameBoard } from "./LiveGameBoard";
 import { MoveLogList } from "./MoveLogList";
+import { KoachCard } from "./KoachCard";
 import { MatchReportCard } from "./MatchReportCard";
 import { PlayerAvatar } from "./PlayerAvatar";
 import { PostGameCard } from "./PostGameCard";
@@ -131,6 +133,12 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
   const [matchReport, setMatchReport] = useState<MatchReportResult | null>(null);
   const [matchReportLoading, setMatchReportLoading] = useState(false);
   const matchReportFetchedRef = useRef<string>("");
+  const [koachBySeat, setKoachBySeat] = useState<Partial<Record<0 | 1, KoachAnalysis>>>({});
+  const [koachSeat, setKoachSeat] = useState<0 | 1>(0);
+  const [koachLoading, setKoachLoading] = useState(false);
+  const [koachError, setKoachError] = useState<string | null>(null);
+  const [koachLeaksSaved, setKoachLeaksSaved] = useState(0);
+  const koachFetchedRef = useRef<string>("");
   const [hoveredCandIdx, setHoveredCandIdx] = useState<number | null>(null);
   const [pinnedCandIdx, setPinnedCandIdx] = useState<number | null>(null);
 
@@ -160,6 +168,12 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
     setMatchReport(null);
     setMatchReportLoading(false);
     matchReportFetchedRef.current = "";
+    setKoachBySeat({});
+    setKoachSeat(0);
+    setKoachLoading(false);
+    setKoachError(null);
+    setKoachLeaksSaved(0);
+    koachFetchedRef.current = "";
     setHoveredCandIdx(null);
     setPinnedCandIdx(null);
     setSeriesStats(null);
@@ -635,6 +649,59 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
       .finally(() => setMatchReportLoading(false));
   }, [analyzing, game, resolvedGameId]);
 
+  const koachEligible = !!game && isKoachEligibleGame(game);
+  const humanSeats = useMemo(() => {
+    if (!game) return [] as Array<{ index: 0 | 1; name: string }>;
+    const list: Array<{ index: 0 | 1; name: string }> = [];
+    if (!game.playerOne.botId) list.push({ index: 0, name: game.playerOne.name });
+    if (!game.playerTwo.botId) list.push({ index: 1, name: game.playerTwo.name });
+    return list;
+  }, [game]);
+  const activeKoachSeat: 0 | 1 = useMemo(() => {
+    if (humanSeats.some((s) => s.index === koachSeat)) return koachSeat;
+    if (currentUser?.id && game) {
+      if (game.playerOne.userId === currentUser.id && !game.playerOne.botId) return 0;
+      if (game.playerTwo.userId === currentUser.id && !game.playerTwo.botId) return 1;
+    }
+    return humanSeats[0]?.index ?? 0;
+  }, [humanSeats, koachSeat, currentUser?.id, game]);
+
+  useEffect(() => {
+    if (!analyzing || !game || game.status !== "done" || !koachEligible) return;
+    const key = `${resolvedGameId}:${activeKoachSeat}`;
+    if (koachFetchedRef.current === key || koachBySeat[activeKoachSeat]) return;
+    koachFetchedRef.current = key;
+    setKoachLoading(true);
+    setKoachError(null);
+    void fetch(`/api/games/${encodeURIComponent(resolvedGameId)}/koach`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ seat: activeKoachSeat }),
+    })
+      .then(async (res) => {
+        const data = (await res.json().catch(() => ({}))) as {
+          eligible?: boolean;
+          analysis?: KoachAnalysis;
+          savedLeaksCount?: number;
+          error?: string;
+        };
+        if (!res.ok) {
+          setKoachError(data.error ?? "Koach could not load right now.");
+          return;
+        }
+        if (data.eligible && data.analysis) {
+          setKoachBySeat((prev) => ({ ...prev, [activeKoachSeat]: data.analysis! }));
+          if (typeof data.savedLeaksCount === "number" && data.savedLeaksCount > 0) {
+            setKoachLeaksSaved(data.savedLeaksCount);
+          }
+        }
+      })
+      .catch(() => {
+        setKoachError("Koach could not reach the server.");
+      })
+      .finally(() => setKoachLoading(false));
+  }, [analyzing, game, koachEligible, resolvedGameId, activeKoachSeat, koachBySeat]);
+
   const handleSelectCandidate = useCallback((idx: number) => {
     setPinnedCandIdx((prev) => (prev === idx ? null : idx));
   }, []);
@@ -955,11 +1022,26 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                   onSelect={handleSelectCandidate}
                 />
                 {game.status === "done" && (
-                  <MatchReportCard
-                    report={matchReport}
-                    loading={matchReportLoading}
-                    onJumpToPly={(ply) => setViewPly(ply)}
-                  />
+                  <>
+                    <MatchReportCard
+                      report={matchReport}
+                      loading={matchReportLoading}
+                      onJumpToPly={(ply) => setViewPly(ply)}
+                    />
+                    <KoachCard
+                      gameId={resolvedGameId}
+                      analysis={koachBySeat[activeKoachSeat] ?? null}
+                      loading={koachLoading}
+                      error={koachError}
+                      eligible={koachEligible}
+                      seats={humanSeats.length > 1 ? humanSeats : undefined}
+                      activeSeat={activeKoachSeat}
+                      onSelectSeat={setKoachSeat}
+                      onJumpToPly={(ply) => setViewPly(ply)}
+                      savedLeaksCount={koachLeaksSaved}
+                      canDrillLeaks={!currentUser?.isGuest && !!currentUser}
+                    />
+                  </>
                 )}
               </>
             )}
@@ -1277,11 +1359,26 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                   onSelect={handleSelectCandidate}
                 />
                 {game.status === "done" && (
-                  <MatchReportCard
-                    report={matchReport}
-                    loading={matchReportLoading}
-                    onJumpToPly={(ply) => setViewPly(ply)}
-                  />
+                  <>
+                    <MatchReportCard
+                      report={matchReport}
+                      loading={matchReportLoading}
+                      onJumpToPly={(ply) => setViewPly(ply)}
+                    />
+                    <KoachCard
+                      gameId={resolvedGameId}
+                      analysis={koachBySeat[activeKoachSeat] ?? null}
+                      loading={koachLoading}
+                      error={koachError}
+                      eligible={koachEligible}
+                      seats={humanSeats.length > 1 ? humanSeats : undefined}
+                      activeSeat={activeKoachSeat}
+                      onSelectSeat={setKoachSeat}
+                      onJumpToPly={(ply) => setViewPly(ply)}
+                      savedLeaksCount={koachLeaksSaved}
+                      canDrillLeaks={!currentUser?.isGuest && !!currentUser}
+                    />
+                  </>
                 )}
               </div>
             )}

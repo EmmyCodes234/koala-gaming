@@ -1,7 +1,9 @@
 import crypto from "crypto";
 import {
+  createPersonalLeakPuzzle,
   forgePayloadFromSnapshot,
   generateForgePuzzle,
+  playPersonalLeakMove,
   playPlayerMove,
   previewForgePlacement,
   type ForgeGamePayload,
@@ -10,8 +12,10 @@ import {
   type ForgePuzzle,
   type ForgeSnapshot,
   type ForgeSolution,
+  type PersonalLeakMeta,
 } from "@/lib/ackee/sequence";
 import { getUtcDateKey } from "@/lib/dailyUtils";
+import type { PersonalLeak } from "@/lib/koach";
 import { getAckeeEvaluator, getKwgLexicon } from "./ackeePool";
 
 export interface ForgeSession {
@@ -20,6 +24,8 @@ export interface ForgeSession {
   puzzleNumber: number;
   dateKey?: string;
   isDaily: boolean;
+  leak?: PersonalLeak;
+  leakTotalPending?: number;
   current: ForgeSnapshot;
   createdAt: number;
   updatedAt: number;
@@ -173,6 +179,30 @@ export function createForgeSession(params: {
   return session;
 }
 
+export function createLeakForgeSession(
+  leak: PersonalLeak,
+  totalPending: number,
+  displayNumber = 1,
+): ForgeSession {
+  const puzzle = createPersonalLeakPuzzle(leak);
+  const id = crypto.randomBytes(16).toString("hex");
+  const session: ForgeSession = {
+    id,
+    puzzle,
+    puzzleNumber: displayNumber,
+    isDaily: false,
+    leak,
+    leakTotalPending: totalPending,
+    current: puzzle.initial,
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+  };
+
+  evictSessions();
+  getStore().sessions.set(id, session);
+  return session;
+}
+
 export function getForgeSession(gameId: string): ForgeSession | null {
   const session = getStore().sessions.get(gameId);
   if (!session) return null;
@@ -184,6 +214,23 @@ export function getForgeSession(gameId: string): ForgeSession | null {
 }
 
 export function forgeGamePayload(session: ForgeSession): ForgeGamePayload {
+  const dict = session.leak?.dictionary ?? "CSW24";
+  const leakMeta: PersonalLeakMeta | undefined = session.leak
+    ? {
+        leakId: session.leak.id,
+        gameId: session.leak.gameId,
+        dictionary: session.leak.dictionary,
+        turnNumber: session.leak.turnNumber,
+        playedWord: session.leak.playedWord,
+        playedCoord: session.leak.playedCoord,
+        playedScore: session.leak.playedScore,
+        bestWord: session.leak.bestWord,
+        bestCoord: session.leak.bestCoord,
+        bestScore: session.leak.bestScore,
+        isMissedBingo: session.leak.isMissedBingo,
+        totalPending: session.leakTotalPending ?? 1,
+      }
+    : undefined;
   return forgePayloadFromSnapshot(session.current, {
     gameId: session.id,
     puzzleNumber: session.puzzleNumber,
@@ -191,7 +238,8 @@ export function forgeGamePayload(session: ForgeSession): ForgeGamePayload {
     isDaily: session.isDaily,
     difficulty: session.puzzle.difficulty,
     brief: session.puzzle.brief,
-    kwg: getKwgLexicon("CSW24"),
+    kwg: getKwgLexicon(dict),
+    leakMeta,
   });
 }
 
@@ -209,7 +257,7 @@ export function previewForgeSession(
     kind: "ok",
     preview: previewForgePlacement({
       snapshot: session.current,
-      kwg: getKwgLexicon("CSW24"),
+      kwg: getKwgLexicon(session.leak?.dictionary ?? "CSW24"),
       tilesPlaced,
     }),
   };
@@ -222,6 +270,7 @@ export type ForgePlayOutcome =
       kind: "ok";
       game: ForgeGamePayload;
       events: Extract<ForgeMoveResult, { kind: "ok" }>["events"];
+      leakId?: string;
     };
 
 export function playForgeSession(
@@ -232,12 +281,21 @@ export function playForgeSession(
   const session = getForgeSession(gameId);
   if (!session) return { kind: "expired" };
 
-  const result = playPlayerMove({
-    snapshot: session.current,
-    kwg: getKwgLexicon("CSW24"),
-    tilesPlaced,
-    pass,
-  });
+  const kwg = getKwgLexicon(session.leak?.dictionary ?? "CSW24");
+  const result = session.leak
+    ? playPersonalLeakMove({
+        snapshot: session.current,
+        kwg,
+        leak: session.leak,
+        tilesPlaced,
+        pass,
+      })
+    : playPlayerMove({
+        snapshot: session.current,
+        kwg,
+        tilesPlaced,
+        pass,
+      });
   if (result.kind === "illegal") {
     return { kind: "illegal", error: result.error };
   }
@@ -249,6 +307,7 @@ export function playForgeSession(
     kind: "ok",
     game: forgeGamePayload(session),
     events: result.events,
+    ...(session.leak ? { leakId: session.leak.id } : {}),
   };
 }
 

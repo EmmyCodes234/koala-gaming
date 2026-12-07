@@ -9,6 +9,7 @@ import type { Evaluator } from "./eval";
 import type { KwgLexicon } from "./kwg";
 import { KwgMoveGenerator } from "./movegen";
 import { solveEndgameWithPv } from "./search";
+import type { PersonalLeak } from "@/lib/koach";
 
 /* ------------------------------------------------------------------ */
 /* Public types (safe for type-only client imports)                    */
@@ -90,12 +91,28 @@ export interface ForgeSolution {
   margin: number;
 }
 
+export interface PersonalLeakMeta {
+  leakId: string;
+  gameId: string;
+  dictionary: string;
+  turnNumber: number;
+  playedWord: string;
+  playedCoord: string;
+  playedScore: number;
+  bestWord: string;
+  bestCoord: string;
+  bestScore: number;
+  isMissedBingo: boolean;
+  totalPending: number;
+}
+
 export interface ForgePuzzle {
   seed: number;
   initial: ForgeSnapshot;
   solution: ForgeSolution;
   difficulty: ForgeDifficulty;
   brief: string;
+  leak?: PersonalLeak;
 }
 
 export interface ForgeGamePayload {
@@ -116,6 +133,7 @@ export interface ForgeGamePayload {
   brief: string;
   lastWordKeys: string[];
   hasMoves: boolean;
+  leakMeta?: PersonalLeakMeta;
 }
 
 export interface ForgeEvents {
@@ -177,6 +195,7 @@ export function snapshotToPayload(
     difficulty: ForgeDifficulty;
     brief: string;
     hasMoves: boolean;
+    leakMeta?: PersonalLeakMeta;
   },
 ): ForgeGamePayload {
   const lastPlay = [...snapshot.moveLog]
@@ -206,6 +225,7 @@ export function snapshotToPayload(
       ? lastPlay.tilesPlaced.map((tile) => `${tile.r},${tile.c}`)
       : [],
     hasMoves: meta.hasMoves,
+    ...(meta.leakMeta ? { leakMeta: meta.leakMeta } : {}),
   };
 }
 
@@ -803,6 +823,7 @@ export function forgePayloadFromSnapshot(
     difficulty: ForgeDifficulty;
     brief: string;
     kwg: KwgLexicon;
+    leakMeta?: PersonalLeakMeta;
   },
 ): ForgeGamePayload {
   const hasMoves = legalMovesFor(snapshot.board, snapshot.youRack, meta.kwg).length > 0;
@@ -814,5 +835,124 @@ export function forgePayloadFromSnapshot(
     difficulty: meta.difficulty,
     brief: meta.brief,
     hasMoves,
+    leakMeta: meta.leakMeta,
   });
+}
+
+export function createPersonalLeakPuzzle(leak: PersonalLeak): ForgePuzzle {
+  const board = new Board();
+  for (const t of leak.boardTiles) {
+    board.placeTile(t.r, t.c, t.letter, Boolean(t.isBlank));
+  }
+
+  const initial: ForgeSnapshot = {
+    board,
+    youRack: [...leak.rack],
+    themRack: [],
+    youScore: leak.playerScoreBefore,
+    themScore: leak.opponentScoreBefore,
+    turn: "you",
+    status: "playing",
+    passes: 0,
+    moveLog: [],
+  };
+
+  const finalYou = leak.playerScoreBefore + leak.bestScore;
+  const finalThem = leak.opponentScoreBefore;
+  const solution: ForgeSolution = {
+    initialBoard: boardToMap(board),
+    initialYouScore: leak.playerScoreBefore,
+    initialThemScore: leak.opponentScoreBefore,
+    initialYouRack: [...leak.rack],
+    initialThemRack: [],
+    steps: [
+      {
+        side: "you",
+        kind: "play",
+        coord: leak.bestCoord,
+        word: leak.bestWord,
+        score: leak.bestScore,
+        tilesPlaced: leak.bestTilesPlaced.map((t) => ({ ...t })),
+        youScore: finalYou,
+        themScore: finalThem,
+        youRack: removeTiles(leak.rack, leak.bestTilesPlaced),
+        themRack: [],
+      },
+    ],
+    result: "won",
+    finalYou,
+    finalThem,
+    margin: leak.bestScore - leak.playedScore,
+  };
+
+  const stars = leak.isMissedBingo
+    ? 4
+    : Math.max(1, Math.min(5, 1 + Math.floor(leak.equityLoss / 12)));
+  const labels = ["Warm-up", "Sharp", "Hard", "Brutal", "Nightmare"];
+
+  return {
+    seed: leak.turnNumber,
+    initial,
+    solution,
+    difficulty: {
+      stars,
+      label: labels[stars - 1] ?? "Sharp",
+      swing: Math.round(leak.equityLoss),
+    },
+    brief: leak.isMissedBingo
+      ? `From your match (Turn ${leak.turnNumber}, ${leak.dictionary}): you played ${leak.playedWord} (${leak.playedScore} pts), missing a 7-tile bonus! Find the bingo on this exact board.`
+      : `From your match (Turn ${leak.turnNumber}, ${leak.dictionary}): you played ${leak.playedWord} (${leak.playedScore} pts). Spot the ${leak.bestScore}-pt play (or within 3 pts of it).`,
+    leak,
+  };
+}
+
+export function playPersonalLeakMove(params: {
+  snapshot: ForgeSnapshot;
+  kwg: KwgLexicon;
+  leak: PersonalLeak;
+  tilesPlaced?: unknown;
+  pass?: boolean;
+}): ForgeMoveResult {
+  const { snapshot, kwg, leak, tilesPlaced, pass } = params;
+  if (snapshot.status !== "playing") {
+    return { kind: "illegal", error: "This drill is already finished." };
+  }
+
+  const next = cloneSnapshot(snapshot);
+  if (pass) {
+    const player = applyPass(next, "you");
+    next.status = "lost";
+    return {
+      kind: "ok",
+      snapshot: next,
+      events: { player, status: next.status },
+    };
+  }
+
+  const placements = normalizePlacements(tilesPlaced);
+  if (placements.length === 0) {
+    return { kind: "illegal", error: "Place at least one tile on the board." };
+  }
+
+  const moves = legalMovesFor(next.board, next.youRack, kwg);
+  const matched = moves.find((move) => samePlacementSet(move.tilesPlaced, placements));
+  if (!matched) {
+    return {
+      kind: "illegal",
+      error: "That is not a legal play with these tiles. Check the board and try again.",
+    };
+  }
+
+  const player = applyPlay(next, "you", matched);
+  const exactBest = samePlacementSet(matched.tilesPlaced, leak.bestTilesPlaced);
+  const hitBingo = leak.isMissedBingo
+    ? matched.tilesPlaced.length === 7 && matched.score >= leak.bestScore - 8
+    : matched.score >= leak.bestScore - 3;
+  next.status = exactBest || hitBingo ? "won" : "lost";
+
+  return {
+    kind: "ok",
+    snapshot: next,
+    events: { player, status: next.status },
+  };
 }

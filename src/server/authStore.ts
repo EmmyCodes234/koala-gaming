@@ -8,6 +8,7 @@ import {
   type UserAchievement,
 } from "@/lib/achievements";
 import { DEFAULT_FORGE_RATING, DEFAULT_RATING, forgeRatingAfter } from "@/lib/elo";
+import type { PersonalLeak } from "@/lib/koach";
 import { KoalaPreferences, mergePreferences, sanitizePreferences } from "@/lib/preferences";
 import { convexMutation, convexPublicQuery, convexQuery } from "./convex";
 
@@ -56,6 +57,7 @@ export interface StoredUser {
   lastSeenAt: number;
   preferences?: Partial<KoalaPreferences>;
   achievements?: UserAchievement[];
+  personalLeaks?: PersonalLeak[];
 }
 
 export interface PublicUser {
@@ -84,6 +86,7 @@ export interface PublicUser {
 export type PrivateUser = PublicUser & {
   email: string;
   preferences?: Partial<KoalaPreferences>;
+  personalLeakCount?: number;
 };
 
 interface SessionRecord {
@@ -214,10 +217,12 @@ export function toPublicUser(u: StoredUser): PublicUser {
 
 /** Include private fields for the user viewing their own account only. */
 export function toPrivateUser(u: StoredUser): PrivateUser {
+  const activeLeaks = (u.personalLeaks ?? []).filter((l) => (l.masteredCount ?? 0) < 2);
   return {
     ...toPublicUser(u),
     email: u.email,
     ...(u.preferences ? { preferences: sanitizePreferences(u.preferences) } : {}),
+    personalLeakCount: activeLeaks.length,
   };
 }
 
@@ -860,4 +865,72 @@ export async function listRankedPlayers(limit = 50): Promise<PublicUser[]> {
   return rows
     .filter((u) => !u.isGuest && !u.handle.toLowerCase().startsWith("guest_"))
     .slice(0, take);
+}
+
+const MAX_PERSONAL_LEAKS = 25;
+
+export async function getUserPersonalLeaks(userId: string): Promise<PersonalLeak[]> {
+  const user = await convexQuery<StoredUser | null>(api.users.getPrivate, { id: userId });
+  if (!user || user.isGuest) return [];
+  return (user.personalLeaks ?? []).filter((l) => (l.masteredCount ?? 0) < 2);
+}
+
+export async function mergeUserPersonalLeaks(
+  userId: string,
+  incoming: PersonalLeak[],
+): Promise<PersonalLeak[]> {
+  if (incoming.length === 0) return await getUserPersonalLeaks(userId);
+  const user = await convexQuery<StoredUser | null>(api.users.getPrivate, { id: userId });
+  if (!user || user.isGuest) return [];
+
+  const existing = Array.isArray(user.personalLeaks) ? user.personalLeaks : [];
+  const mergedMap = new Map<string, PersonalLeak>();
+  // Incoming newest leaks take precedence by (gameId, ply) id.
+  for (const item of [...incoming, ...existing]) {
+    if (!item || !item.id || (item.masteredCount ?? 0) >= 2) continue;
+    if (!mergedMap.has(item.id)) {
+      mergedMap.set(item.id, item);
+    }
+  }
+  const merged = [...mergedMap.values()]
+    .sort((a, b) => b.createdAt - a.createdAt || b.equityLoss - a.equityLoss)
+    .slice(0, MAX_PERSONAL_LEAKS);
+
+  await convexMutation(api.users.update, {
+    id: userId,
+    patch: {
+      personalLeaks: merged,
+    },
+  });
+  return merged;
+}
+
+export async function recordUserLeakAttempt(
+  userId: string,
+  leakId: string,
+  solved: boolean,
+): Promise<PersonalLeak[]> {
+  const user = await convexQuery<StoredUser | null>(api.users.getPrivate, { id: userId });
+  if (!user || user.isGuest) return [];
+  const existing = Array.isArray(user.personalLeaks) ? user.personalLeaks : [];
+  const now = Date.now();
+  const next = existing
+    .map((item) => {
+      if (item.id !== leakId) return item;
+      const nextCount = solved ? (item.masteredCount ?? 0) + 1 : 0;
+      return {
+        ...item,
+        masteredCount: nextCount,
+        lastPracticedAt: now,
+      };
+    })
+    .filter((item) => (item.masteredCount ?? 0) < 2);
+
+  await convexMutation(api.users.update, {
+    id: userId,
+    patch: {
+      personalLeaks: next,
+    },
+  });
+  return next;
 }

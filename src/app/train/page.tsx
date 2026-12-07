@@ -2,11 +2,23 @@ import type { Metadata } from "next";
 import { ForgeClient } from "@/components/ForgeClient";
 
 export const metadata: Metadata = {
-  title: "The Forge — Koala Endgame Practice",
+  title: "The Forge — Koala Endgame & Leak Practice",
   description:
-    "Practice real endgames with the opponent's rack open. Play the winning sequence against Ackee and watch the exact line when the game ends.",
+    "Practice real endgames and drill missed plays captured by Koach from your own finished Koala matches.",
 };
 
-export default function TrainPage() {
-  return <ForgeClient initialMode="practice" />;
+export default async function TrainPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ mode?: string; game?: string }>;
+}) {
+  const sp = (await searchParams) ?? {};
+  const initialMode = sp.mode === "leaks" ? "leaks" : "practice";
+  const initialLeakGameId = typeof sp.game === "string" ? sp.game : undefined;
+  return (
+    <ForgeClient
+      initialMode={initialMode}
+      initialLeakGameId={initialLeakGameId}
+    />
+  );
 }

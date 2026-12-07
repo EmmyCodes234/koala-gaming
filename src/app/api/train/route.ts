@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getUserPersonalLeaks, recordUserLeakAttempt } from "@/server/authStore";
 import { getCurrentUser, isSameOriginRequest } from "@/server/httpAuth";
 import { readJsonBody } from "@/server/httpBody";
 import { getClientIp, rateLimit } from "@/server/rateLimit";
 import {
   createForgeSession,
+  createLeakForgeSession,
   forgeGamePayload,
   forgeSolutionForSession,
   playForgeSession,
@@ -42,9 +44,38 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const mode = req.nextUrl.searchParams.get("mode") === "practice" ? "practice" : "daily";
+  const rawMode = req.nextUrl.searchParams.get("mode");
+  const mode = rawMode === "practice" ? "practice" : rawMode === "leaks" ? "leaks" : "daily";
   const seed = readSeed(req.nextUrl.searchParams.get("seed"));
   const minStars = readStars(req.nextUrl.searchParams.get("stars"));
+
+  if (mode === "leaks") {
+    if (!user || user.isGuest) {
+      return NextResponse.json(
+        { needsAuth: true, error: "Sign in to drill missed plays from your real matches." },
+        { status: 401, headers: { "Cache-Control": "no-store" } },
+      );
+    }
+    const leaks = await getUserPersonalLeaks(user.id);
+    if (leaks.length === 0) {
+      return NextResponse.json(
+        { emptyLeaks: true },
+        { headers: { "Cache-Control": "no-store" } },
+      );
+    }
+    const requestedGameId = (req.nextUrl.searchParams.get("game") ?? "").trim();
+    const skipId = (req.nextUrl.searchParams.get("skip") ?? "").trim();
+    const chosen =
+      (requestedGameId ? leaks.find((l) => l.gameId === requestedGameId) : undefined) ??
+      (skipId ? leaks.find((l) => l.id !== skipId) : undefined) ??
+      leaks[seed % leaks.length];
+    const idx = Math.max(0, leaks.findIndex((l) => l.id === chosen.id)) + 1;
+    const session = createLeakForgeSession(chosen, leaks.length, idx);
+    return NextResponse.json(
+      { game: forgeGamePayload(session) },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  }
 
   try {
     const session = createForgeSession({ mode, seed, minStars });
@@ -148,6 +179,12 @@ export async function POST(req: NextRequest) {
   }
   if (outcome.kind === "illegal") {
     return NextResponse.json({ error: outcome.error }, { status: 400 });
+  }
+
+  if (outcome.leakId && user && !user.isGuest && (outcome.events.status === "won" || outcome.events.status === "lost")) {
+    await recordUserLeakAttempt(user.id, outcome.leakId, outcome.events.status === "won").catch(() => {
+      // Non-fatal if user leak counter update races
+    });
   }
 
   return NextResponse.json(

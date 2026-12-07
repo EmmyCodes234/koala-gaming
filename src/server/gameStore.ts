@@ -19,6 +19,7 @@ import {
 import { alphagramRack } from "@/lib/rack";
 import { getBotById, KOALA_BOTS } from "@/lib/scrabbleData";
 import { DictionaryName, getAckeeEvaluator, getKwgLexicon } from "./ackeePool";
+import type { KoachAnalysis } from "@/lib/koach";
 import { adjustUserRating, getPrivateUserByHandle, getUserById, PublicUser } from "./authStore";
 import { convexMutation, convexQuery } from "./convex";
 import { sendKoalaEmailBackground } from "./email/resend";
@@ -165,6 +166,8 @@ export interface StoredGameRecord {
   swapSeatsOnJoin?: boolean;
   /** Intended rematch opponent userId (authorizes one-click rematch join). */
   rematchTargetUserId?: string;
+  /** Cached Koach plain-English post-game analyses keyed by seat index ("0" | "1"). */
+  koachReports?: Partial<Record<"0" | "1", KoachAnalysis>>;
   /** Tiles drawn on a move, for exact challenge undo. */
   // (tracked on individual move entries)
 }
@@ -2919,4 +2922,30 @@ export async function getUserBotProgress(
     }
   }
   return result;
+}
+
+export async function saveGameKoachReport(
+  gameId: string,
+  seatKey: "0" | "1",
+  analysis: KoachAnalysis,
+): Promise<void> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const latest = await getStoredGameById(gameId);
+    if (!latest) return;
+    const expectedUpdatedAt = latest.updatedAt;
+    const updated: StoredGameRecord = {
+      ...latest,
+      koachReports: {
+        ...(latest.koachReports ?? {}),
+        [seatKey]: analysis,
+      },
+      updatedAt: Date.now(),
+    };
+    try {
+      await putGame(updated, expectedUpdatedAt);
+      return;
+    } catch (err) {
+      if (!isOccConflict(err) || attempt === 1) return;
+    }
+  }
 }
