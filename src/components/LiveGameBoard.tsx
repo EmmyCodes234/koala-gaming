@@ -27,6 +27,7 @@ export const LiveGameBoard = memo(function LiveGameBoard({
   onTileDrop,
   onDraftDragStart,
   draftTitle,
+  forceLastMoveHighlight = false,
 }: {
   board: BoardMap;
   ghostBoard?: Record<string, GhostBoardTile>;
@@ -45,11 +46,16 @@ export const LiveGameBoard = memo(function LiveGameBoard({
   onDraftDragStart?: (key: string, e: React.DragEvent<HTMLButtonElement>) => void;
   /** Tooltip shown on uncommitted tiles, e.g. how to withdraw them. */
   draftTitle?: string;
+  /** Outline the last move even when the viewer disabled that preference. */
+  forceLastMoveHighlight?: boolean;
 }) {
   const [prefs] = useKoalaPreferences();
   const theme = BOARD_THEMES[prefs.boardTheme];
   const tileSurfaceClass = tileStyleClassName(prefs.tileStyle);
-  const lastSet = prefs.highlightLastMove ? new Set(lastWordKeys) : new Set<string>();
+  const lastSet =
+    prefs.highlightLastMove || forceLastMoveHighlight
+      ? new Set(lastWordKeys)
+      : new Set<string>();
   const highlightSet = new Set(highlightKeys);
   const highlightRing =
     highlightTone === "emerald"

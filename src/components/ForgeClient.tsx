@@ -86,6 +86,7 @@ export function ForgeClient({
   const abortRef = useRef<AbortController | null>(null);
   const recordedRef = useRef(false);
   const aimClickRef = useRef({ r: -1, c: -1, clicks: 0 });
+  const boardRef = useRef<HTMLDivElement>(null);
   const previewSeqRef = useRef(0);
 
   useEffect(() => {
@@ -799,6 +800,14 @@ export function ForgeClient({
     setSolutionPlaying(false);
   }, []);
 
+  const showSolutionStep = useCallback((index: number) => {
+    setSolutionPlaying(false);
+    setSolutionIndex(index);
+    requestAnimationFrame(() => {
+      boardRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+  }, []);
+
   const share = useCallback(async () => {
     if (!game) return;
     const won = game.status === "won";
@@ -1006,7 +1015,7 @@ export function ForgeClient({
                 </div>
               </div>
 
-              <div className="mx-auto mt-2.5 w-full max-w-[520px]">
+              <div ref={boardRef} className="mx-auto mt-2.5 w-full max-w-[520px]">
                 {placementActive && (
                   <div className="mb-1.5 hidden items-center justify-between gap-2 rounded-[9px] border border-sky/25 bg-sky/10 px-2.5 py-1.5 lg:flex">
                     <span className="text-[10.5px] font-bold text-sky-ink">
@@ -1024,6 +1033,7 @@ export function ForgeClient({
                   onDraftDragStart={handleDraftDragStart}
                   highlightKeys={lastWordKeys}
                   highlightTone={solutionOpen ? "emerald" : "amber"}
+                  forceLastMoveHighlight={solutionOpen}
                 />
               </div>
 
@@ -1345,9 +1355,8 @@ export function ForgeClient({
                       <button
                         type="button"
                         onClick={() => {
-                          setSolutionPlaying(false);
-                          setSolutionIndex((index) =>
-                            Math.min(index + 1, solution.steps.length - 1),
+                          showSolutionStep(
+                            Math.min(solutionIndex + 1, solution.steps.length - 1),
                           );
                         }}
                         disabled={solutionIndex >= solution.steps.length - 1}
@@ -1385,10 +1394,7 @@ export function ForgeClient({
                         <button
                           key={index}
                           type="button"
-                          onClick={() => {
-                            setSolutionPlaying(false);
-                            setSolutionIndex(index);
-                          }}
+                          onClick={() => showSolutionStep(index)}
                           className={`grid w-full grid-cols-[42px_1fr_auto] items-center gap-1.5 rounded-[7px] px-2 py-1 text-left text-[11px] ${
                             index === solutionIndex
                               ? "bg-sky/25 text-ink"

@@ -21,6 +21,7 @@ export function KoachCard({
   activeSeat,
   onSelectSeat,
   onJumpToPly,
+  activePly = null,
   savedLeaksCount = 0,
   canDrillLeaks = true,
 }: {
@@ -33,6 +34,7 @@ export function KoachCard({
   activeSeat?: 0 | 1;
   onSelectSeat?: (seat: 0 | 1) => void;
   onJumpToPly: (ply: number) => void;
+  activePly?: number | null;
   savedLeaksCount?: number;
   canDrillLeaks?: boolean;
 }) {
@@ -73,8 +75,11 @@ export function KoachCard({
   return (
     <div className="rounded-[16px] border border-line bg-surface p-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2.5">
-        <div className="flex items-center gap-2">
-          <span className="text-[13px] font-bold text-ink">Koach</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[13px] font-bold text-ink">Match Report</span>
+          <span className="rounded-full bg-gold/12 px-1.5 py-0.5 text-[9.5px] font-extrabold text-gold-ink">
+            Koach
+          </span>
           <span className={`text-[11px] font-semibold ${outcomeTone}`}>
             {outcomeLabel}
           </span>
@@ -130,37 +135,24 @@ export function KoachCard({
         </div>
       )}
 
-      <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-line pt-3 tabular-nums">
-        {analysis.skills.map((skill) => (
-          <div key={skill.key} title={skill.note}>
-            <div className="flex items-center justify-between text-[10.5px]">
-              <span className="font-semibold text-ink-3">{skill.label}</span>
-              <span className="font-extrabold text-ink">{skill.score}</span>
-            </div>
-            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-rail">
-              <div
-                className="h-full rounded-full bg-gold transition-all"
-                style={{ width: `${Math.max(10, Math.min(100, skill.score))}%` }}
-              />
-            </div>
-          </div>
-        ))}
-      </div>
-
       {analysis.keyMoments.length > 0 && (
         <div className="mt-3 border-t border-line pt-2.5">
           <div className="mb-1.5 text-[10.5px] font-bold uppercase tracking-wide text-muted-2">
-            Key turns (tap to jump)
+            Coach&apos;s board notes
           </div>
           <div className="divide-y divide-line rounded-[11px] border border-line bg-rail">
             {analysis.keyMoments.map((m) => {
               const meta = TAG_META[m.tag] ?? TAG_META.turning_point;
+              const active = activePly === m.ply;
               return (
                 <button
                   key={`${m.ply}-${m.tag}`}
                   type="button"
                   onClick={() => onJumpToPly(m.ply)}
-                  className="block w-full cursor-pointer px-3 py-2 text-left transition hover:bg-surface-2"
+                  aria-pressed={active}
+                  className={`block w-full cursor-pointer px-3 py-2.5 text-left transition ${
+                    active ? "bg-emerald/10" : "hover:bg-surface-2"
+                  }`}
                 >
                   <div className="flex items-center justify-between gap-2 text-[11px]">
                     <span className="font-bold text-ink">
@@ -173,6 +165,14 @@ export function KoachCard({
                   <p className="mt-0.5 text-[11px] leading-snug text-ink-3">
                     {m.explanation}
                   </p>
+                  <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[10px]">
+                    <span className="text-muted-2">
+                      Played {m.playedSummary} · Best {m.bestSummary}
+                    </span>
+                    <span className="shrink-0 font-extrabold text-sky-ink">
+                      {active ? "Showing on board" : "View on board →"}
+                    </span>
+                  </div>
                 </button>
               );
             })}

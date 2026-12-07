@@ -5,7 +5,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   AnalysisCandidate,
-  MatchReportResult,
   PositionAnalysisResult,
 } from "@/lib/ackee/analyzer";
 import { LETTER_SCORES, TilePlacement } from "@/lib/ackee/constants";
@@ -30,7 +29,6 @@ import { GhostBoardTile, LiveGameBoard } from "./LiveGameBoard";
 import { ensureGuestSession } from "./lobby/lobbyApi";
 import { MoveLogList } from "./MoveLogList";
 import { KoachCard } from "./KoachCard";
-import { MatchReportCard } from "./MatchReportCard";
 import { PlayerAvatar } from "./PlayerAvatar";
 import { PostGameCard } from "./PostGameCard";
 import {
@@ -142,9 +140,6 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   const [analysisLoading, setAnalysisLoading] = useState(false);
   const [deepAnalysis, setDeepAnalysis] = useState(false);
   const [analysisMeta, setAnalysisMeta] = useState<{ simIterations?: number; endgameSolved?: boolean }>({});
-  const [matchReport, setMatchReport] = useState<MatchReportResult | null>(null);
-  const [matchReportLoading, setMatchReportLoading] = useState(false);
-  const matchReportFetchedRef = useRef<string>("");
   const [koachBySeat, setKoachBySeat] = useState<Partial<Record<0 | 1, KoachAnalysis>>>({});
   const [koachSeat, setKoachSeat] = useState<0 | 1>(0);
   const [koachLoading, setKoachLoading] = useState(false);
@@ -561,23 +556,6 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
       });
   }, [analyzing, isGameDone, postGameActivePly, gameId, deepAnalysis]);
 
-  useEffect(() => {
-    if (!analyzing || !isGameDone) return;
-    if (matchReportFetchedRef.current === gameId) return;
-    matchReportFetchedRef.current = gameId;
-    setMatchReportLoading(true);
-    void fetch(`/api/games/${encodeURIComponent(gameId)}/report`, { cache: "no-store" })
-      .then(async (res) => {
-        if (!res.ok) return;
-        const data = (await res.json()) as { report?: MatchReportResult };
-        if (data.report) setMatchReport(data.report);
-      })
-      .catch(() => {
-        // ignore
-      })
-      .finally(() => setMatchReportLoading(false));
-  }, [analyzing, isGameDone, gameId]);
-
   const koachEligible = !!game && isKoachEligibleGame(game);
   const humanSeats = useMemo(() => {
     if (!game) return [] as Array<{ index: 0 | 1; name: string }>;
@@ -873,6 +851,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   const premoveBackupRef = useRef<
     Record<string, { r: number; c: number; letter: string; points: number; isBlank: boolean; tileId: string }>
   >({});
+  const boardRef = useRef<HTMLDivElement>(null);
   const prevBoardRef = useRef<BoardMap>({});
   const aimClickRef = useRef<{ r: number; c: number; clicks: number }>({ r: -1, c: -1, clicks: 0 });
 
@@ -1842,6 +1821,17 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     <GameRevisionWatcher gameId={gameId} onChange={() => void fetchGame(false)} />
   );
 
+  const jumpToPly = useCallback(
+    (ply: number) => {
+      const max = game?.moves.length ?? 0;
+      setViewPly(Math.max(0, Math.min(ply, max)));
+      requestAnimationFrame(() => {
+        boardRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
+    },
+    [game?.moves.length],
+  );
+
   if (!game || !myPlayer || !oppPlayer) {
     if (authGateMsg) {
       return (
@@ -2106,11 +2096,6 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   onHover={setHoveredCandIdx}
                   onSelect={handleSelectCandidate}
                 />
-                <MatchReportCard
-                  report={matchReport}
-                  loading={matchReportLoading}
-                  onJumpToPly={(ply) => setViewPly(ply)}
-                />
                 <KoachCard
                   gameId={game.id}
                   analysis={koachBySeat[activeKoachSeat] ?? null}
@@ -2120,7 +2105,8 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   seats={humanSeats.length > 1 ? humanSeats : undefined}
                   activeSeat={activeKoachSeat}
                   onSelectSeat={setKoachSeat}
-                  onJumpToPly={(ply) => setViewPly(ply)}
+                  onJumpToPly={jumpToPly}
+                  activePly={viewPly}
                   savedLeaksCount={koachLeaksSaved}
                   canDrillLeaks={!currentUser?.isGuest && !!currentUser}
                 />
@@ -2274,7 +2260,10 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               </div>
             )}
 
-            <div className="relative w-full max-w-[540px] lg:w-[min(100%,calc(100dvh-180px))]">
+            <div
+              ref={boardRef}
+              className="relative w-full max-w-[540px] lg:w-[min(100%,calc(100dvh-180px))]"
+            >
               <LiveGameBoard
                 board={mergedBoard}
                 ghostBoard={activeGhostBoard}
@@ -2283,6 +2272,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 interactive={canDraft}
                 flipped={boardFlipped}
                 blindfold={blindfold}
+                forceLastMoveHighlight={analyzing && viewPly !== null}
                 draftTitle="Click, or drag back to your rack, to withdraw this tile"
                 onCellClick={handleCellClick}
                 onTileDrop={handleBoardDrop}
@@ -2877,11 +2867,6 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   onHover={setHoveredCandIdx}
                   onSelect={handleSelectCandidate}
                 />
-                <MatchReportCard
-                  report={matchReport}
-                  loading={matchReportLoading}
-                  onJumpToPly={(ply) => setViewPly(ply)}
-                />
                 <KoachCard
                   gameId={game.id}
                   analysis={koachBySeat[activeKoachSeat] ?? null}
@@ -2891,7 +2876,8 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   seats={humanSeats.length > 1 ? humanSeats : undefined}
                   activeSeat={activeKoachSeat}
                   onSelectSeat={setKoachSeat}
-                  onJumpToPly={(ply) => setViewPly(ply)}
+                  onJumpToPly={jumpToPly}
+                  activePly={viewPly}
                   savedLeaksCount={koachLeaksSaved}
                   canDrillLeaks={!currentUser?.isGuest && !!currentUser}
                 />
