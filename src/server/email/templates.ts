@@ -49,57 +49,65 @@ function renderEmailShell({
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="x-apple-disable-message-reformatting" />
   <title>${escapeHtml(headline)}</title>
+  <style>
+    * { box-sizing: border-box; }
+    img { max-width: 100%; }
+    @media only screen and (max-width: 600px) {
+      .koala-outer { padding: 12px 8px !important; }
+      .koala-card { width: 100% !important; max-width: 100% !important; border-radius: 14px !important; }
+      .koala-body { padding: 20px 16px 18px 16px !important; }
+      .koala-foot { padding: 14px 16px !important; }
+      .koala-h1 { font-size: 21px !important; }
+    }
+  </style>
 </head>
-<body style="margin:0;padding:0;background-color:#FAF8F3;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#141413;">
+<body style="margin:0;padding:0;background-color:#FAF8F3;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#141413;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;">
   <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">
     ${escapeHtml(preheader)}
   </div>
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#FAF8F3;padding:28px 14px;">
-    <tr>
-      <td align="center">
-        <table role="presentation" width="560" cellspacing="0" cellpadding="0" style="width:100%;max-width:560px;background-color:#FFFFFF;border:1px solid #E7E4DC;border-radius:18px;overflow:hidden;">
+  <div class="koala-outer" style="width:100%;background-color:#FAF8F3;padding:24px 12px;box-sizing:border-box;">
+    <!--[if mso]>
+    <table role="presentation" width="560" cellspacing="0" cellpadding="0" align="center"><tr><td>
+    <![endif]-->
+    <div class="koala-card" style="width:100%;max-width:560px;margin:0 auto;background-color:#FFFFFF;border:1px solid #E7E4DC;border-radius:18px;overflow:hidden;box-sizing:border-box;text-align:left;">
+      <div style="padding:0;margin:0;line-height:0;width:100%;">
+        <img src="${escapeHtml(bannerUrl)}" alt="${escapeHtml(bannerAlt)}" style="display:block;width:100%;max-width:100%;height:auto;border:0;" />
+      </div>
+      <div class="koala-body" style="padding:26px 26px 24px 26px;text-align:left;box-sizing:border-box;">
+        <h1 class="koala-h1" style="margin:0 0 14px 0;font-size:23px;line-height:1.22;font-weight:800;letter-spacing:-0.02em;color:#141413;text-align:left;">
+          ${escapeHtml(headline)}
+        </h1>
+        <div style="font-size:15px;line-height:1.6;color:#3D3A34;text-align:left;">
+          ${bodyHtml}
+        </div>
+        <table role="presentation" cellspacing="0" cellpadding="0" style="margin:22px 0 6px 0;">
           <tr>
-            <td style="padding:0;margin:0;line-height:0;">
-              <img src="${escapeHtml(bannerUrl)}" alt="${escapeHtml(bannerAlt)}" width="560" style="display:block;width:100%;max-width:560px;height:auto;border:0;" />
-            </td>
-          </tr>
-          <tr>
-            <td style="padding:30px 32px 26px 32px;">
-              <h1 style="margin:0 0 14px 0;font-size:24px;line-height:1.2;font-weight:800;letter-spacing:-0.02em;color:#141413;">
-                ${escapeHtml(headline)}
-              </h1>
-              <div style="font-size:15px;line-height:1.6;color:#3D3A34;">
-                ${bodyHtml}
-              </div>
-              <table role="presentation" cellspacing="0" cellpadding="0" style="margin:24px 0 6px 0;">
-                <tr>
-                  <td style="border-radius:12px;${buttonStyle}">
-                    <a href="${escapeHtml(ctaUrl)}" style="display:inline-block;padding:13px 22px;font-size:14px;font-weight:800;text-decoration:none;border-radius:12px;${buttonStyle}">
-                      ${escapeHtml(ctaLabel)}
-                    </a>
-                  </td>
-                </tr>
-              </table>
-              ${
-                footnote
-                  ? `<p style="margin:18px 0 0 0;font-size:13px;line-height:1.5;color:#6E6A61;">${escapeHtml(
-                      footnote,
-                    )}</p>`
-                  : ""
-              }
-            </td>
-          </tr>
-          <tr>
-            <td style="padding:18px 32px;background-color:#FAF9F5;border-top:1px solid #EFECE4;font-size:12px;line-height:1.5;color:#78746A;">
-              <strong style="color:#141413;">Koala.</strong> · Online Scrabble clubroom ·
-              <a href="${escapeHtml(baseUrl)}/settings" style="color:#524E46;text-decoration:underline;">Manage preferences</a>
+            <td style="border-radius:12px;${buttonStyle}">
+              <a href="${escapeHtml(ctaUrl)}" style="display:inline-block;padding:13px 22px;font-size:14px;font-weight:800;text-decoration:none;border-radius:12px;${buttonStyle}">
+                ${escapeHtml(ctaLabel)}
+              </a>
             </td>
           </tr>
         </table>
-      </td>
-    </tr>
-  </table>
+        ${
+          footnote
+            ? `<p style="margin:18px 0 0 0;font-size:12.5px;line-height:1.5;color:#6E6A61;text-align:left;">${escapeHtml(
+                footnote,
+              )}</p>`
+            : ""
+        }
+      </div>
+      <div class="koala-foot" style="padding:16px 26px;background-color:#FAF9F5;border-top:1px solid #EFECE4;font-size:12px;line-height:1.5;color:#78746A;text-align:left;box-sizing:border-box;">
+        <strong style="color:#141413;">Koala.</strong> · Online Scrabble clubroom ·
+        <a href="${escapeHtml(baseUrl)}/settings" style="color:#524E46;text-decoration:underline;">Manage preferences</a>
+      </div>
+    </div>
+    <!--[if mso]>
+    </td></tr></table>
+    <![endif]-->
+  </div>
 </body>
 </html>`;
 }
@@ -404,24 +412,24 @@ export function buildWeeklyDigestEmail(params: {
       name: "Emmanuel Ede",
       handle: "LifeGoesOn",
       wins: 5,
-      summary: "6,578 pts · 582 high · 39 bingos",
-      bestWord: "STARRILY · 140",
+      summary: "6,578 pts, 582 high, 39 bingos",
+      bestWord: "STARRILY (140)",
     },
     {
       rank: 2,
       name: "Babajide Alagbada",
       handle: "Chelsea",
       wins: 5,
-      summary: "608 high (#1 game score) · 22 bingos",
-      bestWord: "KINEMAS · 110",
+      summary: "608 high game, 22 bingos",
+      bestWord: "KINEMAS (110)",
     },
     {
       rank: 3,
       name: "Adeyemi Adeosun",
       handle: "Spacenet",
       wins: 3,
-      summary: "5,017 pts · 513 high · 25 bingos",
-      bestWord: "ATABRINE · 140",
+      summary: "5,017 pts, 513 high, 25 bingos",
+      bestWord: "ATABRINE (140)",
     },
   ];
   const players = params.topPlayers && params.topPlayers.length > 0 ? params.topPlayers : defaultTop;
@@ -430,134 +438,114 @@ export function buildWeeklyDigestEmail(params: {
   const craftMascotUrl = `${baseUrl}/email/mascot-craft.png`;
 
   const spotlightRowsHtml = players
-    .map((p) => {
+    .map((p, idx) => {
+      const isLast = idx === players.length - 1;
       const isFirst = p.rank === 1;
-      const bg = isFirst ? "#FFF9D6" : "#FAF8F3";
-      const border = isFirst ? "#FFD200" : "#EAE6DC";
-      const badgeBg = isFirst ? "#FFD200" : "#FFFFFF";
+      const rowBorder = isLast ? "" : "border-bottom:1px solid #EAE6DC;";
+      const rankColor = isFirst ? "#141413" : "#78746A";
       return `
-        <tr>
-          <td style="padding-bottom:8px;">
-            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:${bg};border:1px solid ${border};border-radius:12px;">
-              <tr>
-                <td style="padding:12px 14px;">
-                  <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
-                    <tr>
-                      <td width="34" valign="middle">
-                        <span style="display:inline-block;width:28px;height:28px;line-height:28px;text-align:center;border-radius:8px;background-color:${badgeBg};font-size:12px;font-weight:800;color:#141413;">
-                          #${p.rank}
-                        </span>
-                      </td>
-                      <td valign="middle" style="padding-left:10px;">
-                        <div style="font-size:14px;font-weight:800;color:#141413;line-height:1.25;">
-                          ${escapeHtml(p.name)} <span style="font-weight:600;color:#6E6A61;">@${escapeHtml(p.handle)}</span>
-                        </div>
-                        <div style="margin-top:2px;font-size:12px;color:#55524B;">
-                          ${escapeHtml(p.summary)}
-                        </div>
-                      </td>
-                      <td align="right" valign="middle" style="white-space:nowrap;padding-left:8px;">
-                        <div style="font-size:13px;font-weight:800;color:#141413;">${p.wins} wins</div>
-                        <div style="margin-top:2px;font-size:11px;font-weight:700;color:#6E6A61;">${escapeHtml(p.bestWord)}</div>
-                      </td>
-                    </tr>
-                  </table>
-                </td>
-              </tr>
-            </table>
-          </td>
-        </tr>`;
+        <div style="padding:13px 16px;${rowBorder}text-align:left;">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="width:100%;table-layout:fixed;">
+            <tr>
+              <td width="22" valign="top" style="padding-top:1px;font-size:13.5px;font-weight:700;color:${rankColor};">
+                ${p.rank}.
+              </td>
+              <td valign="top" style="text-align:left;word-break:break-word;">
+                <div style="font-size:14px;line-height:1.35;">
+                  <strong style="color:#141413;font-weight:700;">${escapeHtml(p.name)}</strong>
+                  <span style="color:#6E6A61;font-weight:500;">@${escapeHtml(p.handle)}</span>
+                </div>
+                <div style="margin-top:3px;font-size:12.5px;line-height:1.45;color:#5A564E;">
+                  ${escapeHtml(p.summary)} &mdash; best play <span style="color:#141413;font-weight:600;white-space:nowrap;">${escapeHtml(p.bestWord)}</span>
+                </div>
+              </td>
+              <td width="58" align="right" valign="top" style="padding-top:1px;padding-left:8px;white-space:nowrap;font-size:13px;font-weight:700;color:#141413;">
+                ${p.wins} wins
+              </td>
+            </tr>
+          </table>
+        </div>`;
     })
     .join("");
 
   const bodyHtml = `
-    <p style="margin:0 0 12px 0;">
+    <p style="margin:0 0 12px 0;text-align:left;">
       Hey ${escapeHtml(firstName)},
     </p>
-    <p style="margin:0 0 16px 0;">
+    <p style="margin:0 0 16px 0;text-align:left;">
       Busy week on Koala. We basically lived in the editor so you could have faster arena games, a proper endgame trainer, and a theme that won&apos;t burn your retinas at noon. No fluff — here&apos;s what just went live.
     </p>
 
     <!-- Since Launch Milestone Strip -->
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 18px 0;background-color:#FFFFFF;border:1px solid #EFECE4;border-radius:12px;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="width:100%;table-layout:fixed;margin:0 0 18px 0;background-color:#FAF8F3;border:1px solid #EFECE4;border-radius:12px;">
       <tr>
-        <td width="33.3%" align="center" style="padding:12px 8px;border-right:1px solid #EFECE4;">
-          <div style="font-size:20px;font-weight:800;color:#141413;line-height:1.1;">${totalGames.toLocaleString("en-US")}</div>
-          <div style="margin-top:3px;font-size:11px;font-weight:700;color:#6E6A61;text-transform:uppercase;letter-spacing:0.04em;">Games played</div>
+        <td width="33.3%" align="center" valign="top" style="padding:12px 6px;border-right:1px solid #EFECE4;">
+          <div style="font-size:19px;font-weight:800;color:#141413;line-height:1.15;">${totalGames.toLocaleString("en-US")}</div>
+          <div style="margin-top:3px;font-size:11px;font-weight:700;color:#6E6A61;text-transform:uppercase;letter-spacing:0.04em;">Games</div>
         </td>
-        <td width="33.3%" align="center" style="padding:12px 8px;border-right:1px solid #EFECE4;">
-          <div style="font-size:20px;font-weight:800;color:#141413;line-height:1.1;">${totalWords.toLocaleString("en-US")}</div>
-          <div style="margin-top:3px;font-size:11px;font-weight:700;color:#6E6A61;text-transform:uppercase;letter-spacing:0.04em;">Words played</div>
+        <td width="33.3%" align="center" valign="top" style="padding:12px 6px;border-right:1px solid #EFECE4;">
+          <div style="font-size:19px;font-weight:800;color:#141413;line-height:1.15;">${totalWords.toLocaleString("en-US")}</div>
+          <div style="margin-top:3px;font-size:11px;font-weight:700;color:#6E6A61;text-transform:uppercase;letter-spacing:0.04em;">Words</div>
         </td>
-        <td width="33.3%" align="center" style="padding:12px 8px;">
-          <div style="font-size:20px;font-weight:800;color:#141413;line-height:1.1;">${totalBingos.toLocaleString("en-US")}</div>
+        <td width="33.3%" align="center" valign="top" style="padding:12px 6px;">
+          <div style="font-size:19px;font-weight:800;color:#141413;line-height:1.15;">${totalBingos.toLocaleString("en-US")}</div>
           <div style="margin-top:3px;font-size:11px;font-weight:700;color:#6E6A61;text-transform:uppercase;letter-spacing:0.04em;">Bingos</div>
         </td>
       </tr>
     </table>
 
-    <!-- Block 1: PostHog-style mascot spot + Canopy & Forge -->
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 16px 0;background-color:#FAF8F3;border:1px solid #EFECE4;border-radius:14px;">
-      <tr>
-        <td style="padding:16px 18px;">
-          <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
-            <tr>
-              <td width="76" valign="top" style="padding-right:14px;">
-                <img src="${escapeHtml(arenaMascotUrl)}" alt="Koala cheering with arena trophy" width="76" height="76" style="display:block;width:76px;height:76px;border-radius:12px;background:#FFFFFF;border:1px solid #EFECE4;" />
-              </td>
-              <td valign="top">
-                <div style="font-size:15px;font-weight:800;color:#141413;margin:0 0 5px 0;">
-                  1. The Canopy Arena &amp; The Forge
-                </div>
-                <p style="margin:0 0 8px 0;font-size:13.5px;line-height:1.5;color:#3D3A34;">
-                  Stop waiting around in the lobby for a match. Jump into <strong>The Canopy</strong> for non-stop queued arena games, live streaks, ratings, and trophies.
-                </p>
-                <p style="margin:0;font-size:13.5px;line-height:1.5;color:#3D3A34;">
-                  We also built <strong>The Forge</strong> — playable endgame drills against Ackee that animate the winning line after every attempt, plus a Forge daily challenge.
-                </p>
-              </td>
-            </tr>
-          </table>
-        </td>
-      </tr>
-    </table>
+    <!-- Block 1: PostHog-style mascot header + full-width mobile-safe body -->
+    <div style="margin:0 0 14px 0;background-color:#FAF8F3;border:1px solid #EFECE4;border-radius:14px;padding:16px 16px;box-sizing:border-box;text-align:left;">
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="width:100%;table-layout:fixed;margin:0 0 10px 0;">
+        <tr>
+          <td width="52" valign="middle">
+            <img src="${escapeHtml(arenaMascotUrl)}" alt="Koala cheering with arena trophy" width="52" height="52" style="display:block;width:52px;height:52px;border-radius:11px;background:#FFFFFF;border:1px solid #EFECE4;" />
+          </td>
+          <td valign="middle" style="padding-left:12px;text-align:left;">
+            <div style="font-size:11px;font-weight:700;color:#6E6A61;text-transform:uppercase;letter-spacing:0.05em;">Play &amp; Train</div>
+            <div style="font-size:15.5px;font-weight:800;color:#141413;line-height:1.25;">The Canopy Arena &amp; The Forge</div>
+          </td>
+        </tr>
+      </table>
+      <p style="margin:0 0 8px 0;font-size:14px;line-height:1.55;color:#3D3A34;text-align:left;">
+        Stop waiting around in the lobby for a match. Jump into <strong>The Canopy</strong> for non-stop queued arena games, live streaks, ratings, and trophies.
+      </p>
+      <p style="margin:0;font-size:14px;line-height:1.55;color:#3D3A34;text-align:left;">
+        We also built <strong>The Forge</strong> — playable endgame drills against Ackee that animate the winning line after every attempt, plus a daily challenge.
+      </p>
+    </div>
 
-    <!-- Block 2: PostHog-style mascot spot + Light mode, Ackee Lab & Craft -->
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 20px 0;background-color:#FAF8F3;border:1px solid #EFECE4;border-radius:14px;">
-      <tr>
-        <td style="padding:16px 18px;">
-          <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
-            <tr>
-              <td width="76" valign="top" style="padding-right:14px;">
-                <img src="${escapeHtml(craftMascotUrl)}" alt="Koala testing light mode and crisp board craft" width="76" height="76" style="display:block;width:76px;height:76px;border-radius:12px;background:#FFFFFF;border:1px solid #EFECE4;" />
-              </td>
-              <td valign="top">
-                <div style="font-size:15px;font-weight:800;color:#141413;margin:0 0 5px 0;">
-                  2. Light Mode, Smarter Bots &amp; 5-Ply Analysis
-                </div>
-                <p style="margin:0 0 8px 0;font-size:13.5px;line-height:1.5;color:#3D3A34;">
-                  Flip between dark clubroom and crisp landing-page <strong>Light Mode</strong> in Settings. Meanwhile, <strong>Dropbear &amp; Gumleaf</strong> got deeper full-table search, and <strong>Ackee Lab</strong> now runs accuracy %, turning points, 5-ply sims, and <code>.gcg</code> imports.
-                </p>
-                <p style="margin:0;font-size:13.5px;line-height:1.5;color:#3D3A34;">
-                  On mobile: finger tile dragging actually sticks now, recalled racks stay in alphagram order, and finished boards show clean rating deltas &amp; tenth-of-a-second clocks.
-                </p>
-              </td>
-            </tr>
-          </table>
-        </td>
-      </tr>
-    </table>
+    <!-- Block 2: PostHog-style mascot header + full-width mobile-safe body -->
+    <div style="margin:0 0 20px 0;background-color:#FAF8F3;border:1px solid #EFECE4;border-radius:14px;padding:16px 16px;box-sizing:border-box;text-align:left;">
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="width:100%;table-layout:fixed;margin:0 0 10px 0;">
+        <tr>
+          <td width="52" valign="middle">
+            <img src="${escapeHtml(craftMascotUrl)}" alt="Koala testing light mode and sound system" width="52" height="52" style="display:block;width:52px;height:52px;border-radius:11px;background:#FFFFFF;border:1px solid #EFECE4;" />
+          </td>
+          <td valign="middle" style="padding-left:12px;text-align:left;">
+            <div style="font-size:11px;font-weight:700;color:#6E6A61;text-transform:uppercase;letter-spacing:0.05em;">Craft &amp; Engine</div>
+            <div style="font-size:15.5px;font-weight:800;color:#141413;line-height:1.25;">Light Mode, Deeper Bots &amp; 5-Ply Study</div>
+          </td>
+        </tr>
+      </table>
+      <p style="margin:0 0 8px 0;font-size:14px;line-height:1.55;color:#3D3A34;text-align:left;">
+        Switch between dark clubroom and landing-page <strong>Light Mode</strong> in Settings. <strong>Dropbear &amp; Gumleaf</strong> now run deeper full-table search, and <strong>Ackee Lab</strong> computes full-game accuracy %, 5-ply sims, and <code>.gcg</code> imports.
+      </p>
+      <p style="margin:0;font-size:14px;line-height:1.55;color:#3D3A34;text-align:left;">
+        Plus: smoother finger rack dragging, alphagram rack sorting, sub-10s clock tenths, and cleaner post-game rating cards.
+      </p>
+    </div>
 
     <!-- Block 3: Uncluttered Top 3 Spotlight -->
-    <div style="font-size:15px;font-weight:800;color:#141413;margin:0 0 8px 0;">
+    <div style="font-size:16px;font-weight:800;color:#141413;margin:0 0 6px 0;text-align:left;">
       Top 3 on Koala last week
     </div>
-    <p style="margin:0 0 12px 0;font-size:13px;color:#55524B;">
-      299 completed matches across the clubroom — tip your hat to last week&apos;s top scorers:
+    <p style="margin:0 0 12px 0;font-size:13.5px;color:#55524B;text-align:left;">
+      299 player matches completed across the clubroom — tip your hat to last week&apos;s top scorers:
     </p>
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 14px 0;">
+    <div style="margin:0 0 16px 0;background-color:#FAF8F3;border:1px solid #EFECE4;border-radius:12px;">
       ${spotlightRowsHtml}
-    </table>
+    </div>
 
     <p style="margin:8px 0 0 0;font-size:14px;">
       See something annoying or have a feature wish? Just hit reply — I read every message.<br/><br/>
