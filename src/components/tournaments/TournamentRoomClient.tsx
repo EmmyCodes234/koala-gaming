@@ -76,49 +76,6 @@ function BatonButton({
   );
 }
 
-function RoundStateLine({
-  t,
-  finishedCount,
-  totalTables,
-}: {
-  t: TournamentRecord;
-  finishedCount: number;
-  totalTables: number;
-}) {
-  if (t.kind === "arena") {
-    return (
-      <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-white/10 pt-3 text-[12px] text-[#d8cfba]">
-        <span>Arena open</span>
-        {totalTables > 0 && (
-          <>
-            <span className="text-white/25">·</span>
-            <span className="tabular-nums">
-              {totalTables} {totalTables === 1 ? "table" : "tables"} played
-            </span>
-          </>
-        )}
-      </div>
-    );
-  }
-
-  const total = Math.max(1, t.totalRounds);
-  const current = Math.min(total, Math.max(0, t.currentRound));
-  const summary =
-    t.status === "final" || t.status === "archived"
-      ? `${total} ${total === 1 ? "round" : "rounds"} complete`
-      : current === 0
-        ? `${total} ${total === 1 ? "round" : "rounds"} scheduled · Round 1 not yet paired`
-        : totalTables > 0
-          ? `Round ${current} of ${total} · ${finishedCount} of ${totalTables} tables finished`
-          : `Round ${current} of ${total}`;
-
-  return (
-    <div className="mt-4 border-t border-white/10 pt-3 text-[12px] text-[#d8cfba]">
-      {summary}
-    </div>
-  );
-}
-
 function eventStatusDot(status: TournamentRecord["status"]) {
   switch (status) {
     case "live":
@@ -969,14 +926,14 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
           minute: "2-digit",
         })}`
       : t.status === "archived"
-        ? `Final · ${room.standings.length} players`
+        ? `${room.standings.length} players finished`
         : t.status === "live" && activeRoundTables.length > 0
-          ? `${finishedCount} of ${activeRoundTables.length} tables finished`
-          : t.status === "registration"
-            ? "Pairings open when the room is ready"
-            : t.status === "checkin"
-              ? "Check-in is open"
-              : "";
+          ? t.kind === "arena"
+            ? `${activeRoundTables.length} ${activeRoundTables.length === 1 ? "table" : "tables"} played`
+            : `Round ${t.currentRound} of ${t.totalRounds} · ${finishedCount}/${activeRoundTables.length} done`
+          : t.status === "checkin"
+            ? "Check-in is open"
+            : "";
 
   const myStanding = room.standings.find((r) => r.entry.userId === user?.id) ?? null;
 
@@ -1001,29 +958,17 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
 
         <section className="tournament-hero relative overflow-hidden rounded-[16px] border border-[#2d624c]/70 shadow-card">
           <div className="tournament-hero-grid absolute inset-0" />
-          <div className="relative p-5 sm:p-7">
-            <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+          <div className="relative p-5 sm:p-6">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[#d8cfba]">
-                  <LexiconBadge dictionary={t.rules.dictionary} />
-                  <span className="inline-flex items-center gap-1.5 font-medium text-[#f6f1e4]">
-                    <span
-                      className={`h-2 w-2 rounded-full ${eventStatusDot(t.status)}`}
-                    />
-                    {formatEventStateWord(t.status)}
-                  </span>
-                  <span>
-                    {t.where === "online"
-                      ? "Online"
-                      : t.where === "in_person"
-                        ? "In person"
-                        : "Hybrid"}
-                  </span>
-                  <span>{t.rated ? "Rated" : "Casual"}</span>
-                  {room.isCrew && <span className="text-[#f5d77a]">Crew</span>}
+                <div className="inline-flex items-center gap-2 text-[12px] font-medium text-[#f6f1e4]">
+                  <span
+                    className={`h-2 w-2 rounded-full ${eventStatusDot(t.status)}`}
+                  />
+                  <span>{formatEventStateWord(t.status)}</span>
                 </div>
 
-                <h1 className="mt-2.5 max-w-[22ch] text-[clamp(1.75rem,3.6vw,2.5rem)] font-semibold leading-[1.06] tracking-[-0.03em] text-[#f8f4e8]">
+                <h1 className="mt-2 max-w-[22ch] text-[clamp(1.75rem,3.4vw,2.35rem)] font-semibold leading-[1.06] tracking-[-0.03em] text-[#f8f4e8]">
                   {t.name}
                 </h1>
 
@@ -1041,21 +986,17 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                 </div>
               </div>
 
-              <div className="flex shrink-0 flex-col items-start gap-2 sm:items-end">
-                <BatonButton baton={baton} busy={busy} />
-                {heroNote && (
-                  <div className="max-w-[30ch] text-[12px] leading-snug text-[#cdbf9b] sm:text-right">
-                    {heroNote}
-                  </div>
-                )}
-              </div>
+              {(baton || heroNote) && (
+                <div className="flex shrink-0 flex-col items-start gap-1.5 sm:items-end">
+                  <BatonButton baton={baton} busy={busy} />
+                  {heroNote && (
+                    <div className="max-w-[30ch] text-[12px] tabular-nums leading-snug text-[#cdbf9b] sm:text-right">
+                      {heroNote}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
-
-            <RoundStateLine
-              t={t}
-              finishedCount={finishedCount}
-              totalTables={activeRoundTables.length}
-            />
           </div>
         </section>
 
