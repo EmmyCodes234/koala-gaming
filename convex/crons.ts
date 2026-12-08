@@ -7,5 +7,6 @@ crons.interval("prune expired sessions", { minutes: 30 }, internal.sessions.prun
 crons.interval("prune expired seeks", { minutes: 15 }, internal.seeks.pruneExpiredInternal, {});
 crons.interval("prune stale waiting and arena games", { minutes: 30 }, internal.games.pruneStaleInternal, {});
 crons.interval("prune expired password resets", { minutes: 30 }, internal.passwordResets.pruneExpiredInternal, {});
+crons.interval("archive expired provisional tournaments", { minutes: 15 }, internal.tournaments.archiveExpiredRatedInternal, {});
 
 export default crons;

@@ -81,4 +81,93 @@ export default defineSchema({
     .index("by_tokenHash", ["tokenHash"])
     .index("by_userId", ["userId"])
     .index("by_expiresAt", ["expiresAt"]),
+
+  tournaments: defineTable({
+    data: v.any(),
+    id: v.string(),
+    slug: v.string(),
+    status: v.string(),
+    kind: v.string(),
+    visibility: v.string(),
+    rated: v.boolean(),
+    hostUserId: v.string(),
+    startsAt: v.number(),
+    provisionalUntil: v.optional(v.number()),
+    revision: v.number(),
+    updatedAt: v.number(),
+    createdAt: v.number(),
+  })
+    .index("by_public_id", ["id"])
+    .index("by_slug", ["slug"])
+    .index("by_status_and_startsAt", ["status", "startsAt"])
+    .index("by_hostUserId_and_createdAt", ["hostUserId", "createdAt"])
+    .index("by_updatedAt", ["updatedAt"]),
+
+  tournamentEntries: defineTable({
+    data: v.any(),
+    id: v.string(),
+    tournamentId: v.string(),
+    userId: v.string(),
+    status: v.string(),
+    divisionId: v.string(),
+    updatedAt: v.number(),
+  })
+    .index("by_public_id", ["id"])
+    .index("by_tournamentId", ["tournamentId"])
+    .index("by_tournamentId_and_userId", ["tournamentId", "userId"])
+    .index("by_userId_and_updatedAt", ["userId", "updatedAt"]),
+
+  tournamentRounds: defineTable({
+    data: v.any(),
+    id: v.string(),
+    tournamentId: v.string(),
+    roundNumber: v.number(),
+    status: v.string(),
+    updatedAt: v.number(),
+  })
+    .index("by_public_id", ["id"])
+    .index("by_tournamentId_and_roundNumber", ["tournamentId", "roundNumber"]),
+
+  tournamentTables: defineTable({
+    data: v.any(),
+    id: v.string(),
+    tournamentId: v.string(),
+    roundNumber: v.number(),
+    tableNumber: v.number(),
+    status: v.string(),
+    playerOneUserId: v.optional(v.string()),
+    playerTwoUserId: v.optional(v.string()),
+    gameId: v.optional(v.string()),
+    updatedAt: v.number(),
+  })
+    .index("by_public_id", ["id"])
+    .index("by_tournamentId_and_roundNumber", ["tournamentId", "roundNumber"])
+    .index("by_tournamentId_and_tableNumber", ["tournamentId", "tableNumber"])
+    .index("by_gameId", ["gameId"])
+    .index("by_playerOneUserId", ["playerOneUserId"])
+    .index("by_playerTwoUserId", ["playerTwoUserId"]),
+
+  tournamentFeed: defineTable({
+    data: v.any(),
+    id: v.string(),
+    tournamentId: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_public_id", ["id"])
+    .index("by_tournamentId_and_createdAt", ["tournamentId", "createdAt"]),
+
+  tournamentAudit: defineTable({
+    data: v.any(),
+    id: v.string(),
+    tournamentId: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_public_id", ["id"])
+    .index("by_tournamentId_and_createdAt", ["tournamentId", "createdAt"]),
+
+  hostRules: defineTable({
+    data: v.any(),
+    userId: v.string(),
+    updatedAt: v.number(),
+  }).index("by_userId", ["userId"]),
 });

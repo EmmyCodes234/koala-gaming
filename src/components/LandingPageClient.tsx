@@ -33,13 +33,27 @@ export function LandingPageClient() {
           <span>Koala.</span>
         </Link>
 
-        <Link
-          href="/play"
-          className="inline-flex items-center gap-2 rounded-full bg-[#111111] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#2A2A2A] active:scale-[0.98] sm:px-5 sm:py-2.5 sm:text-sm"
-        >
-          <span>Play now</span>
-          <ArrowTileIcon size={15} direction="right" />
-        </Link>
+        <div className="flex items-center gap-3.5 sm:gap-5">
+          <Link
+            href="/tournaments"
+            className="text-xs font-semibold whitespace-nowrap text-[#333333] transition hover:text-[#111111] sm:text-sm"
+          >
+            Tournaments
+          </Link>
+          <Link
+            href="/team"
+            className="text-xs font-semibold whitespace-nowrap text-[#333333] transition hover:text-[#111111] sm:text-sm"
+          >
+            Team
+          </Link>
+          <Link
+            href="/play"
+            className="inline-flex items-center gap-2 rounded-full bg-[#111111] px-4 py-2 text-xs font-semibold whitespace-nowrap text-white transition hover:bg-[#2A2A2A] active:scale-[0.98] sm:px-5 sm:py-2.5 sm:text-sm"
+          >
+            <span>Play now</span>
+            <ArrowTileIcon size={15} direction="right" />
+          </Link>
+        </div>
       </header>
 
       <main>

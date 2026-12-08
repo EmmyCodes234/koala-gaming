@@ -8,6 +8,7 @@ import { getEloDelta } from "@/lib/gameFormat";
 import { playTactileCue } from "@/lib/soundEffects";
 import { AppShell, openAuthModal } from "./AppShell";
 import { CanopyCard } from "./CanopyCard";
+import { NextUpStrip } from "./tournaments/NextUpStrip";
 import { LobbyRevisionWatcher } from "./ConvexRealtime";
 import { CountryFlag } from "./CountryFlag";
 import { PlayerAvatar } from "./PlayerAvatar";
@@ -264,11 +265,18 @@ export function LobbyClient() {
               }}
             />
             <Link
-              href="/ranks"
+              href="/tournaments"
               onClick={() => playTactileCue("tick")}
               className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[10px] border border-line bg-surface px-2.5 py-1.5 text-[11px] font-bold whitespace-nowrap text-ink transition hover:border-line-strong hover:bg-surface-3 sm:text-xs"
             >
               <TrophyTileIcon size={14} className="text-gold-ink" />
+              <span>Tournaments</span>
+            </Link>
+            <Link
+              href="/ranks"
+              onClick={() => playTactileCue("tick")}
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[10px] border border-line bg-surface px-2.5 py-1.5 text-[11px] font-bold whitespace-nowrap text-ink transition hover:border-line-strong hover:bg-surface-3 sm:text-xs"
+            >
               <span>Ranks</span>
             </Link>
             {user ? (
@@ -280,6 +288,8 @@ export function LobbyClient() {
         </div>
 
         <ErrorBanner message={actionError} onDismiss={() => setActionError(null)} />
+
+        {user && <NextUpStrip className="mb-4" />}
 
         <CanopyCard />
 

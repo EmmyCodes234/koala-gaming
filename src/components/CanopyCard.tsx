@@ -37,7 +37,7 @@ export function CanopyCard() {
 
   return (
     <Link
-      href="/canopy"
+      href="/tournaments/canopy"
       className="group mb-4 block rounded-[16px] border border-line bg-surface p-4 transition hover:bg-surface-2 sm:p-5"
     >
       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-3 sm:grid-cols-[auto_minmax(0,1fr)_auto]">

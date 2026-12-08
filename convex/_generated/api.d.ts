@@ -15,6 +15,7 @@ import type * as lib_guards from "../lib/guards.js";
 import type * as passwordResets from "../passwordResets.js";
 import type * as seeks from "../seeks.js";
 import type * as sessions from "../sessions.js";
+import type * as tournaments from "../tournaments.js";
 import type * as users from "../users.js";
 
 import type {
@@ -31,6 +32,7 @@ declare const fullApi: ApiFromModules<{
   passwordResets: typeof passwordResets;
   seeks: typeof seeks;
   sessions: typeof sessions;
+  tournaments: typeof tournaments;
   users: typeof users;
 }>;
 

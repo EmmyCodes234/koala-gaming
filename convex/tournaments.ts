@@ -1,0 +1,526 @@
+import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
+import { v } from "convex/values";
+import { assertServerKey, clean } from "./lib/guards";
+
+type AnyRecord = Record<string, unknown>;
+
+async function bumpTournamentRevision(ctx: MutationCtx, tournamentId: string, now: number): Promise<void> {
+  const row = await ctx.db
+    .query("tournaments")
+    .withIndex("by_public_id", (q) => q.eq("id", tournamentId))
+    .unique();
+  if (!row) return;
+  const data = row.data as AnyRecord;
+  const nextRevision = (typeof row.revision === "number" ? row.revision : 0) + 1;
+  await ctx.db.patch(row._id, {
+    revision: nextRevision,
+    updatedAt: now,
+    data: clean({ ...data, revision: nextRevision, updatedAt: now }),
+  });
+}
+
+/** Public sanitized revision fingerprint for noticeboard polling/realtime. */
+export const noticeboardRevision = query({
+  args: {},
+  handler: async (ctx) => {
+    const rows = await ctx.db
+      .query("tournaments")
+      .withIndex("by_updatedAt")
+      .order("desc")
+      .take(1);
+    return rows[0] ? `${rows[0].id}:${rows[0].revision}:${rows[0].updatedAt}` : "empty";
+  },
+});
+
+/** Public sanitized revision fingerprint for a single tournament room. */
+export const roomRevision = query({
+  args: { slug: v.string() },
+  handler: async (ctx, args) => {
+    const row = await ctx.db
+      .query("tournaments")
+      .withIndex("by_slug", (q) => q.eq("slug", args.slug))
+      .unique();
+    if (!row) return null;
+    return {
+      id: row.id,
+      status: row.status,
+      revision: row.revision,
+      updatedAt: row.updatedAt,
+    };
+  },
+});
+
+/** Public sanitized revision fingerprint for a single waiting room / table. */
+export const tableRevision = query({
+  args: { tournamentId: v.string(), tableNumber: v.number() },
+  handler: async (ctx, args) => {
+    const rows = await ctx.db
+      .query("tournamentTables")
+      .withIndex("by_tournamentId_and_tableNumber", (q) =>
+        q.eq("tournamentId", args.tournamentId).eq("tableNumber", args.tableNumber),
+      )
+      .order("desc")
+      .take(4);
+    const latest = rows[0];
+    if (!latest) return null;
+    return {
+      id: latest.id,
+      status: latest.status,
+      gameId: latest.gameId ?? null,
+      updatedAt: latest.updatedAt,
+    };
+  },
+});
+
+export const listNoticeboard = query({
+  args: { serverKey: v.string(), limit: v.optional(v.number()) },
+  handler: async (ctx, args) => {
+    assertServerKey(args.serverKey);
+    const take = Math.min(Math.max(args.limit ?? 80, 1), 120);
+    const rows = await ctx.db
+      .query("tournaments")
+      .withIndex("by_updatedAt")
+      .order("desc")
+      .take(take);
+    return rows.map((r) => r.data);
+  },
+});
+
+export const getBySlug = query({
+  args: { serverKey: v.string(), slug: v.string() },
+  handler: async (ctx, args) => {
+    assertServerKey(args.serverKey);
+    const row = await ctx.db
+      .query("tournaments")
+      .withIndex("by_slug", (q) => q.eq("slug", args.slug))
+      .unique();
+    return row?.data ?? null;
+  },
+});
+
+export const getById = query({
+  args: { serverKey: v.string(), id: v.string() },
+  handler: async (ctx, args) => {
+    assertServerKey(args.serverKey);
+    const row = await ctx.db
+      .query("tournaments")
+      .withIndex("by_public_id", (q) => q.eq("id", args.id))
+      .unique();
+    return row?.data ?? null;
+  },
+});
+
+export const getRoomBundle = query({
+  args: { serverKey: v.string(), tournamentId: v.string() },
+  handler: async (ctx, args) => {
+    assertServerKey(args.serverKey);
+    const tournament = await ctx.db
+      .query("tournaments")
+      .withIndex("by_public_id", (q) => q.eq("id", args.tournamentId))
+      .unique();
+    if (!tournament) return null;
+
+    const entries = await ctx.db
+      .query("tournamentEntries")
+      .withIndex("by_tournamentId", (q) => q.eq("tournamentId", args.tournamentId))
+      .take(200);
+
+    const rounds = await ctx.db
+      .query("tournamentRounds")
+      .withIndex("by_tournamentId_and_roundNumber", (q) => q.eq("tournamentId", args.tournamentId))
+      .take(40);
+
+    const tables = await ctx.db
+      .query("tournamentTables")
+      .withIndex("by_tournamentId_and_roundNumber", (q) => q.eq("tournamentId", args.tournamentId))
+      .take(300);
+
+    const feed = await ctx.db
+      .query("tournamentFeed")
+      .withIndex("by_tournamentId_and_createdAt", (q) => q.eq("tournamentId", args.tournamentId))
+      .order("desc")
+      .take(60);
+
+    return {
+      tournament: tournament.data,
+      entries: entries.map((e) => e.data),
+      rounds: rounds.map((r) => r.data),
+      tables: tables.map((t) => t.data),
+      feed: feed.map((f) => f.data).reverse(),
+    };
+  },
+});
+
+export const listUserEntries = query({
+  args: { serverKey: v.string(), userId: v.string() },
+  handler: async (ctx, args) => {
+    assertServerKey(args.serverKey);
+    const rows = await ctx.db
+      .query("tournamentEntries")
+      .withIndex("by_userId_and_updatedAt", (q) => q.eq("userId", args.userId))
+      .order("desc")
+      .take(30);
+    return rows.map((r) => r.data);
+  },
+});
+
+export const getTableById = query({
+  args: { serverKey: v.string(), id: v.string() },
+  handler: async (ctx, args) => {
+    assertServerKey(args.serverKey);
+    const row = await ctx.db
+      .query("tournamentTables")
+      .withIndex("by_public_id", (q) => q.eq("id", args.id))
+      .unique();
+    return row?.data ?? null;
+  },
+});
+
+export const getTableByGameId = query({
+  args: { serverKey: v.string(), gameId: v.string() },
+  handler: async (ctx, args) => {
+    assertServerKey(args.serverKey);
+    const row = await ctx.db
+      .query("tournamentTables")
+      .withIndex("by_gameId", (q) => q.eq("gameId", args.gameId))
+      .unique();
+    return row?.data ?? null;
+  },
+});
+
+export const listAudit = query({
+  args: { serverKey: v.string(), tournamentId: v.string() },
+  handler: async (ctx, args) => {
+    assertServerKey(args.serverKey);
+    const rows = await ctx.db
+      .query("tournamentAudit")
+      .withIndex("by_tournamentId_and_createdAt", (q) => q.eq("tournamentId", args.tournamentId))
+      .order("desc")
+      .take(150);
+    return rows.map((r) => r.data);
+  },
+});
+
+export const putTournament = mutation({
+  args: {
+    serverKey: v.string(),
+    tournament: v.any(),
+    expectedRevision: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    assertServerKey(args.serverKey);
+    const t = args.tournament as AnyRecord;
+    if (!t || typeof t.id !== "string" || typeof t.slug !== "string") {
+      throw new Error("INVALID_TOURNAMENT");
+    }
+    const existing = await ctx.db
+      .query("tournaments")
+      .withIndex("by_public_id", (q) => q.eq("id", t.id as string))
+      .unique();
+
+    if (
+      args.expectedRevision !== undefined &&
+      existing &&
+      existing.revision !== args.expectedRevision
+    ) {
+      throw new Error("OCC_CONFLICT");
+    }
+
+    const now = Date.now();
+    const nextRevision = (existing ? existing.revision : 0) + 1;
+    const payload = clean({ ...t, revision: nextRevision, updatedAt: now });
+    const row = {
+      data: payload,
+      id: String(t.id),
+      slug: String(t.slug),
+      status: String(t.status ?? "draft"),
+      kind: String(t.kind ?? "swiss"),
+      visibility: String(t.visibility ?? "public"),
+      rated: Boolean(t.rated ?? true),
+      hostUserId: String(t.hostUserId ?? ""),
+      startsAt: typeof t.startsAt === "number" ? t.startsAt : now,
+      ...(typeof t.provisionalUntil === "number" ? { provisionalUntil: t.provisionalUntil } : {}),
+      revision: nextRevision,
+      updatedAt: now,
+      createdAt: typeof t.createdAt === "number" ? t.createdAt : now,
+    };
+
+    if (existing) {
+      await ctx.db.replace(existing._id, row);
+    } else {
+      await ctx.db.insert("tournaments", row);
+    }
+    return payload;
+  },
+});
+
+export const putEntry = mutation({
+  args: { serverKey: v.string(), entry: v.any() },
+  handler: async (ctx, args) => {
+    assertServerKey(args.serverKey);
+    const e = args.entry as AnyRecord;
+    if (!e || typeof e.id !== "string" || typeof e.tournamentId !== "string") {
+      throw new Error("INVALID_ENTRY");
+    }
+    const now = Date.now();
+    const payload = clean({ ...e, updatedAt: now });
+    const existing = await ctx.db
+      .query("tournamentEntries")
+      .withIndex("by_public_id", (q) => q.eq("id", e.id as string))
+      .unique();
+    const row = {
+      data: payload,
+      id: String(e.id),
+      tournamentId: String(e.tournamentId),
+      userId: String(e.userId ?? ""),
+      status: String(e.status ?? "registered"),
+      divisionId: String(e.divisionId ?? "div_1"),
+      updatedAt: now,
+    };
+    if (existing) {
+      await ctx.db.replace(existing._id, row);
+    } else {
+      await ctx.db.insert("tournamentEntries", row);
+    }
+    await bumpTournamentRevision(ctx, String(e.tournamentId), now);
+    return payload;
+  },
+});
+
+export const putRound = mutation({
+  args: { serverKey: v.string(), round: v.any() },
+  handler: async (ctx, args) => {
+    assertServerKey(args.serverKey);
+    const r = args.round as AnyRecord;
+    if (!r || typeof r.id !== "string" || typeof r.tournamentId !== "string") {
+      throw new Error("INVALID_ROUND");
+    }
+    const now = Date.now();
+    const payload = clean({ ...r, updatedAt: now });
+    const existing = await ctx.db
+      .query("tournamentRounds")
+      .withIndex("by_public_id", (q) => q.eq("id", r.id as string))
+      .unique();
+    const row = {
+      data: payload,
+      id: String(r.id),
+      tournamentId: String(r.tournamentId),
+      roundNumber: typeof r.roundNumber === "number" ? r.roundNumber : 1,
+      status: String(r.status ?? "unpaired"),
+      updatedAt: now,
+    };
+    if (existing) {
+      await ctx.db.replace(existing._id, row);
+    } else {
+      await ctx.db.insert("tournamentRounds", row);
+    }
+    await bumpTournamentRevision(ctx, String(r.tournamentId), now);
+    return payload;
+  },
+});
+
+export const putTable = mutation({
+  args: { serverKey: v.string(), table: v.any(), expectedUpdatedAt: v.optional(v.number()) },
+  handler: async (ctx, args) => {
+    assertServerKey(args.serverKey);
+    const tbl = args.table as AnyRecord;
+    if (!tbl || typeof tbl.id !== "string" || typeof tbl.tournamentId !== "string") {
+      throw new Error("INVALID_TABLE");
+    }
+    const existing = await ctx.db
+      .query("tournamentTables")
+      .withIndex("by_public_id", (q) => q.eq("id", tbl.id as string))
+      .unique();
+    if (
+      args.expectedUpdatedAt !== undefined &&
+      existing &&
+      existing.updatedAt !== args.expectedUpdatedAt
+    ) {
+      throw new Error("OCC_CONFLICT");
+    }
+    const now = Date.now();
+    const payload = clean({ ...tbl, updatedAt: now });
+    const row = {
+      data: payload,
+      id: String(tbl.id),
+      tournamentId: String(tbl.tournamentId),
+      roundNumber: typeof tbl.roundNumber === "number" ? tbl.roundNumber : 1,
+      tableNumber: typeof tbl.tableNumber === "number" ? tbl.tableNumber : 1,
+      status: String(tbl.status ?? "waiting"),
+      ...(typeof tbl.playerOneUserId === "string" ? { playerOneUserId: tbl.playerOneUserId } : {}),
+      ...(typeof tbl.playerTwoUserId === "string" ? { playerTwoUserId: tbl.playerTwoUserId } : {}),
+      ...(typeof tbl.gameId === "string" ? { gameId: tbl.gameId } : {}),
+      updatedAt: now,
+    };
+    if (existing) {
+      await ctx.db.replace(existing._id, row);
+    } else {
+      await ctx.db.insert("tournamentTables", row);
+    }
+    await bumpTournamentRevision(ctx, String(tbl.tournamentId), now);
+    return payload;
+  },
+});
+
+export const appendFeed = mutation({
+  args: { serverKey: v.string(), item: v.any() },
+  handler: async (ctx, args) => {
+    assertServerKey(args.serverKey);
+    const item = args.item as AnyRecord;
+    if (!item || typeof item.id !== "string" || typeof item.tournamentId !== "string") {
+      throw new Error("INVALID_FEED_ITEM");
+    }
+    const now = typeof item.createdAt === "number" ? item.createdAt : Date.now();
+    await ctx.db.insert("tournamentFeed", {
+      data: clean({ ...item, createdAt: now }),
+      id: String(item.id),
+      tournamentId: String(item.tournamentId),
+      createdAt: now,
+    });
+    await bumpTournamentRevision(ctx, String(item.tournamentId), Date.now());
+    return item;
+  },
+});
+
+export const appendAudit = mutation({
+  args: { serverKey: v.string(), entry: v.any() },
+  handler: async (ctx, args) => {
+    assertServerKey(args.serverKey);
+    const entry = args.entry as AnyRecord;
+    if (!entry || typeof entry.id !== "string" || typeof entry.tournamentId !== "string") {
+      throw new Error("INVALID_AUDIT_ENTRY");
+    }
+    const now = typeof entry.createdAt === "number" ? entry.createdAt : Date.now();
+    await ctx.db.insert("tournamentAudit", {
+      data: clean({ ...entry, createdAt: now }),
+      id: String(entry.id),
+      tournamentId: String(entry.tournamentId),
+      createdAt: now,
+    });
+    return entry;
+  },
+});
+
+export const deleteDraft = mutation({
+  args: { serverKey: v.string(), tournamentId: v.string() },
+  handler: async (ctx, args) => {
+    assertServerKey(args.serverKey);
+    const existing = await ctx.db
+      .query("tournaments")
+      .withIndex("by_public_id", (q) => q.eq("id", args.tournamentId))
+      .unique();
+    if (!existing) return { deleted: false };
+    if (existing.status !== "draft") {
+      throw new Error("CANNOT_DELETE_PUBLISHED");
+    }
+    await ctx.db.delete(existing._id);
+    return { deleted: true };
+  },
+});
+
+export const getHostRules = query({
+  args: { serverKey: v.string(), userId: v.string() },
+  handler: async (ctx, args) => {
+    assertServerKey(args.serverKey);
+    const row = await ctx.db
+      .query("hostRules")
+      .withIndex("by_userId", (q) => q.eq("userId", args.userId))
+      .unique();
+    return row?.data ?? null;
+  },
+});
+
+export const putHostRules = mutation({
+  args: { serverKey: v.string(), userId: v.string(), rules: v.any() },
+  handler: async (ctx, args) => {
+    assertServerKey(args.serverKey);
+    const now = Date.now();
+    const payload = clean({ ...(args.rules as AnyRecord), userId: args.userId, updatedAt: now });
+    const existing = await ctx.db
+      .query("hostRules")
+      .withIndex("by_userId", (q) => q.eq("userId", args.userId))
+      .unique();
+    if (existing) {
+      await ctx.db.replace(existing._id, { data: payload, userId: args.userId, updatedAt: now });
+    } else {
+      await ctx.db.insert("hostRules", { data: payload, userId: args.userId, updatedAt: now });
+    }
+    return payload;
+  },
+});
+
+export const deleteRoundTables = mutation({
+  args: { serverKey: v.string(), tournamentId: v.string(), roundNumber: v.number() },
+  handler: async (ctx, args) => {
+    assertServerKey(args.serverKey);
+    const tables = await ctx.db
+      .query("tournamentTables")
+      .withIndex("by_tournamentId_and_roundNumber", (q) =>
+        q.eq("tournamentId", args.tournamentId).eq("roundNumber", args.roundNumber),
+      )
+      .take(300);
+    for (const t of tables) {
+      await ctx.db.delete(t._id);
+    }
+    const round = await ctx.db
+      .query("tournamentRounds")
+      .withIndex("by_tournamentId_and_roundNumber", (q) =>
+        q.eq("tournamentId", args.tournamentId).eq("roundNumber", args.roundNumber),
+      )
+      .unique();
+    if (round) {
+      await ctx.db.delete(round._id);
+    }
+    await bumpTournamentRevision(ctx, args.tournamentId, Date.now());
+    return { deletedTables: tables.length };
+  },
+});
+
+/** Auto-archive rated events whose 24h provisional correction window has closed with no open disputes. */
+export const archiveExpiredRatedInternal = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const now = Date.now();
+    const candidates = await ctx.db
+      .query("tournaments")
+      .withIndex("by_status_and_startsAt", (q) => q.eq("status", "final"))
+      .take(40);
+    let archived = 0;
+    for (const row of candidates) {
+      if (typeof row.provisionalUntil !== "number" || now < row.provisionalUntil) continue;
+      const tables = await ctx.db
+        .query("tournamentTables")
+        .withIndex("by_tournamentId_and_roundNumber", (q) => q.eq("tournamentId", row.id))
+        .take(300);
+      if (tables.some((t) => t.status === "disputed")) continue;
+      const data = row.data as AnyRecord;
+      const nextRevision = row.revision + 1;
+      await ctx.db.patch(row._id, {
+        status: "archived",
+        revision: nextRevision,
+        updatedAt: now,
+        data: clean({
+          ...data,
+          status: "archived",
+          archivedAt: now,
+          revision: nextRevision,
+          updatedAt: now,
+        }),
+      });
+      await ctx.db.insert("tournamentFeed", {
+        data: clean({
+          id: `feed_archive_${row.id}_${now}`,
+          tournamentId: row.id,
+          kind: "event_state",
+          text: "Results are now official and archived.",
+          createdAt: now,
+        }),
+        id: `feed_archive_${row.id}_${now}`,
+        tournamentId: row.id,
+        createdAt: now,
+      });
+      archived += 1;
+    }
+    return { archived };
+  },
+});

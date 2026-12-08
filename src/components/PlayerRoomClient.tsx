@@ -2024,15 +2024,29 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
           {/* ================= LEFT COLUMN (Desktop): Back + Players/Chat/Notes ================= */}
           <aside className="hidden flex-col gap-3 lg:col-span-3 lg:flex lg:min-h-0">
             <Link
-              href={game.canopyEventId ? "/canopy?requeue=1" : "/play"}
+              href={
+                game.tournamentMeta
+                  ? `/tournaments/${game.tournamentMeta.slug}`
+                  : game.canopyEventId
+                    ? "/tournaments/canopy?requeue=1"
+                    : "/play"
+              }
               className="flex shrink-0 items-center justify-between rounded-[16px] border border-line bg-surface px-4 py-3 text-[12.5px] font-bold text-ink transition hover:bg-surface-3"
             >
               <span className="inline-flex items-center gap-2">
                 <ArrowTileIcon size={15} direction="left" />
-                <span>{game.canopyEventId ? "Back to Canopy" : "Back to lobby"}</span>
+                <span>
+                  {game.tournamentMeta
+                    ? `Back to ${game.tournamentMeta.name}`
+                    : game.canopyEventId
+                      ? "Back to Canopy"
+                      : "Back to lobby"}
+                </span>
               </span>
               <span className="text-[10.5px] font-semibold text-muted-2">
-                {game.dictionary}
+                {game.tournamentMeta
+                  ? `R${game.tournamentMeta.roundNumber} · T${game.tournamentMeta.tableNumber}`
+                  : game.dictionary}
               </span>
             </Link>
 
@@ -2517,15 +2531,29 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   analyzing={analyzing}
                   curPly={curPly}
                   totalMoves={totalMoves}
-                  exitHref={game.canopyEventId ? "/canopy?requeue=1" : "/play"}
-                  exitLabel={game.canopyEventId ? "Back to Canopy" : "Exit"}
+                  exitHref={
+                    game.tournamentMeta
+                      ? `/tournaments/${game.tournamentMeta.slug}`
+                      : game.canopyEventId
+                        ? "/tournaments/canopy?requeue=1"
+                        : "/play"
+                  }
+                  exitLabel={
+                    game.tournamentMeta
+                      ? "Return to room"
+                      : game.canopyEventId
+                        ? "Back to Canopy"
+                        : "Exit"
+                  }
                   onStartAnalyze={startAnalyzeMode}
                   onStepFirst={() => setViewPly(0)}
                   onStepPrev={() => setViewPly(Math.max(0, curPly - 1))}
                   onStepNext={() => setViewPly(Math.min(totalMoves, curPly + 1))}
                   onStepLast={() => setViewPly(totalMoves)}
                   onExitAnalyze={exitAnalyzeMode}
-                  onRematch={game.canopyEventId ? undefined : handleRematch}
+                  onRematch={
+                    game.canopyEventId || game.tournamentMeta ? undefined : handleRematch
+                  }
                   rematchLabel={
                     game.mode !== "bot" && game.rematchGameId ? "Accept Rematch →" : "Rematch"
                   }
@@ -2655,7 +2683,8 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                           className="w-full cursor-pointer rounded-[8px] px-3 py-2 text-left font-bold text-gold-ink hover:bg-surface-3"
                         >
                           {game.mode === "bot" ||
-                          game.moves.filter((m) => m.kind === "play").length < 2
+                          (game.mode !== "tournament" &&
+                            game.moves.filter((m) => m.kind === "play").length < 2)
                             ? "Abort game"
                             : "Offer abort"}
                         </button>
@@ -2964,11 +2993,23 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
             </div>
 
             <Link
-              href={game.canopyEventId ? "/canopy?requeue=1" : "/play"}
+              href={
+                game.tournamentMeta
+                  ? `/tournaments/${game.tournamentMeta.slug}`
+                  : game.canopyEventId
+                    ? "/tournaments/canopy?requeue=1"
+                    : "/play"
+              }
               className="flex items-center justify-center gap-2 rounded-[14px] border border-line bg-surface py-3 text-[12.5px] font-bold text-ink lg:hidden"
             >
               <ArrowTileIcon size={14} direction="left" />
-              <span>{game.canopyEventId ? "Back to Canopy" : "Back to lobby"}</span>
+              <span>
+                {game.tournamentMeta
+                  ? `Back to ${game.tournamentMeta.name}`
+                  : game.canopyEventId
+                    ? "Back to Canopy"
+                    : "Back to lobby"}
+              </span>
             </Link>
 
             {/* Mobile analyzer sits above the turns/chat tabs once Analyze is triggered to cut scrolling. */}

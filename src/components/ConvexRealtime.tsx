@@ -76,3 +76,61 @@ export function LobbyRevisionWatcher({ onChange }: { onChange: () => void }) {
   if (!convexRealtimeEnabled) return null;
   return <LobbyRevisionWatcherInner onChange={onChange} />;
 }
+
+function TournamentNoticeboardWatcherInner({ onChange }: { onChange: () => void }) {
+  const revision = useQuery(api.tournaments.noticeboardRevision);
+  const fingerprint = revision === undefined ? null : String(revision);
+  useRevisionEffect(fingerprint, onChange);
+  return null;
+}
+
+export function TournamentNoticeboardWatcher({ onChange }: { onChange: () => void }) {
+  if (!convexRealtimeEnabled) return null;
+  return <TournamentNoticeboardWatcherInner onChange={onChange} />;
+}
+
+function TournamentRoomWatcherInner({ slug, onChange }: { slug: string; onChange: () => void }) {
+  const revision = useQuery(api.tournaments.roomRevision, { slug });
+  let fingerprint: string | null = null;
+  if (revision !== undefined) {
+    fingerprint = revision
+      ? `${revision.id}:${revision.status}:${revision.revision}:${revision.updatedAt}`
+      : "missing";
+  }
+  useRevisionEffect(fingerprint, onChange);
+  return null;
+}
+
+export function TournamentRoomWatcher(props: { slug: string; onChange: () => void }) {
+  if (!convexRealtimeEnabled) return null;
+  return <TournamentRoomWatcherInner {...props} />;
+}
+
+function TournamentTableWatcherInner({
+  tournamentId,
+  tableNumber,
+  onChange,
+}: {
+  tournamentId: string;
+  tableNumber: number;
+  onChange: () => void;
+}) {
+  const revision = useQuery(api.tournaments.tableRevision, { tournamentId, tableNumber });
+  let fingerprint: string | null = null;
+  if (revision !== undefined) {
+    fingerprint = revision
+      ? `${revision.id}:${revision.status}:${revision.gameId ?? ""}:${revision.updatedAt}`
+      : "missing";
+  }
+  useRevisionEffect(fingerprint, onChange);
+  return null;
+}
+
+export function TournamentTableWatcher(props: {
+  tournamentId: string;
+  tableNumber: number;
+  onChange: () => void;
+}) {
+  if (!convexRealtimeEnabled) return null;
+  return <TournamentTableWatcherInner {...props} />;
+}

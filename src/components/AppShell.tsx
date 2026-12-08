@@ -19,9 +19,10 @@ import {
   SearchTileIcon,
   SettingsGearIcon,
   SoundWaveIcon,
+  TrophyTileIcon,
 } from "./ScrabbleIcons";
 
-export type NavSection = "play" | "watch" | "bots" | "daily" | "streams" | "seeks" | "profile" | "settings";
+export type NavSection = "play" | "watch" | "bots" | "daily" | "seeks" | "tournaments" | "streams" | "profile" | "settings";
 
 export function openAuthModal(tab: "signin" | "signup" = "signup") {
   window.dispatchEvent(new CustomEvent("koala-open-auth", { detail: { tab } }));
@@ -100,7 +101,7 @@ export function AppShell({
   };
 
   const navItems: {
-    id: Exclude<NavSection, "profile" | "settings" | "streams">;
+    id: Exclude<NavSection, "profile" | "settings" | "streams" | "tournaments">;
     label: string;
     href: string;
     Icon: typeof NavPlay3DIcon;
@@ -233,6 +234,25 @@ export function AppShell({
                 </Link>
               );
             })}
+            <Link
+              href="/tournaments"
+              title="Tournaments"
+              aria-current={active === "tournaments" ? "page" : undefined}
+              onClick={() => playTactileCue("tick")}
+              className={`relative flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-[14.5px] font-bold transition duration-150 ${
+                compact ? "justify-center" : ""
+              } ${
+                active === "tournaments"
+                  ? "bg-app text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+                  : "text-ink-3 hover:bg-app/70 hover:text-ink"
+              }`}
+            >
+              {active === "tournaments" && !compact && (
+                <span className="absolute top-2 bottom-2 left-0 w-[3px] rounded-r-full bg-gold" />
+              )}
+              <TrophyTileIcon size={24} className="shrink-0 text-gold-ink" />
+              <span className={compact ? "hidden" : ""}>Tournaments</span>
+            </Link>
           </nav>
         </div>
 
@@ -374,6 +394,17 @@ export function AppShell({
           </Link>
 
           <div className="flex min-w-0 shrink-0 items-center gap-1.5">
+            <Link
+              href="/tournaments"
+              onClick={() => playTactileCue("tick")}
+              aria-label="Tournaments"
+              title="Tournaments"
+              className={`flex h-10 w-10 items-center justify-center rounded-[10px] bg-app ${
+                active === "tournaments" ? "text-gold-ink" : "text-ink"
+              }`}
+            >
+              <TrophyTileIcon size={16} />
+            </Link>
             <Link
               href="/settings"
               onClick={() => playTactileCue("tick")}

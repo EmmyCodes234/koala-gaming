@@ -1,0 +1,1238 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
+import {
+  CREW_ROLE_CARDS,
+  formatRelativeAge,
+  type CrewRole,
+  type PairingIntent,
+  type PairingPreviewResult,
+  type PublishChecklistItem,
+  type RoundChooserOption,
+  type TournamentAuditEntry,
+  type TournamentEntry,
+  type TournamentTable,
+} from "@/lib/tournaments";
+import type { TournamentRoomSnapshot } from "@/server/tournamentStore";
+import { ErrorBanner, Panel } from "../lobby/LobbyBits";
+
+interface DirectorBundle {
+  checklist: PublishChecklistItem[];
+  pairing: {
+    roundNumber: number;
+    pendingTablesCount: number;
+    chooserOptions: RoundChooserOption[];
+    preview: PairingPreviewResult;
+    activeEntries: TournamentEntry[];
+  } | null;
+  audit: TournamentAuditEntry[];
+}
+
+export function DirectorPanel({
+  room,
+  myRole,
+  onRefresh,
+  onOpenScoreSheet,
+  onFinish,
+  onPublish,
+}: {
+  room: TournamentRoomSnapshot;
+  myRole: CrewRole;
+  onRefresh: () => Promise<void>;
+  onOpenScoreSheet: (table: TournamentTable) => void;
+  onFinish: () => void;
+  onPublish: () => void;
+}) {
+  const router = useRouter();
+  const t = room.tournament;
+  const slug = t.canopyEventId ? "canopy" : t.slug;
+  const canPairOrManage = myRole === "host" || myRole === "director";
+
+  const [bundle, setBundle] = useState<DirectorBundle | null>(null);
+  const [chooserOpen, setChooserOpen] = useState(false);
+  const [selectedIntent, setSelectedIntent] = useState<PairingIntent>(t.intent);
+  const [allowRepeat, setAllowRepeat] = useState(false);
+  const [byePlacement, setByePlacement] = useState<"lowest_no_bye" | "top_down">("lowest_no_bye");
+  const [gibsonize, setGibsonize] = useState(true);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [earlyPair, setEarlyPair] = useState(false);
+  const [reopenOpen, setReopenOpen] = useState(false);
+  const [reopenReason, setReopenReason] = useState("");
+  const [now, setNow] = useState(() => Date.now());
+  const [manualMode, setManualMode] = useState(false);
+  const [manualPairs, setManualPairs] = useState<Array<{ p1UserId: string; p2UserId: string }>>([]);
+  const [manualByeUserId, setManualByeUserId] = useState<string | null>(null);
+  const [pickedUserId, setPickedUserId] = useState<string | null>(null);
+
+  const [activeTool, setActiveTool] = useState<
+    "add_player" | "crew" | "door" | "announce" | "audit" | null
+  >(null);
+  const toggleTool = (tool: "add_player" | "crew" | "door" | "announce" | "audit") =>
+    setActiveTool((cur) => (cur === tool ? null : tool));
+
+  const [addHandle, setAddHandle] = useState("");
+  const [crewHandle, setCrewHandle] = useState("");
+  const [crewRole, setCrewRole] = useState<CrewRole>("steward");
+  const [doorSearch, setDoorSearch] = useState("");
+  const [walkInInput, setWalkInInput] = useState("");
+  const [announceText, setAnnounceText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadDirectorData = useCallback(async () => {
+    try {
+      const qs = new URLSearchParams({
+        intent: selectedIntent,
+        allowRepeat: allowRepeat ? "1" : "0",
+        byePlacement,
+        gibsonize: gibsonize ? "1" : "0",
+      });
+      const res = await fetch(`/api/tournaments/${slug}/director?${qs.toString()}`, {
+        cache: "no-store",
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as DirectorBundle;
+      setBundle(data);
+    } catch {
+      // Ignore transient errors.
+    }
+  }, [allowRepeat, byePlacement, gibsonize, selectedIntent, slug]);
+
+  useEffect(() => {
+    void loadDirectorData();
+  }, [loadDirectorData, room.tournament.revision]);
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 15_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const callDirector = async (body: Record<string, unknown>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/tournaments/${slug}/director`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setError(data.error ?? "Director action failed.");
+        return false;
+      }
+      await onRefresh();
+      await loadDirectorData();
+      return true;
+    } catch {
+      setError("Network error.");
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const seatPlayer = async (tableNumber: number, targetUserId?: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/tournaments/${slug}/tables/${tableNumber}/result`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "seat_player", targetUserId }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setError(data.error ?? "Could not seat player.");
+        return;
+      }
+      await onRefresh();
+    } catch {
+      setError("Network error.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const openManualFromPreview = () => {
+    const preview = bundle?.pairing?.preview;
+    if (preview) {
+      setManualPairs(
+        preview.tables.map((tbl) => ({
+          p1UserId: tbl.p1UserId,
+          p2UserId: tbl.p2UserId,
+        })),
+      );
+      setManualByeUserId(preview.byeUser?.userId ?? null);
+    }
+    setPickedUserId(null);
+    setManualMode(true);
+  };
+
+  const currentRoundTables = room.tables.filter((tbl) => tbl.roundNumber === t.currentRound);
+  const graceMs = t.where === "online" ? 180_000 : 300_000;
+  const currentRoundPublishedAt =
+    room.rounds.find((r) => r.roundNumber === t.currentRound)?.publishedAt;
+  const attentionTables = currentRoundTables.filter((tbl) => {
+    if (tbl.status === "disputed" || Boolean(tbl.escalatedAt)) return true;
+    if (tbl.status === "waiting" || tbl.status === "half_seated") {
+      const startAt = currentRoundPublishedAt ?? tbl.updatedAt;
+      return now - startAt >= graceMs;
+    }
+    return false;
+  });
+  const completedInRound = currentRoundTables.filter((tbl) => tbl.status === "recorded").length;
+  const activeCount = room.entries.filter(
+    (e) => e.status === "registered" || e.status === "checked_in" || e.status === "active",
+  ).length;
+  const previousRound =
+    t.currentRound > 1
+      ? room.rounds.find((r) => r.roundNumber === t.currentRound - 1)
+      : null;
+
+  const placedIds = new Set<string>();
+  for (const p of manualPairs) {
+    placedIds.add(p.p1UserId);
+    placedIds.add(p.p2UserId);
+  }
+  if (manualByeUserId) placedIds.add(manualByeUserId);
+  const unplacedEntries = (bundle?.pairing?.activeEntries ?? []).filter(
+    (e) => !placedIds.has(e.userId),
+  );
+  const entryById = new Map(room.entries.map((e) => [e.userId, e]));
+
+  const handleManualPick = (userId: string) => {
+    if (!pickedUserId) {
+      setPickedUserId(userId);
+      return;
+    }
+    if (pickedUserId === userId) {
+      setPickedUserId(null);
+      return;
+    }
+    setManualPairs((prev) => [...prev, { p1UserId: pickedUserId, p2UserId: userId }]);
+    setPickedUserId(null);
+  };
+
+  return (
+    <div className="mb-6 space-y-4">
+      <ErrorBanner message={error} onDismiss={() => setError(null)} />
+
+      {/* Draft Readiness Checklist (Flow B7) */}
+      {t.status === "draft" && bundle && (
+        <Panel className="p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-[14px] font-bold text-ink">Readiness checklist</h2>
+            {canPairOrManage && (
+              <button
+                type="button"
+                onClick={onPublish}
+                className="koala-btn-amber min-h-[40px] cursor-pointer rounded-[10px] px-4 text-[12.5px] font-extrabold"
+              >
+                Ready to publish
+              </button>
+            )}
+          </div>
+          <div className="mt-3 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+            {bundle.checklist.map((item) => (
+              <Link
+                key={item.id}
+                href={item.href}
+                className="flex items-center justify-between rounded-[8px] border border-line bg-rail px-3 py-2 text-[12.5px] hover:bg-surface-2"
+              >
+                <span className="text-ink-2">{item.label}</span>
+                <span className={item.ok ? "font-bold text-emerald-ink" : "font-bold text-gold-ink"}>
+                  {item.ok ? "Ready" : "Fix"}
+                </span>
+              </Link>
+            ))}
+          </div>
+        </Panel>
+      )}
+
+      {/* 5-Row Director Run Sheet (Section 8.4 — no 18-button toolbox) */}
+      <Panel className="divide-y divide-line overflow-hidden">
+        <div className="flex items-center justify-between px-4 py-3 sm:px-5">
+          <span className="text-[13px] font-bold text-ink">Run sheet</span>
+          <span className="text-[12px] font-semibold text-muted capitalize">{myRole}</span>
+        </div>
+
+        {/* Row 1: Entries */}
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-[13px] sm:px-5">
+          <div>
+            <span className="font-bold text-ink">Entries</span>
+            <span className="ml-2 text-muted">
+              {activeCount} of {t.capacity} entered
+            </span>
+          </div>
+          {canPairOrManage && !t.canopyEventId && t.status !== "archived" && (
+            <button
+              type="button"
+              onClick={() => toggleTool("add_player")}
+              className="min-h-[38px] cursor-pointer rounded-[8px] border border-line bg-rail px-3 text-[12px] font-bold text-ink hover:bg-surface-3"
+            >
+              {activeTool === "add_player" ? "Close" : "Add player"}
+            </button>
+          )}
+        </div>
+
+        {/* Row 2: Previous round */}
+        {previousRound && (
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-[13px] sm:px-5">
+            <div>
+              <span className="font-bold text-ink">Round {previousRound.roundNumber}</span>
+              <span className="ml-2 text-muted">
+                {previousRound.completedTables} of {previousRound.totalTables} complete
+              </span>
+            </div>
+            <span className="text-[12px] font-semibold text-muted">
+              {previousRound.status === "complete" ? "Complete" : "Pending"}
+            </span>
+          </div>
+        )}
+
+        {/* Row 3: Current round */}
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-[13px] sm:px-5">
+          <div>
+            <span className="font-bold text-ink">
+              {t.currentRound > 0 ? `Round ${t.currentRound}` : "Round 1"}
+            </span>
+            <span className="ml-2 text-muted">
+              {t.currentRound > 0
+                ? `${completedInRound} of ${currentRoundTables.length} tables finished`
+                : "Not paired"}
+            </span>
+          </div>
+          {canPairOrManage && !t.canopyEventId && (
+            t.currentRound === 0 && t.status === "registration" ? (
+              <button
+                type="button"
+                onClick={() => setChooserOpen((v) => !v)}
+                className="koala-btn-amber min-h-[38px] cursor-pointer rounded-[8px] px-3.5 text-[12px] font-extrabold"
+              >
+                Pair round 1
+              </button>
+            ) : currentRoundTables.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => {
+                  const target =
+                    attentionTables[0] ??
+                    currentRoundTables.find((tbl) => !tbl.isBye) ??
+                    currentRoundTables[0];
+                  if (target) onOpenScoreSheet(target);
+                }}
+                className="min-h-[38px] cursor-pointer rounded-[8px] border border-line bg-rail px-3 text-[12px] font-bold text-ink hover:bg-surface-3"
+              >
+                Post result
+              </button>
+            ) : null
+          )}
+        </div>
+
+        {/* Row 4: Next round */}
+        {t.currentRound > 0 && t.currentRound < t.totalRounds && !t.canopyEventId && (
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-[13px] sm:px-5">
+            <div>
+              <span className="font-bold text-ink">Round {t.currentRound + 1}</span>
+              <span className="ml-2 text-muted">Not paired</span>
+            </div>
+            {canPairOrManage && t.status === "live" && (
+              <button
+                type="button"
+                onClick={() => setChooserOpen((v) => !v)}
+                className="koala-btn-amber min-h-[38px] cursor-pointer rounded-[8px] px-3.5 text-[12px] font-extrabold"
+              >
+                Pair
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Row 5: Finish */}
+        {!t.canopyEventId && (
+          <div className="px-4 py-3 text-[13px] sm:px-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span className="font-bold text-ink">Finish</span>
+                <span className="ml-2 text-muted">
+                  {t.status === "final"
+                    ? "Provisional (24h)"
+                    : t.status === "archived"
+                      ? "Archived"
+                      : t.status === "paused"
+                        ? "Paused"
+                        : `${t.currentRound} of ${t.totalRounds} rounds`}
+                </span>
+              </div>
+              {canPairOrManage && (t.status === "live" || t.status === "paused") && (
+                <button
+                  type="button"
+                  onClick={onFinish}
+                  className="min-h-[38px] cursor-pointer rounded-[8px] border border-line bg-rail px-3 text-[12px] font-bold text-ink hover:bg-surface-3"
+                >
+                  Finish event
+                </button>
+              )}
+              {canPairOrManage && t.status === "final" && (
+                <button
+                  type="button"
+                  onClick={() => setReopenOpen((v) => !v)}
+                  className="min-h-[38px] cursor-pointer rounded-[8px] border border-line bg-rail px-3 text-[12px] font-bold text-ink hover:bg-surface-3"
+                >
+                  {reopenOpen ? "Close" : "Reopen event"}
+                </button>
+              )}
+            </div>
+            {reopenOpen && canPairOrManage && t.status === "final" && (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (!reopenReason.trim()) return;
+                  const ok = await callDirector({
+                    action: "reopen",
+                    reason: reopenReason.trim(),
+                  });
+                  if (ok) {
+                    setReopenReason("");
+                    setReopenOpen(false);
+                  }
+                }}
+                className="mt-2.5 flex flex-wrap gap-2"
+              >
+                <input
+                  type="text"
+                  value={reopenReason}
+                  onChange={(e) => setReopenReason(e.target.value)}
+                  placeholder="Reason for reopening..."
+                  className="min-h-[40px] min-w-[200px] flex-1 rounded-[8px] border border-line-strong bg-rail px-3 text-[16px] text-ink focus:border-gold focus:outline-none sm:text-[13px]"
+                />
+                <button
+                  type="submit"
+                  disabled={busy || !reopenReason.trim()}
+                  className="min-h-[40px] cursor-pointer rounded-[8px] border border-gold/40 bg-gold/10 px-3.5 text-[12px] font-bold text-gold-ink disabled:opacity-50"
+                >
+                  Confirm reopen
+                </button>
+              </form>
+            )}
+          </div>
+        )}
+      </Panel>
+
+      {/* Inline Add Player (Flow F6) */}
+      {activeTool === "add_player" && (
+        <Panel className="p-4">
+          <div className="text-[13px] font-bold text-ink">Add player by handle</div>
+          <div className="mt-2 flex gap-2">
+            <input
+              type="text"
+              value={addHandle}
+              onChange={(e) => setAddHandle(e.target.value)}
+              placeholder="@handle"
+              className="min-h-[42px] flex-1 rounded-[10px] border border-line-strong bg-rail px-3 text-[16px] text-ink focus:border-gold focus:outline-none sm:text-[13px]"
+            />
+            <button
+              type="button"
+              disabled={busy}
+              onClick={async () => {
+                const ok = await callDirector({ action: "add_player", handle: addHandle });
+                if (ok) {
+                  setAddHandle("");
+                  setActiveTool(null);
+                }
+              }}
+              className="koala-btn-amber min-h-[42px] cursor-pointer rounded-[10px] px-4 text-[12.5px] font-extrabold"
+            >
+              Add
+            </button>
+          </div>
+        </Panel>
+      )}
+
+      {/* Pairing Chooser + Draw Preview + Manual Pairing (Flows D2–D5, F2) */}
+      {chooserOpen && bundle?.pairing && (
+        <Panel className="p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-[16px] font-bold text-ink">
+                Pair round {bundle.pairing.roundNumber}
+              </h3>
+              {bundle.pairing.pendingTablesCount > 0 && (
+                <p className="mt-0.5 text-[12.5px] text-gold-ink">
+                  {bundle.pairing.pendingTablesCount} table
+                  {bundle.pairing.pendingTablesCount === 1 ? "" : "s"} still playing. Their
+                  results will count when posted.
+                </p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setChooserOpen(false)}
+              className="min-h-[38px] cursor-pointer rounded-[8px] px-3 text-[12px] font-semibold text-muted hover:bg-surface-3"
+            >
+              Close
+            </button>
+          </div>
+
+          {!manualMode ? (
+            <>
+              <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                {bundle.pairing.chooserOptions.map((opt) => (
+                  <button
+                    key={opt.intent}
+                    type="button"
+                    disabled={opt.disabled}
+                    onClick={() => {
+                      setSelectedIntent(opt.intent);
+                      setAllowRepeat(false);
+                    }}
+                    className={`cursor-pointer rounded-[12px] border p-3.5 text-left transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                      selectedIntent === opt.intent
+                        ? "border-gold bg-surface-3"
+                        : "border-line bg-rail hover:bg-surface-2"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[13.5px] font-bold text-ink">{opt.title}</span>
+                      {opt.recommended && (
+                        <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[10.5px] font-bold text-gold-ink">
+                          Recommended
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 text-[12px] text-muted">
+                      {opt.disabledReason ?? opt.tradeoff}
+                    </p>
+                    {opt.twoRoundLines.map((line, idx) => (
+                      <div key={idx} className="mt-1 text-[11.5px] text-ink-3">
+                        {line}
+                      </div>
+                    ))}
+                  </button>
+                ))}
+
+                <button
+                  type="button"
+                  onClick={openManualFromPreview}
+                  className="cursor-pointer rounded-[12px] border border-line bg-rail p-3.5 text-left transition hover:bg-surface-2"
+                >
+                  <div className="text-[13.5px] font-bold text-ink">
+                    I&apos;ll set the pairings
+                  </div>
+                  <p className="mt-1 text-[12px] text-muted">
+                    Tap players to pair tables manually or assign the bye.
+                  </p>
+                </button>
+              </div>
+
+              {/* Preview the draw */}
+              <div className="mt-4 rounded-[12px] border border-line bg-rail p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-[13px] font-bold text-ink">
+                    Preview: {bundle.pairing.preview.tables.length} tables
+                    {bundle.pairing.preview.byeUser ? " · 1 bye" : ""}
+                    {bundle.pairing.preview.repeats.length > 0
+                      ? ` · ${bundle.pairing.preview.repeats.length} repeat`
+                      : ""}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={openManualFromPreview}
+                    className="cursor-pointer text-[12px] font-bold text-gold-ink hover:underline"
+                  >
+                    Edit tables
+                  </button>
+                </div>
+
+                <div className="mt-2.5 space-y-1.5 text-[12.5px]">
+                  {bundle.pairing.preview.tables.map((tbl) => (
+                    <div
+                      key={tbl.tableNumber}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] bg-surface px-3 py-2"
+                    >
+                      <span>
+                        Table {tbl.tableNumber} · @{tbl.p1Handle} ({tbl.p1Firsts} 1st) vs @
+                        {tbl.p2Handle} ({tbl.p2Firsts} 1st)
+                      </span>
+                      {tbl.isRepeat && (
+                        <span className="font-bold text-gold-ink">
+                          Repeat · R{tbl.repeatRound}
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                  {bundle.pairing.preview.byeUser && (
+                    <div className="rounded-[8px] bg-surface px-3 py-2 text-muted">
+                      Sitting out: @{bundle.pairing.preview.byeUser.handle} (+1 pt)
+                    </div>
+                  )}
+                </div>
+
+                {bundle.pairing.preview.hasBlocker && (
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-gold/40 bg-gold/10 px-3 py-2 text-[12.5px] text-ink">
+                    <span>{bundle.pairing.preview.blockerMessage}</span>
+                    <button
+                      type="button"
+                      onClick={() => setAllowRepeat(true)}
+                      className="cursor-pointer font-bold text-gold-ink underline"
+                    >
+                      Allow repeat
+                    </button>
+                  </div>
+                )}
+
+                <div className="mt-3">
+                  <button
+                    type="button"
+                    onClick={() => setAdvancedOpen((v) => !v)}
+                    className="cursor-pointer text-[12px] font-semibold text-muted hover:text-ink"
+                  >
+                    {advancedOpen ? "Hide Advanced" : "Advanced"}
+                  </button>
+                  {advancedOpen && (
+                    <div className="mt-2 flex flex-wrap items-center gap-4 text-[12.5px] text-ink-2">
+                      <label className="flex cursor-pointer items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={allowRepeat}
+                          onChange={(e) => setAllowRepeat(e.target.checked)}
+                        />
+                        Allow repeat pairings
+                      </label>
+                      <label className="flex cursor-pointer items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={gibsonize}
+                          onChange={(e) => setGibsonize(e.target.checked)}
+                        />
+                        Gibsonize final-round lock
+                      </label>
+                      <label className="flex items-center gap-2">
+                        <span>Bye:</span>
+                        <select
+                          value={byePlacement}
+                          onChange={(e) =>
+                            setByePlacement(
+                              e.target.value === "top_down" ? "top_down" : "lowest_no_bye",
+                            )
+                          }
+                          className="min-h-[32px] rounded-[6px] border border-line bg-rail px-2 text-[12px] text-ink"
+                        >
+                          <option value="lowest_no_bye">Lowest without bye</option>
+                          <option value="top_down">Highest without bye</option>
+                        </select>
+                      </label>
+                      {bundle.pairing.pendingTablesCount > 0 && (
+                        <label className="flex cursor-pointer items-center gap-2">
+                          <input
+                            type="checkbox"
+                            checked={earlyPair}
+                            onChange={(e) => setEarlyPair(e.target.checked)}
+                          />
+                          Confirm early pairing ({bundle.pairing.pendingTablesCount} playing)
+                        </label>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={busy || bundle.pairing.preview.hasBlocker}
+                    onClick={async () => {
+                      const ok = await callDirector({
+                        action: "publish_round",
+                        intent: selectedIntent,
+                        allowRepeat,
+                        earlyPair: earlyPair || bundle.pairing!.pendingTablesCount === 0,
+                        advanced: {
+                          byePlacement,
+                          gibsonize,
+                        },
+                      });
+                      if (ok) setChooserOpen(false);
+                    }}
+                    className="koala-btn-amber min-h-[44px] cursor-pointer rounded-[10px] px-5 text-[13px] font-extrabold disabled:opacity-50"
+                  >
+                    Publish draw
+                  </button>
+                </div>
+              </div>
+            </>
+          ) : (
+            /* Manual tap-to-pair editor (Flow D5) */
+            <div className="mt-4 space-y-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <div className="text-[12.5px] font-bold text-ink-2">
+                    Unplaced players ({unplacedEntries.length})
+                  </div>
+                  <div className="mt-2 space-y-1.5">
+                    {unplacedEntries.map((e) => (
+                      <div
+                        key={e.userId}
+                        className="flex items-center justify-between gap-2 rounded-[8px] border border-line bg-rail px-3 py-2 text-[12.5px]"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handleManualPick(e.userId)}
+                          className={`flex-1 cursor-pointer text-left font-bold ${
+                            pickedUserId === e.userId ? "text-gold-ink" : "text-ink"
+                          }`}
+                        >
+                          @{e.handle} ({e.firsts} 1st)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setManualByeUserId(e.userId);
+                            setPickedUserId(null);
+                          }}
+                          className="cursor-pointer rounded-[6px] border border-line bg-surface px-2 py-0.5 text-[11px] font-semibold text-muted hover:text-ink"
+                        >
+                          Bye
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="text-[12.5px] font-bold text-ink-2">
+                    Tables ({manualPairs.length})
+                  </div>
+                  <div className="mt-2 space-y-1.5">
+                    {manualPairs.map((pair, idx) => {
+                      const e1 = entryById.get(pair.p1UserId);
+                      const e2 = entryById.get(pair.p2UserId);
+                      return (
+                        <div
+                          key={`${pair.p1UserId}_${pair.p2UserId}`}
+                          className="flex items-center justify-between gap-2 rounded-[8px] border border-line bg-rail px-3 py-2 text-[12.5px]"
+                        >
+                          <span>
+                            T{idx + 1} · @{e1?.handle} vs @{e2?.handle}
+                          </span>
+                          <div className="flex gap-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setManualPairs((prev) =>
+                                  prev.map((p, i) =>
+                                    i === idx
+                                      ? { p1UserId: p.p2UserId, p2UserId: p.p1UserId }
+                                      : p,
+                                  ),
+                                )
+                              }
+                              className="cursor-pointer text-[11px] font-semibold text-muted hover:text-ink"
+                            >
+                              Swap 1st
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setManualPairs((prev) => prev.filter((_, i) => i !== idx))
+                              }
+                              className="cursor-pointer text-[11px] font-semibold text-crimson-ink"
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                    {manualByeUserId && (
+                      <div className="flex items-center justify-between rounded-[8px] border border-line bg-rail px-3 py-2 text-[12.5px]">
+                        <span>Bye · @{entryById.get(manualByeUserId)?.handle}</span>
+                        <button
+                          type="button"
+                          onClick={() => setManualByeUserId(null)}
+                          className="cursor-pointer text-[11px] font-semibold text-crimson-ink"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={busy || unplacedEntries.length > 0}
+                  onClick={async () => {
+                    const ok = await callDirector({
+                      action: "publish_round",
+                      intent: selectedIntent,
+                      allowRepeat: true,
+                      earlyPair: true,
+                      manualPairs,
+                      byeUserId: manualByeUserId,
+                    });
+                    if (ok) {
+                      setManualMode(false);
+                      setChooserOpen(false);
+                    }
+                  }}
+                  className="koala-btn-amber min-h-[44px] cursor-pointer rounded-[10px] px-5 text-[13px] font-extrabold disabled:opacity-50"
+                >
+                  Publish draw
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setManualMode(false)}
+                  className="min-h-[44px] cursor-pointer rounded-[10px] border border-line bg-rail px-4 text-[13px] font-bold text-ink-2"
+                >
+                  Back to chooser
+                </button>
+              </div>
+            </div>
+          )}
+        </Panel>
+      )}
+
+      {/* Attention / Escalated / Disputed Tables (Flow D11 / D16 / E7) */}
+      {attentionTables.length > 0 && (
+        <Panel className="divide-y divide-line">
+          <div className="px-4 py-3 text-[13px] font-bold text-ink sm:px-5">
+            Tables needing attention
+          </div>
+          {attentionTables.map((tbl) => (
+            <div
+              key={tbl.id}
+              className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-[13px] sm:px-5"
+            >
+              <div className="min-w-0">
+                <div className="font-bold text-ink">
+                  Table {tbl.tableNumber} · @{tbl.seats[0]?.handle} vs @{tbl.seats[1]?.handle}
+                </div>
+                <div className="text-[12px] text-muted">
+                  {(() => {
+                    const graceMs = t.where === "online" ? 180_000 : 300_000;
+                    const roundStartAt =
+                      room.rounds.find((r) => r.roundNumber === tbl.roundNumber)?.publishedAt ??
+                      tbl.updatedAt;
+                    const graceExpired =
+                      (tbl.status === "waiting" || tbl.status === "half_seated") &&
+                      now - roundStartAt >= graceMs;
+                    if (tbl.status === "disputed") {
+                      return `Flagged: ${tbl.dispute?.category.replace("_", " ")}`;
+                    }
+                    if (tbl.escalatedAt) {
+                      return `Director asked ${formatRelativeAge(tbl.escalatedAt)}${graceExpired ? " · Grace expired" : ""}`;
+                    }
+                    if (graceExpired) {
+                      return "Grace expired · ready to assign or forfeit";
+                    }
+                    return tbl.status === "half_seated" ? "1 seated · waiting" : "Waiting for seats";
+                  })()}
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {canPairOrManage &&
+                  (tbl.status === "waiting" || tbl.status === "half_seated") && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void seatPlayer(tbl.tableNumber)}
+                      className="min-h-[38px] cursor-pointer rounded-[8px] border border-line bg-rail px-3 text-[12px] font-bold text-ink hover:bg-surface-3"
+                    >
+                      Seat both
+                    </button>
+                  )}
+                {myRole !== "steward" && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenScoreSheet(tbl)}
+                    className="min-h-[38px] cursor-pointer rounded-[8px] border border-line bg-rail px-3 text-[12px] font-bold text-ink hover:bg-surface-3"
+                  >
+                    Resolve
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </Panel>
+      )}
+
+      {/* Quiet "More" overflow — capped at 6 core items */}
+      {!t.canopyEventId && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-1 text-[12px] font-semibold text-muted">
+          <Link href={`/tournaments/${t.slug}/settings`} className="hover:text-ink">
+            Event settings
+          </Link>
+          <button
+            type="button"
+            onClick={() => toggleTool("crew")}
+            className={`cursor-pointer hover:text-ink ${activeTool === "crew" ? "text-ink underline underline-offset-4" : ""}`}
+          >
+            Crew ({t.crew.length})
+          </button>
+          {t.where !== "online" ? (
+            <button
+              type="button"
+              onClick={() => toggleTool("door")}
+              className={`cursor-pointer hover:text-ink ${activeTool === "door" ? "text-ink underline underline-offset-4" : ""}`}
+            >
+              Door list
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="cursor-pointer hover:text-ink"
+            >
+              Print cards
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => toggleTool("announce")}
+            className={`cursor-pointer hover:text-ink ${activeTool === "announce" ? "text-ink underline underline-offset-4" : ""}`}
+          >
+            Announce
+          </button>
+          {canPairOrManage && (t.status === "live" || t.status === "paused") && (
+            <button
+              type="button"
+              onClick={() =>
+                void callDirector({ action: t.status === "paused" ? "resume" : "pause" })
+              }
+              className="cursor-pointer hover:text-ink"
+            >
+              {t.status === "paused" ? "Resume event" : "Pause event"}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => toggleTool("audit")}
+            className={`cursor-pointer hover:text-ink ${activeTool === "audit" ? "text-ink underline underline-offset-4" : ""}`}
+          >
+            Audit log
+          </button>
+          {canPairOrManage &&
+            t.currentRound > 0 &&
+            !currentRoundTables.some((tbl) => tbl.status === "live" || (tbl.status === "recorded" && !tbl.isBye)) && (
+              <button
+                type="button"
+                onClick={() =>
+                  void callDirector({
+                    action: "repair_round",
+                    reason: "Re-pair requested before start",
+                  })
+                }
+                className="cursor-pointer text-crimson-ink hover:underline"
+              >
+                Re-pair round
+              </button>
+            )}
+          {canPairOrManage && t.recurrence && t.recurrence !== "none" && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={async () => {
+                const res = await fetch(`/api/tournaments/${slug}/director`, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ action: "create_next_occurrence" }),
+                });
+                const d = (await res.json()) as { tournament?: { slug: string } };
+                if (res.ok && d.tournament) {
+                  router.push(`/tournaments/${d.tournament.slug}`);
+                }
+              }}
+              className="cursor-pointer text-gold-ink hover:underline"
+            >
+              Next occurrence
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Crew Sheet (Flow B9) */}
+      {activeTool === "crew" && (
+        <Panel className="space-y-4 p-4 sm:p-5">
+          <div className="flex items-center justify-between">
+            <div className="text-[14px] font-bold text-ink">Crew sheet</div>
+            <button
+              type="button"
+              onClick={() => setActiveTool(null)}
+              className="cursor-pointer text-[12px] font-semibold text-muted hover:text-ink"
+            >
+              Close
+            </button>
+          </div>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {CREW_ROLE_CARDS.map((card) => (
+              <div key={card.role} className="rounded-[10px] border border-line bg-rail p-3">
+                <div className="text-[12.5px] font-bold text-ink">{card.title}</div>
+                <div className="mt-0.5 text-[11.5px] text-muted">{card.summary}</div>
+              </div>
+            ))}
+          </div>
+          <div className="divide-y divide-line rounded-[10px] border border-line bg-rail">
+            {t.crew.map((member) => (
+              <div
+                key={member.userId}
+                className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-[12.5px]"
+              >
+                <div>
+                  <span className="font-bold text-ink">{member.name}</span>{" "}
+                  <span className="text-muted">@{member.handle}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="rounded-full bg-wash px-2.5 py-0.5 text-[11px] font-bold text-ink-2 capitalize">
+                    {member.role}
+                  </span>
+                  {myRole === "host" && member.userId !== t.hostUserId && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        void callDirector({ action: "remove_crew", targetUserId: member.userId })
+                      }
+                      className="cursor-pointer text-[11.5px] font-semibold text-crimson-ink hover:underline"
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+          {canPairOrManage && (
+            <div className="flex flex-wrap gap-2">
+              <input
+                type="text"
+                value={crewHandle}
+                onChange={(e) => setCrewHandle(e.target.value)}
+                placeholder="@handle"
+                className="min-h-[40px] flex-1 rounded-[8px] border border-line-strong bg-rail px-3 text-[12.5px] text-ink"
+              />
+              <select
+                value={crewRole}
+                onChange={(e) => setCrewRole(e.target.value as CrewRole)}
+                className="min-h-[40px] rounded-[8px] border border-line-strong bg-rail px-2.5 text-[12.5px] font-semibold text-ink"
+              >
+                <option value="director">Director</option>
+                <option value="steward">Steward</option>
+                <option value="scorekeeper">Scorekeeper</option>
+              </select>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  const ok = await callDirector({
+                    action: "add_crew",
+                    handle: crewHandle,
+                    role: crewRole,
+                  });
+                  if (ok) setCrewHandle("");
+                }}
+                className="koala-btn-amber min-h-[40px] cursor-pointer rounded-[8px] px-4 text-[12.5px] font-extrabold"
+              >
+                Add crew
+              </button>
+            </div>
+          )}
+        </Panel>
+      )}
+
+      {/* Door List (Flows C5–C8 for In person / Hybrid) */}
+      {activeTool === "door" && t.where !== "online" && (
+        <Panel className="space-y-4 p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="text-[14px] font-bold text-ink">Door list</div>
+              <div className="text-[12px] text-muted">
+                {
+                  room.entries.filter(
+                    (e) => e.status === "checked_in" || e.status === "active",
+                  ).length
+                }{" "}
+                here ·{" "}
+                {
+                  room.entries.filter(
+                    (e) => e.status !== "withdrawn" && e.status !== "removed",
+                  ).length
+                }{" "}
+                total
+              </div>
+            </div>
+            {canPairOrManage && t.currentRound === 0 && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void callDirector({ action: "door_close" })}
+                className="min-h-[38px] cursor-pointer rounded-[8px] border border-line bg-rail px-3 text-[12px] font-bold text-ink hover:bg-surface-3"
+              >
+                Close door (mark no-shows)
+              </button>
+            )}
+          </div>
+
+          <input
+            type="text"
+            value={doorSearch}
+            onChange={(e) => setDoorSearch(e.target.value)}
+            placeholder="Search player on door list..."
+            className="min-h-[40px] w-full rounded-[8px] border border-line-strong bg-rail px-3 text-[12.5px] text-ink"
+          />
+
+          <div className="divide-y divide-line rounded-[10px] border border-line bg-rail">
+            {room.entries
+              .filter((e) => e.status !== "withdrawn" && e.status !== "removed")
+              .filter(
+                (e) =>
+                  !doorSearch.trim() ||
+                  e.handleLower.includes(doorSearch.trim().toLowerCase()) ||
+                  e.name.toLowerCase().includes(doorSearch.trim().toLowerCase()),
+              )
+              .map((entry) => {
+                const isHere = entry.status === "checked_in" || entry.status === "active";
+                return (
+                  <div
+                    key={entry.userId}
+                    className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-[12.5px]"
+                  >
+                    <div>
+                      <span className="font-bold text-ink">{entry.name}</span>{" "}
+                      <span className="text-muted">@{entry.handle}</span>
+                      {entry.status === "no_show" && (
+                        <span className="ml-2 font-semibold text-crimson-ink">No-show</span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          void callDirector({
+                            action: "door_toggle_here",
+                            targetUserId: entry.userId,
+                          })
+                        }
+                        className={`min-h-[34px] cursor-pointer rounded-[8px] border px-3 text-[11.5px] font-bold ${
+                          isHere
+                            ? "border-emerald/40 bg-emerald/15 text-emerald-ink"
+                            : "border-line bg-surface text-muted"
+                        }`}
+                      >
+                        {isHere ? "Here" : "Not here"}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+          </div>
+
+          {canPairOrManage && (
+            <div className="flex flex-wrap gap-2">
+              <input
+                type="text"
+                value={walkInInput}
+                onChange={(e) => setWalkInInput(e.target.value)}
+                placeholder="Walk-in @handle or guest name"
+                className="min-h-[40px] flex-1 rounded-[8px] border border-line-strong bg-rail px-3 text-[12.5px] text-ink"
+              />
+              <button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  const val = walkInInput.trim();
+                  if (!val) return;
+                  const ok = await callDirector(
+                    val.startsWith("@")
+                      ? { action: "door_walk_in", handle: val }
+                      : { action: "door_walk_in", guestName: val },
+                  );
+                  if (ok) setWalkInInput("");
+                }}
+                className="koala-btn-amber min-h-[40px] cursor-pointer rounded-[8px] px-4 text-[12.5px] font-extrabold"
+              >
+                Add walk-in
+              </button>
+            </div>
+          )}
+        </Panel>
+      )}
+
+      {activeTool === "announce" && (
+        <Panel className="p-4">
+          <div className="flex items-center justify-between">
+            <div className="text-[13px] font-bold text-ink">Post to the room feed</div>
+            <button
+              type="button"
+              onClick={() => setActiveTool(null)}
+              className="cursor-pointer text-[12px] font-semibold text-muted hover:text-ink"
+            >
+              Close
+            </button>
+          </div>
+          <div className="mt-2 flex gap-2">
+            <input
+              type="text"
+              value={announceText}
+              onChange={(e) => setAnnounceText(e.target.value)}
+              placeholder="Round 3 starts in 5 minutes..."
+              className="min-h-[42px] flex-1 rounded-[10px] border border-line-strong bg-rail px-3 text-[16px] text-ink focus:border-gold focus:outline-none sm:text-[13px]"
+            />
+            <button
+              type="button"
+              disabled={busy}
+              onClick={async () => {
+                const ok = await callDirector({ action: "announce", message: announceText });
+                if (ok) {
+                  setAnnounceText("");
+                  setActiveTool(null);
+                }
+              }}
+              className="koala-btn-amber min-h-[42px] cursor-pointer rounded-[10px] px-4 text-[12.5px] font-extrabold"
+            >
+              Post
+            </button>
+          </div>
+        </Panel>
+      )}
+
+      {activeTool === "audit" && bundle && (
+        <Panel className="divide-y divide-line">
+          <div className="flex items-center justify-between px-4 py-3 sm:px-5">
+            <span className="text-[13px] font-bold text-ink">
+              Audit ledger ({bundle.audit.length})
+            </span>
+            <button
+              type="button"
+              onClick={() => setActiveTool(null)}
+              className="cursor-pointer text-[12px] font-semibold text-muted hover:text-ink"
+            >
+              Close
+            </button>
+          </div>
+          {bundle.audit.length === 0 ? (
+            <div className="p-4 text-[12.5px] text-muted">No audit entries yet.</div>
+          ) : (
+            bundle.audit.slice(0, 30).map((entry) => (
+              <div
+                key={entry.id}
+                className="flex flex-wrap items-baseline justify-between gap-2 px-4 py-2.5 text-[12px] sm:px-5"
+              >
+                <span className="text-ink-2">
+                  <strong>@{entry.actorHandle}</strong> ({entry.role}) · {entry.action}
+                  {entry.reason ? ` · "${entry.reason}"` : ""}
+                </span>
+                <span className="text-muted">{formatRelativeAge(entry.createdAt)}</span>
+              </div>
+            ))
+          )}
+        </Panel>
+      )}
+    </div>
+  );
+}

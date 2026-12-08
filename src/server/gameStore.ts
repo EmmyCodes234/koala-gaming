@@ -100,9 +100,18 @@ export interface SeatPlayer {
   rack: RackTile[];
 }
 
+export interface TournamentGameMeta {
+  tournamentId: string;
+  slug: string;
+  name: string;
+  roundNumber: number;
+  tableNumber: number;
+  tableId: string;
+}
+
 export interface StoredGameRecord {
   id: string;
-  mode: "bot" | "friend" | "seek" | "arena";
+  mode: "bot" | "friend" | "seek" | "arena" | "tournament";
   dictionary: DictionaryName;
   minutesPerSide: number;
   challengeRule: ChallengeRule;
@@ -126,6 +135,8 @@ export interface StoredGameRecord {
   arenaSlot?: number;
   /** When set, this human game belongs to a Canopy arena event. */
   canopyEventId?: string;
+  /** When set, this game belongs to a Koala tournament table. */
+  tournamentMeta?: TournamentGameMeta;
   initialP1Rack?: string;
   initialP2Rack?: string;
   botThinkStartedAt?: number | null;
@@ -205,6 +216,7 @@ export interface ClientGameView {
   activeViewers?: { handle: string; name: string; avatarUrl: string; countryCode: string }[];
   nextArenaMatchId?: string | null;
   canopyEventId?: string;
+  tournamentMeta?: TournamentGameMeta;
   inviteToken?: string;
   overtimeMaxSec?: number;
   incrementSec?: number;
@@ -535,6 +547,14 @@ export async function getPlayerActivitySnapshot(
 
 async function putGame(game: StoredGameRecord, expectedUpdatedAt?: number): Promise<void> {
   await convexMutation(api.games.put, { game, expectedUpdatedAt });
+  if (game.status === "done" && game.tournamentMeta) {
+    try {
+      const { recordTournamentGameResult } = await import("./tournamentStore");
+      await recordTournamentGameResult(game);
+    } catch (err) {
+      console.error("Failed to file tournament score slip:", err);
+    }
+  }
 }
 
 function isOccConflict(err: unknown): boolean {
@@ -595,7 +615,7 @@ function scheduleBotThink(g: StoredGameRecord): StoredGameRecord {
   const now = Date.now();
   const thinkMs = estimateBotThinkMs({
     botId: active.botId,
-    mode: g.mode,
+    mode: g.mode === "tournament" ? "seek" : g.mode,
     bagCount: g.bag.length,
     moveCount: g.moves.length,
     clockSec: active.clockSec,
@@ -1272,7 +1292,7 @@ export async function ensureAndAdvanceArenaGames(minIntervalMs = 0): Promise<Sto
 }
 
 export async function createGameRecord(input: {
-  mode: "bot" | "friend" | "seek";
+  mode: "bot" | "friend" | "seek" | "tournament";
   creator: PublicUser;
   opponentUser?: PublicUser | null;
   botId?: string;
@@ -1288,6 +1308,7 @@ export async function createGameRecord(input: {
   swapSeatsOnJoin?: boolean;
   rematchTargetUserId?: string;
   canopyEventId?: string;
+  tournamentMeta?: TournamentGameMeta;
 }): Promise<StoredGameRecord> {
   const dict: DictionaryName = input.dictionary ?? "CSW24";
   const minsRaw = input.minutesPerSide ?? 10;
@@ -1345,7 +1366,7 @@ export async function createGameRecord(input: {
     minutesPerSide: mins,
     overtimeMaxSec,
     incrementSec,
-    readySeats: input.canopyEventId
+    readySeats: input.canopyEventId || input.tournamentMeta
       ? [true, true]
       : input.mode === "friend" || input.mode === "seek"
         ? [false, false]
@@ -1380,6 +1401,7 @@ export async function createGameRecord(input: {
     ...(input.swapSeatsOnJoin ? { swapSeatsOnJoin: true } : {}),
     ...(input.rematchTargetUserId ? { rematchTargetUserId: input.rematchTargetUserId } : {}),
     ...(input.canopyEventId ? { canopyEventId: input.canopyEventId } : {}),
+    ...(input.tournamentMeta ? { tournamentMeta: input.tournamentMeta } : {}),
   };
 
   if (input.mode === "bot" && record.playerOne.botId) {
@@ -1737,7 +1759,7 @@ async function commitPlayerActionOnce(
     const actorName = actorSeat === 0 ? g.playerOne.name : g.playerTwo.name;
     const canInstantAbort =
       g.mode === "bot" ||
-      playCount < 2 ||
+      (g.mode !== "tournament" && playCount < 2) ||
       (g.abortRequestedBy !== undefined && g.abortRequestedBy !== actorSeat);
     if (!canInstantAbort) {
       g.abortRequestedBy = actorSeat;
@@ -2346,6 +2368,7 @@ export async function sanitizeGameForViewer(
     activeViewers,
     nextArenaMatchId,
     canopyEventId: game.canopyEventId,
+    tournamentMeta: game.tournamentMeta,
     inviteToken:
       viewerSeat === 0 && game.mode === "friend" && game.status === "waiting"
         ? game.inviteToken
