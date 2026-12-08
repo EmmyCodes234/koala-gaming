@@ -26,6 +26,7 @@ const CATEGORY_LABELS = RATING_BUCKETS.map((bucket) => ({
 
 export function RanksClient({ initialScope = "club" }: { initialScope?: Scope }) {
   const { user } = useAuth();
+  const forgeOnly = initialScope === "forge";
   const [scope, setScope] = useState<Scope>(initialScope);
   const [category, setCategory] = useState<Category>("cswRapid");
   const [players, setPlayers] = useState<RankedPlayer[]>([]);
@@ -73,7 +74,7 @@ export function RanksClient({ initialScope = "club" }: { initialScope?: Scope })
       : CATEGORY_LABELS.find((item) => item.id === category);
 
   return (
-    <AppShell active="profile">
+    <AppShell active="play">
       <div className="mx-auto w-full max-w-[1080px] px-5 pt-6 pb-12 sm:px-7 sm:pt-8 lg:pb-16">
         <PageHeader
           title={scope === "forge" ? "Forge ranks" : "Ranks"}
@@ -82,32 +83,44 @@ export function RanksClient({ initialScope = "club" }: { initialScope?: Scope })
               ? "The endgame table. Every rated Forge position counts — daily and practice. Recently active members only."
               : "The clubhouse table, sorted by live ratings. Recently active members only — quiet accounts fall off the board until their next game."
           }
+          action={
+            forgeOnly && scope === "forge" ? (
+              <Link
+                href="/ranks"
+                className="inline-flex min-h-[38px] items-center rounded-[9px] border border-line px-3 text-[11.5px] font-semibold text-muted transition hover:bg-wash hover:text-ink"
+              >
+                Clubhouse ranks →
+              </Link>
+            ) : undefined
+          }
         />
 
-        <div className="mb-3 inline-flex rounded-[11px] border border-line bg-rail p-1">
-          {(
-            [
-              { id: "club" as const, label: "Clubhouse" },
-              { id: "forge" as const, label: "Forge" },
-            ]
-          ).map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => {
-                playTactileCue("tick");
-                setScope(tab.id);
-              }}
-              className={`min-h-[38px] cursor-pointer rounded-[8px] px-3.5 text-[11.5px] font-bold transition ${
-                scope === tab.id
-                  ? "bg-wash text-ink"
-                  : "text-muted hover:text-ink"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+        {!forgeOnly && (
+          <div className="mb-3 inline-flex rounded-[11px] border border-line bg-rail p-1">
+            {(
+              [
+                { id: "club" as const, label: "Clubhouse" },
+                { id: "forge" as const, label: "Forge" },
+              ]
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  playTactileCue("tick");
+                  setScope(tab.id);
+                }}
+                className={`min-h-[38px] cursor-pointer rounded-[8px] px-3.5 text-[11.5px] font-bold transition ${
+                  scope === tab.id
+                    ? "bg-wash text-ink"
+                    : "text-muted hover:text-ink"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        )}
 
         {scope === "club" && (
           <div className="mb-5 flex items-center gap-1 overflow-x-auto rounded-[11px] border border-line bg-rail p-1">

@@ -11,6 +11,7 @@ import { CanopyCard } from "./CanopyCard";
 import { LobbyRevisionWatcher } from "./ConvexRealtime";
 import { CountryFlag } from "./CountryFlag";
 import { PlayerAvatar } from "./PlayerAvatar";
+import { TrophyTileIcon } from "./ScrabbleIcons";
 import { SkeletonList } from "./skeleton/Skeleton";
 import {
   AccountStrip,
@@ -262,6 +263,14 @@ export function LobbyClient() {
                 setup.setChallengeRule(CHALLENGE_RULES[(idx + 1) % CHALLENGE_RULES.length]);
               }}
             />
+            <Link
+              href="/ranks"
+              onClick={() => playTactileCue("tick")}
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[10px] border border-line bg-surface px-2.5 py-1.5 text-[11px] font-bold whitespace-nowrap text-ink transition hover:border-line-strong hover:bg-surface-3 sm:text-xs"
+            >
+              <TrophyTileIcon size={14} className="text-gold-ink" />
+              <span>Ranks</span>
+            </Link>
             {user ? (
               <div className="hidden sm:block">
                 <RatingPill rating={myRating} gamesPlayed={userGamesPlayed} />

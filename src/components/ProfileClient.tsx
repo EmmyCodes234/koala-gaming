@@ -219,10 +219,7 @@ export function ProfileClient() {
   const actionClass =
     "flex min-h-[38px] items-center justify-center rounded-[9px] border border-line px-2.5 text-[11.5px] font-semibold whitespace-nowrap text-muted transition hover:bg-wash hover:text-ink";
   const headerActions = (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-      <Link href="/ranks" className={actionClass}>
-        Ranks
-      </Link>
+    <div className="grid grid-cols-3 gap-2">
       <Link href="/analyze" className={actionClass}>
         Study .gcg
       </Link>
