@@ -1298,10 +1298,13 @@ export async function createGameRecord(input: {
   const incRaw = input.incrementSec ?? 0;
   const incrementSec = Number.isFinite(incRaw) ? Math.max(0, Math.min(60, Math.round(incRaw))) : 0;
   const rule = isChallengeRule(input.challengeRule) ? input.challengeRule : "void";
-  // Bot games are never rated (prevents rating farming); direct friend games default unrated unless explicitly rated (e.g. rated rematch).
+  // Human-vs-bot games are always rated for registered players so the Koala
+  // ladder is a real test. Guests stay unrated (they have no persistent
+  // rating). Friend games default unrated unless explicitly rated, e.g. a
+  // rated rematch; seeks default rated.
   const rated =
     input.mode === "bot"
-      ? false
+      ? !input.creator.isGuest
       : input.mode === "friend"
         ? (input.rated ?? false)
         : (input.rated ?? true);
@@ -2397,7 +2400,6 @@ export async function createOrJoinRematch(
       overtimeMaxSec: prev.overtimeMaxSec,
       incrementSec: prev.incrementSec,
       challengeRule: prev.challengeRule,
-      rated: false,
       firstSeatIsBot: !prev.playerOne.botId,
       seriesId,
       seriesGameNumber: nextNum,

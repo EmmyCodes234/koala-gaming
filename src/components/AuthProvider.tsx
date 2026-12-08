@@ -6,6 +6,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -31,6 +32,8 @@ export interface AuthStatsSummary {
 interface AuthContextValue {
   user: PrivateUser | null;
   onlinePlayers: PublicUser[];
+  /** Online-first clubroom roster, including the signed-in player. */
+  clubroomPlayers: PublicUser[];
   stats: AuthStatsSummary | null;
   authLoaded: boolean;
   refreshAuth: (opts?: { includeStats?: boolean; includePlayers?: boolean }) => Promise<void>;
@@ -78,6 +81,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [onlinePlayers, setOnlinePlayers] = useState<PublicUser[]>([]);
   const [stats, setStats] = useState<AuthStatsSummary | null>(null);
   const [authLoaded, setAuthLoaded] = useState(false);
+
+  const clubroomPlayers = useMemo<PublicUser[]>(() => {
+    const others = onlinePlayers.filter((p) => !p.isGuest);
+    if (user && !user.isGuest && !others.some((p) => p.id === user.id)) {
+      return [{ ...user, online: true }, ...others];
+    }
+    return others;
+  }, [onlinePlayers, user]);
 
   const inFlightRef = useRef<Promise<void> | null>(null);
 
@@ -188,10 +199,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     };
 
+    // Keep the clubroom presence list (and "who is online" counts) fresh while
+    // the tab is open. Presence is lastSeen-based, so this also refreshes yours.
+    const presenceTimer = window.setInterval(() => {
+      if (document.hidden) return;
+      void refreshAuth({ includeStats: false, includePlayers: true });
+    }, 60_000);
+
     window.addEventListener("koala-auth-changed", onAuthChanged);
     window.addEventListener("storage", onStorage);
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
+      window.clearInterval(presenceTimer);
       window.removeEventListener("koala-auth-changed", onAuthChanged);
       window.removeEventListener("storage", onStorage);
       document.removeEventListener("visibilitychange", onVisibility);
@@ -203,6 +222,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       value={{
         user,
         onlinePlayers,
+        clubroomPlayers,
         stats,
         authLoaded,
         refreshAuth,

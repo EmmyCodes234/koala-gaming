@@ -186,7 +186,13 @@ export const LiveGameBoard = memo(function LiveGameBoard({
                         : isLastMove
                           ? "koala-tile-gold"
                           : tileSurfaceClass
-                    } ${sharedBestSet.has(key) ? "ring-2 ring-emerald ring-inset" : ""}`}
+                    } ${
+                      sharedBestSet.has(key)
+                        ? "ring-2 ring-emerald ring-inset"
+                        : isHighlight
+                          ? `ring-2 ring-inset ${highlightRing}`
+                          : ""
+                    }`}
                   >
                     <span className="text-[9.5px] font-extrabold leading-none sm:text-[12.5px]">
                       {blindfold ? "•" : tile.letter}

@@ -121,7 +121,7 @@ export async function POST(req: NextRequest) {
       incrementSec,
       overtimeMaxSec: overtimeMinutes * 60,
       challengeRule: rule,
-      rated: false,
+      // Bot games are rated for registered players (guests stay unrated).
     });
     return NextResponse.json({ gameId: game.id });
   }

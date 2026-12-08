@@ -87,7 +87,7 @@ export function createFriendInviteTable(setup: GameSetup) {
   return send<{ gameId?: string; inviteToken?: string; error?: string }>("/api/games", "POST", {
     ...setupPayload(setup),
     mode: "friend",
-    rated: false,
+    rated: setup.rated,
   });
 }
 

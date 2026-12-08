@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { ReactNode, useEffect, useState } from "react";
+import { ReactNode, useEffect, useMemo, useState } from "react";
 import { isSoundEnabled, playTactileCue, setSoundEnabled } from "@/lib/soundEffects";
+import type { PublicUser } from "@/server/authStore";
 import { AuthModal } from "./AuthModal";
 import { useAuth } from "./AuthProvider";
 import { CountryFlag } from "./CountryFlag";
@@ -26,6 +27,11 @@ export function openAuthModal(tab: "signin" | "signup" = "signup") {
   window.dispatchEvent(new CustomEvent("koala-open-auth", { detail: { tab } }));
 }
 
+/** Open the clubroom player roster (online-first) from anywhere in the app. */
+export function openPlayersDrawer() {
+  window.dispatchEvent(new CustomEvent("koala-open-players"));
+}
+
 export function AppShell({
   active,
   compact = false,
@@ -40,7 +46,7 @@ export function AppShell({
   focus?: boolean;
   children: ReactNode;
 }) {
-  const { user, onlinePlayers, authLoaded, setAuthUser } = useAuth();
+  const { user, clubroomPlayers, authLoaded, setAuthUser, refreshAuth } = useAuth();
   const [friendsDrawerOpen, setFriendsDrawerOpen] = useState(false);
   const [searchText, setSearchText] = useState("");
   const [soundOn, setSoundOn] = useState(true);
@@ -57,11 +63,14 @@ export function AppShell({
     };
 
     const onPrefsChanged = () => setSoundOn(isSoundEnabled());
+    const onOpenPlayers = () => setFriendsDrawerOpen(true);
     window.addEventListener("koala-open-auth", onOpenAuth);
     window.addEventListener("koala-preferences-changed", onPrefsChanged);
+    window.addEventListener("koala-open-players", onOpenPlayers);
     return () => {
       window.removeEventListener("koala-open-auth", onOpenAuth);
       window.removeEventListener("koala-preferences-changed", onPrefsChanged);
+      window.removeEventListener("koala-open-players", onOpenPlayers);
     };
   }, []);
 
@@ -71,8 +80,17 @@ export function AppShell({
       if (e.key === "Escape") setFriendsDrawerOpen(false);
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [friendsDrawerOpen]);
+    // Pull a fresh presence snapshot on open and while the roster stays open.
+    void refreshAuth({ includeStats: false, includePlayers: true });
+    const timer = window.setInterval(() => {
+      if (document.hidden) return;
+      void refreshAuth({ includeStats: false, includePlayers: true });
+    }, 30_000);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.clearInterval(timer);
+    };
+  }, [friendsDrawerOpen, refreshAuth]);
 
   const toggleSound = () => {
     const next = !soundOn;
@@ -94,11 +112,71 @@ export function AppShell({
     { id: "seeks", label: "Seeks", href: "/seeks", Icon: NavSeeks3DIcon },
   ];
 
-  const filteredPlayers = onlinePlayers.filter(
-    (p) =>
-      p.fullName.toLowerCase().includes(searchText.toLowerCase()) ||
-      p.handle.toLowerCase().includes(searchText.toLowerCase()),
+  const roster = useMemo(
+    () =>
+      [...clubroomPlayers].sort(
+        (a, b) => Number(b.online) - Number(a.online),
+      ),
+    [clubroomPlayers],
   );
+  const searchTerm = searchText.trim().toLowerCase();
+  const filteredPlayers = roster.filter(
+    (p) =>
+      !searchTerm ||
+      p.fullName.toLowerCase().includes(searchTerm) ||
+      p.handle.toLowerCase().includes(searchTerm),
+  );
+  const onlineNow = filteredPlayers.filter((p) => p.online);
+  const offlineNow = filteredPlayers.filter((p) => !p.online);
+  const onlineCount = roster.filter((p) => p.online).length;
+
+  const renderRosterRow = (p: PublicUser) => {
+    const isSelf = user?.id === p.id;
+    return (
+      <div
+        key={p.id}
+        className="flex items-center justify-between gap-2 rounded-[12px] border border-line bg-surface px-3 py-2.5"
+      >
+        <div className="flex min-w-0 items-center gap-2.5">
+          <PlayerAvatar
+            src={p.avatarUrl}
+            name={p.fullName}
+            size={32}
+            statusDot={p.online ? "online" : null}
+          />
+          <div className="min-w-0">
+            <Link
+              href={isSelf ? "/profile" : `/u/${encodeURIComponent(p.handle)}`}
+              onClick={() => setFriendsDrawerOpen(false)}
+              className="flex min-w-0 items-center gap-1.5 text-xs font-bold text-ink hover:text-gold-ink"
+            >
+              <span className="truncate">{isSelf ? "You" : `@${p.handle}`}</span>
+              {!isSelf && <CountryFlag code={p.countryCode} size={13} />}
+            </Link>
+            <div className="mt-0.5 truncate text-[11px] tabular-nums text-muted">
+              {isSelf ? `@${p.handle}` : p.fullName} · {p.ratings.cswRapid}
+            </div>
+          </div>
+        </div>
+        {isSelf ? (
+          <span className="shrink-0 rounded-full bg-emerald/15 px-2 py-0.5 text-[10px] font-bold text-emerald-ink">
+            You
+          </span>
+        ) : (
+          <Link
+            href={`/play?challenge=${encodeURIComponent(p.handle)}`}
+            onClick={() => {
+              playTactileCue("tick");
+              setFriendsDrawerOpen(false);
+            }}
+            className="koala-btn-amber shrink-0 rounded-[8px] px-3 py-1 text-[11px] font-extrabold"
+          >
+            Challenge
+          </Link>
+        )}
+      </div>
+    );
+  };
 
   return (
     <div
@@ -166,13 +244,27 @@ export function AppShell({
               playTactileCue("tick");
               setFriendsDrawerOpen(true);
             }}
-            title="Search players"
+            title={
+              onlineCount > 0 ? `${onlineCount} players online` : "Clubroom players"
+            }
             className={`flex w-full cursor-pointer items-center gap-2.5 rounded-[9px] px-2.5 py-1.5 text-[13px] font-bold text-muted transition hover:bg-app hover:text-ink ${
               compact ? "justify-center" : ""
             }`}
           >
-            <SearchTileIcon size={17} className="shrink-0" />
-            <span className={compact ? "hidden" : ""}>Search</span>
+            <span className="relative shrink-0">
+              <SearchTileIcon size={17} />
+              {compact && onlineCount > 0 && (
+                <span className="absolute -top-1.5 -right-1.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-emerald px-0.5 text-[8px] leading-none font-extrabold tabular-nums text-white">
+                  {onlineCount > 99 ? "99+" : onlineCount}
+                </span>
+              )}
+            </span>
+            <span className={compact ? "hidden" : "flex-1 text-left"}>Players</span>
+            {!compact && onlineCount > 0 && (
+              <span className="rounded-full bg-emerald/15 px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums text-emerald-ink">
+                {onlineCount} online
+              </span>
+            )}
           </button>
 
           {!authLoaded ? (
@@ -296,10 +388,20 @@ export function AppShell({
             <button
               type="button"
               onClick={() => setFriendsDrawerOpen(true)}
-              aria-label="Search players"
-              className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-app text-ink"
+              aria-label={
+                onlineCount > 0
+                  ? `Players — ${onlineCount} online`
+                  : "Clubroom players"
+              }
+              title="Players online"
+              className="relative flex h-10 w-10 items-center justify-center rounded-[10px] bg-app text-ink"
             >
               <SearchTileIcon size={16} />
+              {onlineCount > 0 && (
+                <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald px-1 text-[9px] leading-none font-extrabold tabular-nums text-white ring-2 ring-rail">
+                  {onlineCount > 99 ? "99+" : onlineCount}
+                </span>
+              )}
             </button>
             {!authLoaded ? (
               <div
@@ -363,17 +465,29 @@ export function AppShell({
           <div
             role="dialog"
             aria-modal="true"
-            aria-label="Clubroom Players"
+            aria-label="Players"
             className="flex h-full w-full max-w-[340px] flex-col border-l border-line bg-rail p-5 text-ink shadow-float"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-ink">Clubroom Players</h3>
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <h3 className="text-base font-bold text-ink">Players</h3>
+                <p className="mt-0.5 text-[11.5px] font-semibold text-muted">
+                  {onlineCount > 0 ? (
+                    <span className="inline-flex items-center gap-1.5 text-emerald-ink">
+                      <span className="animate-live-breath h-1.5 w-1.5 rounded-full bg-emerald" />
+                      {onlineCount} online now
+                    </span>
+                  ) : (
+                    "The clubroom is quiet right now."
+                  )}
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => setFriendsDrawerOpen(false)}
                 aria-label="Close"
-                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-[9px] bg-surface-3 text-ink"
+                className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-[9px] bg-surface-3 text-ink"
               >
                 <PlusTileIcon size={15} className="rotate-45" />
               </button>
@@ -393,50 +507,51 @@ export function AppShell({
               />
             </div>
 
-            <div className="mt-4 flex-1 space-y-2 overflow-y-auto">
+            <div className="mt-4 flex-1 space-y-4 overflow-y-auto">
               {filteredPlayers.length === 0 ? (
                 <p className="rounded-[12px] border border-line bg-surface p-4 text-center text-xs text-muted">
-                  No other registered players match yet. Open a seek from the Seeks board to invite someone.
+                  {searchTerm
+                    ? `No players match “${searchText.trim()}”.`
+                    : "No other registered players yet. Open a seek from the Seeks board to invite someone."}
                 </p>
               ) : (
-                filteredPlayers.map((p) => (
-                  <div
-                    key={p.id}
-                    className="flex items-center justify-between rounded-[12px] border border-line bg-surface px-3 py-2.5"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <PlayerAvatar
-                        src={p.avatarUrl}
-                        name={p.fullName}
-                        size={32}
-                        statusDot={p.online ? "online" : null}
-                      />
-                      <div>
-                        <Link
-                          href={`/u/${encodeURIComponent(p.handle)}`}
-                          onClick={() => setFriendsDrawerOpen(false)}
-                          className="flex items-center gap-1.5 text-xs font-bold text-ink hover:text-gold-ink"
-                        >
-                          <span>@{p.handle}</span>
-                          <CountryFlag code={p.countryCode} size={13} />
-                        </Link>
-                        <div className="text-[11px] tabular-nums text-muted">
-                          {p.ratings.cswRapid}
-                        </div>
-                      </div>
+                <>
+                  <section>
+                    <div className="mb-2 flex items-center gap-1.5 text-[10.5px] font-extrabold tracking-wide text-muted-2 uppercase">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald" />
+                      Online now
+                      <span className="ml-auto tabular-nums text-ink-3">
+                        {onlineNow.length}
+                      </span>
                     </div>
-                    <Link
-                      href={`/play?challenge=${encodeURIComponent(p.handle)}`}
-                      onClick={() => {
-                        playTactileCue("tick");
-                        setFriendsDrawerOpen(false);
-                      }}
-                      className="koala-btn-amber rounded-[8px] px-3 py-1 text-[11px] font-extrabold"
-                    >
-                      Challenge
-                    </Link>
-                  </div>
-                ))
+                    {onlineNow.length === 0 ? (
+                      <p className="rounded-[12px] border border-line bg-surface p-3 text-center text-[11.5px] text-muted">
+                        {searchTerm
+                          ? "No online player matches that search."
+                          : "Nobody else is online right now."}
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        {onlineNow.map(renderRosterRow)}
+                      </div>
+                    )}
+                  </section>
+
+                  {offlineNow.length > 0 && (
+                    <section>
+                      <div className="mb-2 flex items-center gap-1.5 text-[10.5px] font-extrabold tracking-wide text-muted-2 uppercase">
+                        <span className="h-1.5 w-1.5 rounded-full bg-muted-2" />
+                        Recently active
+                        <span className="ml-auto tabular-nums text-ink-3">
+                          {offlineNow.length}
+                        </span>
+                      </div>
+                      <div className="space-y-2">
+                        {offlineNow.map(renderRosterRow)}
+                      </div>
+                    </section>
+                  )}
+                </>
               )}
             </div>
           </div>

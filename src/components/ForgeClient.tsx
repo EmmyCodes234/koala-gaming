@@ -1031,6 +1031,7 @@ export function ForgeClient({
                   onCellClick={handleCellClick}
                   onTileDrop={handleBoardDrop}
                   onDraftDragStart={handleDraftDragStart}
+                  lastWordKeys={lastWordKeys}
                   highlightKeys={lastWordKeys}
                   highlightTone={solutionOpen ? "emerald" : "amber"}
                   forceLastMoveHighlight={solutionOpen}

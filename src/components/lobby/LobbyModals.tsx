@@ -121,27 +121,36 @@ function OptionGrid<T extends string | number>({
 
 function RatedToggle({ rated, onChange }: { rated: boolean; onChange: (value: boolean) => void }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-[10px] bg-rail px-3.5 py-3 text-[12.5px]">
-      <div>
-        <div className="font-semibold text-ink-3">Rated game</div>
-        <div className="mt-0.5 text-[11.5px] text-muted-2">
-          {rated ? "Your rating can move." : "Casual — rating stays put."}
-        </div>
-      </div>
-      <button
-        type="button"
-        onClick={() => {
-          playTactileCue("tick");
-          onChange(!rated);
-        }}
-        aria-pressed={rated}
-        className={`min-h-[38px] shrink-0 cursor-pointer rounded-[8px] px-3.5 text-[11.5px] font-bold transition ${
-          rated ? "bg-emerald text-white" : "bg-wash text-muted"
+    <button
+      type="button"
+      role="switch"
+      aria-checked={rated}
+      aria-label="Rated game"
+      onClick={() => {
+        playTactileCue("tick");
+        onChange(!rated);
+      }}
+      className="flex w-full items-center justify-between gap-3 rounded-[10px] bg-rail px-3.5 py-3 text-left text-[12.5px] transition hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+    >
+      <span className="min-w-0">
+        <span className="block font-semibold text-ink-3">Rated game</span>
+        <span className="mt-0.5 block text-[11.5px] text-muted-2">
+          {rated ? "On — your rating can move." : "Off — casual, rating stays put."}
+        </span>
+      </span>
+      <span
+        aria-hidden="true"
+        className={`relative inline-flex h-[26px] w-[46px] shrink-0 items-center rounded-full transition-colors ${
+          rated ? "bg-emerald" : "bg-surface-4"
         }`}
       >
-        {rated ? "Rated" : "Casual"}
-      </button>
-    </div>
+        <span
+          className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${
+            rated ? "translate-x-[23px]" : "translate-x-[3px]"
+          }`}
+        />
+      </span>
+    </button>
   );
 }
 
