@@ -316,24 +316,38 @@ export const listUserActive = query({
   args: { serverKey: v.string(), userId: v.string() },
   handler: async (ctx, args) => {
     assertServerKey(args.serverKey);
-    const asP1 = await ctx.db
-      .query("games")
-      .withIndex("by_playerOneUserId", (q) => q.eq("playerOneUserId", args.userId))
-      .order("desc")
-      .take(100);
-    const asP2 = await ctx.db
-      .query("games")
-      .withIndex("by_playerTwoUserId", (q) => q.eq("playerTwoUserId", args.userId))
-      .order("desc")
-      .take(100);
+    // Only live and waiting games matter to the caller; querying by
+    // (player, status) avoids reading a player's entire game history just to
+    // discover that they have nothing open. This endpoint is polled by the
+    // profile and HUD, so the difference is a large share of database I/O.
     const seen = new Set<string>();
     const out: unknown[] = [];
-    for (const row of [...asP1, ...asP2]) {
-      if (row.status === "done") continue;
-      if (row.mode === "arena") continue;
-      if (seen.has(row.id)) continue;
-      seen.add(row.id);
-      out.push(row.data);
+    const add = (rows: { id: string; mode: string; data: unknown }[]) => {
+      for (const row of rows) {
+        if (row.mode === "arena") continue;
+        if (seen.has(row.id)) continue;
+        seen.add(row.id);
+        out.push(row.data);
+      }
+    };
+
+    for (const status of ["live", "waiting"] as const) {
+      add(
+        await ctx.db
+          .query("games")
+          .withIndex("by_playerOneUserId_and_status", (q) =>
+            q.eq("playerOneUserId", args.userId).eq("status", status),
+          )
+          .take(20),
+      );
+      add(
+        await ctx.db
+          .query("games")
+          .withIndex("by_playerTwoUserId_and_status", (q) =>
+            q.eq("playerTwoUserId", args.userId).eq("status", status),
+          )
+          .take(20),
+      );
     }
     return out;
   },

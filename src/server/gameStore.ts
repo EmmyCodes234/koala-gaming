@@ -508,8 +508,13 @@ function toActivityGame(game: StoredGameRecord, now: number): PlayerActivityGame
 
 /**
  * What a registered player is doing right now: seated at a live/waiting table,
- * spectating a live board, or just online with nothing open. Used by the player
- * profile page and the board HUD player card.
+ * or online with nothing open. Used by the player profile page and the board
+ * HUD player card.
+ *
+ * Spectating is deliberately not inferred here: finding a watched board means
+ * scanning every live table, which is the largest read cost on this endpoint.
+ * The watch page still shows the board; the card just does not claim "Watching
+ * live".
  */
 export async function getPlayerActivitySnapshot(
   userId: string,
@@ -523,10 +528,9 @@ export async function getPlayerActivitySnapshot(
   }
 
   const now = Date.now();
-  const [activeGames, liveGames] = await Promise.all([
-    listUserActiveGames(userId).catch(() => [] as StoredGameRecord[]),
-    listLiveGames().catch(() => [] as StoredGameRecord[]),
-  ]);
+  const activeGames = await listUserActiveGames(userId).catch(
+    () => [] as StoredGameRecord[],
+  );
 
   const seated = activeGames
     .filter((g) => g.playerOne.userId === userId || g.playerTwo.userId === userId)
@@ -547,16 +551,6 @@ export async function getPlayerActivitySnapshot(
     })[0];
   if (seated) {
     return { online: true, activity: { kind: "playing", game: toActivityGame(seated, now) } };
-  }
-
-  const watching = liveGames
-    .filter((g) => {
-      const seenAt = g.activeViewers?.[`u:${userId}`];
-      return typeof seenAt === "number" && now - seenAt < VIEWER_TTL_MS;
-    })
-    .sort((a, b) => b.updatedAt - a.updatedAt)[0];
-  if (watching) {
-    return { online: true, activity: { kind: "watching", game: toActivityGame(watching, now) } };
   }
 
   return { online, activity: { kind: "idle" } };

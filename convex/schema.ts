@@ -52,6 +52,8 @@ export default defineSchema({
     .index("by_mode_arenaSlot_status", ["mode", "arenaSlot", "status"])
     .index("by_playerOneUserId", ["playerOneUserId"])
     .index("by_playerTwoUserId", ["playerTwoUserId"])
+    .index("by_playerOneUserId_and_status", ["playerOneUserId", "status"])
+    .index("by_playerTwoUserId_and_status", ["playerTwoUserId", "status"])
     .index("by_updatedAt", ["updatedAt"]),
 
   seeks: defineTable({
