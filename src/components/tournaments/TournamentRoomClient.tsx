@@ -942,16 +942,25 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
     (e) => e.status !== "withdrawn" && e.status !== "removed" && e.status !== "waitlisted",
   ).length;
 
-  const stateLine =
+  const heroNote =
     t.status === "final"
-      ? `Finished · ${room.standings.length} players · Provisional until ${new Date(
+      ? `Provisional until ${new Date(
           t.provisionalUntil ?? t.updatedAt,
-        ).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`
+        ).toLocaleString(undefined, {
+          month: "short",
+          day: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
+        })}`
       : t.status === "archived"
         ? `Final · ${room.standings.length} players`
-        : t.currentRound > 0 && t.kind !== "arena"
-          ? `Round ${t.currentRound} of ${t.totalRounds} · ${finishedCount} of ${activeRoundTables.length} tables finished`
-          : `${formatEventStateWord(t.status)} · ${activePlayersCount} of ${t.capacity} players · ${formatTournamentSummaryLine(t)}`;
+        : t.status === "live" && activeRoundTables.length > 0
+          ? `${finishedCount} of ${activeRoundTables.length} tables finished`
+          : t.status === "registration"
+            ? "Pairings open when the room is ready"
+            : t.status === "checkin"
+              ? "Check-in is open"
+              : "";
 
   const myStanding = room.standings.find((r) => r.entry.userId === user?.id) ?? null;
 
@@ -1026,9 +1035,11 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
 
               <div className="flex shrink-0 flex-col items-start gap-2 sm:items-end">
                 <BatonButton baton={baton} busy={busy} />
-                <div className="max-w-[30ch] text-[11.5px] leading-snug text-[#cdbf9b] sm:text-right">
-                  {stateLine}
-                </div>
+                {heroNote && (
+                  <div className="max-w-[30ch] text-[11.5px] leading-snug text-[#cdbf9b] sm:text-right">
+                    {heroNote}
+                  </div>
+                )}
               </div>
             </div>
 
