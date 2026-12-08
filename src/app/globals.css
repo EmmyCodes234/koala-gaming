@@ -84,6 +84,23 @@ html[data-theme="light"] body {
   background-color: var(--color-app);
 }
 
+/* Tournament room: a deep felt board with a faint clubhouse grid. */
+.tournament-hero {
+  background:
+    radial-gradient(120% 120% at 85% 0%, rgba(245, 184, 0, 0.18) 0%, transparent 55%),
+    radial-gradient(90% 90% at 0% 100%, rgba(78, 226, 164, 0.1) 0%, transparent 50%),
+    #12352b;
+}
+
+.tournament-hero-grid {
+  background-image:
+    linear-gradient(rgba(246, 241, 228, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(246, 241, 228, 0.06) 1px, transparent 1px);
+  background-size: 34px 34px;
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.9), transparent 88%);
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.9), transparent 88%);
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;
