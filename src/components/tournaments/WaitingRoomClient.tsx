@@ -18,8 +18,9 @@ import { playTactileCue } from "@/lib/soundEffects";
 import type { WaitingRoomSnapshot } from "@/server/tournamentStore";
 import { AppShell, openAuthModal } from "../AppShell";
 import { useAuth } from "../AuthProvider";
+import { CountryFlag } from "../CountryFlag";
 import { TournamentTableWatcher } from "../ConvexRealtime";
-import { ErrorBanner, Panel } from "../lobby/LobbyBits";
+import { ErrorBanner, LexiconBadge, Panel } from "../lobby/LobbyBits";
 import { PlayerAvatar } from "../PlayerAvatar";
 
 function SeatSlot({
@@ -40,33 +41,41 @@ function SeatSlot({
     <div
       className={`flex flex-col items-center justify-center rounded-[14px] border p-5 text-center transition ${
         seated
-          ? "border-gold/50 bg-surface-2"
-          : "border-dashed border-line-strong bg-rail"
+          ? "border-[#f5b800]/55 bg-white/[0.08]"
+          : "border-dashed border-white/20 bg-black/15"
       }`}
     >
       {seat ? (
         <>
           <div
             className={`flex h-14 w-14 items-center justify-center rounded-[12px] transition duration-150 ${
-              seated ? "koala-tile-ivory shadow-card" : "bg-wash"
+              seated ? "koala-tile-ivory shadow-card" : "bg-white/10"
             }`}
           >
             <PlayerAvatar src={seat.avatarUrl} name={seat.name} size={38} />
           </div>
-          <div className="mt-3 text-[14.5px] font-bold text-ink">
-            {seat.name} {isYou ? "(you)" : ""}
+          <div className="mt-3 flex items-center justify-center gap-1.5 text-[14.5px] font-semibold text-[#f8f4e8]">
+            <span>
+              {seat.name} {isYou ? "(you)" : ""}
+            </span>
+            {seat.countryCode && (
+              <CountryFlag code={seat.countryCode} className="h-3 w-4 shrink-0" />
+            )}
           </div>
-          <div className="mt-0.5 text-[12px] text-muted">
+          <div className="mt-0.5 text-[12px] tabular-nums text-[#d8cfba]">
             @{seat.handle} · {seat.rating}
           </div>
-          <div className="mt-2 text-[12px] font-semibold text-ink-2">
-            {seated
-              ? "Seated"
-              : online
-                ? "In the room"
-                : seat.lastSeenAt
-                  ? `Last seen ${formatRelativeAge(seat.lastSeenAt, now)}`
-                  : "Not seated yet"}
+          <div className="mt-2 inline-flex items-center gap-1.5 text-[12px] font-medium text-[#d8cfba]">
+            {seated && <span className="h-1.5 w-1.5 rounded-full bg-[#4ee2a4]" />}
+            <span>
+              {seated
+                ? "Seated"
+                : online
+                  ? "In the room"
+                  : seat.lastSeenAt
+                    ? `Last seen ${formatRelativeAge(seat.lastSeenAt, now)}`
+                    : "Not seated yet"}
+            </span>
           </div>
           {isYou && !seated && onTakeSeat && (
             <button
@@ -79,7 +88,7 @@ function SeatSlot({
           )}
         </>
       ) : (
-        <div className="text-[13px] text-muted">Open seat</div>
+        <div className="text-[13px] text-[#cdbf9b]">Open seat</div>
       )}
     </div>
   );
@@ -295,12 +304,12 @@ export function WaitingRoomClient({
         tableNumber={table.tableNumber}
         onChange={() => void fetchSnapshot()}
       />
-      <div className="mx-auto w-full max-w-[680px] px-5 pt-6 pb-14 sm:px-8 sm:pt-8">
+      <div className="mx-auto w-full max-w-[760px] px-4 pt-6 pb-16 sm:px-7 sm:pt-8">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-[12.5px] text-muted">
-          <Link href={`/tournaments/${slug}`} className="font-semibold hover:text-ink">
+          <Link href={`/tournaments/${slug}`} className="font-medium hover:text-ink">
             &larr; Back to {tournament.name}
           </Link>
-          <span>
+          <span className="tabular-nums">
             Round {table.roundNumber} · Table {table.tableNumber}
             {lookerCount > 0 ? ` · ${lookerCount} looking on` : ""}
           </span>
@@ -318,140 +327,154 @@ export function WaitingRoomClient({
           </div>
         )}
 
-        <Panel className="p-5 sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="min-w-0">
-              <h1 className="break-words text-[20px] font-bold text-ink">
-                Table {table.tableNumber}
-                {oppSeat ? ` · vs @${oppSeat.handle}` : ""}
-              </h1>
-              <p className="mt-0.5 break-words text-[13px] text-muted">
-                {tournament.rules.minutesPerSide} min · {tournament.rules.dictionary} ·{" "}
-                {tournament.rated ? "Rated" : "Casual"}
-              </p>
+        <section className="tournament-hero relative overflow-hidden rounded-[16px] border border-[#2d624c]/70 shadow-card">
+          <div className="tournament-hero-grid absolute inset-0" />
+          <div className="relative p-5 sm:p-7">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] text-[#d8cfba]">
+                  <LexiconBadge dictionary={tournament.rules.dictionary} />
+                  <span>{tournament.rules.minutesPerSide} min</span>
+                  <span className="text-white/25">·</span>
+                  <span>{tournament.rated ? "Rated" : "Casual"}</span>
+                </div>
+                <h1 className="mt-2 break-words text-[clamp(1.45rem,3vw,1.95rem)] font-semibold tracking-[-0.025em] text-[#f8f4e8]">
+                  Table {table.tableNumber}
+                  {oppSeat ? ` · vs @${oppSeat.handle}` : ""}
+                </h1>
+              </div>
+
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[12px] font-semibold text-[#f8f4e8]">
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    table.status === "live" || table.status === "set"
+                      ? "bg-[#4ee2a4]"
+                      : table.status === "held"
+                        ? "bg-[#f5b800]"
+                        : "bg-[#cdbf9b]"
+                  }`}
+                />
+                {table.status === "set"
+                  ? "Table set"
+                  : table.status === "held"
+                    ? "On hold"
+                    : table.status === "live"
+                      ? "Game live"
+                      : table.status === "recorded"
+                        ? "Recorded"
+                        : "Waiting room"}
+              </span>
             </div>
-            <span className="rounded-full bg-wash px-3 py-1 text-[12px] font-bold text-ink-2">
-              {table.status === "set"
-                ? "Table set"
-                : table.status === "held"
-                  ? "On hold"
-                  : table.status === "live"
-                    ? "Game live"
-                    : table.status === "recorded"
-                      ? "Recorded"
-                      : "Waiting room"}
-            </span>
-          </div>
 
-          <p aria-live="polite" className="mt-3 text-[13px] text-muted">
-            {table.status === "recorded"
-              ? `Table ${table.tableNumber}. Result recorded.`
-              : table.status === "live"
-                ? `Table ${table.tableNumber}. Game is live. Opening board…`
-                : table.status === "held"
-                  ? `Table ${table.tableNumber}. Hold active${table.hold ? ` (${table.hold.byName})` : ""}.`
-                  : table.status === "set"
-                    ? `Table ${table.tableNumber}. Both seats ready. Starting now.`
-                    : mySeat?.seatedAt && oppSeat
-                      ? `Table ${table.tableNumber}. You are seated. Waiting for ${oppSeat.name}${isSeatOnline(oppSeat, now) ? " (at the table)" : ""}.`
-                      : `Table ${table.tableNumber}. Take your seat when ready.`}
-          </p>
+            <p aria-live="polite" className="mt-2.5 text-[13px] text-[#d8cfba]">
+              {table.status === "recorded"
+                ? `Table ${table.tableNumber}. Result recorded.`
+                : table.status === "live"
+                  ? `Table ${table.tableNumber}. Game is live. Opening board…`
+                  : table.status === "held"
+                    ? `Table ${table.tableNumber}. Hold active${table.hold ? ` (${table.hold.byName})` : ""}.`
+                    : table.status === "set"
+                      ? `Table ${table.tableNumber}. Both seats ready. Starting now.`
+                      : mySeat?.seatedAt && oppSeat
+                        ? `Table ${table.tableNumber}. You are seated. Waiting for ${oppSeat.name}${isSeatOnline(oppSeat, now) ? " (at the table)" : ""}.`
+                        : `Table ${table.tableNumber}. Take your seat when ready.`}
+            </p>
 
-          <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <SeatSlot
-              seat={s1}
-              isYou={mySeatIndex === 0}
-              now={now}
-              onTakeSeat={mySeatIndex === 0 ? () => void sendAction("seat") : undefined}
-            />
-            <SeatSlot
-              seat={s2}
-              isYou={mySeatIndex === 1}
-              now={now}
-              onTakeSeat={mySeatIndex === 1 ? () => void sendAction("seat") : undefined}
-            />
-          </div>
-
-          {/* Always-on 3-tile deal countdown (Flow D8) */}
-          {table.status === "set" && dealMsLeft !== null && (
-            <div
-              aria-live="polite"
-              className="mt-5 rounded-[14px] border border-emerald/40 bg-emerald/10 p-5 text-center"
-            >
-              <div className="flex items-center justify-center gap-2.5">
-                {[3, 2, 1].map((digit) => {
-                  const active = (countdownDigit ?? 0) >= digit;
-                  return (
-                    <span
-                      key={digit}
-                      className={`flex h-11 w-11 items-center justify-center rounded-[10px] text-[16px] font-extrabold transition motion-reduce:hidden ${
-                        active
-                          ? "koala-tile-ivory text-ink"
-                          : "border border-line bg-surface text-muted"
-                      }`}
-                    >
-                      {digit}
-                    </span>
-                  );
-                })}
-                <span className="hidden text-[14px] font-bold text-emerald-ink motion-reduce:inline">
-                  Starting…
-                </span>
-              </div>
-              <div className="mt-3 text-[14px] font-bold text-ink">
-                Table set · dealing in {countdownDigit}…
-              </div>
-              {mySeat && !mySeat.holdUsed && (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void sendAction("hold")}
-                  className="mt-3 min-h-[44px] cursor-pointer rounded-[10px] border border-line bg-surface px-4 text-[13px] font-bold text-ink hover:bg-surface-3"
-                >
-                  Not yet (hold 2m)
-                </button>
-              )}
+            <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <SeatSlot
+                seat={s1}
+                isYou={mySeatIndex === 0}
+                now={now}
+                onTakeSeat={mySeatIndex === 0 ? () => void sendAction("seat") : undefined}
+              />
+              <SeatSlot
+                seat={s2}
+                isYou={mySeatIndex === 1}
+                now={now}
+                onTakeSeat={mySeatIndex === 1 ? () => void sendAction("seat") : undefined}
+              />
             </div>
-          )}
 
-          {/* Hold timer (Flow D9) */}
-          {table.status === "held" && table.hold && (
-            <div className="mt-5 rounded-[14px] border border-gold/40 bg-gold/10 p-4 text-center">
-              <div className="text-[14px] font-bold text-ink">
-                {table.hold.byName} needs a minute.
+            {/* Always-on 3-tile deal countdown (Flow D8) */}
+            {table.status === "set" && dealMsLeft !== null && (
+              <div
+                aria-live="polite"
+                className="mt-5 rounded-[14px] border border-[#4ee2a4]/40 bg-black/25 p-5 text-center"
+              >
+                <div className="flex items-center justify-center gap-2.5">
+                  {[3, 2, 1].map((digit) => {
+                    const active = (countdownDigit ?? 0) >= digit;
+                    return (
+                      <span
+                        key={digit}
+                        className={`flex h-11 w-11 items-center justify-center rounded-[10px] text-[16px] font-extrabold transition motion-reduce:hidden ${
+                          active
+                            ? "koala-tile-ivory text-[#191512]"
+                            : "border border-white/15 bg-white/10 text-[#cdbf9b]"
+                        }`}
+                      >
+                        {digit}
+                      </span>
+                    );
+                  })}
+                  <span className="hidden text-[14px] font-bold text-[#9df0c8] motion-reduce:inline">
+                    Starting…
+                  </span>
+                </div>
+                <div className="mt-3 text-[14px] font-semibold text-[#f8f4e8]">
+                  Table set · dealing in {countdownDigit}…
+                </div>
+                {mySeat && !mySeat.holdUsed && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void sendAction("hold")}
+                    className="mt-3 min-h-[42px] cursor-pointer rounded-[10px] border border-white/15 bg-white/10 px-4 text-[13px] font-semibold text-[#f8f4e8] transition hover:bg-white/15"
+                  >
+                    Not yet (hold 2m)
+                  </button>
+                )}
               </div>
-              <div className="mt-1 text-[13px] text-muted tabular-nums">
-                Resuming in {formatCountdownClock(holdMsLeft ?? 0)}
-              </div>
-            </div>
-          )}
+            )}
 
-          {/* Recorded slip fallback if user visits a completed table */}
-          {table.status === "recorded" && table.scoreSlip && (
-            <div className="mt-5 rounded-[14px] border border-line bg-rail p-4 text-center">
-              <div className="text-[15px] font-bold text-ink tabular-nums">
-                @{s1?.handle} {table.scoreSlip.p1Score}–{table.scoreSlip.p2Score} @
-                {s2?.handle}
+            {/* Hold timer (Flow D9) */}
+            {table.status === "held" && table.hold && (
+              <div className="mt-5 rounded-[14px] border border-[#f5b800]/40 bg-black/25 p-4 text-center">
+                <div className="text-[14px] font-semibold text-[#f8f4e8]">
+                  {table.hold.byName} needs a minute.
+                </div>
+                <div className="mt-1 text-[13px] tabular-nums text-[#d8cfba]">
+                  Resuming in {formatCountdownClock(holdMsLeft ?? 0)}
+                </div>
               </div>
-              <div className="mt-1 text-[12.5px] text-muted">
-                {table.scoreSlip.endReason} · recorded{" "}
-                {formatRelativeAge(table.scoreSlip.recordedAt, now)}
-              </div>
-              {table.scoreSlip.gameId && (
-                <Link
-                  href={`/watch/${table.scoreSlip.gameId}`}
-                  className="koala-btn-amber mt-3 inline-flex min-h-[44px] items-center rounded-[10px] px-5 text-[13px] font-extrabold"
-                >
-                  Review board
-                </Link>
-              )}
-            </div>
-          )}
+            )}
 
-          {/* Waiting-room controls for seated / waiting players */}
-          {mySeatIndex !== null &&
-            (table.status === "waiting" || table.status === "half_seated") && (
-              <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+            {/* Recorded slip fallback if user visits a completed table */}
+            {table.status === "recorded" && table.scoreSlip && (
+              <div className="mt-5 rounded-[14px] border border-white/15 bg-black/20 p-4 text-center">
+                <div className="text-[15px] font-bold tabular-nums text-[#f8f4e8]">
+                  @{s1?.handle} {table.scoreSlip.p1Score}–{table.scoreSlip.p2Score} @
+                  {s2?.handle}
+                </div>
+                <div className="mt-1 text-[12.5px] text-[#d8cfba]">
+                  {table.scoreSlip.endReason} · recorded{" "}
+                  {formatRelativeAge(table.scoreSlip.recordedAt, now)}
+                </div>
+                {table.scoreSlip.gameId && (
+                  <Link
+                    href={`/watch/${table.scoreSlip.gameId}`}
+                    className="koala-btn-amber mt-3 inline-flex min-h-[42px] items-center rounded-[10px] px-5 text-[13px] font-extrabold"
+                  >
+                    Review board
+                  </Link>
+                )}
+              </div>
+            )}
+
+            {/* Waiting-room controls for seated / waiting players */}
+            {mySeatIndex !== null &&
+              (table.status === "waiting" || table.status === "half_seated") && (
+                <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5 border-t border-white/10 pt-5">
                   {!mySeat?.seatedAt ? (
                     <button
                       type="button"
@@ -480,7 +503,7 @@ export function WaitingRoomClient({
                           type="button"
                           disabled={busy}
                           onClick={() => void sendAction("hold")}
-                          className="min-h-[44px] cursor-pointer rounded-[10px] border border-line bg-rail px-4 text-[13px] font-bold text-ink-2 hover:bg-surface-3"
+                          className="min-h-[44px] cursor-pointer rounded-[10px] border border-white/15 bg-white/10 px-4 text-[13px] font-semibold text-[#f8f4e8] transition hover:bg-white/15"
                         >
                           Not yet
                         </button>
@@ -489,7 +512,7 @@ export function WaitingRoomClient({
                         type="button"
                         disabled={busy || Boolean(table.escalatedAt)}
                         onClick={() => void sendAction("escalate")}
-                        className="min-h-[44px] cursor-pointer rounded-[10px] border border-line bg-rail px-4 text-[13px] font-bold text-ink-2 hover:bg-surface-3 disabled:opacity-60"
+                        className="min-h-[44px] cursor-pointer rounded-[10px] border border-white/15 bg-white/10 px-4 text-[13px] font-semibold text-[#f8f4e8] transition hover:bg-white/15 disabled:opacity-60"
                       >
                         {table.escalatedAt ? "Director asked" : "Ask a director"}
                       </button>
@@ -497,33 +520,34 @@ export function WaitingRoomClient({
                         type="button"
                         disabled={busy}
                         onClick={() => void sendAction("leave_seat")}
-                        className="min-h-[44px] cursor-pointer rounded-[10px] px-3 text-[12.5px] font-semibold text-muted hover:text-ink"
+                        className="min-h-[44px] cursor-pointer rounded-[10px] px-3 text-[12.5px] font-medium text-[#cdbf9b] hover:text-[#f8f4e8]"
                       >
                         Step away
                       </button>
                     </>
                   )}
+                </div>
+              )}
+
+            {isLooker && table.status !== "recorded" && (
+              <div className="mt-5 border-t border-white/10 pt-4 text-center text-[13px] text-[#d8cfba]">
+                You are looking on. The board opens automatically when both players deal.
               </div>
             )}
 
-          {isLooker && table.status !== "recorded" && (
-            <div className="mt-5 text-center text-[13px] text-muted">
-              You are looking on. The board opens automatically when both players deal.
-            </div>
-          )}
-
-          {!user && mySeatIndex === null && (
-            <div className="mt-3 text-center">
-              <button
-                type="button"
-                onClick={() => openAuthModal("signin")}
-                className="text-[12.5px] font-semibold text-gold-ink hover:underline"
-              >
-                Sign in if one of these seats is yours
-              </button>
-            </div>
-          )}
-        </Panel>
+            {!user && mySeatIndex === null && (
+              <div className="mt-3 text-center">
+                <button
+                  type="button"
+                  onClick={() => openAuthModal("signin")}
+                  className="text-[12.5px] font-semibold text-[#f5d77a] hover:underline"
+                >
+                  Sign in if one of these seats is yours
+                </button>
+              </div>
+            )}
+          </div>
+        </section>
       </div>
     </AppShell>
   );

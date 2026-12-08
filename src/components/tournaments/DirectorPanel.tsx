@@ -255,14 +255,14 @@ export function DirectorPanel({
       {/* 5-Row Director Run Sheet (Section 8.4 — no 18-button toolbox) */}
       <Panel className="divide-y divide-line overflow-hidden">
         <div className="flex items-center justify-between px-4 py-3 sm:px-5">
-          <span className="text-[13px] font-bold text-ink">Run sheet</span>
-          <span className="text-[12px] font-semibold text-muted capitalize">{myRole}</span>
+          <span className="text-[13.5px] font-semibold text-ink">Run sheet</span>
+          <span className="text-[12px] font-medium text-muted capitalize">{myRole}</span>
         </div>
 
         {/* Row 1: Entries */}
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-[13px] sm:px-5">
           <div>
-            <span className="font-bold text-ink">Entries</span>
+            <span className="font-semibold text-ink">Entries</span>
             <span className="ml-2 text-muted">
               {activeCount} of {t.capacity} entered
             </span>
@@ -271,7 +271,7 @@ export function DirectorPanel({
             <button
               type="button"
               onClick={() => toggleTool("add_player")}
-              className="min-h-[38px] cursor-pointer rounded-[8px] border border-line bg-rail px-3 text-[12px] font-bold text-ink hover:bg-surface-3"
+              className="min-h-[36px] cursor-pointer rounded-[9px] bg-wash px-3 text-[12px] font-semibold text-ink transition hover:bg-surface-3"
             >
               {activeTool === "add_player" ? "Close" : "Add player"}
             </button>
@@ -282,12 +282,12 @@ export function DirectorPanel({
         {previousRound && (
           <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-[13px] sm:px-5">
             <div>
-              <span className="font-bold text-ink">Round {previousRound.roundNumber}</span>
+              <span className="font-semibold text-ink">Round {previousRound.roundNumber}</span>
               <span className="ml-2 text-muted">
                 {previousRound.completedTables} of {previousRound.totalTables} complete
               </span>
             </div>
-            <span className="text-[12px] font-semibold text-muted">
+            <span className="text-[12px] font-medium text-muted">
               {previousRound.status === "complete" ? "Complete" : "Pending"}
             </span>
           </div>
@@ -296,7 +296,7 @@ export function DirectorPanel({
         {/* Row 3: Current round */}
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-[13px] sm:px-5">
           <div>
-            <span className="font-bold text-ink">
+            <span className="font-semibold text-ink">
               {t.currentRound > 0 ? `Round ${t.currentRound}` : "Round 1"}
             </span>
             <span className="ml-2 text-muted">
@@ -310,7 +310,7 @@ export function DirectorPanel({
               <button
                 type="button"
                 onClick={() => setChooserOpen((v) => !v)}
-                className="koala-btn-amber min-h-[38px] cursor-pointer rounded-[8px] px-3.5 text-[12px] font-extrabold"
+                className="koala-btn-amber min-h-[36px] cursor-pointer rounded-[9px] px-3.5 text-[12px] font-extrabold"
               >
                 Pair round 1
               </button>
@@ -324,7 +324,7 @@ export function DirectorPanel({
                     currentRoundTables[0];
                   if (target) onOpenScoreSheet(target);
                 }}
-                className="min-h-[38px] cursor-pointer rounded-[8px] border border-line bg-rail px-3 text-[12px] font-bold text-ink hover:bg-surface-3"
+                className="min-h-[36px] cursor-pointer rounded-[9px] bg-wash px-3 text-[12px] font-semibold text-ink transition hover:bg-surface-3"
               >
                 Post result
               </button>
@@ -336,14 +336,14 @@ export function DirectorPanel({
         {t.currentRound > 0 && t.currentRound < t.totalRounds && !t.canopyEventId && (
           <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-[13px] sm:px-5">
             <div>
-              <span className="font-bold text-ink">Round {t.currentRound + 1}</span>
+              <span className="font-semibold text-ink">Round {t.currentRound + 1}</span>
               <span className="ml-2 text-muted">Not paired</span>
             </div>
             {canPairOrManage && t.status === "live" && (
               <button
                 type="button"
                 onClick={() => setChooserOpen((v) => !v)}
-                className="koala-btn-amber min-h-[38px] cursor-pointer rounded-[8px] px-3.5 text-[12px] font-extrabold"
+                className="koala-btn-amber min-h-[36px] cursor-pointer rounded-[9px] px-3.5 text-[12px] font-extrabold"
               >
                 Pair
               </button>
@@ -356,7 +356,7 @@ export function DirectorPanel({
           <div className="px-4 py-3 text-[13px] sm:px-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <span className="font-bold text-ink">Finish</span>
+                <span className="font-semibold text-ink">Finish</span>
                 <span className="ml-2 text-muted">
                   {t.status === "final"
                     ? "Provisional (24h)"
@@ -371,7 +371,7 @@ export function DirectorPanel({
                 <button
                   type="button"
                   onClick={onFinish}
-                  className="min-h-[38px] cursor-pointer rounded-[8px] border border-line bg-rail px-3 text-[12px] font-bold text-ink hover:bg-surface-3"
+                  className="min-h-[36px] cursor-pointer rounded-[9px] bg-wash px-3 text-[12px] font-semibold text-ink transition hover:bg-surface-3"
                 >
                   Finish event
                 </button>
@@ -380,7 +380,7 @@ export function DirectorPanel({
                 <button
                   type="button"
                   onClick={() => setReopenOpen((v) => !v)}
-                  className="min-h-[38px] cursor-pointer rounded-[8px] border border-line bg-rail px-3 text-[12px] font-bold text-ink hover:bg-surface-3"
+                  className="min-h-[36px] cursor-pointer rounded-[9px] bg-wash px-3 text-[12px] font-semibold text-ink transition hover:bg-surface-3"
                 >
                   {reopenOpen ? "Close" : "Reopen event"}
                 </button>

@@ -8,6 +8,7 @@ import {
   readOfflineQueue,
 } from "@/lib/offlineQueue";
 import { ErrorBanner, Panel } from "../lobby/LobbyBits";
+import { PlayerAvatar } from "../PlayerAvatar";
 
 export function ResultSheetModal({
   slug,
@@ -179,10 +180,11 @@ export function ResultSheetModal({
               >
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[12px] font-bold text-ink-2">
-                      @{s1?.handle ?? "Player 1"}
+                    <label className="flex items-center gap-2 text-[12px] font-semibold text-ink-2">
+                      {s1 && <PlayerAvatar src={s1.avatarUrl} name={s1.name} size={22} />}
+                      <span className="truncate">@{s1?.handle ?? "Player 1"}</span>
                       {isEdit && table.scoreSlip ? (
-                        <span className="ml-1 font-normal text-muted">
+                        <span className="font-normal text-muted">
                           (was {table.scoreSlip.p1Score})
                         </span>
                       ) : null}
@@ -193,14 +195,15 @@ export function ResultSheetModal({
                       inputMode="numeric"
                       value={p1Score}
                       onChange={(e) => setP1Score(e.target.value)}
-                      className="mt-1 min-h-[44px] w-full rounded-[10px] border border-line-strong bg-rail px-3 text-[16px] font-bold tabular-nums text-ink focus:border-gold focus:outline-none"
+                      className="mt-1.5 min-h-[44px] w-full rounded-[10px] border border-line-strong bg-rail px-3 text-[16px] font-bold tabular-nums text-ink focus:border-gold focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label className="block text-[12px] font-bold text-ink-2">
-                      @{s2?.handle ?? "Player 2"}
+                    <label className="flex items-center gap-2 text-[12px] font-semibold text-ink-2">
+                      {s2 && <PlayerAvatar src={s2.avatarUrl} name={s2.name} size={22} />}
+                      <span className="truncate">@{s2?.handle ?? "Player 2"}</span>
                       {isEdit && table.scoreSlip ? (
-                        <span className="ml-1 font-normal text-muted">
+                        <span className="font-normal text-muted">
                           (was {table.scoreSlip.p2Score})
                         </span>
                       ) : null}
@@ -211,7 +214,7 @@ export function ResultSheetModal({
                       inputMode="numeric"
                       value={p2Score}
                       onChange={(e) => setP2Score(e.target.value)}
-                      className="mt-1 min-h-[44px] w-full rounded-[10px] border border-line-strong bg-rail px-3 text-[16px] font-bold tabular-nums text-ink focus:border-gold focus:outline-none"
+                      className="mt-1.5 min-h-[44px] w-full rounded-[10px] border border-line-strong bg-rail px-3 text-[16px] font-bold tabular-nums text-ink focus:border-gold focus:outline-none"
                     />
                   </div>
                 </div>

@@ -21,7 +21,8 @@ import type { NoticeboardSnapshot } from "@/server/tournamentStore";
 import { AppShell, openAuthModal } from "../AppShell";
 import { useAuth } from "../AuthProvider";
 import { TournamentNoticeboardWatcher } from "../ConvexRealtime";
-import { ErrorBanner, PageHeader, Panel } from "../lobby/LobbyBits";
+import { ErrorBanner, LexiconBadge, PageHeader, Panel } from "../lobby/LobbyBits";
+import { CanopyCard } from "../CanopyCard";
 import { LeafIcon } from "../canopy/CanopyBits";
 import { TrophyTileIcon } from "../ScrabbleIcons";
 import { NextUpStrip } from "./NextUpStrip";
@@ -52,57 +53,73 @@ function EventRow({
   const isCanopy = Boolean(tournament.canopyEventId);
   const href = isCanopy ? "/tournaments/canopy" : `/tournaments/${tournament.slug}`;
   const stateWord = formatEventStateWord(tournament.status);
-  const actionLabel =
-    tournament.status === "live"
-      ? "Enter room"
-      : tournament.status === "final" || tournament.status === "archived"
-        ? "Report"
-        : "Open";
+  const isLive = tournament.status === "live";
+  const isOpen = tournament.status === "registration";
 
   return (
     <Link
       href={href}
       onClick={() => playTactileCue("tick")}
-      className="group flex items-center justify-between gap-3 px-4 py-4 transition hover:bg-surface-2 sm:px-5"
+      className="group flex items-center justify-between gap-4 px-4 py-4 transition hover:bg-surface-2 sm:px-5"
     >
       <div className="flex min-w-0 items-center gap-3.5">
         <span
-          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] ${
+          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[11px] ${
             isCanopy
               ? "bg-emerald/12 text-emerald-ink"
-              : tournament.status === "live"
-                ? "bg-gold/12 text-gold-ink"
+              : isLive
+                ? "bg-gold/15 text-gold-ink"
                 : "bg-wash text-ink-3"
           }`}
         >
-          {isCanopy ? <LeafIcon size={17} /> : <TrophyTileIcon size={17} />}
+          {isCanopy ? <LeafIcon size={18} /> : <TrophyTileIcon size={18} />}
         </span>
         <div className="min-w-0">
-          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="break-words text-[14.5px] font-bold text-ink">
               {tournament.name}
             </span>
+            <LexiconBadge dictionary={tournament.rules.dictionary === "NWL23" ? "NWL23" : "CSW24"} />
             <span
-              className={`text-[11.5px] font-semibold ${
-                tournament.status === "live"
+              className={`inline-flex items-center gap-1 text-[11px] font-bold ${
+                isLive
                   ? "text-emerald-ink"
-                  : tournament.status === "registration"
+                  : isOpen
                     ? "text-gold-ink"
-                    : "text-muted"
+                    : "text-muted-2"
               }`}
             >
+              {isLive && <span className="h-1.5 w-1.5 animate-live-breath rounded-full bg-emerald" />}
               {stateWord}
             </span>
           </div>
-          <p className="mt-0.5 break-words text-[12.5px] leading-snug text-muted">
-            {formatStartsLabel(tournament.startsAt, tournament.status)} · {playerCount} of{" "}
-            {tournament.capacity} players · {formatTournamentSummaryLine(tournament)}
+          <p className="mt-1 break-words text-[12px] text-muted">
+            {formatStartsLabel(tournament.startsAt, tournament.status)} · {formatTournamentSummaryLine(tournament)}
           </p>
         </div>
       </div>
-      <span className="shrink-0 text-[12.5px] font-bold text-ink-3 transition group-hover:translate-x-0.5 group-hover:text-ink">
-        {actionLabel} &rsaquo;
-      </span>
+
+      <div className="flex shrink-0 items-center gap-3">
+        <span className="hidden text-right text-[12px] font-bold tabular-nums text-ink-3 sm:inline">
+          {playerCount}/{tournament.capacity}
+        </span>
+        <svg
+          width="15"
+          height="15"
+          viewBox="0 0 24 24"
+          fill="none"
+          aria-hidden="true"
+          className="text-muted-2 transition group-hover:translate-x-0.5 group-hover:text-ink"
+        >
+          <path
+            d="M5 12h13M13 6l6 6-6 6"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </div>
     </Link>
   );
 }
@@ -738,164 +755,197 @@ export function NoticeboardClient({ initialCreateOpen = false }: { initialCreate
   return (
     <AppShell active="tournaments">
       <TournamentNoticeboardWatcher onChange={() => void refresh()} />
-      <div className="mx-auto w-full max-w-[920px] px-5 pt-6 pb-14 sm:px-8 sm:pt-8">
+      <div className="mx-auto w-full max-w-[1120px] px-5 pt-6 pb-14 sm:px-7 sm:pt-8">
         <PageHeader
           title="Tournaments"
           description="Club nights and rated arenas. Take a seat in the room when your round pairs."
-          action={
-            <button
-              type="button"
-              onClick={() => {
-                if (!user || user.isGuest) {
-                  openAuthModal("signup");
-                  return;
-                }
-                playTactileCue("tick");
-                setCreateOpen((v) => !v);
+        />
+
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_316px]">
+          {/* Primary Noticeboard Column */}
+          <div className="min-w-0">
+            <NextUpStrip initialItem={data?.nextUp} className="mb-5" />
+
+            <CreateEventSheet
+              open={createOpen}
+              onClose={() => setCreateOpen(false)}
+              onCreated={(slug) => {
+                setCreateOpen(false);
+                router.push(`/tournaments/${slug}`);
               }}
-              className="koala-btn-amber min-h-[44px] cursor-pointer rounded-[10px] px-5 text-[13px] font-extrabold whitespace-nowrap"
-            >
-              {createOpen ? "Close sheet" : "Start an event"}
-            </button>
-          }
-        />
+            />
 
-        <NextUpStrip initialItem={data?.nextUp} className="mb-5" />
+            {/* Koala segmented filter track matching RanksClient */}
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-2.5">
+              <div className="inline-flex rounded-[11px] border border-line bg-rail p-1">
+                {(
+                  [
+                    { id: "all", label: "All" },
+                    { id: "online", label: "Online" },
+                    { id: "in_person", label: "In person" },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      playTactileCue("tick");
+                      setFilters((f) => ({ ...f, where: opt.id }));
+                    }}
+                    className={`min-h-[34px] cursor-pointer rounded-[8px] px-3 text-[11.5px] font-bold transition ${
+                      filters.where === opt.id
+                        ? "bg-wash text-ink"
+                        : "text-muted hover:text-ink"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
 
-        <CreateEventSheet
-          open={createOpen}
-          onClose={() => setCreateOpen(false)}
-          onCreated={(slug) => {
-            setCreateOpen(false);
-            router.push(`/tournaments/${slug}`);
-          }}
-        />
+              <div className="inline-flex rounded-[11px] border border-line bg-rail p-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    playTactileCue("tick");
+                    setFilters((f) => ({
+                      ...f,
+                      rated:
+                        f.rated === "all" ? "rated" : f.rated === "rated" ? "casual" : "all",
+                    }));
+                  }}
+                  className={`min-h-[34px] cursor-pointer rounded-[8px] px-3 text-[11.5px] font-bold transition ${
+                    filters.rated !== "all" ? "bg-wash text-ink" : "text-muted hover:text-ink"
+                  }`}
+                >
+                  {filters.rated === "all"
+                    ? "Rated & casual"
+                    : filters.rated === "rated"
+                      ? "Rated"
+                      : "Casual"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playTactileCue("tick");
+                    setFilters((f) => ({ ...f, openOnly: !f.openOnly }));
+                  }}
+                  className={`min-h-[34px] cursor-pointer rounded-[8px] px-3 text-[11.5px] font-bold transition ${
+                    filters.openOnly ? "bg-wash text-ink" : "text-muted hover:text-ink"
+                  }`}
+                >
+                  Open now
+                </button>
+              </div>
+            </div>
 
-        {/* Quiet filter row */}
-        <div className="mb-6 flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() =>
-              setFilters((f) => ({
-                ...f,
-                where:
-                  f.where === "all"
-                    ? "online"
-                    : f.where === "online"
-                      ? "in_person"
-                      : "all",
-              }))
-            }
-            className={`min-h-[36px] cursor-pointer rounded-full border px-3.5 text-[12px] font-bold transition ${
-              filters.where !== "all"
-                ? "border-gold bg-surface-3 text-ink"
-                : "border-line bg-surface text-muted hover:text-ink"
-            }`}
-          >
-            {filters.where === "all"
-              ? "Online / In person"
-              : filters.where === "online"
-                ? "Online"
-                : "In person"}
-          </button>
+            {loading && !data ? (
+              <Panel className="p-6 text-[13px] text-muted">Loading noticeboard…</Panel>
+            ) : (
+              <div className="space-y-6">
+                {data && data.yourEvents.length > 0 && (
+                  <section>
+                    <h2 className="mb-2 text-[11.5px] font-bold text-muted-2">Your events</h2>
+                    <Panel className="divide-y divide-line overflow-hidden">
+                      {data.yourEvents.map((t) => (
+                        <EventRow key={t.id} tournament={t} playerCount={counts[t.id] ?? 0} />
+                      ))}
+                    </Panel>
+                  </section>
+                )}
 
-          <button
-            type="button"
-            onClick={() =>
-              setFilters((f) => ({
-                ...f,
-                rated:
-                  f.rated === "all" ? "rated" : f.rated === "rated" ? "casual" : "all",
-              }))
-            }
-            className={`min-h-[36px] cursor-pointer rounded-full border px-3.5 text-[12px] font-bold transition ${
-              filters.rated !== "all"
-                ? "border-gold bg-surface-3 text-ink"
-                : "border-line bg-surface text-muted hover:text-ink"
-            }`}
-          >
-            {filters.rated === "all"
-              ? "Rated / Casual"
-              : filters.rated === "rated"
-                ? "Rated"
-                : "Casual"}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setFilters((f) => ({ ...f, openOnly: !f.openOnly }))}
-            className={`min-h-[36px] cursor-pointer rounded-full border px-3.5 text-[12px] font-bold transition ${
-              filters.openOnly
-                ? "border-gold bg-surface-3 text-ink"
-                : "border-line bg-surface text-muted hover:text-ink"
-            }`}
-          >
-            Open now
-          </button>
-        </div>
-
-        {loading && !data ? (
-          <Panel className="p-6 text-[13px] text-muted">Loading noticeboard…</Panel>
-        ) : (
-          <div className="space-y-7">
-            {data && data.yourEvents.length > 0 && (
-              <section>
-                <h2 className="mb-2 text-[12.5px] font-bold text-ink-2">Your events</h2>
-                <Panel className="divide-y divide-line overflow-hidden">
-                  {data.yourEvents.map((t) => (
-                    <EventRow key={t.id} tournament={t} playerCount={counts[t.id] ?? 0} />
-                  ))}
-                </Panel>
-              </section>
+                {sections.length === 0 ? (
+                  <Panel className="p-8 text-center">
+                    <p className="text-[14px] font-semibold text-ink">
+                      No events match those filters right now.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!user || user.isGuest) openAuthModal("signup");
+                        else setCreateOpen(true);
+                      }}
+                      className="koala-btn-amber mt-4 min-h-[44px] cursor-pointer rounded-[10px] px-5 text-[13px] font-extrabold"
+                    >
+                      Start an event
+                    </button>
+                  </Panel>
+                ) : (
+                  sections.map((section) => (
+                    <section key={section.title}>
+                      <h2 className="mb-2 text-[11.5px] font-bold text-muted-2">
+                        {section.title}
+                      </h2>
+                      <Panel className="divide-y divide-line overflow-hidden">
+                        {section.items.map((t) => (
+                          <EventRow
+                            key={t.id}
+                            tournament={t}
+                            playerCount={counts[t.id] ?? 0}
+                          />
+                        ))}
+                      </Panel>
+                    </section>
+                  ))
+                )}
+              </div>
             )}
+          </div>
 
-            {sections.length === 0 ? (
-              <Panel className="p-7 text-center">
-                <p className="text-[14px] font-semibold text-ink">
-                  No tournaments tonight. Start one in 30 seconds.
+          {/* Right Clubhouse Sidebar */}
+          <aside className="space-y-4 lg:self-start">
+            <div className="tournament-hero relative overflow-hidden rounded-[16px] border border-white/10 p-5 text-[#f5f3ee] shadow-card">
+              <div className="tournament-hero-grid pointer-events-none absolute inset-0" />
+              <div className="relative">
+                <div className="flex items-center gap-2 text-[11px] font-bold text-[#f5c642]">
+                  <TrophyTileIcon size={14} />
+                  <span>Run an event</span>
+                </div>
+                <h2
+                  className="mt-1.5 text-[21px] leading-tight font-bold tracking-[-0.02em]"
+                  style={{ fontVariationSettings: '"wght" 760, "ROND" 95' }}
+                >
+                  Host a club night
+                </h2>
+                <p className="mt-2 text-[12.5px] leading-relaxed text-[#d8d3c8]/85">
+                  Pair Swiss or round-robin tables online or in person, with live wait rooms and
+                  TSH/TOU exports built in.
                 </p>
                 <button
                   type="button"
                   onClick={() => {
-                    if (!user || user.isGuest) openAuthModal("signup");
-                    else setCreateOpen(true);
+                    if (!user || user.isGuest) {
+                      openAuthModal("signup");
+                      return;
+                    }
+                    playTactileCue("tick");
+                    setCreateOpen((v) => !v);
                   }}
-                  className="koala-btn-amber mt-4 min-h-[44px] cursor-pointer rounded-[10px] px-5 text-[13px] font-extrabold"
+                  className="koala-btn-amber mt-4 flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-[10px] text-[13px] font-extrabold"
                 >
-                  Start an event
+                  {createOpen ? "Close create sheet" : "Start an event"}
                 </button>
-              </Panel>
-            ) : (
-              sections.map((section) => (
-                <section key={section.title}>
-                  <h2 className="mb-2 text-[12.5px] font-bold text-ink-2">
-                    {section.title}
-                  </h2>
-                  <Panel className="divide-y divide-line overflow-hidden">
-                    {section.items.map((t) => (
-                      <EventRow
-                        key={t.id}
-                        tournament={t}
-                        playerCount={counts[t.id] ?? 0}
-                      />
-                    ))}
-                  </Panel>
-                </section>
-              ))
-            )}
-          </div>
-        )}
+              </div>
+            </div>
 
-        {user && !user.isGuest && (
-          <div className="mt-8 border-t border-line pt-4 text-right text-[12px] text-muted">
-            <a
-              href="/api/tournaments/my-data"
-              className="font-semibold hover:text-ink"
-            >
-              Export my tournament data
-            </a>
-          </div>
-        )}
+            <CanopyCard />
+
+            {user && !user.isGuest && (
+              <Panel className="p-4 text-[12.5px]">
+                <div className="font-bold text-ink">Your records</div>
+                <p className="mt-1 text-[12px] text-muted">
+                  Download your entries, pairings, and game slips in one JSON file.
+                </p>
+                <a
+                  href="/api/tournaments/my-data"
+                  className="mt-3 inline-flex min-h-[36px] items-center rounded-[9px] bg-wash px-3 text-[12px] font-bold text-ink transition hover:bg-wash-strong"
+                >
+                  Export my tournament data
+                </a>
+              </Panel>
+            )}
+          </aside>
+        </div>
       </div>
     </AppShell>
   );

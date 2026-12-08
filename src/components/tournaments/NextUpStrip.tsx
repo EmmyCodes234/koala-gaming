@@ -42,23 +42,27 @@ export function NextUpStrip({
 
   return (
     <div
-      className={`rounded-[16px] border border-gold/30 bg-surface p-4 shadow-card sm:px-5 ${className}`}
+      className={`tournament-hero relative overflow-hidden rounded-[16px] border border-white/10 p-4 text-[#f5f3ee] shadow-card sm:px-5 ${className}`}
     >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-gold/12 text-gold-ink">
+      <div className="tournament-hero-grid pointer-events-none absolute inset-0" />
+      <div className="relative flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-center gap-3.5">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[11px] bg-[#f5b800]/15 text-[#f5c642]">
             <TrophyTileIcon size={18} />
           </span>
           <div className="min-w-0">
-            <div className="text-[11px] font-bold text-gold-ink">Next up</div>
-            <div className="mt-0.5 break-words text-[14px] font-bold text-ink">
+            <div className="flex items-center gap-2 text-[11px] font-bold text-[#f5c642]">
+              <span className="h-1.5 w-1.5 animate-live-breath rounded-full bg-[#4ee2a4]" />
+              <span>Your turn next</span>
+            </div>
+            <div className="mt-0.5 break-words text-[14.5px] font-bold text-[#f5f3ee]">
               {item.line}
             </div>
             {item.moreCount > 0 && (
               <Link
                 href="/tournaments"
                 onClick={() => playTactileCue("tick")}
-                className="mt-0.5 inline-block text-[11.5px] font-semibold text-muted underline-offset-2 hover:text-ink hover:underline"
+                className="mt-0.5 inline-block text-[11.5px] font-semibold text-[#d8d3c8]/75 underline-offset-2 hover:text-[#f5f3ee] hover:underline"
               >
                 {item.moreCount} more event{item.moreCount === 1 ? "" : "s"}
               </Link>
