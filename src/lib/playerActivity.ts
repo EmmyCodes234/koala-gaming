@@ -5,6 +5,32 @@ import type {
 
 export type PlayerActivityTone = "playing" | "watching" | "idle" | "offline";
 
+/**
+ * A table with no server activity for this long is stale. A game that was
+ * abandoned by a restart, a closed tab or a lost connection must not keep a
+ * player looking "in a match" forever.
+ *
+ * Live games get at least the base window, expanded for slow clocks so a
+ * legitimate 20-minute think is not mistaken for an abandoned table.
+ */
+export const ACTIVE_PLAY_WINDOW_MS = 15 * 60_000;
+export const WAITING_TABLE_WINDOW_MS = 30 * 60_000;
+
+export function isPlayerActivityFresh(
+  game: Pick<PlayerActivityGame, "status" | "minutesPerSide" | "updatedAt">,
+  now: number,
+): boolean {
+  const age = now - game.updatedAt;
+  // A timestamp in the future is clock skew, not staleness.
+  if (age <= 0) return true;
+  if (game.status === "waiting") return age <= WAITING_TABLE_WINDOW_MS;
+  const clockWindow = Math.max(
+    ACTIVE_PLAY_WINDOW_MS,
+    game.minutesPerSide * 60_000 * 2 + 2 * 60_000,
+  );
+  return age <= clockWindow;
+}
+
 export interface PlayerActivityDescription {
   tone: PlayerActivityTone;
   label: string;

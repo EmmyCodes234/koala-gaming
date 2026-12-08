@@ -128,3 +128,28 @@ test("playerActivityHref follows the player's live board", async () => {
   assert.equal(playerActivityHref(playing), "/watch/seek_demo");
   assert.equal(playerActivityHref(idle), null);
 });
+
+test("isPlayerActivityFresh ignores abandoned tables and keeps slow clocks", async () => {
+  const { isPlayerActivityFresh } = await loadTsModule("src/lib/playerActivity.ts");
+  const now = 10_000_000;
+  const live = (minutesPerSide, ageMs) =>
+    isPlayerActivityFresh(
+      { status: "live", minutesPerSide, updatedAt: now - ageMs },
+      now,
+    );
+  const waiting = (ageMs) =>
+    isPlayerActivityFresh(
+      { status: "waiting", minutesPerSide: 5, updatedAt: now - ageMs },
+      now,
+    );
+
+  assert.equal(live(5, 2 * 60_000), true);
+  assert.equal(live(5, 20 * 60_000), false);
+  assert.equal(live(20, 30 * 60_000), true);
+  assert.equal(waiting(10 * 60_000), true);
+  assert.equal(waiting(45 * 60_000), false);
+  assert.equal(
+    isPlayerActivityFresh({ status: "live", minutesPerSide: 5, updatedAt: now + 1_000 }, now),
+    true,
+  );
+});

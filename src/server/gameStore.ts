@@ -17,6 +17,7 @@ import {
   type RatingBucketKey,
 } from "@/lib/gameFormat";
 import { alphagramRack } from "@/lib/rack";
+import { isPlayerActivityFresh } from "@/lib/playerActivity";
 import { getBotById, KOALA_BOTS } from "@/lib/scrabbleData";
 import { DictionaryName, getAckeeEvaluator, getKwgLexicon } from "./ackeePool";
 import type { KoachAnalysis } from "@/lib/koach";
@@ -514,6 +515,13 @@ export async function getPlayerActivitySnapshot(
   userId: string,
   online: boolean,
 ): Promise<PlayerActivitySnapshot> {
+  // Presence is authoritative. A stale non-done game used to make an offline
+  // player look like they were playing forever; never infer presence from a
+  // table the player may have abandoned hours ago.
+  if (!online) {
+    return { online: false, activity: { kind: "idle" } };
+  }
+
   const now = Date.now();
   const [activeGames, liveGames] = await Promise.all([
     listUserActiveGames(userId).catch(() => [] as StoredGameRecord[]),
@@ -522,6 +530,16 @@ export async function getPlayerActivitySnapshot(
 
   const seated = activeGames
     .filter((g) => g.playerOne.userId === userId || g.playerTwo.userId === userId)
+    .filter((g) =>
+      isPlayerActivityFresh(
+        {
+          status: g.status === "waiting" ? "waiting" : "live",
+          minutesPerSide: g.minutesPerSide,
+          updatedAt: Math.max(g.updatedAt, g.turnStartedAt ?? 0),
+        },
+        now,
+      ),
+    )
     .sort((a, b) => {
       const aLive = a.status === "live" ? 0 : 1;
       const bLive = b.status === "live" ? 0 : 1;
