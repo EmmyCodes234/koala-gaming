@@ -12,19 +12,27 @@ import {
 } from "@/lib/gameFormat";
 import { formatCanopySpread, formatCanopyWins } from "@/lib/canopy";
 import { DEFAULT_RATING } from "@/lib/elo";
+import { describePlayerActivity } from "@/lib/playerActivity";
+import { usePlayerActivity } from "@/lib/usePlayerActivity";
 import type { PublicUser } from "@/server/authStore";
-import type { UserGameHistoryItem } from "@/server/gameStore";
+import type { PlayerActivitySnapshot, UserGameHistoryItem } from "@/server/gameStore";
 import type { AuthStatsSummary } from "./AuthProvider";
 import type { CanopyProfile } from "@/server/canopyStore";
 import { TrophyCase } from "./badges/TrophyCase";
 import { LeafIcon } from "./canopy/CanopyBits";
 import { CountryFlag } from "./CountryFlag";
 import { PlayerAvatar } from "./PlayerAvatar";
+import {
+  ACTIVITY_TONE,
+  PlayerActivityGameSummary,
+  PlayerActivityStatusLine,
+} from "./PlayerActivitySummary";
 
 export function PlayerProfileView({
   profileUser,
   stats,
   history,
+  initialActivity,
   historyLoading = false,
   isOwner = false,
   avatarOverride,
@@ -34,6 +42,7 @@ export function PlayerProfileView({
   profileUser: PublicUser;
   stats: AuthStatsSummary | null;
   history: UserGameHistoryItem[];
+  initialActivity?: PlayerActivitySnapshot | null;
   historyLoading?: boolean;
   isOwner?: boolean;
   avatarOverride?: string;
@@ -41,6 +50,10 @@ export function PlayerProfileView({
   profileExtras?: ReactNode;
 }) {
   const [canopy, setCanopy] = useState<CanopyProfile | null>(null);
+  const { activity } = usePlayerActivity(profileUser.handle, {
+    initialActivity,
+    pollMs: 30_000,
+  });
 
   useEffect(() => {
     let active = true;
@@ -75,6 +88,25 @@ export function PlayerProfileView({
     rating: profileUser.ratings[bucket.id] ?? DEFAULT_RATING,
   }));
 
+  const activityInfo = describePlayerActivity(activity ?? null);
+  const headerStatus = activity
+    ? activityInfo
+    : {
+        tone: profileUser.online ? ("idle" as const) : ("offline" as const),
+        label: profileUser.online ? "Online" : "Offline",
+        detail: "",
+        game: null,
+      };
+  const activityTone = ACTIVITY_TONE[activityInfo.tone];
+  const followGame = activityInfo.game;
+  const followHref = followGame
+    ? isOwner && activityInfo.tone === "playing"
+      ? `/game/${followGame.id}`
+      : `/watch/${followGame.id}`
+    : null;
+  const followLabel =
+    isOwner && activityInfo.tone === "playing" ? "Open your board" : "Watch match";
+
   return (
     <div className="mx-auto w-full max-w-[1120px] px-5 py-8 sm:px-7 lg:py-10">
       <section className="grid grid-cols-1 items-start gap-5 md:grid-cols-12">
@@ -99,12 +131,15 @@ export function PlayerProfileView({
                 </div>
                 <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12.5px] text-muted">
                   <span className="break-words">@{profileUser.handle}</span>
-                  {profileUser.online && (
-                    <>
-                      <span>·</span>
-                      <span className="font-semibold text-emerald-ink">Online</span>
-                    </>
-                  )}
+                  <span aria-hidden="true">·</span>
+                  <PlayerActivityStatusLine
+                    description={headerStatus}
+                    live={
+                      headerStatus.tone === "playing" ||
+                      headerStatus.tone === "watching"
+                    }
+                    className="text-[12px]"
+                  />
                 </div>
               </div>
             </div>
@@ -147,6 +182,43 @@ export function PlayerProfileView({
           ))}
         </div>
       </section>
+
+      {followGame && followHref ? (
+        <section
+          className={`mt-5 rounded-[16px] border p-4 sm:p-5 ${activityTone.ring} ${activityTone.wash}`}
+        >
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <PlayerActivityStatusLine
+                  description={activityInfo}
+                  live
+                  className="text-[11px] uppercase tracking-wide"
+                />
+                <span className="text-[10.5px] font-medium text-muted">
+                  {activityInfo.tone === "watching"
+                    ? "Spectating live"
+                    : followGame.status === "waiting"
+                      ? "Table open"
+                      : "Follow the board live"}
+                </span>
+              </div>
+              <PlayerActivityGameSummary
+                game={followGame}
+                highlightHandle={profileUser.handle}
+                className="mt-2 bg-surface/90"
+              />
+            </div>
+            <Link
+              href={followHref}
+              className="koala-btn-amber inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-[10px] px-4 py-2 text-xs font-extrabold"
+            >
+              {followLabel}
+              <span aria-hidden="true">→</span>
+            </Link>
+          </div>
+        </section>
+      ) : null}
 
       {/* Game Ratings */}
       <section className="mt-10">

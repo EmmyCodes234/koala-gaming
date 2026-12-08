@@ -17,6 +17,7 @@ export function SeatNameLine({
   flagClassName = "ml-1 inline-block align-middle",
   badgeClassName = "ml-1 align-middle",
   trailing,
+  onNameClick,
 }: {
   name: string;
   countryCode?: string;
@@ -26,10 +27,23 @@ export function SeatNameLine({
   flagClassName?: string;
   badgeClassName?: string;
   trailing?: ReactNode;
+  /** Opens the player card. Omit for bots and guests. */
+  onNameClick?: () => void;
 }) {
   return (
     <>
-      <span className="break-words">{name}</span>
+      {onNameClick ? (
+        <button
+          type="button"
+          onClick={onNameClick}
+          title={`View ${name}'s profile`}
+          className="break-words text-left underline-offset-2 transition hover:text-gold-ink hover:underline focus-visible:rounded-[3px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+        >
+          {name}
+        </button>
+      ) : (
+        <span className="break-words">{name}</span>
+      )}
       <CountryFlag code={countryCode} size={flagSize} className={flagClassName} />
       <BadgeMedal badgeId={highestBadgeId} size={badgeSize} className={badgeClassName} />
       {trailing}

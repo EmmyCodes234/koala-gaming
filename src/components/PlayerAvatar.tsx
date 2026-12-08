@@ -13,7 +13,7 @@ export const PlayerAvatar = memo(function PlayerAvatar({
   src?: string | null;
   name: string;
   size?: number;
-  statusDot?: "online" | "playing" | null;
+  statusDot?: "online" | "playing" | "watching" | null;
   className?: string;
 }) {
   const [failed, setFailed] = useState(false);
@@ -49,7 +49,9 @@ export const PlayerAvatar = memo(function PlayerAvatar({
       {statusDot && (
         <span
           className={`absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full border-2 border-surface ${
-            statusDot === "online" ? "animate-live-breath bg-emerald" : "bg-crimson"
+            statusDot === "watching"
+              ? "bg-sky"
+              : "animate-live-breath bg-emerald"
           }`}
         />
       )}

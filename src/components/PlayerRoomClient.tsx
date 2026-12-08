@@ -32,6 +32,10 @@ import { MoveLogList } from "./MoveLogList";
 import { KoachCard } from "./KoachCard";
 import { KoachBoardCompareBar } from "./KoachBoardCompareBar";
 import { PlayerAvatar } from "./PlayerAvatar";
+import {
+  PlayerProfilePeek,
+  type PlayerPeekTarget,
+} from "./PlayerProfilePeek";
 import { PostGameCard } from "./PostGameCard";
 import {
   ArrowTileIcon,
@@ -49,6 +53,16 @@ type LiveWordEval = {
   reason?: string;
   /** How many tiles this preview was computed for (guards stale scores). */
   tiles?: number;
+};
+
+type PlayerLike = {
+  name: string;
+  handle: string;
+  avatarUrl?: string;
+  countryCode?: string;
+  highestBadgeId?: string;
+  rating?: number;
+  botId?: string;
 };
 
 function applySavedRackOrder(gameId: string, rack: RackTile[]): RackTile[] {
@@ -134,6 +148,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   const autoAnalyzerRef = useRef<string>("");
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [peekPlayer, setPeekPlayer] = useState<PlayerPeekTarget | null>(null);
   const [exchangeOpen, setExchangeOpen] = useState(false);
   const [exchangeSelectedIds, setExchangeSelectedIds] = useState<string[]>([]);
   const [analyzing, setAnalyzing] = useState(false);
@@ -1290,6 +1305,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
       ) {
         return;
       }
+      if (peekPlayer) return;
       if (confirmChallenge) {
         if (e.key === "Escape") {
           e.preventDefault();
@@ -1455,6 +1471,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     confirmChallenge,
     exchangeOpen,
     shortcutsOpen,
+    peekPlayer,
     drafted,
     aimCell,
     localRack,
@@ -1972,6 +1989,19 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     },
   ];
 
+  const openPlayerPeek = (pl: PlayerLike, isSelf = false) => {
+    if (pl.botId || !pl.handle || pl.handle.toLowerCase().startsWith("guest_")) return;
+    setPeekPlayer({
+      handle: pl.handle,
+      name: pl.name,
+      avatarUrl: pl.avatarUrl,
+      countryCode: pl.countryCode,
+      highestBadgeId: pl.highestBadgeId,
+      rating: pl.rating,
+      isSelf,
+    });
+  };
+
   const startAnalyzeMode = () => {
     closeKoachCompare();
     setAnalyzing(true);
@@ -2200,6 +2230,11 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                             name={pl.name}
                             countryCode={pl.countryCode}
                             highestBadgeId={pl.highestBadgeId}
+                            onNameClick={
+                              !pl.botId && !pl.handle.toLowerCase().startsWith("guest_")
+                                ? () => openPlayerPeek(pl, isSelf)
+                                : undefined
+                            }
                           />
                         </div>
                       </div>
@@ -3294,9 +3329,19 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   >
                     <PlayerAvatar src={pl.avatarUrl} name={pl.name} size={22} />
                     <div className="min-w-0 flex-1 leading-tight">
-                      <div className="truncate text-[11px] font-bold text-ink">
-                        {isSelf ? "You" : pl.name}
-                      </div>
+                      {!pl.botId && !pl.handle.toLowerCase().startsWith("guest_") ? (
+                        <button
+                          type="button"
+                          onClick={() => openPlayerPeek(pl, isSelf)}
+                          className="block max-w-full truncate text-left text-[11px] font-bold text-ink transition hover:text-gold-ink hover:underline"
+                        >
+                          {isSelf ? "You" : pl.name}
+                        </button>
+                      ) : (
+                        <div className="truncate text-[11px] font-bold text-ink">
+                          {isSelf ? "You" : pl.name}
+                        </div>
+                      )}
                       <div className="text-[9.5px] tabular-nums text-muted">{pl.rating}</div>
                     </div>
                     <span className="shrink-0 text-sm font-extrabold tabular-nums text-ink">
@@ -3335,6 +3380,11 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                               badgeSize={16}
                               flagClassName=""
                               badgeClassName=""
+                              onNameClick={
+                                !pl.botId && !pl.handle.toLowerCase().startsWith("guest_")
+                                  ? () => openPlayerPeek(pl, isSelf)
+                                  : undefined
+                              }
                               trailing={
                                 <span className="rounded bg-wash px-1 py-0.5 text-[9px] font-bold text-ink-3">
                                   {turnOrderLabel}
@@ -3861,6 +3911,11 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
           </div>
         )}
       </div>
+      <PlayerProfilePeek
+        target={peekPlayer}
+        currentGameId={game?.id}
+        onClose={() => setPeekPlayer(null)}
+      />
     </AppShell>
   );
 }

@@ -3,7 +3,11 @@ import { notFound } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { PlayerProfileView } from "@/components/PlayerProfileView";
 import { getUserByHandle } from "@/server/authStore";
-import { computeUserStats, listUserGameHistory } from "@/server/gameStore";
+import {
+  computeUserStats,
+  getPlayerActivitySnapshot,
+  listUserGameHistory,
+} from "@/server/gameStore";
 
 export const dynamic = "force-dynamic";
 
@@ -34,14 +38,20 @@ export default async function PublicProfilePage({
     notFound();
   }
 
-  const [stats, history] = await Promise.all([
+  const [stats, history, activity] = await Promise.all([
     computeUserStats(user.id).catch(() => null),
     listUserGameHistory(user.id, 24).catch(() => []),
+    getPlayerActivitySnapshot(user.id, user.online).catch(() => null),
   ]);
 
   return (
     <AppShell active="profile">
-      <PlayerProfileView profileUser={user} stats={stats} history={history} />
+      <PlayerProfileView
+        profileUser={user}
+        stats={stats}
+        history={history}
+        initialActivity={activity}
+      />
     </AppShell>
   );
 }

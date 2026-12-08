@@ -254,6 +254,41 @@ export interface LobbyWatchCard {
   updatedAt: number;
 }
 
+export interface PlayerActivitySeat {
+  name: string;
+  handle: string;
+  avatarUrl: string;
+  countryCode: string;
+  rating: number;
+  score: number;
+  isBot: boolean;
+}
+
+export interface PlayerActivityGame {
+  id: string;
+  mode: StoredGameRecord["mode"];
+  dictionary: DictionaryName;
+  minutesPerSide: number;
+  rated: boolean;
+  status: "waiting" | "live";
+  turnIndex: 0 | 1;
+  moveCount: number;
+  viewerCount: number;
+  updatedAt: number;
+  playerOne: PlayerActivitySeat;
+  playerTwo: PlayerActivitySeat;
+}
+
+export type PlayerActivity =
+  | { kind: "playing"; game: PlayerActivityGame }
+  | { kind: "watching"; game: PlayerActivityGame }
+  | { kind: "idle" };
+
+export interface PlayerActivitySnapshot {
+  online: boolean;
+  activity: PlayerActivity;
+}
+
 function createShuffledBag(): string[] {
   const bag: string[] = [];
   for (const [ch, count] of Object.entries(TILE_BAG_DISTRIBUTION)) {
@@ -427,6 +462,74 @@ async function listUserGames(userId: string): Promise<StoredGameRecord[]> {
 
 export async function listUserActiveGames(userId: string): Promise<StoredGameRecord[]> {
   return await convexQuery<StoredGameRecord[]>(api.games.listUserActive, { userId });
+}
+
+function toActivitySeat(player: SeatPlayer): PlayerActivitySeat {
+  return {
+    name: player.name,
+    handle: player.handle,
+    avatarUrl: player.avatarUrl,
+    countryCode: player.countryCode,
+    rating: player.rating,
+    score: player.score,
+    isBot: Boolean(player.botId),
+  };
+}
+
+function toActivityGame(game: StoredGameRecord, now: number): PlayerActivityGame {
+  return {
+    id: game.id,
+    mode: game.mode,
+    dictionary: game.dictionary,
+    minutesPerSide: game.minutesPerSide,
+    rated: game.rated,
+    status: game.status === "waiting" ? "waiting" : "live",
+    turnIndex: game.turnIndex,
+    moveCount: game.moves.length,
+    viewerCount: pruneViewersMap(game.activeViewers, now).count,
+    updatedAt: game.updatedAt,
+    playerOne: toActivitySeat(game.playerOne),
+    playerTwo: toActivitySeat(game.playerTwo),
+  };
+}
+
+/**
+ * What a registered player is doing right now: seated at a live/waiting table,
+ * spectating a live board, or just online with nothing open. Used by the player
+ * profile page and the board HUD player card.
+ */
+export async function getPlayerActivitySnapshot(
+  userId: string,
+  online: boolean,
+): Promise<PlayerActivitySnapshot> {
+  const now = Date.now();
+  const [activeGames, liveGames] = await Promise.all([
+    listUserActiveGames(userId).catch(() => [] as StoredGameRecord[]),
+    listLiveGames().catch(() => [] as StoredGameRecord[]),
+  ]);
+
+  const seated = activeGames
+    .filter((g) => g.playerOne.userId === userId || g.playerTwo.userId === userId)
+    .sort((a, b) => {
+      const aLive = a.status === "live" ? 0 : 1;
+      const bLive = b.status === "live" ? 0 : 1;
+      return aLive - bLive || b.updatedAt - a.updatedAt;
+    })[0];
+  if (seated) {
+    return { online: true, activity: { kind: "playing", game: toActivityGame(seated, now) } };
+  }
+
+  const watching = liveGames
+    .filter((g) => {
+      const seenAt = g.activeViewers?.[`u:${userId}`];
+      return typeof seenAt === "number" && now - seenAt < VIEWER_TTL_MS;
+    })
+    .sort((a, b) => b.updatedAt - a.updatedAt)[0];
+  if (watching) {
+    return { online: true, activity: { kind: "watching", game: toActivityGame(watching, now) } };
+  }
+
+  return { online, activity: { kind: "idle" } };
 }
 
 

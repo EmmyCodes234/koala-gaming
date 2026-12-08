@@ -35,9 +35,23 @@ import { MoveLogList } from "./MoveLogList";
 import { KoachCard } from "./KoachCard";
 import { KoachBoardCompareBar } from "./KoachBoardCompareBar";
 import { PlayerAvatar } from "./PlayerAvatar";
+import {
+  PlayerProfilePeek,
+  type PlayerPeekTarget,
+} from "./PlayerProfilePeek";
 import { PostGameCard } from "./PostGameCard";
 import { ArrowTileIcon, KoalaIcon } from "./ScrabbleIcons";
 import { SkeletonRoomInner } from "./skeleton/Skeleton";
+
+type PlayerLike = {
+  name: string;
+  handle: string;
+  avatarUrl?: string;
+  countryCode?: string;
+  highestBadgeId?: string;
+  rating?: number;
+  botId?: string;
+};
 
 function CrowdCommentRow({
   comment,
@@ -119,6 +133,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
   const [unreadCrowd, setUnreadCrowd] = useState(false);
   const [mutedHandles, setMutedHandles] = useState<string[]>([]);
   const [viewerListOpen, setViewerListOpen] = useState(false);
+  const [peekPlayer, setPeekPlayer] = useState<PlayerPeekTarget | null>(null);
 
   // Explicit Woogles Analyzer mode toggle: off by default in Live Watch, opened via "Analyze" and exited via "Done"
   const [analyzing, setAnalyzing] = useState(initialAnalyze);
@@ -396,7 +411,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
   // Keyboard Left/Right arrows for quick move stepping while Analyzer is active
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (!analyzing || !game || game.moves.length === 0) return;
+      if (!analyzing || peekPlayer || !game || game.moves.length === 0) return;
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
 
@@ -412,7 +427,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [analyzing, game?.moves.length, viewPly]);
+  }, [analyzing, game?.moves.length, viewPly, peekPlayer]);
 
   const viewState = useMemo(() => {
     if (!game) return null;
@@ -715,6 +730,18 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
     setPinnedCandIdx(null);
   };
 
+  const openPlayerPeek = (pl: PlayerLike) => {
+    if (pl.botId || !pl.handle || pl.handle.toLowerCase().startsWith("guest_")) return;
+    setPeekPlayer({
+      handle: pl.handle,
+      name: pl.name,
+      avatarUrl: pl.avatarUrl,
+      countryCode: pl.countryCode,
+      highestBadgeId: pl.highestBadgeId,
+      rating: pl.rating,
+    });
+  };
+
   const activeGhostBoard = useMemo(() => {
     if (!analyzing) return {};
     const idx = hoveredCandIdx ?? pinnedCandIdx;
@@ -953,13 +980,15 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                       {game.activeViewers && game.activeViewers.length > 0 ? (
                         <div className="flex flex-wrap gap-1.5">
                           {game.activeViewers.map((v) => (
-                            <span
+                            <button
+                              type="button"
                               key={v.handle}
-                              className="inline-flex items-center gap-1 rounded-full bg-rail py-0.5 pl-0.5 pr-2 text-[10.5px] font-semibold text-ink-2"
+                              onClick={() => openPlayerPeek(v)}
+                              className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-rail py-0.5 pr-2 pl-0.5 text-[10.5px] font-semibold text-ink-2 transition hover:bg-wash hover:text-ink"
                             >
                               <PlayerAvatar src={v.avatarUrl} name={v.name} size={16} />
                               {v.name}
-                            </span>
+                            </button>
                           ))}
                         </div>
                       ) : (
@@ -1088,6 +1117,11 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                           name={pl.name}
                           countryCode={pl.countryCode}
                           highestBadgeId={pl.highestBadgeId}
+                          onNameClick={
+                            !pl.botId && !pl.handle.toLowerCase().startsWith("guest_")
+                              ? () => openPlayerPeek(pl)
+                              : undefined
+                          }
                         />
                       </div>
                     </div>
@@ -1510,13 +1544,15 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                         {game.activeViewers && game.activeViewers.length > 0 ? (
                           <div className="flex flex-wrap gap-1.5">
                             {game.activeViewers.map((v) => (
-                              <span
+                              <button
+                                type="button"
                                 key={v.handle}
-                                className="inline-flex items-center gap-1 rounded-full bg-rail py-0.5 pl-0.5 pr-2 text-[10.5px] font-semibold text-ink-2"
+                                onClick={() => openPlayerPeek(v)}
+                                className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-rail py-0.5 pr-2 pl-0.5 text-[10.5px] font-semibold text-ink-2 transition hover:bg-wash hover:text-ink"
                               >
                                 <PlayerAvatar src={v.avatarUrl} name={v.name} size={16} />
                                 {v.name}
-                              </span>
+                              </button>
                             ))}
                           </div>
                         ) : (
@@ -1761,7 +1797,17 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                   >
                     <PlayerAvatar src={pl.avatarUrl} name={pl.name} size={22} />
                     <div className="min-w-0 flex-1 leading-tight">
-                      <div className="truncate text-[11px] font-bold text-ink">{pl.name}</div>
+                      {!pl.botId && !pl.handle.toLowerCase().startsWith("guest_") ? (
+                        <button
+                          type="button"
+                          onClick={() => openPlayerPeek(pl)}
+                          className="block max-w-full truncate text-left text-[11px] font-bold text-ink transition hover:text-gold-ink hover:underline"
+                        >
+                          {pl.name}
+                        </button>
+                      ) : (
+                        <div className="truncate text-[11px] font-bold text-ink">{pl.name}</div>
+                      )}
                       <div className="text-[9.5px] tabular-nums text-muted">{pl.rating}</div>
                     </div>
                     <span className="shrink-0 text-sm font-extrabold tabular-nums text-ink">
@@ -1801,6 +1847,11 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                               badgeSize={16}
                               flagClassName=""
                               badgeClassName=""
+                              onNameClick={
+                                !pl.botId && !pl.handle.toLowerCase().startsWith("guest_")
+                                  ? () => openPlayerPeek(pl)
+                                  : undefined
+                              }
                             />
                           </div>
                           <div className="text-[10px] text-muted">
@@ -1850,6 +1901,11 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
           </aside>
         </main>
       </div>
+      <PlayerProfilePeek
+        target={peekPlayer}
+        currentGameId={game?.id}
+        onClose={() => setPeekPlayer(null)}
+      />
     </AppShell>
   );
 }
