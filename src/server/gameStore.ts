@@ -2614,6 +2614,20 @@ export async function getGameSeriesStats(
   };
 }
 
+/**
+ * A board with no activity for far longer than its own turn length has been
+ * abandoned: the player closed the tab, the bot can no longer be ticked, and
+ * nothing will ever move it again. The record still exists (history, ratings),
+ * but it must not sit in the watch lobby as if a game were in progress.
+ */
+const ABANDONED_MIN_MS = 20 * 60_000;
+
+function isAbandonedLiveGame(game: StoredGameRecord, now: number): boolean {
+  const lastActivity = game.updatedAt || game.createdAt;
+  const perTurnMs = Math.max(1, game.minutesPerSide) * 60_000;
+  return now - lastActivity > Math.max(ABANDONED_MIN_MS, perTurnMs * 3);
+}
+
 export async function listLobbyGamesSummary(viewerUserId?: string | null) {
   await ensureAndAdvanceArenaGames(ARENA_LOBBY_MIN_INTERVAL_MS);
   let games = await listLiveGames();
@@ -2628,7 +2642,7 @@ export async function listLobbyGamesSummary(viewerUserId?: string | null) {
   const now = Date.now();
 
   const liveWatchGames: LobbyWatchCard[] = games
-    .filter((g) => g.status === "live")
+    .filter((g) => g.status === "live" && !isAbandonedLiveGame(g, now))
     .sort((a, b) => {
       // Showcase in-progress games with real tiles ahead of 0-0 unstarted tables
       const aStarted = a.moves.length > 0 ? 1 : 0;
