@@ -110,7 +110,7 @@ export function HookQuiz() {
                 aria-label={isFound ? `${letter}, found` : `Try ${letter}`}
                 className={`flex h-11 w-full touch-manipulation items-center justify-center rounded-[8px] border text-[14px] font-bold tabular-nums transition sm:text-[15px] ${
                   isFound
-                    ? "border-[#F0DCA4] bg-[#FFFAEA] text-[#D9C68C]"
+                    ? "border-[#F3D98A] bg-[#FFF8E3] text-[#8A5A00]"
                     : "border-[#E4DED1] bg-white text-[#111111] hover:-translate-y-0.5 hover:border-[#111111] active:scale-95"
                 } ${
                   isMiss
