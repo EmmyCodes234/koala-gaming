@@ -2623,7 +2623,13 @@ export async function getGameSeriesStats(
 const ABANDONED_MIN_MS = 20 * 60_000;
 
 function isAbandonedLiveGame(game: StoredGameRecord, now: number): boolean {
-  const lastActivity = game.updatedAt || game.createdAt;
+  // `updatedAt` moves when spectators join or a viewer heartbeat lands, so it
+  // says nothing about whether the players are still there. The current turn's
+  // start (or the bot's pending think, or the last auto tick) is the honest
+  // signal; a board with none of those has never started moving.
+  const lastActivity =
+    Math.max(game.turnStartedAt ?? 0, game.botThinkUntil ?? 0, game.lastAutoTickAt ?? 0) ||
+    game.createdAt;
   const perTurnMs = Math.max(1, game.minutesPerSide) * 60_000;
   return now - lastActivity > Math.max(ABANDONED_MIN_MS, perTurnMs * 3);
 }
