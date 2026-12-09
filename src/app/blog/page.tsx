@@ -100,7 +100,7 @@ export default function BlogIndexPage() {
                 alt="Koala in round glasses writing in a notebook beside a Scrabble board, with a paper plane, bookmark and trophy stickers"
                 width={1344}
                 height={756}
-                className="animate-float-gentle aspect-[5/4] w-full rounded-[26px] object-cover object-[68%_46%] mix-blend-multiply sm:rounded-[32px]"
+                className="animate-float-gentle aspect-[5/4] w-full rounded-[26px] object-cover object-right mix-blend-multiply sm:rounded-[32px]"
               />
             </div>
           </div>
