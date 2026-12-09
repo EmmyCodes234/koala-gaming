@@ -13,7 +13,13 @@ import {
 import { getAckeeEvaluator, getKwgLexicon } from "@/server/ackeePool";
 import { getUserPersonalLeaks, mergeUserPersonalLeaks } from "@/server/authStore";
 import { saveGameKoachReport, type StoredGameRecord } from "@/server/gameStore";
-import { generateKoachNarrative } from "./llm";
+import { generateKoachNarrative, resolveKoachLlmConfig } from "./llm";
+
+export function isFallbackKoachAnalysis(
+  analysis: Pick<KoachAnalysis, "provider" | "model">,
+): boolean {
+  return analysis.provider === "fallback" || analysis.model.includes(":fallback");
+}
 
 export function extractPersonalLeaksFromTelemetry(params: {
   game: Pick<StoredGameRecord, "id" | "dictionary">;
@@ -124,7 +130,10 @@ export async function runKoachForGame(params: {
   const seat = resolveTargetKoachSeat(game, requestedSeat, currentUserId);
   const seatKey: "0" | "1" = seat === 0 ? "0" : "1";
   const cachedReport = game.koachReports?.[seatKey];
-  if (cachedReport) {
+  const shouldUpgradeFallback = Boolean(
+    cachedReport && isFallbackKoachAnalysis(cachedReport) && resolveKoachLlmConfig(),
+  );
+  if (cachedReport && !shouldUpgradeFallback) {
     // Keep the "Drill N leaks" link accurate on repeat views.
     const cachedSeatObj = seat === 0 ? game.playerOne : game.playerTwo;
     let cachedLeakCount = 0;
@@ -194,10 +203,12 @@ export async function runKoachForGame(params: {
     dictionary: game.dictionary,
   });
 
-  // Persist cached Koach explanation onto the finished match record.
-  await saveGameKoachReport(game.id, seatKey, analysis).catch(() => {
-    // Non-fatal if persistence races; response still succeeds.
-  });
+  // Only cache genuine LLM-backed analyses so temporary fallbacks auto-upgrade once a key is set.
+  if (!isFallbackKoachAnalysis(analysis)) {
+    await saveGameKoachReport(game.id, seatKey, analysis).catch(() => {
+      // Non-fatal if persistence races; response still succeeds.
+    });
+  }
 
   // Save top Personal Leaks into the seated registered human user's Forge deck.
   let savedLeaksCount = 0;

@@ -360,6 +360,20 @@ test("resolveKoachLlmConfig switches cleanly between Groq and DeepSeek and falls
     assert.equal(offline.provider, "fallback");
     assert.match(offline.verdict, /RETINAS/);
     assert.ok(offline.howToWinNext.length >= 1);
+
+    const { isFallbackKoachAnalysis } = await loadTsModule("src/server/koach/coach.ts");
+    assert.equal(
+      isFallbackKoachAnalysis({ provider: "fallback", model: "ackee-deterministic" }),
+      true,
+    );
+    assert.equal(
+      isFallbackKoachAnalysis({ provider: "groq", model: "openai/gpt-oss-120b:fallback-429" }),
+      true,
+    );
+    assert.equal(
+      isFallbackKoachAnalysis({ provider: "groq", model: "openai/gpt-oss-120b" }),
+      false,
+    );
   } finally {
     if (prevProv === undefined) delete process.env.KOACH_PROVIDER;
     else process.env.KOACH_PROVIDER = prevProv;
