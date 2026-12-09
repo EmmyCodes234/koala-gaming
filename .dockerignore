@@ -1,0 +1,23 @@
+# Keep the build context small and never ship local secrets in the image.
+.git
+.gitignore
+.github
+.vscode
+.vercel
+.agents
+.claude
+.next
+node_modules
+npm-debug.log*
+.env
+.env.*
+!.env.example
+.koala-data
+data/.koala-data
+output
+research
+woogles-screenshots-reference
+tests
+scripts
+tsconfig.tsbuildinfo
+*.md
