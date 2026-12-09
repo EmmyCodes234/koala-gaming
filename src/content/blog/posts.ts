@@ -1,0 +1,26 @@
+import type { BlogPost } from "./types";
+import Post, { meta as hooksMeta } from "./five-letter-words-hooks";
+
+const REGISTRY: BlogPost[] = [{ meta: hooksMeta, Content: Post }];
+
+/** Newest first. Add a post by importing it here — everything else is derived. */
+export const posts: BlogPost[] = [...REGISTRY].sort(
+  (a, b) => Date.parse(b.meta.publishedAt) - Date.parse(a.meta.publishedAt),
+);
+
+export function getPost(slug: string): BlogPost | undefined {
+  return posts.find((post) => post.meta.slug === slug);
+}
+
+export function getFeaturedPost(): BlogPost | undefined {
+  return posts[0];
+}
+
+export function formatPostDate(iso: string): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(iso));
+}

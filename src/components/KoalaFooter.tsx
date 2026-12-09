@@ -27,6 +27,9 @@ export function KoalaFooter() {
           <Link href="/tournaments" className="transition hover:text-[#FFD200]">
             Tournaments
           </Link>
+          <Link href="/blog" className="transition hover:text-[#9B7BFF]">
+            Blog
+          </Link>
           <Link href="/team" className="transition hover:text-[#00C896]">
             Team
           </Link>

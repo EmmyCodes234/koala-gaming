@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
-import { ArrowTileIcon, KoalaIcon } from "./ScrabbleIcons";
+import { MarketingHeader } from "./blog/MarketingHeader";
 import { HeroWordWall } from "./HeroWordWall";
 import { FeatureTrio } from "./FeatureTrio";
 import { ActionBoardSection } from "./ActionBoardSection";
@@ -21,40 +20,7 @@ export function LandingPageClient() {
   return (
     <div className="min-h-screen bg-white text-[#111111] antialiased">
       {/* Top Bar */}
-      <header className="mx-auto flex w-full max-w-[1440px] items-center justify-between px-4 py-4 sm:px-6 sm:py-5 md:px-8">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-2 text-[26px] leading-none tracking-[-0.03em] text-[#111111] sm:text-[28px]"
-          style={{ fontVariationSettings: '"wght" 780, "ROND" 100' }}
-        >
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#FFD200] text-[#111111]">
-            <KoalaIcon size={19} />
-          </span>
-          <span>Koala.</span>
-        </Link>
-
-        <div className="flex items-center gap-3.5 sm:gap-5">
-          <Link
-            href="/tournaments"
-            className="text-xs font-semibold whitespace-nowrap text-[#333333] transition hover:text-[#111111] sm:text-sm"
-          >
-            Tournaments
-          </Link>
-          <Link
-            href="/team"
-            className="text-xs font-semibold whitespace-nowrap text-[#333333] transition hover:text-[#111111] sm:text-sm"
-          >
-            Team
-          </Link>
-          <Link
-            href="/play"
-            className="inline-flex items-center gap-2 rounded-full bg-[#111111] px-4 py-2 text-xs font-semibold whitespace-nowrap text-white transition hover:bg-[#2A2A2A] active:scale-[0.98] sm:px-5 sm:py-2.5 sm:text-sm"
-          >
-            <span>Play now</span>
-            <ArrowTileIcon size={15} direction="right" />
-          </Link>
-        </div>
-      </header>
+      <MarketingHeader />
 
       <main>
         {/* Dramatic Hero Word Wall */}
