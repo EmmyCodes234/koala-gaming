@@ -96,11 +96,11 @@ export default function BlogIndexPage() {
 
             <div className="md:col-span-6 lg:col-span-7">
               <img
-                src="/illustrations/blog-hero.jpg"
+                src="/illustrations/blog-hero-art.jpg"
                 alt="Koala in round glasses writing in a notebook beside a Scrabble board, with a paper plane, bookmark and trophy stickers"
-                width={1344}
-                height={756}
-                className="animate-float-gentle aspect-[5/4] w-full rounded-[26px] object-cover object-right mix-blend-multiply sm:rounded-[32px]"
+                width={720}
+                height={522}
+                className="animate-float-gentle ml-auto w-full max-w-[600px]"
               />
             </div>
           </div>
