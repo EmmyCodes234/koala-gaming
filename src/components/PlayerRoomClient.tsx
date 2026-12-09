@@ -30,6 +30,7 @@ import { GhostBoardTile, LiveGameBoard } from "./LiveGameBoard";
 import { ensureGuestSession } from "./lobby/lobbyApi";
 import { MoveLogList } from "./MoveLogList";
 import { KoachCard } from "./KoachCard";
+import { KoachPostGame } from "./KoachPostGame";
 import { KoachBoardCompareBar } from "./KoachBoardCompareBar";
 import { PlayerAvatar } from "./PlayerAvatar";
 import {
@@ -481,6 +482,11 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     !lastMove.challenged &&
     lastMove.playerIndex !== mySeat;
 
+  // Opponent has emptied their rack; the rules wait on this seat to pass
+  // (or challenge the final play) before the result can be scored.
+  const awaitingOutplay =
+    !!game && game.status === "live" && isMyTurn && game.pendingOutplay;
+
   useEffect(() => {
     if (!lastMove || !lastMoveSoundKey) return;
     // Seed on mount so opening an old match does not replay its history.
@@ -587,7 +593,9 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   }, [game, humanSeats, isSeatedPlayer, mySeat]);
 
   useEffect(() => {
-    if (!analyzing || !isGameDone || !koachEligible) return;
+    // Load the post-game read as soon as the game ends so the Koach moment is
+    // ready before the player has to ask for it.
+    if (!isGameDone || !koachEligible) return;
     const key = `${gameId}:${activeKoachSeat}`;
     if (koachFetchedRef.current === key || koachBySeat[activeKoachSeat]) return;
     koachFetchedRef.current = key;
@@ -601,7 +609,8 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
       .then(async (res) => {
         const data = (await res.json().catch(() => ({}))) as {
           eligible?: boolean;
-          analysis?: KoachAnalysis;
+          analysis?: KoachAnalysis | null;
+          message?: string | null;
           savedLeaksCount?: number;
           error?: string;
         };
@@ -614,13 +623,15 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
           if (typeof data.savedLeaksCount === "number" && data.savedLeaksCount > 0) {
             setKoachLeaksSaved(data.savedLeaksCount);
           }
+        } else if (data.eligible && data.message) {
+          setKoachError(data.message);
         }
       })
       .catch(() => {
         setKoachError("Koach could not reach the server.");
       })
       .finally(() => setKoachLoading(false));
-  }, [analyzing, isGameDone, koachEligible, gameId, activeKoachSeat, koachBySeat]);
+  }, [isGameDone, koachEligible, gameId, activeKoachSeat, koachBySeat]);
 
   const handleSelectCandidate = useCallback((idx: number) => {
     setPinnedCandIdx((prev) => (prev === idx ? null : idx));
@@ -863,7 +874,8 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
 
   // Pre-move support: placing tiles is allowed on any live turn. Cancelled/recalled logic
   // needs game status, seat, and analyze state rather than "is it my turn".
-  const canDraft = !!game && game.status === "live" && isSeatedPlayer && !analyzing;
+  const canDraft =
+    !!game && game.status === "live" && isSeatedPlayer && !analyzing && !awaitingOutplay;
 
   // If the opponent occupies a cell we pre-drafted on, cancel that pre-move tile and return it to the rack.
   // We keep a ref to the current drafted state so we can read it in the effect without
@@ -1943,6 +1955,12 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
       boardRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
     });
   };
+  // From the post-game card: enter review mode, then land on the exact turn.
+  const handleShowPostGameMoment = (moment: KoachKeyMoment) => {
+    closeKoachCompare();
+    setAnalyzing(true);
+    handleShowKoachMoment(moment);
+  };
   const handleCandHover = (idx: number | null) => {
     if (idx !== null) closeKoachCompare();
     setHoveredCandIdx(idx);
@@ -2395,6 +2413,17 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               </div>
             )}
 
+            {awaitingOutplay && (
+              <div className="mt-1.5 w-full max-w-[540px] rounded-[12px] bg-gold/[0.12] px-3.5 py-2.5 text-left text-[11.5px] leading-snug text-ink ring-1 ring-gold/40 lg:w-[min(100%,calc(100dvh-180px))]">
+                <span className="font-extrabold">
+                  {oppPlayer?.name ?? "Your opponent"} played their last tiles.
+                </span>{" "}
+                <span className="text-ink-2">
+                  Pass to finish the game — or challenge the last play.
+                </span>
+              </div>
+            )}
+
             {canDraft && !isMyTurn && (
               <div className="mt-1.5 w-full max-w-[540px] rounded-[10px] bg-sky/20 px-3 py-1.5 text-center text-[10.5px] font-bold leading-snug text-sky-ink ring-1 ring-sky/30 lg:w-[min(100%,calc(100dvh-180px))]">
                 Pre-move: place tiles now — press Play on your turn
@@ -2569,6 +2598,17 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                     ) : null
                   }
                 />
+                {!analyzing && (
+                  <KoachPostGame
+                    gameId={game.id}
+                    analysis={koachBySeat[activeKoachSeat] ?? null}
+                    loading={koachLoading}
+                    error={koachError}
+                    eligible={koachEligible}
+                    onShowMoment={handleShowPostGameMoment}
+                    savedLeaksCount={koachLeaksSaved}
+                  />
+                )}
                 {currentUser?.isGuest && (
                   <div className="mt-2 flex w-full max-w-[540px] flex-col gap-2 rounded-[12px] border border-line bg-rail px-4 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between lg:w-[min(100%,calc(100dvh-180px))]">
                     <span className="text-ink-3">
@@ -2726,9 +2766,11 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 type="button"
                 disabled={!isMyTurn || submitting}
                 onClick={handlePass}
-                className="koala-btn-slate cursor-pointer rounded-[11px] py-2 text-xs font-bold disabled:opacity-40"
+                className={`koala-btn-slate cursor-pointer rounded-[11px] py-2 text-xs font-bold disabled:opacity-40 ${
+                  awaitingOutplay ? "ring-2 ring-gold text-gold-ink" : ""
+                }`}
               >
-                Pass
+                {awaitingOutplay ? "Pass to finish" : "Pass"}
               </button>
 
               <button
@@ -2747,7 +2789,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
 
               <button
                 type="button"
-                disabled={!isMyTurn || game.bagCount < 7 || submitting}
+                disabled={!isMyTurn || game.bagCount < 7 || submitting || awaitingOutplay}
                 onClick={() => {
                   setExchangeSelectedIds([]);
                   setExchangeOpen(true);
@@ -2759,7 +2801,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
 
               <button
                 type="button"
-                disabled={!isMyTurn || drafted.length === 0 || submitting}
+                disabled={!isMyTurn || drafted.length === 0 || submitting || awaitingOutplay}
                 onClick={() => void submitPlayMove()}
                 className="koala-btn-amber cursor-pointer rounded-[11px] py-2 text-xs font-extrabold disabled:opacity-40"
               >
@@ -2778,7 +2820,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               </button>
               <button
                 type="button"
-                disabled={!isMyTurn || drafted.length === 0 || submitting}
+                disabled={!isMyTurn || drafted.length === 0 || submitting || awaitingOutplay}
                 onClick={() => void submitPlayMove()}
                 className="koala-btn-amber row-span-2 flex cursor-pointer flex-col items-center justify-center rounded-[12px] px-2 py-2 text-sm font-extrabold leading-tight disabled:opacity-40"
               >
@@ -2816,13 +2858,17 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 type="button"
                 disabled={!isMyTurn || submitting}
                 onClick={handlePass}
-                className="koala-btn-slate cursor-pointer whitespace-nowrap rounded-[10px] px-2 py-2 text-xs font-bold disabled:opacity-40"
+                className={`koala-btn-slate cursor-pointer rounded-[10px] px-2 py-2 text-xs font-bold disabled:opacity-40 ${
+                  awaitingOutplay
+                    ? "ring-2 ring-gold text-gold-ink leading-tight"
+                    : "whitespace-nowrap"
+                }`}
               >
-                Pass
+                {awaitingOutplay ? "Pass to finish" : "Pass"}
               </button>
               <button
                 type="button"
-                disabled={!isMyTurn || game.bagCount < 7 || submitting}
+                disabled={!isMyTurn || game.bagCount < 7 || submitting || awaitingOutplay}
                 onClick={() => {
                   setExchangeSelectedIds([]);
                   setExchangeOpen(true);

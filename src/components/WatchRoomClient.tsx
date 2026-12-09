@@ -33,6 +33,7 @@ import { GameInfoStrip } from "./GameInfoStrip";
 import { GhostBoardTile, LiveGameBoard } from "./LiveGameBoard";
 import { MoveLogList } from "./MoveLogList";
 import { KoachCard } from "./KoachCard";
+import { KoachPostGame } from "./KoachPostGame";
 import { KoachBoardCompareBar } from "./KoachBoardCompareBar";
 import { PlayerAvatar } from "./PlayerAvatar";
 import {
@@ -675,7 +676,9 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
   }, [viewingSeat, humanSeats, koachSeat]);
 
   useEffect(() => {
-    if (!analyzing || !game || game.status !== "done" || !koachEligible) return;
+    // Load the post-game read as soon as the game ends so the Koach moment is
+    // ready before the viewer has to ask for it.
+    if (!game || game.status !== "done" || !koachEligible) return;
     const key = `${resolvedGameId}:${activeKoachSeat}`;
     if (koachFetchedRef.current === key || koachBySeat[activeKoachSeat]) return;
     koachFetchedRef.current = key;
@@ -689,7 +692,8 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
       .then(async (res) => {
         const data = (await res.json().catch(() => ({}))) as {
           eligible?: boolean;
-          analysis?: KoachAnalysis;
+          analysis?: KoachAnalysis | null;
+          message?: string | null;
           savedLeaksCount?: number;
           error?: string;
         };
@@ -702,13 +706,15 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
           if (typeof data.savedLeaksCount === "number" && data.savedLeaksCount > 0) {
             setKoachLeaksSaved(data.savedLeaksCount);
           }
+        } else if (data.eligible && data.message) {
+          setKoachError(data.message);
         }
       })
       .catch(() => {
         setKoachError("Koach could not reach the server.");
       })
       .finally(() => setKoachLoading(false));
-  }, [analyzing, game, koachEligible, resolvedGameId, activeKoachSeat, koachBySeat]);
+  }, [game, koachEligible, resolvedGameId, activeKoachSeat, koachBySeat]);
 
   const handleSelectCandidate = useCallback((idx: number) => {
     closeKoachCompare();
@@ -843,6 +849,11 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
     requestAnimationFrame(() => {
       boardRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
     });
+  };
+  const handleShowPostGameMoment = (moment: KoachKeyMoment) => {
+    closeKoachCompare();
+    setAnalyzing(true);
+    handleShowKoachMoment(moment);
   };
   const handleCandHover = (idx: number | null) => {
     if (idx !== null) closeKoachCompare();
@@ -1280,31 +1291,48 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
 
             {/* Woogles Watch Action Strip OR Post-Game Result Card */}
             {game.status === "done" ? (
-              <PostGameCard
-                game={game}
-                viewerSeat="spectator"
-                analyzing={analyzing}
-                curPly={curPly}
-                totalMoves={totalMoves}
-                canAnalyze={game.status === "done" || game.mode === "arena" || game.mode === "bot"}
-                exitHref="/watch"
-                onStartAnalyze={enterAnalyzer}
-                onStepFirst={stepFirst}
-                onStepPrev={stepPrev}
-                onStepNext={stepNext}
-                onStepLast={stepLive}
-                onExitAnalyze={exitAnalyzer}
-                extraAction={
-                  game.nextArenaMatchId ? (
-                    <Link
-                      href={`/watch/${game.nextArenaMatchId}`}
-                      className="koala-btn-slate flex min-h-[38px] items-center justify-center whitespace-nowrap rounded-[10px] px-4 text-xs font-bold"
-                    >
-                      Watch Next &rarr;
-                    </Link>
-                  ) : null
-                }
-              />
+              <>
+                <PostGameCard
+                  game={game}
+                  viewerSeat="spectator"
+                  analyzing={analyzing}
+                  curPly={curPly}
+                  totalMoves={totalMoves}
+                  canAnalyze={game.status === "done" || game.mode === "arena" || game.mode === "bot"}
+                  exitHref="/watch"
+                  onStartAnalyze={enterAnalyzer}
+                  onStepFirst={stepFirst}
+                  onStepPrev={stepPrev}
+                  onStepNext={stepNext}
+                  onStepLast={stepLive}
+                  onExitAnalyze={exitAnalyzer}
+                  extraAction={
+                    game.nextArenaMatchId ? (
+                      <Link
+                        href={`/watch/${game.nextArenaMatchId}`}
+                        className="koala-btn-slate flex min-h-[38px] items-center justify-center whitespace-nowrap rounded-[10px] px-4 text-xs font-bold"
+                      >
+                        Watch Next &rarr;
+                      </Link>
+                    ) : null
+                  }
+                />
+                {!analyzing && (
+                  <KoachPostGame
+                    gameId={resolvedGameId}
+                    analysis={koachBySeat[activeKoachSeat] ?? null}
+                    loading={koachLoading}
+                    error={koachError}
+                    eligible={koachEligible}
+                    seats={viewingSeat === null && humanSeats.length > 1 ? humanSeats : undefined}
+                    activeSeat={activeKoachSeat}
+                    onSelectSeat={viewingSeat === null ? handleSelectKoachSeat : undefined}
+                    onShowMoment={handleShowPostGameMoment}
+                    savedLeaksCount={koachLeaksSaved}
+                    canDrill={!currentUser?.isGuest && !!currentUser}
+                  />
+                )}
+              </>
             ) : analyzing ? (
               <div className="mt-2.5 flex items-center justify-center gap-1.5 tabular-nums">
                 <button

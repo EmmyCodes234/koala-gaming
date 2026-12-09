@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { KoachProse } from "./KoachProse";
 import type { KoachAnalysis, KoachKeyMoment, KoachMomentTag } from "@/lib/koach";
 
 const TAG_META: Record<KoachMomentTag, { label: string; tone: string }> = {
@@ -56,8 +57,8 @@ export function KoachCard({
 
   if (error && !analysis) {
     return (
-      <div className="rounded-[16px] border border-line bg-surface px-4 py-3 text-xs text-muted-2">
-        {error}
+      <div className="rounded-[16px] border border-line bg-surface px-4 py-3 text-xs text-ink-2">
+        <span className="font-bold text-ink">Koach:</span> {error}
       </div>
     );
   }
@@ -123,9 +124,16 @@ export function KoachCard({
         {analysis.headline}
       </h3>
 
-      <p className="mt-1.5 text-[12px] leading-relaxed text-ink-2">
-        {analysis.verdict}
-      </p>
+      <div className="mt-3">
+        <div className="text-[10.5px] font-bold uppercase tracking-wide text-muted-2">
+          The story
+        </div>
+        <KoachProse
+          text={analysis.verdict}
+          lead
+          className="mt-1.5 text-[12px] leading-relaxed text-ink-2"
+        />
+      </div>
 
       {analysis.howToWinNext.length > 0 && (
         <div className="mt-3 rounded-[11px] border border-line bg-rail px-3 py-2.5">
@@ -138,7 +146,7 @@ export function KoachCard({
             {analysis.howToWinNext.map((tip, i) => (
               <li key={i} className="flex items-start gap-1.5">
                 <span className="mt-0.5 text-gold-ink">•</span>
-                <span>{tip}</span>
+                <KoachProse text={tip} className="min-w-0" />
               </li>
             ))}
           </ul>
@@ -189,9 +197,10 @@ export function KoachCard({
                       {meta.label}
                     </span>
                   </div>
-                  <p className="mt-0.5 text-[11px] leading-snug text-ink-3">
-                    {m.explanation}
-                  </p>
+                  <KoachProse
+                    text={m.explanation}
+                    className="mt-0.5 text-[11px] leading-snug text-ink-3"
+                  />
                   <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[9.5px] tabular-nums text-muted-2">
                     <span className="inline-flex items-center gap-1 whitespace-nowrap">
                       <span className="h-1.5 w-1.5 rounded-full bg-gold" aria-hidden="true" />
@@ -224,7 +233,9 @@ export function KoachCard({
       )}
 
       <div className="mt-3 flex flex-col gap-1.5 border-t border-line pt-2.5 text-[11px]">
-        <span className="text-muted">{analysis.nextPracticeFocus}</span>
+        {analysis.nextPracticeFocus ? (
+          <span className="text-muted">{analysis.nextPracticeFocus}</span>
+        ) : null}
         {canDrillLeaks && (
           <Link
             href={`/train?mode=leaks&game=${encodeURIComponent(gameId)}`}

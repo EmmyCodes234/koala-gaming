@@ -279,7 +279,7 @@ test("attachKoachMovePreviews attaches played and best tiles and the overlay han
   assert.equal(Object.keys(bestOnly.ghostBoard).length, 4);
 });
 
-test("resolveKoachLlmConfig switches cleanly between Groq and DeepSeek and falls back safely", async () => {
+test("resolveKoachLlmConfig switches between Groq and DeepSeek, and reports unavailable offline", async () => {
   const { resolveKoachLlmConfig, generateKoachNarrative } = await loadTsModule(
     "src/server/koach/llm.ts",
   );
@@ -302,7 +302,7 @@ test("resolveKoachLlmConfig switches cleanly between Groq and DeepSeek and falls
     assert.equal(dsCfg?.provider, "deepseek");
     assert.match(dsCfg?.endpoint ?? "", /api\.deepseek\.com/);
 
-    // Deterministic offline fallback when no keys exist
+    // No keys: Koach must report unavailable rather than invent a report.
     delete process.env.KOACH_PROVIDER;
     delete process.env.GROQ_API_KEY;
     delete process.env.DEEPSEEK_API_KEY;
@@ -357,23 +357,7 @@ test("resolveKoachLlmConfig switches cleanly between Groq and DeepSeek and falls
       dictionary: "CSW24",
     });
 
-    assert.equal(offline.provider, "fallback");
-    assert.match(offline.verdict, /RETINAS/);
-    assert.ok(offline.howToWinNext.length >= 1);
-
-    const { isFallbackKoachAnalysis } = await loadTsModule("src/server/koach/coach.ts");
-    assert.equal(
-      isFallbackKoachAnalysis({ provider: "fallback", model: "ackee-deterministic" }),
-      true,
-    );
-    assert.equal(
-      isFallbackKoachAnalysis({ provider: "groq", model: "openai/gpt-oss-120b:fallback-429" }),
-      true,
-    );
-    assert.equal(
-      isFallbackKoachAnalysis({ provider: "groq", model: "openai/gpt-oss-120b" }),
-      false,
-    );
+    assert.equal(offline, null);
   } finally {
     if (prevProv === undefined) delete process.env.KOACH_PROVIDER;
     else process.env.KOACH_PROVIDER = prevProv;

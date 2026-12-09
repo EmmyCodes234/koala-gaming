@@ -197,6 +197,8 @@ export interface ClientGameView {
   turnIndex: 0 | 1;
   turnCount: number;
   consecutivePasses: number;
+  /** Opponent just played out; this seat must pass to finish, or challenge. */
+  pendingOutplay: boolean;
   viewerSeat: 0 | 1 | "spectator";
   playerOne: Omit<SeatPlayer, "rack"> & { rack: RackTile[]; rackCount: number };
   playerTwo: Omit<SeatPlayer, "rack"> & { rack: RackTile[]; rackCount: number };
@@ -2351,6 +2353,7 @@ export async function sanitizeGameForViewer(
     turnIndex: game.turnIndex,
     turnCount: game.turnCount,
     consecutivePasses: game.consecutivePasses,
+    pendingOutplay: Boolean(game.pendingOutplay),
     viewerSeat,
     playerOne: {
       ...game.playerOne,

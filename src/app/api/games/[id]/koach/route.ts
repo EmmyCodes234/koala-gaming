@@ -68,6 +68,7 @@ export async function POST(
       cached: result.cached,
       seatIndex: result.seatIndex,
       analysis: result.analysis,
+      message: result.message ?? null,
       savedLeaksCount: result.savedLeaksCount,
     },
     { headers: { "Cache-Control": "no-store" } },

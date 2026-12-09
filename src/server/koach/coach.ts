@@ -13,9 +13,13 @@ import {
 import { getAckeeEvaluator, getKwgLexicon } from "@/server/ackeePool";
 import { getUserPersonalLeaks, mergeUserPersonalLeaks } from "@/server/authStore";
 import { saveGameKoachReport, type StoredGameRecord } from "@/server/gameStore";
-import { generateKoachNarrative, resolveKoachLlmConfig } from "./llm";
+import { generateKoachNarrative } from "./llm";
 
-export function isFallbackKoachAnalysis(
+const KOACH_UNAVAILABLE_MESSAGE =
+  "Koach isn't available right now. Try again in a moment.";
+
+/** Older reports may hold a deterministic fallback; those are not served. */
+function isLegacyFallbackReport(
   analysis: Pick<KoachAnalysis, "provider" | "model">,
 ): boolean {
   return analysis.provider === "fallback" || analysis.model.includes(":fallback");
@@ -105,7 +109,8 @@ export type KoachServiceResult =
       eligible: true;
       cached: boolean;
       seatIndex: 0 | 1;
-      analysis: KoachAnalysis;
+      analysis: KoachAnalysis | null;
+      message?: string;
       report?: MatchReportResult;
       savedLeaksCount: number;
     };
@@ -130,10 +135,7 @@ export async function runKoachForGame(params: {
   const seat = resolveTargetKoachSeat(game, requestedSeat, currentUserId);
   const seatKey: "0" | "1" = seat === 0 ? "0" : "1";
   const cachedReport = game.koachReports?.[seatKey];
-  const shouldUpgradeFallback = Boolean(
-    cachedReport && isFallbackKoachAnalysis(cachedReport) && resolveKoachLlmConfig(),
-  );
-  if (cachedReport && !shouldUpgradeFallback) {
+  if (cachedReport && !isLegacyFallbackReport(cachedReport)) {
     // Keep the "Drill N leaks" link accurate on repeat views.
     const cachedSeatObj = seat === 0 ? game.playerOne : game.playerTwo;
     let cachedLeakCount = 0;
@@ -203,14 +205,9 @@ export async function runKoachForGame(params: {
     dictionary: game.dictionary,
   });
 
-  // Only cache genuine LLM-backed analyses so temporary fallbacks auto-upgrade once a key is set.
-  if (!isFallbackKoachAnalysis(analysis)) {
-    await saveGameKoachReport(game.id, seatKey, analysis).catch(() => {
-      // Non-fatal if persistence races; response still succeeds.
-    });
-  }
-
-  // Save top Personal Leaks into the seated registered human user's Forge deck.
+  // Save top Personal Leaks into the seated registered human user's Forge deck,
+  // even when the narrative is unavailable: the board positions are engine
+  // facts and still useful to practise.
   let savedLeaksCount = 0;
   const targetUserId = targetSeatObj.userId;
   if (
@@ -229,6 +226,21 @@ export async function runKoachForGame(params: {
       });
     }
   }
+
+  if (!analysis) {
+    return {
+      eligible: true,
+      cached: false,
+      seatIndex: seat,
+      analysis: null,
+      message: KOACH_UNAVAILABLE_MESSAGE,
+      savedLeaksCount,
+    };
+  }
+
+  await saveGameKoachReport(game.id, seatKey, analysis).catch(() => {
+    // Non-fatal if persistence races; response still succeeds.
+  });
 
   return {
     eligible: true,
