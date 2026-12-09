@@ -108,7 +108,7 @@ export function HookQuiz() {
                 onClick={() => guess(letter)}
                 disabled={isFound || revealed || complete}
                 aria-label={isFound ? `${letter}, found` : `Try ${letter}`}
-                className={`flex aspect-square w-full items-center justify-center rounded-[8px] border text-[14px] font-bold tabular-nums transition sm:text-[15px] ${
+                className={`flex h-11 w-full touch-manipulation items-center justify-center rounded-[8px] border text-[14px] font-bold tabular-nums transition sm:text-[15px] ${
                   isFound
                     ? "border-[#F0DCA4] bg-[#FFFAEA] text-[#D9C68C]"
                     : "border-[#E4DED1] bg-white text-[#111111] hover:-translate-y-0.5 hover:border-[#111111] active:scale-95"
