@@ -87,6 +87,11 @@ export function BadgesPanel({
         if (!a.record && b.record) return 1;
         if (a.record && b.record) return b.record.earnedAt - a.record.earnedAt;
         if (b.ratio !== a.ratio) return b.ratio - a.ratio;
+        // Nothing in progress yet: lead with the easiest next step, not a
+        // legendary badge that is thousands of games away.
+        const targetA = a.badge.target ?? Number.MAX_SAFE_INTEGER;
+        const targetB = b.badge.target ?? Number.MAX_SAFE_INTEGER;
+        if (targetA !== targetB) return targetA - targetB;
         return b.badge.priority - a.badge.priority;
       });
   }, [catalog, earned, family, signals]);
@@ -212,7 +217,7 @@ export function BadgesPanel({
         </div>
       ) : null}
 
-      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
         {shown.map(({ badge, record, progress }) => {
           const backfilled = record?.detail === BACKFILL_DETAIL;
           const isNew = record
@@ -266,7 +271,8 @@ export function BadgesPanel({
                     />
                   </span>
                   <span className="mt-1 block text-[9px] tabular-nums text-muted-2">
-                    {formatNumber(progress.current)} / {formatNumber(progress.target)}
+                    {formatNumber(progress.current)} / {formatNumber(progress.target)}{" "}
+                    {progress.unit}
                   </span>
                 </span>
               ) : (
