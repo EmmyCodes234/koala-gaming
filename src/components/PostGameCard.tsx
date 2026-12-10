@@ -254,40 +254,40 @@ export function PostGameCard({
         <div aria-live="polite">
           {showBadges && (
             <div className="mt-3 border-t border-line pt-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-                  <span className="whitespace-nowrap text-[9px] font-bold uppercase tracking-[0.16em] text-muted">
-                    New in your case
-                  </span>
-                  {badgeShowcase.map(({ entry, badge }, index) => (
-                    <span
-                      key={entry.badgeId}
-                      className="animate-badge-stamp inline-flex items-center gap-1.5 rounded-full border border-line bg-rail py-0.5 pl-0.5 pr-2.5"
-                      style={{ animationDelay: `${index * 70}ms` }}
-                    >
-                      <BadgeMedal badgeId={badge.id} size={26} />
-                      <span className="text-[11px] font-bold leading-none text-ink">
-                        {badge.name}
-                      </span>
-                      <span
-                        className={`text-[8px] font-bold uppercase leading-none tracking-[0.1em] ${RARITY_TONE[badge.rarity]}`}
-                      >
-                        {RARITY_LABEL[badge.rarity]}
-                      </span>
-                    </span>
-                  ))}
-                  {badgeOverflow > 0 && (
-                    <span className="text-[10.5px] font-semibold text-muted">
-                      +{badgeOverflow} more
-                    </span>
-                  )}
-                </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="whitespace-nowrap text-[9px] font-bold uppercase tracking-[0.16em] text-muted">
+                  New in your case
+                </span>
                 <Link
                   href="/profile"
-                  className="text-[10.5px] font-semibold text-ink-3 transition hover:text-ink"
+                  className="whitespace-nowrap text-[10.5px] font-semibold text-ink-3 transition hover:text-ink"
                 >
                   Open your case &rarr;
                 </Link>
+              </div>
+              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                {badgeShowcase.map(({ entry, badge }, index) => (
+                  <span
+                    key={entry.badgeId}
+                    className="animate-badge-stamp inline-flex items-center gap-1.5 rounded-full border border-line bg-rail py-0.5 pl-0.5 pr-2.5"
+                    style={{ animationDelay: `${index * 70}ms` }}
+                  >
+                    <BadgeMedal badgeId={badge.id} size={24} />
+                    <span className="text-[11px] font-bold leading-none text-ink">
+                      {badge.name}
+                    </span>
+                    <span
+                      className={`text-[8px] font-bold uppercase leading-none tracking-[0.1em] ${RARITY_TONE[badge.rarity]}`}
+                    >
+                      {RARITY_LABEL[badge.rarity]}
+                    </span>
+                  </span>
+                ))}
+                {badgeOverflow > 0 && (
+                  <span className="text-[10.5px] font-semibold text-muted">
+                    +{badgeOverflow} more
+                  </span>
+                )}
               </div>
             </div>
           )}
