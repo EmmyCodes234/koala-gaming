@@ -538,14 +538,11 @@ function evaluateCandidateDeep(params: {
     if (opp.bingo) oppBingo = true;
     if (followUp && opp.move) {
       const b2 = applyTiles(boardAfter, opp.move.tilesPlaced);
+      // The bot draws to seven immediately after its own play, before the
+      // opponent moves. The real bag gives that next rack exactly.
       const followDraws =
         perfectBag && perfectBag.length > 0
-          ? [
-              perfectBag.slice(
-                opp.move.tilesPlaced.length,
-                opp.move.tilesPlaced.length + drawCount,
-              ),
-            ]
+          ? [perfectBag.slice(0, drawCount)]
           : (draws ?? [[]]);
       for (const draw of followDraws) {
         const nextRack = [...ourLeave, ...draw];
