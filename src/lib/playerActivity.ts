@@ -66,7 +66,7 @@ export function describePlayerActivity(
     return {
       tone: "watching",
       label: "Watching live",
-      detail: "Spectating a live board.",
+      detail: `${activity.game.playerOne.name} vs ${activity.game.playerTwo.name}.`,
       game: activity.game,
     };
   }

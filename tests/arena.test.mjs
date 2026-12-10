@@ -52,3 +52,84 @@ test("arena meta names the matchup and drops the retired slots", async () => {
   assert.equal(arenaMetaForSlot(2), null);
   assert.equal(arenaMetaForSlot(3), null);
 });
+
+test("the head-to-head ledger counts wins, points and the biggest margin", async () => {
+  const { appendArenaResult, emptyArenaSummary, arenaWinner } = await loadArena();
+
+  let summary = emptyArenaSummary();
+  summary = appendArenaResult(summary, {
+    id: "g1",
+    santaScore: 470,
+    dropbearScore: 380,
+    at: 1,
+  });
+  summary = appendArenaResult(summary, {
+    id: "g2",
+    santaScore: 410,
+    dropbearScore: 420,
+    at: 2,
+  });
+  summary = appendArenaResult(summary, {
+    id: "g3",
+    santaScore: 500,
+    dropbearScore: 300,
+    at: 3,
+  });
+
+  assert.equal(summary.games, 3);
+  assert.equal(summary.santaWins, 2);
+  assert.equal(summary.dropbearWins, 1);
+  assert.equal(summary.santaPoints, 1380);
+  assert.equal(summary.dropbearPoints, 1100);
+  assert.equal(summary.biggestMargin, 200);
+  assert.equal(summary.biggestMarginWinner, "santa");
+  assert.equal(summary.lastResults[0].id, "g3");
+  assert.equal(arenaWinner(summary.lastResults[0]), "santa");
+});
+
+test("the recent list is capped and the streak reads newest first", async () => {
+  const { appendArenaResult, emptyArenaSummary, arenaStreak, ARENA_RECENT_LIMIT } =
+    await loadArena();
+
+  let summary = emptyArenaSummary();
+  for (let i = 0; i < ARENA_RECENT_LIMIT + 5; i += 1) {
+    summary = appendArenaResult(summary, {
+      id: `g${i}`,
+      santaScore: 400,
+      dropbearScore: 300,
+      at: i,
+    });
+  }
+  assert.equal(summary.games, ARENA_RECENT_LIMIT + 5);
+  assert.equal(summary.lastResults.length, ARENA_RECENT_LIMIT);
+  assert.deepEqual(arenaStreak(summary), { winner: "santa", count: ARENA_RECENT_LIMIT });
+});
+
+test("a draw does not count as a win", async () => {
+  const { appendArenaResult, emptyArenaSummary, arenaWinner, arenaStreak } = await loadArena();
+  const summary = appendArenaResult(emptyArenaSummary(), {
+    id: "draw",
+    santaScore: 400,
+    dropbearScore: 400,
+    at: 1,
+  });
+  assert.equal(summary.games, 1);
+  assert.equal(summary.draws, 1);
+  assert.equal(summary.santaWins, 0);
+  assert.equal(summary.dropbearWins, 0);
+  assert.equal(summary.biggestMarginWinner, null);
+  assert.equal(arenaWinner(summary.lastResults[0]), "draw");
+  assert.deepEqual(arenaStreak(summary), { winner: "draw", count: 1 });
+});
+
+test("bootstrapping sorts games oldest first before totalling", async () => {
+  const { buildArenaSummary } = await loadArena();
+  const summary = buildArenaSummary([
+    { id: "new", santaScore: 500, dropbearScore: 300, at: 20 },
+    { id: "old", santaScore: 300, dropbearScore: 500, at: 10 },
+  ]);
+  assert.equal(summary.games, 2);
+  assert.equal(summary.santaWins, 1);
+  assert.equal(summary.dropbearWins, 1);
+  assert.equal(summary.lastResults[0].id, "new");
+});

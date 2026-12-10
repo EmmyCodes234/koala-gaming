@@ -2,6 +2,12 @@ import crypto from "crypto";
 import { api } from "../../convex/_generated/api";
 import { Board } from "@/lib/ackee/board";
 import { ARENA_MATCHUPS, arenaSlotForAlias } from "@/lib/arena";
+import {
+  appendArenaResult,
+  emptyArenaSummary,
+  type ArenaGameResult,
+  type ArenaSummary,
+} from "@/lib/arena";
 import { LETTER_SCORES, TilePlacement, TILE_BAG_DISTRIBUTION } from "@/lib/ackee/constants";
 import { chooseAckeeBotMove, estimateBotThinkMs } from "@/lib/ackee/search";
 import { validateHumanPlacement } from "@/lib/ackee/validator";
@@ -134,6 +140,8 @@ export interface StoredGameRecord {
   viewerCount: number;
   activeViewers?: Record<string, number>;
   arenaSlot?: number;
+  /** All-time Santa vs Dropbear ledger, carried forward on the live arena board. */
+  arenaSummary?: ArenaSummary;
   /** When set, this game belongs to a Koala tournament table. */
   tournamentMeta?: TournamentGameMeta;
   initialP1Rack?: string;
@@ -498,14 +506,28 @@ function toActivityGame(game: StoredGameRecord, now: number): PlayerActivityGame
 }
 
 /**
+ * The live board this registered player is currently watching, if any. The
+ * spectator heartbeat is keyed `u:<userId>` on each game, so this is one read
+ * over the live tables rather than a per-profile write.
+ */
+export async function findWatchedGameForUser(
+  userId: string,
+  now = Date.now(),
+): Promise<PlayerActivityGame | null> {
+  const games = await listLiveGames().catch(() => [] as StoredGameRecord[]);
+  let best: StoredGameRecord | null = null;
+  for (const game of games) {
+    const seen = game.activeViewers?.[`u:${userId}`];
+    if (typeof seen !== "number" || now - seen >= VIEWER_TTL_MS) continue;
+    if (!best || game.updatedAt > best.updatedAt) best = game;
+  }
+  return best ? toActivityGame(best, now) : null;
+}
+
+/**
  * What a registered player is doing right now: seated at a live/waiting table,
- * or online with nothing open. Used by the player profile page and the board
- * HUD player card.
- *
- * Spectating is deliberately not inferred here: finding a watched board means
- * scanning every live table, which is the largest read cost on this endpoint.
- * The watch page still shows the board; the card just does not claim "Watching
- * live".
+ * watching another live board, or online with nothing open. Used by the player
+ * profile page and the board HUD player card.
  */
 export async function getPlayerActivitySnapshot(
   userId: string,
@@ -542,6 +564,11 @@ export async function getPlayerActivitySnapshot(
     })[0];
   if (seated) {
     return { online: true, activity: { kind: "playing", game: toActivityGame(seated, now) } };
+  }
+
+  const watched = await findWatchedGameForUser(userId, now).catch(() => null);
+  if (watched) {
+    return { online: true, activity: { kind: "watching", game: watched } };
   }
 
   return { online, activity: { kind: "idle" } };
@@ -634,7 +661,10 @@ function scheduleBotThink(g: StoredGameRecord): StoredGameRecord {
   };
 }
 
-function createFreshArenaGame(spec: (typeof ARENA_MATCHUPS)[number]): StoredGameRecord {
+function createFreshArenaGame(
+  spec: (typeof ARENA_MATCHUPS)[number],
+  arenaSummary?: ArenaSummary,
+): StoredGameRecord {
   const full = createShuffledBag();
   const d1 = drawTiles(full, 7, "a1");
   const d2 = drawTiles(d1.remaining, 7, "a2");
@@ -644,6 +674,7 @@ function createFreshArenaGame(spec: (typeof ARENA_MATCHUPS)[number]): StoredGame
   return {
     id: `arena${spec.slot}_${now}_${uid}`,
     arenaSlot: spec.slot,
+    ...(arenaSummary ? { arenaSummary } : {}),
     mode: "arena",
     dictionary: spec.dict,
     minutesPerSide: spec.minutes,
@@ -1224,6 +1255,75 @@ function computeEloChange(myRating: number, oppRating: number, score: 0 | 0.5 | 
   return eloDelta(myRating, oppRating, score, RATING_K_FACTOR);
 }
 
+function arenaResultFromGame(game: StoredGameRecord): ArenaGameResult | null {
+  if (game.mode !== "arena" || game.status !== "done") return null;
+  const santa = [game.playerOne, game.playerTwo].find((seat) => seat.botId === "santa");
+  const dropbear = [game.playerOne, game.playerTwo].find((seat) => seat.botId === "dropbear");
+  if (!santa || !dropbear) return null;
+  return {
+    id: game.id,
+    santaScore: santa.score,
+    dropbearScore: dropbear.score,
+    at: game.updatedAt,
+  };
+}
+
+/**
+ * The carried ledger lives on the live arena board, so it survives the
+ * finished-game prune. On a cold start, inherit the newest copy; if none
+ * exists yet, seed it from the finished boards still in the database.
+ */
+async function latestArenaSummary(): Promise<ArenaSummary> {
+  const rows = await listArenaGames().catch(() => [] as StoredGameRecord[]);
+  let best: ArenaSummary | null = null;
+  for (const game of rows) {
+    if (game.arenaSummary && (!best || game.arenaSummary.updatedAt > best.updatedAt)) {
+      best = game.arenaSummary;
+    }
+  }
+  // Absorb any finished board the carried summary has not seen yet (for
+  // example a timeout settlement that finished a game between ticks).
+  const alreadyCounted = best?.updatedAt ?? 0;
+  const missing = rows
+    .map(arenaResultFromGame)
+    .filter((result): result is ArenaGameResult => Boolean(result))
+    .filter((result) => result.at > alreadyCounted)
+    .sort((a, b) => a.at - b.at);
+  return missing.reduce<ArenaSummary>(
+    (summary, result) => appendArenaResult(summary, result),
+    best ?? emptyArenaSummary(),
+  );
+}
+
+export interface ArenaHeadToHead {
+  summary: ArenaSummary;
+  live: {
+    id: string;
+    santaScore: number;
+    dropbearScore: number;
+    turnCount: number;
+    updatedAt: number;
+  } | null;
+}
+
+/** Public all-time Santa vs Dropbear record for the arena page. */
+export async function getArenaHeadToHead(): Promise<ArenaHeadToHead> {
+  const live = await getStoredGameById("arena-1").catch(() => null);
+  const summary = live?.arenaSummary ?? (await latestArenaSummary());
+  if (!live || live.status !== "live") return { summary, live: null };
+  const santaSeat = live.playerOne.botId === "santa" ? live.playerOne : live.playerTwo;
+  const dropbearSeat = live.playerOne.botId === "dropbear" ? live.playerOne : live.playerTwo;
+  return {
+    summary,
+    live: {
+      id: live.id,
+      santaScore: santaSeat.score,
+      dropbearScore: dropbearSeat.score,
+      turnCount: live.turnCount,
+      updatedAt: live.updatedAt,
+    },
+  };
+}
 
 export async function ensureAndAdvanceArenaGames(minIntervalMs = 0): Promise<StoredGameRecord[]> {
   if (!ARENA_ENABLED) return [];
@@ -1273,7 +1373,7 @@ export async function ensureAndAdvanceArenaGames(minIntervalMs = 0): Promise<Sto
       );
 
       if (liveIdx === -1) {
-        const seeded = createFreshArenaGame(spec);
+        const seeded = createFreshArenaGame(spec, await latestArenaSummary());
         const scheduled = scheduleBotThink(seeded);
         games.unshift(scheduled);
         changed.push(scheduled);
@@ -1289,7 +1389,14 @@ export async function ensureAndAdvanceArenaGames(minIntervalMs = 0): Promise<Sto
           changed.push(updated);
           mutated = true;
           if (updated.status === "done") {
-            const nextMatch = createFreshArenaGame(spec);
+            const result = arenaResultFromGame(updated);
+            const baseSummary =
+              updated.arenaSummary ??
+              (result ? await latestArenaSummary() : undefined);
+            const nextSummary = result
+              ? appendArenaResult(baseSummary, result)
+              : baseSummary;
+            const nextMatch = createFreshArenaGame(spec, nextSummary);
             const scheduled = scheduleBotThink(nextMatch);
             games.unshift(scheduled);
             changed.push(scheduled);
@@ -2360,8 +2467,8 @@ export async function sanitizeGameForViewer(
         ?.id ?? null;
   }
 
-  const activeViewers =
-    mode === "watch" ? await resolveActiveViewerProfiles(game) : undefined;
+  const canSeeViewers = isWatchView || viewerSeat === 0 || viewerSeat === 1;
+  const activeViewers = canSeeViewers ? await resolveActiveViewerProfiles(game) : undefined;
 
   return {
     id: game.id,

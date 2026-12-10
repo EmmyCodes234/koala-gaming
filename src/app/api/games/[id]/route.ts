@@ -98,7 +98,10 @@ export async function GET(
   const safeVid = existingVid && /^[a-f0-9]{24}$/.test(existingVid) ? existingVid : null;
   const newVid = !user && !safeVid ? crypto.randomBytes(12).toString("hex") : null;
   const viewerKey = user ? `u:${user.id}` : `v:${safeVid ?? newVid ?? "anon"}`;
-  if (game.status !== "done") {
+  const seatedViewer =
+    Boolean(user) &&
+    (game.playerOne.userId === user?.id || game.playerTwo.userId === user?.id);
+  if (game.status !== "done" && !seatedViewer) {
     game = (await recordGameViewer(game.id, viewerKey)) ?? game;
   }
 

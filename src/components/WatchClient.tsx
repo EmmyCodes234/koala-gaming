@@ -64,6 +64,13 @@ export function WatchClient() {
           action={
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <Link
+                href="/arena"
+                onClick={() => playTactileCue("tick")}
+                className="text-[11.5px] font-semibold text-muted transition hover:text-ink"
+              >
+                Arena record
+              </Link>
+              <Link
                 href="/analyze"
                 onClick={() => playTactileCue("tick")}
                 className="text-[11.5px] font-semibold text-muted transition hover:text-ink"

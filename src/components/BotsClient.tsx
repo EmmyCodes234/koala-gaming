@@ -273,13 +273,22 @@ export function BotsClient() {
                     The arena runs Santa Claus against Dropbear, non-stop. Watch the main event to
                     study their leaves and endgames before you challenge either of them.
                   </p>
-                  <Link
-                    href="/watch"
-                    className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-bold text-gold-ink transition hover:text-gold-ink"
-                  >
-                    Watch live arena
-                    <ArrowTileIcon size={12} direction="right" />
-                  </Link>
+                  <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                    <Link
+                      href="/watch"
+                      className="inline-flex items-center gap-1.5 text-[11px] font-bold text-gold-ink transition hover:text-gold-ink"
+                    >
+                      Watch live arena
+                      <ArrowTileIcon size={12} direction="right" />
+                    </Link>
+                    <Link
+                      href="/arena"
+                      className="inline-flex items-center gap-1.5 text-[11px] font-bold text-muted transition hover:text-ink"
+                    >
+                      Head-to-head
+                      <ArrowTileIcon size={12} direction="right" />
+                    </Link>
+                  </div>
                 </div>
               </div>
             </div>

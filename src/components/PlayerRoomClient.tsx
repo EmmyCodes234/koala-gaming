@@ -34,6 +34,7 @@ import { KoachCard } from "./KoachCard";
 import { KoachPostGame } from "./KoachPostGame";
 import { KoachBoardCompareBar } from "./KoachBoardCompareBar";
 import { PlayerAvatar } from "./PlayerAvatar";
+import { WatchingNow } from "./WatchingNow";
 import {
   PlayerProfilePeek,
   type PlayerPeekTarget,
@@ -2110,6 +2111,13 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               </span>
             </Link>
 
+            {game.activeViewers && game.activeViewers.length > 0 ? (
+              <WatchingNow
+                viewers={game.activeViewers}
+                count={game.viewerCount}
+              />
+            ) : null}
+
             {!postGameAnalysis && (
             <div className="flex min-h-0 flex-1 flex-col rounded-[16px] border border-line bg-surface">
               <div className="grid shrink-0 grid-cols-3 border-b border-line text-[12.5px] font-bold">
@@ -2344,6 +2352,15 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 );
               })}
             </div>
+
+            {game.activeViewers && game.activeViewers.length > 0 ? (
+              <WatchingNow
+                viewers={game.activeViewers}
+                count={game.viewerCount}
+                compact
+                className="mb-3 w-full max-w-[540px] lg:hidden"
+              />
+            ) : null}
 
             {seriesStats &&
               (seriesStats.totalGames > 0 ||
