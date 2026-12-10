@@ -182,8 +182,7 @@ export default async function ArenaPage() {
             )}
           </Panel>
           <p className="mt-2.5 text-[11.5px] leading-relaxed text-muted">
-            Arena games are unrated. The record is carried on the live board, so it survives
-            restarts and pruning.
+            Arena games are unrated.
           </p>
         </section>
       </div>
