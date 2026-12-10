@@ -587,7 +587,10 @@ const ARENA_LOBBY_MIN_INTERVAL_MS = (() => {
   return Number.isFinite(raw) && raw >= 5_000 ? raw : 20_000;
 })();
 let arenaInFlight: Promise<StoredGameRecord[]> | null = null;
-let arenaRetiredStale = false;
+
+function arenaSeatKey(game: StoredGameRecord): string {
+  return [game.playerOne.botId, game.playerTwo.botId].sort().join("|");
+}
 let lastArenaSyncAt = 0;
 
 async function listLiveArenaGames(
@@ -1233,22 +1236,18 @@ export async function ensureAndAdvanceArenaGames(minIntervalMs = 0): Promise<Sto
   }
 
   arenaInFlight = (async () => {
-    // One-time cleanup: retire any live arena board from the old three-slot
-    // roster so it cannot keep playing beside the main event.
-    if (!arenaRetiredStale) {
-      arenaRetiredStale = true;
-      try {
-        const live = await listLiveGames();
-        const stale = live.filter((g) => {
-          if (g.mode !== "arena" || g.status !== "live") return false;
-          const ids = [g.playerOne.botId, g.playerTwo.botId].sort().join("|");
-          return g.arenaSlot !== 1 || ids !== "dropbear|santa";
-        });
-        if (stale.length > 0) await deleteGames(stale.map((g) => g.id));
-      } catch {
-        // Retry on the next tick.
-        arenaRetiredStale = false;
-      }
+    // Retire any live arena board that is not the current matchup. Runs on
+    // every tick so a stale board cannot sit beside the main event or be the
+    // one the scheduler advances.
+    try {
+      const live = await listLiveGames();
+      const stale = live.filter((g) => {
+        if (g.mode !== "arena" || g.status !== "live") return false;
+        return g.arenaSlot !== 1 || arenaSeatKey(g) !== "dropbear|santa";
+      });
+      if (stale.length > 0) await deleteGames(stale.map((g) => g.id));
+    } catch {
+      // A failed cleanup must not stop the main event from ticking.
     }
 
     const games = await listLiveArenaGames();
@@ -1266,7 +1265,11 @@ export async function ensureAndAdvanceArenaGames(minIntervalMs = 0): Promise<Sto
       }
 
       const liveIdx = games.findIndex(
-        (g) => g.mode === "arena" && g.arenaSlot === spec.slot && g.status === "live",
+        (g) =>
+          g.mode === "arena" &&
+          g.arenaSlot === spec.slot &&
+          g.status === "live" &&
+          arenaSeatKey(g) === [spec.bot1, spec.bot2].sort().join("|"),
       );
 
       if (liveIdx === -1) {
@@ -1464,13 +1467,21 @@ export async function createGameRecord(input: {
 function resolveArenaGame(games: StoredGameRecord[], id: string): StoredGameRecord | null {
   const slot = arenaSlotForAlias(id);
   if (slot !== null) {
+    const spec = ARENA_MATCHUPS.find((item) => item.slot === slot);
+    const expected = spec ? [spec.bot1, spec.bot2].sort().join("|") : null;
     const live = games.find(
-      (g) => g.mode === "arena" && g.arenaSlot === slot && g.status === "live",
+      (g) =>
+        g.mode === "arena" &&
+        g.arenaSlot === slot &&
+        g.status === "live" &&
+        (!expected || arenaSeatKey(g) === expected),
     );
     if (live) return live;
-    // Old alias URLs must not resurrect a finished board; seed a new main event.
+    // Old alias URLs must not resurrect a finished or retired board.
     const exact = games.find((g) => g.id === id);
-    return exact && exact.status === "live" ? exact : null;
+    return exact && exact.status === "live" && (!expected || arenaSeatKey(exact) === expected)
+      ? exact
+      : null;
   }
   return games.find((g) => g.id === id) ?? null;
 }
