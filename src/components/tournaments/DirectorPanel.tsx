@@ -47,7 +47,7 @@ export function DirectorPanel({
 }) {
   const router = useRouter();
   const t = room.tournament;
-  const slug = t.canopyEventId ? "canopy" : t.slug;
+  const slug = t.slug;
   const canPairOrManage = myRole === "host" || myRole === "director";
 
   const [bundle, setBundle] = useState<DirectorBundle | null>(null);
@@ -267,7 +267,7 @@ export function DirectorPanel({
               {activeCount} of {t.capacity} entered
             </span>
           </div>
-          {canPairOrManage && !t.canopyEventId && t.status !== "archived" && (
+          {canPairOrManage && t.status !== "archived" && (
             <button
               type="button"
               onClick={() => toggleTool("add_player")}
@@ -305,7 +305,7 @@ export function DirectorPanel({
                 : "Not paired"}
             </span>
           </div>
-          {canPairOrManage && !t.canopyEventId && (
+          {canPairOrManage && (
             t.currentRound === 0 && t.status === "registration" ? (
               <button
                 type="button"
@@ -333,7 +333,7 @@ export function DirectorPanel({
         </div>
 
         {/* Row 4: Next round */}
-        {t.currentRound > 0 && t.currentRound < t.totalRounds && !t.canopyEventId && (
+        {t.currentRound > 0 && t.currentRound < t.totalRounds && (
           <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-[13px] sm:px-5">
             <div>
               <span className="font-semibold text-ink">Round {t.currentRound + 1}</span>
@@ -352,7 +352,7 @@ export function DirectorPanel({
         )}
 
         {/* Row 5: Finish */}
-        {!t.canopyEventId && (
+        {(
           <div className="px-4 py-3 text-[13px] sm:px-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -862,7 +862,7 @@ export function DirectorPanel({
       )}
 
       {/* Quiet "More" overflow — capped at 6 core items */}
-      {!t.canopyEventId && (
+      {(
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-1 text-[12px] font-semibold text-muted">
           <Link href={`/tournaments/${t.slug}/settings`} className="hover:text-ink">
             Event settings

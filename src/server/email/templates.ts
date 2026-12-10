@@ -503,12 +503,12 @@ export function buildWeeklyDigestEmail(params: {
           </td>
           <td valign="middle" style="padding-left:12px;text-align:left;">
             <div style="font-size:11px;font-weight:700;color:#6E6A61;text-transform:uppercase;letter-spacing:0.05em;">Play &amp; Train</div>
-            <div style="font-size:15.5px;font-weight:800;color:#141413;line-height:1.25;">The Canopy Arena &amp; The Forge</div>
+            <div style="font-size:15.5px;font-weight:800;color:#141413;line-height:1.25;">The Koala Bots &amp; The Forge</div>
           </td>
         </tr>
       </table>
       <p style="margin:0 0 8px 0;font-size:14px;line-height:1.55;color:#3D3A34;text-align:left;">
-        Stop waiting around in the lobby for a match. Jump into <strong>The Canopy</strong> for non-stop queued arena games, live streaks, ratings, and trophies.
+        Play <strong>Dozey, Bramble, Gumleaf or Dropbear</strong> at any hour, or step up to Santa while his twelve doors are open. Every bot result is a real board, not a script.
       </p>
       <p style="margin:0;font-size:14px;line-height:1.55;color:#3D3A34;text-align:left;">
         We also built <strong>The Forge</strong> — playable endgame drills against Ackee that animate the winning line after every attempt, plus a daily challenge.
@@ -555,7 +555,7 @@ export function buildWeeklyDigestEmail(params: {
   `;
 
   const html = renderEmailShell({
-    preheader: "Canopy Arena, Light Mode, Ackee 5-ply reports & last week's Top 3 players — Emmanuel",
+    preheader: "House bots, Light Mode, Ackee 5-ply reports & last week's Top 3 players — Emmanuel",
     bannerPath: "/email/banner-weekly.png",
     bannerAlt: "Koala weekly dispatch banner",
     headline: "What we shipped this week",
@@ -572,8 +572,8 @@ export function buildWeeklyDigestEmail(params: {
     "Busy week on Koala. Here is what just went live (minus the fluff):",
     `Since launch: ${totalGames.toLocaleString("en-US")} completed games · ${totalWords.toLocaleString("en-US")} words played · ${totalBingos.toLocaleString("en-US")} bingos.`,
     "",
-    "1. The Canopy Arena & The Forge",
-    "- Jump into The Canopy for continuous queued matchmaking, live streaks, ratings, and trophies.",
+    "1. The Koala Bots & The Forge",
+    "- Challenge Dozey, Bramble, Gumleaf or Dropbear whenever you want a board.",
     "- Try The Forge for playable endgame drills against Ackee with animated winning lines and daily challenges.",
     "",
     "2. Light Mode, Smarter Bots & 5-Ply Analysis",

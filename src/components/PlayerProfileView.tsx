@@ -10,14 +10,12 @@ import {
   formatShortDate,
   RATING_BUCKETS,
 } from "@/lib/gameFormat";
-import { formatCanopySpread, formatCanopyWins } from "@/lib/canopy";
 import { DEFAULT_RATING } from "@/lib/elo";
 import { describePlayerActivity } from "@/lib/playerActivity";
 import { usePlayerActivity } from "@/lib/usePlayerActivity";
 import type { PublicUser } from "@/server/authStore";
 import type { PlayerActivitySnapshot, UserGameHistoryItem } from "@/server/gameStore";
 import type { AuthStatsSummary } from "./AuthProvider";
-import type { CanopyProfile } from "@/server/canopyStore";
 import {
   BADGES,
   achievementSignals,
@@ -26,7 +24,6 @@ import {
 } from "@/lib/achievements";
 import { BadgesPanel } from "./badges/BadgesPanel";
 import { TrophyCase } from "./badges/TrophyCase";
-import { LeafIcon } from "./canopy/CanopyBits";
 import { CountryFlag } from "./CountryFlag";
 import { PlayerAvatar } from "./PlayerAvatar";
 import {
@@ -56,7 +53,6 @@ export function PlayerProfileView({
   headerActions?: ReactNode;
   profileExtras?: ReactNode;
 }) {
-  const [canopy, setCanopy] = useState<CanopyProfile | null>(null);
   const [achievements, setAchievements] = useState<UserAchievement[]>(
     () => profileUser.achievements ?? [],
   );
@@ -86,24 +82,6 @@ export function PlayerProfileView({
       active = false;
     };
   }, [isOwner]);
-
-  useEffect(() => {
-    let active = true;
-    void fetch(`/api/canopy?handle=${encodeURIComponent(profileUser.handle)}`, {
-      cache: "no-store",
-    })
-      .then(async (res) => {
-        if (!res.ok) return;
-        const data = (await res.json()) as { profile?: CanopyProfile };
-        if (active && data.profile) setCanopy(data.profile);
-      })
-      .catch(() => {
-        // The profile still renders without a Canopy shelf.
-      });
-    return () => {
-      active = false;
-    };
-  }, [profileUser.handle]);
 
   const statBoxes = [
     { label: "Games played", value: String(stats?.gamesPlayed ?? 0) },
@@ -315,41 +293,13 @@ export function PlayerProfileView({
         </div>
       </section>
 
-      {canopy && canopy.eventsPlayed > 0 ? (
-        <section className="mt-10 rounded-[16px] border border-line bg-surface p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div className="flex items-center gap-2">
-                <LeafIcon size={16} className="text-emerald-ink" />
-                <h2 className="text-[15px] font-bold text-ink">The Canopy</h2>
-              </div>
-              <p className="mt-1 text-[11.5px] text-muted">
-                {canopy.eventsPlayed} Canop{canopy.eventsPlayed === 1 ? "y" : "ies"} played · Best
-                finish {canopy.bestFinish ? `#${canopy.bestFinish}` : "—"}
-              </p>
-            </div>
-            <Link
-              href="/canopy"
-              className="text-[11.5px] font-semibold text-sky-ink hover:underline"
-            >
-              View standings →
-            </Link>
-          </div>
-          <p className="mt-3 text-[11px] text-muted-2">
-            This Canopy: {formatCanopyWins(canopy.wins, canopy.draws)} wins · {canopy.losses} losses ·{" "}
-            {formatCanopySpread(canopy.spread)} spread
-          </p>
-        </section>
-      ) : null}
-
       {trophyCount > 0 || isOwner ? (
         <section className="mt-10 rounded-[16px] border border-line bg-surface p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-[15px] font-bold text-ink">Trophies</h2>
               <p className="mt-1 text-[11.5px] text-muted">
-                Canopy placements, from the top ten to champion. Your highest trophy sits beside
-                your name at the board.
+                Tournament placements. Your highest trophy sits beside your name at the board.
               </p>
             </div>
             <span className="text-[11px] font-semibold tabular-nums text-muted-2">
@@ -361,7 +311,7 @@ export function PlayerProfileView({
               achievements={achievements}
               emptyText={
                 isOwner
-                  ? "No trophies yet. Finish in the top three of a Canopy to earn your first."
+                  ? "No trophies yet. Finish on a tournament podium to earn your first."
                   : "No trophies yet."
               }
             />

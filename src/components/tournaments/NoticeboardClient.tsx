@@ -22,8 +22,6 @@ import { AppShell, openAuthModal } from "../AppShell";
 import { useAuth } from "../AuthProvider";
 import { TournamentNoticeboardWatcher } from "../ConvexRealtime";
 import { ErrorBanner, LexiconBadge, PageHeader, Panel } from "../lobby/LobbyBits";
-import { CanopyCard } from "../CanopyCard";
-import { LeafIcon } from "../canopy/CanopyBits";
 import { TrophyTileIcon } from "../ScrabbleIcons";
 import { NextUpStrip } from "./NextUpStrip";
 
@@ -50,8 +48,7 @@ function EventRow({
   tournament: TournamentRecord;
   playerCount: number;
 }) {
-  const isCanopy = Boolean(tournament.canopyEventId);
-  const href = isCanopy ? "/tournaments/canopy" : `/tournaments/${tournament.slug}`;
+  const href = `/tournaments/${tournament.slug}`;
   const stateWord = formatEventStateWord(tournament.status);
   const isLive = tournament.status === "live";
   const isOpen = tournament.status === "registration";
@@ -65,14 +62,12 @@ function EventRow({
       <div className="flex min-w-0 items-center gap-3.5">
         <span
           className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[11px] ${
-            isCanopy
-              ? "bg-emerald/12 text-emerald-ink"
-              : isLive
-                ? "bg-gold/15 text-gold-ink"
-                : "bg-wash text-ink-3"
+            isLive
+              ? "bg-gold/15 text-gold-ink"
+              : "bg-wash text-ink-3"
           }`}
         >
-          {isCanopy ? <LeafIcon size={18} /> : <TrophyTileIcon size={18} />}
+          <TrophyTileIcon size={18} />
         </span>
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -927,8 +922,6 @@ export function NoticeboardClient({ initialCreateOpen = false }: { initialCreate
                 </button>
               </div>
             </div>
-
-            <CanopyCard />
 
             {user && !user.isGuest && (
               <Panel className="p-4 text-[12.5px]">

@@ -7,7 +7,6 @@ import { DEFAULT_RATING } from "@/lib/elo";
 import { getEloDelta } from "@/lib/gameFormat";
 import { playTactileCue } from "@/lib/soundEffects";
 import { AppShell, openAuthModal } from "./AppShell";
-import { CanopyCard } from "./CanopyCard";
 import { SantaCard } from "./SantaCard";
 import { NextUpStrip } from "./tournaments/NextUpStrip";
 import { LobbyRevisionWatcher } from "./ConvexRealtime";
@@ -292,7 +291,6 @@ export function LobbyClient() {
 
         {user && <NextUpStrip className="mb-4" />}
 
-        <CanopyCard />
         <SantaCard />
 
         {seekNotice ? (

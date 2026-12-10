@@ -1,11 +1,5 @@
 import crypto from "crypto";
 import { api } from "../../convex/_generated/api";
-import {
-  CANOPY_GAME_MINUTES,
-  canopyEventWindow,
-  getCanopyEvent,
-} from "@/lib/canopy";
-import { isScoredCanopyGame } from "@/lib/canopyScoring";
 import { isChallengeRule, type ChallengeRule } from "@/lib/gameFormat";
 import {
   buildChooserOptions,
@@ -57,11 +51,9 @@ import { getUserByHandle, type PublicUser } from "./authStore";
 import { convexMutation, convexQuery } from "./convex";
 import {
   createGameRecord,
-  listCanopyGames,
   pickRating,
   type StoredGameRecord,
 } from "./gameStore";
-import { listActiveSeeks } from "./seekStore";
 
 interface RawRoomBundle {
   tournament: TournamentRecord;
@@ -174,333 +166,13 @@ async function appendAuditLog(
   });
 }
 
-/**
- * Ensure the active Canopy Arena window has a TournamentRecord in Convex and
- * return a merged live view over existing Canopy games & queue seeks.
- */
-export async function ensureCanopyTournament(now = Date.now()): Promise<TournamentRecord> {
-  const canopy = getCanopyEvent(now);
-  const existing = await convexQuery<TournamentRecord | null>(api.tournaments.getBySlug, {
-    slug: canopy.id,
-  });
-
-  const targetStatus: TournamentRecord["status"] = canopy.live ? "live" : "registration";
-  if (existing) {
-    if (existing.status !== targetStatus && existing.status !== "final" && existing.status !== "archived") {
-      const updated = await convexMutation<TournamentRecord>(api.tournaments.putTournament, {
-        tournament: { ...existing, status: targetStatus },
-      });
-      return updated;
-    }
-    return existing;
-  }
-
-  const record: TournamentRecord = {
-    id: canopy.id,
-    slug: canopy.id,
-    name: "The Canopy · Open",
-    description: "60-minute, 5-minute rated arena every two hours. Most wins takes first.",
-    kind: "arena",
-    intent: "arena",
-    where: "online",
-    visibility: "public",
-    status: targetStatus,
-    rated: true,
-    hostUserId: "system_koala",
-    hostHandle: "koala",
-    hostName: "Koala Club",
-    crew: [],
-    startsAt: canopy.startsAt,
-    endsAt: canopy.endsAt,
-    timezone: "UTC",
-    capacity: 128,
-    currentRound: 1,
-    totalRounds: 1,
-    rules: {
-      dictionary: "CSW24",
-      minutesPerSide: CANOPY_GAME_MINUTES,
-      incrementSec: 0,
-      overtimeMaxSec: 300,
-      challengeRule: "five",
-      allowLookers: true,
-      allowTableTalk: false,
-    },
-    divisions: [{ id: DIVISION_DEFAULT_ID, name: DIVISION_DEFAULT_NAME }],
-    canopyEventId: canopy.id,
-    revision: 1,
-    createdAt: now,
-    updatedAt: now,
-  };
-
-  return await convexMutation<TournamentRecord>(api.tournaments.putTournament, {
-    tournament: record,
-  });
-}
-
 async function resolveTournamentBySlug(
   slug: string,
   now = Date.now(),
 ): Promise<TournamentRecord | null> {
-  if (slug === "canopy") {
-    return await ensureCanopyTournament(now);
-  }
-  const found = await convexQuery<TournamentRecord | null>(api.tournaments.getBySlug, { slug });
-  if (found) return found;
-  // Support direct links to past Canopy event IDs even if they predated the tournament table.
-  if (slug.startsWith("canopy-")) {
-    const win = canopyEventWindow(slug);
-    if (!win) return null;
-    const isPast = now >= win.end + 15 * 60_000;
-    const record: TournamentRecord = {
-      id: slug,
-      slug,
-      name: "The Canopy · Open",
-      description: "60-minute, 5-minute rated arena.",
-      kind: "arena",
-      intent: "arena",
-      where: "online",
-      visibility: "public",
-      status: isPast ? "archived" : now >= win.start ? "live" : "registration",
-      rated: true,
-      hostUserId: "system_koala",
-      hostHandle: "koala",
-      hostName: "Koala Club",
-      crew: [],
-      startsAt: win.start,
-      endsAt: win.end,
-      timezone: "UTC",
-      capacity: 128,
-      currentRound: 1,
-      totalRounds: 1,
-      rules: {
-        dictionary: "CSW24",
-        minutesPerSide: CANOPY_GAME_MINUTES,
-        incrementSec: 0,
-        overtimeMaxSec: 300,
-        challengeRule: "five",
-        allowLookers: true,
-        allowTableTalk: false,
-      },
-      divisions: [{ id: DIVISION_DEFAULT_ID, name: DIVISION_DEFAULT_NAME }],
-      canopyEventId: slug,
-      revision: 1,
-      createdAt: win.start,
-      updatedAt: now,
-    };
-    return await convexMutation<TournamentRecord>(api.tournaments.putTournament, {
-      tournament: record,
-    });
-  }
-  return null;
-}
-
-/** Merge Canopy arena games + queue seeks into the Room snapshot cleanly. */
-async function buildCanopyRoomData(
-  tournament: TournamentRecord,
-  bundle: RawRoomBundle,
-  now: number,
-): Promise<{
-  entries: TournamentEntry[];
-  tables: TournamentTable[];
-  feed: TournamentFeedItem[];
-}> {
-  const eventId = tournament.canopyEventId ?? tournament.id;
-  const [allCanopyGames, seeks] = await Promise.all([
-    listCanopyGames(),
-    listActiveSeeks(undefined, { canopyOnly: true }),
-  ]);
-
-  const win = canopyEventWindow(eventId);
-  const eventGames = allCanopyGames.filter((g) => {
-    if (g.canopyEventId !== eventId) return false;
-    if (!win) return true;
-    return g.createdAt >= win.start - 60_000 && g.createdAt <= win.end + 2 * 60 * 60_000;
-  });
-
-  const entriesByUser = new Map<string, TournamentEntry>();
-  for (const e of bundle.entries) {
-    entriesByUser.set(e.userId, { ...e });
-  }
-
-  const ensureEntry = (seat: StoredGameRecord["playerOne"]): TournamentEntry => {
-    const uid = seat.userId ?? seat.handle;
-    const existing = entriesByUser.get(uid);
-    if (existing) return existing;
-    const created: TournamentEntry = {
-      id: `canopy_entry_${eventId}_${uid}`,
-      tournamentId: tournament.id,
-      userId: uid,
-      handle: seat.handle,
-      handleLower: seat.handle.toLowerCase(),
-      name: seat.name,
-      avatarUrl: seat.avatarUrl,
-      countryCode: seat.countryCode,
-      rating: seat.rating,
-      status: "active",
-      divisionId: DIVISION_DEFAULT_ID,
-      seed: entriesByUser.size + 1,
-      wins: 0,
-      losses: 0,
-      draws: 0,
-      points: 0,
-      spread: 0,
-      firsts: 0,
-      byes: 0,
-      gamesPlayed: 0,
-      highGame: 0,
-      joinedAt: now,
-      updatedAt: now,
-    };
-    entriesByUser.set(uid, created);
-    return created;
-  };
-
-  for (const seek of seeks) {
-    if (seek.canopyEventId !== eventId) continue;
-    if (!entriesByUser.has(seek.creatorUserId)) {
-      entriesByUser.set(seek.creatorUserId, {
-        id: `canopy_q_${eventId}_${seek.creatorUserId}`,
-        tournamentId: tournament.id,
-        userId: seek.creatorUserId,
-        handle: seek.hostHandle,
-        handleLower: seek.hostHandle.toLowerCase(),
-        name: seek.hostName,
-        avatarUrl: seek.avatarUrl,
-        countryCode: seek.countryCode,
-        rating: seek.rating,
-        status: "active",
-        divisionId: DIVISION_DEFAULT_ID,
-        seed: entriesByUser.size + 1,
-        wins: 0,
-        losses: 0,
-        draws: 0,
-        points: 0,
-        spread: 0,
-        firsts: 0,
-        byes: 0,
-        gamesPlayed: 0,
-        highGame: 0,
-        joinedAt: seek.createdAt,
-        updatedAt: now,
-      });
-    }
-  }
-
-  const tables: TournamentTable[] = [];
-  const feed: TournamentFeedItem[] = [...bundle.feed];
-
-  const sortedGames = [...eventGames].sort((a, b) => a.createdAt - b.createdAt);
-  sortedGames.forEach((g, idx) => {
-    const p1 = ensureEntry(g.playerOne);
-    const p2 = ensureEntry(g.playerTwo);
-    const scored = isScoredCanopyGame(g);
-    if (scored) {
-      p1.gamesPlayed += 1;
-      p2.gamesPlayed += 1;
-      p1.firsts += 1;
-      p1.spread += g.playerOne.score - g.playerTwo.score;
-      p2.spread += g.playerTwo.score - g.playerOne.score;
-      p1.highGame = Math.max(p1.highGame, g.playerOne.score);
-      p2.highGame = Math.max(p2.highGame, g.playerTwo.score);
-      if (g.winnerIndex === "draw") {
-        p1.draws += 1;
-        p2.draws += 1;
-        p1.points += 0.5;
-        p2.points += 0.5;
-      } else if (g.winnerIndex === 0) {
-        p1.wins += 1;
-        p2.losses += 1;
-        p1.points += 1;
-      } else if (g.winnerIndex === 1) {
-        p2.wins += 1;
-        p1.losses += 1;
-        p2.points += 1;
-      }
-    }
-
-    const tableNum = idx + 1;
-    const isDone = g.status === "done";
-    const slip: ScoreSlip | undefined = isDone
-      ? {
-          version: 1,
-          status: "recorded",
-          p1Score: g.playerOne.score,
-          p2Score: g.playerTwo.score,
-          winnerSeat: g.winnerIndex ?? "draw",
-          winnerUserId:
-            g.winnerIndex === 0
-              ? g.playerOne.userId
-              : g.winnerIndex === 1
-                ? g.playerTwo.userId
-                : undefined,
-          spread: Math.abs(g.playerOne.score - g.playerTwo.score),
-          firstSeat: 0,
-          endReason: g.endReason ?? "Game complete",
-          gameId: g.id,
-          recordedAt: g.updatedAt,
-          recordedBy: "engine",
-        }
-      : undefined;
-
-    tables.push({
-      id: `canopy_tbl_${g.id}`,
-      tournamentId: tournament.id,
-      roundNumber: 1,
-      tableNumber: tableNum,
-      divisionId: DIVISION_DEFAULT_ID,
-      status: isDone ? "recorded" : "live",
-      playerOneUserId: g.playerOne.userId,
-      playerTwoUserId: g.playerTwo.userId,
-      seats: [
-        {
-          seatIndex: 0,
-          userId: g.playerOne.userId ?? g.playerOne.handle,
-          handle: g.playerOne.handle,
-          name: g.playerOne.name,
-          avatarUrl: g.playerOne.avatarUrl,
-          countryCode: g.playerOne.countryCode,
-          rating: g.playerOne.rating,
-          seatedAt: g.createdAt,
-          lastSeenAt: g.updatedAt,
-        },
-        {
-          seatIndex: 1,
-          userId: g.playerTwo.userId ?? g.playerTwo.handle,
-          handle: g.playerTwo.handle,
-          name: g.playerTwo.name,
-          avatarUrl: g.playerTwo.avatarUrl,
-          countryCode: g.playerTwo.countryCode,
-          rating: g.playerTwo.rating,
-          seatedAt: g.createdAt,
-          lastSeenAt: g.updatedAt,
-        },
-      ],
-      gameId: g.id,
-      nudges: [],
-      lookers: [],
-      scoreSlip: slip,
-      updatedAt: g.updatedAt,
-    });
-
-    if (scored) {
-      feed.push({
-        id: `canopy_feed_${g.id}`,
-        tournamentId: tournament.id,
-        kind: "score_slip",
-        text: `Table ${tableNum} · @${g.playerOne.handle} ${g.playerOne.score}–${g.playerTwo.score} @${g.playerTwo.handle}`,
-        tableNumber: tableNum,
-        roundNumber: 1,
-        createdAt: g.updatedAt,
-      });
-    }
-  });
-
-  feed.sort((a, b) => a.createdAt - b.createdAt);
-  return {
-    entries: [...entriesByUser.values()],
-    tables,
-    feed: feed.slice(-40),
-  };
+  // Canopy rooms are retired, including old direct links to past events.
+  if (slug === "canopy" || slug.startsWith("canopy-")) return null;
+  return await convexQuery<TournamentRecord | null>(api.tournaments.getBySlug, { slug });
 }
 
 export async function getNextUpForUser(userId?: string | null, now = Date.now()): Promise<NextUpItem | null> {
@@ -538,7 +210,6 @@ export async function listNoticeboardTournaments(
   viewerUserId?: string | null,
   now = Date.now(),
 ): Promise<NoticeboardSnapshot> {
-  await ensureCanopyTournament(now);
   const all = await convexQuery<TournamentRecord[]>(api.tournaments.listNoticeboard, { limit: 80 });
 
   const userEntries = viewerUserId
@@ -563,11 +234,8 @@ export async function listNoticeboardTournaments(
     return true;
   });
 
-  // Deduplicate past Canopy shells from cluttering noticeboard unless live/upcoming.
-  const currentCanopy = getCanopyEvent(now);
-  const filtered = visible.filter(
-    (t) => !t.canopyEventId || t.canopyEventId === currentCanopy.id,
-  );
+  // Retired Canopy shells stay out of the noticeboard.
+  const filtered = visible.filter((t) => !t.canopyEventId);
 
   const entryCounts: Record<string, number> = {};
   const tournamentsById = new Map<string, TournamentRecord>();
@@ -580,14 +248,9 @@ export async function listNoticeboardTournaments(
         tournamentId: t.id,
       });
       if (bundle) {
-        if (t.canopyEventId) {
-          const merged = await buildCanopyRoomData(t, bundle, now);
-          entryCounts[t.id] = merged.entries.length;
-        } else {
-          entryCounts[t.id] = bundle.entries.filter(
-            (e) => e.status !== "withdrawn" && e.status !== "removed" && e.status !== "waitlisted",
-          ).length;
-        }
+        entryCounts[t.id] = bundle.entries.filter(
+          (e) => e.status !== "withdrawn" && e.status !== "removed" && e.status !== "waitlisted",
+        ).length;
         tablesByTournamentId.set(t.id, bundle.tables);
       }
     }),
@@ -847,16 +510,9 @@ export async function getTournamentRoom(
     });
   }
 
-  let entries = bundle.entries;
-  let tables = bundle.tables;
-  let feed = bundle.feed;
-
-  if (tournament.canopyEventId) {
-    const merged = await buildCanopyRoomData(tournament, bundle, now);
-    entries = merged.entries;
-    tables = merged.tables;
-    feed = merged.feed;
-  }
+  const entries = bundle.entries;
+  const tables = bundle.tables;
+  const feed = bundle.feed;
 
   const standings = computeStandings(entries);
   const myEntry = viewerUserId ? entries.find((e) => e.userId === viewerUserId) ?? null : null;
@@ -1272,11 +928,7 @@ async function resolveTableForSlug(
   });
   if (!bundle) return null;
 
-  let tables = bundle.tables;
-  if (tournament.canopyEventId) {
-    const merged = await buildCanopyRoomData(tournament, bundle, now);
-    tables = merged.tables;
-  }
+  const tables = bundle.tables;
 
   const matching = tables
     .filter((t) => t.tableNumber === tableNumber)
@@ -1418,8 +1070,8 @@ export async function getWaitingRoom(
   const mySeatIndex: 0 | 1 | null = isPlayer1 ? 0 : isPlayer2 ? 1 : null;
   const isLooker = mySeatIndex === null;
 
-  // Auto-expire finished holds or deal on countdown expiry for non-Canopy persisted tables.
-  if (!tournament.canopyEventId) {
+  // Table lifecycle for persisted tournament tables.
+  {
     let changed = false;
     let nextTable = { ...table, seats: table.seats.map((s) => ({ ...s })) };
 
@@ -1511,12 +1163,6 @@ export async function performTableAction(input: {
   if (!resolved) return { ok: false, error: "Table not found.", status: 404 };
   const { tournament } = resolved;
   let { table } = resolved;
-
-  if (tournament.canopyEventId) {
-    const snap = await getWaitingRoom(input.slug, input.tableNumber, input.user?.id, input.sessionKey, now);
-    if (!snap) return { ok: false, error: "Table not found.", status: 404 };
-    return { ok: true, snapshot: snap };
-  }
 
   const user = input.user;
   const seatIndex =

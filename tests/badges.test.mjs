@@ -119,7 +119,7 @@ test("progress clamps at the target and reports readiness", async () => {
   assert.equal(waiting.unit, "games");
   assert.equal(waiting.ratio, 0.3);
 
-  assert.equal(achievementProgress("canopy_champion", blankSignals()), null);
+  assert.equal(achievementProgress("santa_slayer", blankSignals()), null);
 });
 
 test("signals derive formats and lexicons from bucket activity", async () => {
@@ -245,11 +245,11 @@ test("the HUD slot never leaves the trophy catalogue", async () => {
   );
 
   const withTrophy = [
-    { badgeId: "canopy_player", earnedAt: 1 },
-    { badgeId: "canopy_third", earnedAt: 2 },
-    { badgeId: "canopy_champion", earnedAt: 3 },
+    { badgeId: "santa_nice_list", earnedAt: 1 },
+    { badgeId: "santa_slayer", earnedAt: 2 },
+    { badgeId: "santa_legend", earnedAt: 3 },
   ];
-  assert.equal(highestBadgeId(withTrophy), "canopy_champion");
+  assert.equal(highestBadgeId(withTrophy), "santa_legend");
 });
 
 test("sanitize drops unknown ids and keeps one award per badge per event", async () => {
@@ -259,16 +259,16 @@ test("sanitize drops unknown ids and keeps one award per badge per event", async
     { badgeId: "first_game", earnedAt: 10 },
     { badgeId: "first_game", earnedAt: 20 },
     { badgeId: "not_a_badge", earnedAt: 30 },
-    { badgeId: "canopy_champion", earnedAt: 40, eventId: "canopy-1" },
-    { badgeId: "canopy_champion", earnedAt: 50, eventId: "canopy-1" },
-    { badgeId: "canopy_champion", earnedAt: 60, eventId: "canopy-2" },
+    { badgeId: "santa_slayer", earnedAt: 40, eventId: "santa-1" },
+    { badgeId: "santa_slayer", earnedAt: 50, eventId: "santa-1" },
+    { badgeId: "santa_slayer", earnedAt: 60, eventId: "santa-2" },
     null,
     "nope",
   ]);
 
   assert.equal(clean.length, 3);
   assert.equal(clean[0].earnedAt, 10);
-  assert.equal(clean.filter((entry) => entry.badgeId === "canopy_champion").length, 2);
+  assert.equal(clean.filter((entry) => entry.badgeId === "santa_slayer").length, 2);
 });
 
 test("catalogue stays internally consistent", async () => {
@@ -307,6 +307,6 @@ test("catalogue stays internally consistent", async () => {
   }
 
   assert.equal(TROPHY_IDS.length + BADGE_IDS.length, Object.keys(BADGES).length);
-  assert.ok(BADGE_IDS.includes("canopy_player"));
-  assert.ok(TROPHY_IDS.includes("canopy_champion"));
+  assert.ok(BADGE_IDS.includes("santa_nice_list"));
+  assert.ok(TROPHY_IDS.includes("santa_slayer"));
 });

@@ -29,7 +29,7 @@ const RARITY_TONE: Record<BadgeRarity, string> = {
 export function TrophyCase({
   achievements,
   limit = 8,
-  emptyText = "No trophies yet. Finish on a Canopy podium to earn your first.",
+  emptyText = "No trophies yet. Finish on a tournament podium to earn your first.",
 }: {
   achievements?: UserAchievement[];
   limit?: number;

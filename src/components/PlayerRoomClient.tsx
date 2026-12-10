@@ -2091,9 +2091,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               href={
                 game.tournamentMeta
                   ? `/tournaments/${game.tournamentMeta.slug}`
-                  : game.canopyEventId
-                    ? "/tournaments/canopy?requeue=1"
-                    : "/play"
+                  : "/play"
               }
               className="flex shrink-0 items-center justify-between rounded-[16px] border border-line bg-surface px-4 py-3 text-[12.5px] font-bold text-ink transition hover:bg-surface-3"
             >
@@ -2102,9 +2100,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 <span>
                   {game.tournamentMeta
                     ? `Back to ${game.tournamentMeta.name}`
-                    : game.canopyEventId
-                      ? "Back to Canopy"
-                      : "Back to lobby"}
+                    : "Back to lobby"}
                 </span>
               </span>
               <span className="text-[10.5px] font-semibold text-muted-2">
@@ -2610,16 +2606,12 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   exitHref={
                     game.tournamentMeta
                       ? `/tournaments/${game.tournamentMeta.slug}`
-                      : game.canopyEventId
-                        ? "/tournaments/canopy?requeue=1"
-                        : "/play"
+                      : "/play"
                   }
                   exitLabel={
                     game.tournamentMeta
                       ? "Return to room"
-                      : game.canopyEventId
-                        ? "Back to Canopy"
-                        : "Exit"
+                      : "Exit"
                   }
                   onStartAnalyze={startAnalyzeMode}
                   onStepFirst={() => setViewPly(0)}
@@ -2628,7 +2620,6 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   onStepLast={() => setViewPly(totalMoves)}
                   onExitAnalyze={exitAnalyzeMode}
                   onRematch={
-                    game.canopyEventId ||
                     game.tournamentMeta ||
                     (seriesStats &&
                       isSantaSeriesId(game.seriesId) &&
@@ -3107,9 +3098,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               href={
                 game.tournamentMeta
                   ? `/tournaments/${game.tournamentMeta.slug}`
-                  : game.canopyEventId
-                    ? "/tournaments/canopy?requeue=1"
-                    : "/play"
+                  : "/play"
               }
               className="flex items-center justify-center gap-2 rounded-[14px] border border-line bg-surface py-3 text-[12.5px] font-bold text-ink lg:hidden"
             >
@@ -3117,9 +3106,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               <span>
                 {game.tournamentMeta
                   ? `Back to ${game.tournamentMeta.name}`
-                  : game.canopyEventId
-                    ? "Back to Canopy"
-                    : "Back to lobby"}
+                  : "Back to lobby"}
               </span>
             </Link>
 

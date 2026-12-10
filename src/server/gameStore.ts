@@ -2,7 +2,6 @@ import crypto from "crypto";
 import { api } from "../../convex/_generated/api";
 import { Board } from "@/lib/ackee/board";
 import { ARENA_MATCHUPS } from "@/lib/arena";
-import { CANOPY_START_GRACE_MS } from "@/lib/canopy";
 import { LETTER_SCORES, TilePlacement, TILE_BAG_DISTRIBUTION } from "@/lib/ackee/constants";
 import { chooseAckeeBotMove, estimateBotThinkMs } from "@/lib/ackee/search";
 import { validateHumanPlacement } from "@/lib/ackee/validator";
@@ -135,8 +134,6 @@ export interface StoredGameRecord {
   viewerCount: number;
   activeViewers?: Record<string, number>;
   arenaSlot?: number;
-  /** When set, this human game belongs to a Canopy arena event. */
-  canopyEventId?: string;
   /** When set, this game belongs to a Koala tournament table. */
   tournamentMeta?: TournamentGameMeta;
   initialP1Rack?: string;
@@ -219,7 +216,6 @@ export interface ClientGameView {
   /** Named registered viewers currently watching (watch mode only). */
   activeViewers?: { handle: string; name: string; avatarUrl: string; countryCode: string }[];
   nextArenaMatchId?: string | null;
-  canopyEventId?: string;
   tournamentMeta?: TournamentGameMeta;
   inviteToken?: string;
   overtimeMaxSec?: number;
@@ -453,14 +449,6 @@ async function listAllGames(): Promise<StoredGameRecord[]> {
 
 async function getGameById(id: string): Promise<StoredGameRecord | null> {
   return await convexQuery<StoredGameRecord | null>(api.games.getRaw, { id });
-}
-
-/** Human games that belong to Canopy events. Phase 1 derives standings from these. */
-export async function listCanopyGames(): Promise<StoredGameRecord[]> {
-  const games = await listAllGames();
-  return games
-    .filter((g) => Boolean(g.canopyEventId))
-    .sort((a, b) => a.createdAt - b.createdAt);
 }
 
 async function listArenaGames(): Promise<StoredGameRecord[]> {
@@ -1326,7 +1314,6 @@ export async function createGameRecord(input: {
   seriesGameNumber?: number;
   swapSeatsOnJoin?: boolean;
   rematchTargetUserId?: string;
-  canopyEventId?: string;
   tournamentMeta?: TournamentGameMeta;
 }): Promise<StoredGameRecord> {
   const dict: DictionaryName = input.dictionary ?? "CSW24";
@@ -1357,7 +1344,7 @@ export async function createGameRecord(input: {
   const d1 = drawTiles(fullBag, 7, "p1");
   const d2 = drawTiles(d1.remaining, 7, "p2");
   const now = Date.now();
-  const firstTurnAt = input.canopyEventId ? now + CANOPY_START_GRACE_MS : now;
+  const firstTurnAt = now;
 
   let p1Seat: SeatPlayer;
   let p2Seat: SeatPlayer;
@@ -1389,7 +1376,7 @@ export async function createGameRecord(input: {
     minutesPerSide: mins,
     overtimeMaxSec,
     incrementSec,
-    readySeats: input.canopyEventId || input.tournamentMeta
+    readySeats: input.tournamentMeta
       ? [true, true]
       : input.mode === "friend" || input.mode === "seek"
         ? [false, false]
@@ -1423,7 +1410,6 @@ export async function createGameRecord(input: {
     ...(input.seriesGameNumber ? { seriesGameNumber: input.seriesGameNumber } : {}),
     ...(input.swapSeatsOnJoin ? { swapSeatsOnJoin: true } : {}),
     ...(input.rematchTargetUserId ? { rematchTargetUserId: input.rematchTargetUserId } : {}),
-    ...(input.canopyEventId ? { canopyEventId: input.canopyEventId } : {}),
     ...(input.tournamentMeta ? { tournamentMeta: input.tournamentMeta } : {}),
   };
 
@@ -2391,7 +2377,6 @@ export async function sanitizeGameForViewer(
     viewerCount: pruneViewersMap(game.activeViewers, now).count,
     activeViewers,
     nextArenaMatchId,
-    canopyEventId: game.canopyEventId,
     tournamentMeta: game.tournamentMeta,
     inviteToken:
       viewerSeat === 0 && game.mode === "friend" && game.status === "waiting"

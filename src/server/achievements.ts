@@ -15,7 +15,7 @@ export interface AchievementAward {
 
 /**
  * Adds achievements to a user, once per badge per event. Safe to call on every
- * Canopy status/profile read: existing awards are skipped.
+ * profile read: existing awards are skipped.
  */
 export async function awardAchievements(
   userId: string,

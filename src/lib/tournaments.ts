@@ -114,6 +114,7 @@ export interface TournamentRecord {
   provisionalUntil?: number;
   archivedAt?: number;
   finalizedAt?: number;
+  /** Legacy marker for retired Canopy records; never written again. */
   canopyEventId?: string;
   seriesId?: string;
   recurrence?: "none" | "weekly" | "biweekly" | "monthly";

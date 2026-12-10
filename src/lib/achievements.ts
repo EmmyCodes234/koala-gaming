@@ -71,7 +71,7 @@ export const BADGE_FAMILIES: { id: BadgeFamily; label: string; blurb: string }[]
   { id: "rating", label: "Rating", blurb: "Ratings reached over a real sample of games." },
   { id: "streaks", label: "Streaks", blurb: "Showing up, day after day." },
   { id: "explorer", label: "Explorer", blurb: "Formats, lexicons and variety." },
-  { id: "events", label: "Events", blurb: "The Canopy and community play." },
+  { id: "events", label: "Events", blurb: "Seasonal events and community play." },
 ];
 
 /**
@@ -81,46 +81,6 @@ export const BADGE_FAMILIES: { id: BadgeFamily; label: string; blurb: string }[]
  */
 export const BADGES: Record<string, BadgeDefinition> = {
   // ---------------------------------------------------------------- trophies
-  canopy_champion: {
-    id: "canopy_champion",
-    name: "Canopy Champion",
-    description: "Finished first in a Canopy.",
-    rarity: "legendary",
-    kind: "trophy",
-    symbol: "crown",
-    priority: 1000,
-    family: "events",
-  },
-  canopy_runner_up: {
-    id: "canopy_runner_up",
-    name: "Canopy Runner-up",
-    description: "Finished second in a Canopy.",
-    rarity: "epic",
-    kind: "trophy",
-    symbol: "laurel",
-    priority: 900,
-    family: "events",
-  },
-  canopy_third: {
-    id: "canopy_third",
-    name: "Canopy Third",
-    description: "Finished third in a Canopy.",
-    rarity: "rare",
-    kind: "trophy",
-    symbol: "laurel",
-    priority: 850,
-    family: "events",
-  },
-  canopy_finalist: {
-    id: "canopy_finalist",
-    name: "Canopy Finalist",
-    description: "Finished in the top ten of a Canopy.",
-    rarity: "uncommon",
-    kind: "trophy",
-    symbol: "star",
-    priority: 800,
-    family: "events",
-  },
   santa_slayer: {
     id: "santa_slayer",
     name: "Santa Slayer",
@@ -505,16 +465,6 @@ export const BADGES: Record<string, BadgeDefinition> = {
   },
 
   // Events
-  canopy_player: {
-    id: "canopy_player",
-    name: "Canopy Player",
-    description: "Complete three or more games in a Canopy.",
-    rarity: "common",
-    kind: "badge",
-    symbol: "leaf",
-    priority: 304,
-    family: "events",
-  },
   host_first: {
     id: "host_first",
     name: "Host",

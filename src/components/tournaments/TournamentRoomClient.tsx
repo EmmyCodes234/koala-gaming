@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   computeStandings,
@@ -25,7 +25,6 @@ import { AppShell, openAuthModal } from "../AppShell";
 import { useAuth } from "../AuthProvider";
 import { TournamentRoomWatcher } from "../ConvexRealtime";
 import { ErrorBanner, LexiconBadge, Panel } from "../lobby/LobbyBits";
-import { LeafIcon } from "../canopy/CanopyBits";
 import { CountryFlag } from "../CountryFlag";
 import { PlayerAvatar } from "../PlayerAvatar";
 import { TrophyTileIcon } from "../ScrabbleIcons";
@@ -541,7 +540,7 @@ function VerticalRoundLedger({
           <h2 className="text-[13.5px] font-semibold text-ink">Format & pace</h2>
         </div>
         <div className="px-4 py-3.5 text-[13px] text-ink-2 sm:px-5">
-          Continuous arena pairing. New matches pair directly from the canopy queue.
+          Continuous arena pairing. New matches pair directly from the arena queue.
         </div>
         <div className="border-t border-line px-4 py-2.5 text-[12px] tabular-nums text-muted sm:px-5">
           {tablesCount} {tablesCount === 1 ? "table" : "tables"} on record
@@ -609,9 +608,7 @@ function VerticalRoundLedger({
 }
 
 export function TournamentRoomClient({ slug }: { slug: string }) {
-  const router = useRouter();
   const searchParams = useSearchParams();
-  const requeue = searchParams.get("requeue") === "1";
   const initialDirectorMode = searchParams.get("mode") === "director";
   const { user } = useAuth();
 
@@ -626,7 +623,6 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
   const [disputeTable, setDisputeTable] = useState<TournamentTable | null>(null);
   const [disputeCategory, setDisputeCategory] = useState<TableDispute["category"]>("score");
   const [disputeNote, setDisputeNote] = useState("");
-  const [canopyQueued, setCanopyQueued] = useState(false);
   const [copiedShare, setCopiedShare] = useState(false);
   const [feedExpanded, setFeedExpanded] = useState(false);
 
@@ -650,72 +646,6 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
   }, [slug]);
 
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
-
-  // Canopy queue polling bridge when user is queued inside `/tournaments/canopy`.
-  const handleCanopyQueue = useCallback(async () => {
-    if (!user || user.isGuest) {
-      openAuthModal("signup");
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await fetch("/api/canopy", { method: "POST" });
-      const data = (await res.json()) as {
-        status?: string;
-        gameId?: string;
-        error?: string;
-      };
-      if (!res.ok) {
-        setError(data.error ?? "Could not join Canopy.");
-        return;
-      }
-      if (data.status === "matched" && data.gameId) {
-        setCanopyQueued(false);
-        router.push(`/game/${data.gameId}`);
-        return;
-      }
-      if (data.status === "waiting") {
-        setCanopyQueued(true);
-      } else if (data.status === "closed") {
-        setError("Canopy lobby opens 1 hour before each even UTC hour.");
-      }
-    } catch {
-      setError("Network error joining Canopy.");
-    } finally {
-      setBusy(false);
-    }
-  }, [router, user]);
-
-  useEffect(() => {
-    if (!requeue || !room?.tournament.canopyEventId || !user || user.isGuest) return;
-    void handleCanopyQueue();
-  }, [requeue, room?.tournament.canopyEventId, user, handleCanopyQueue]);
-
-  useEffect(() => {
-    if (!canopyQueued) return;
-    const timer = window.setInterval(async () => {
-      try {
-        const res = await fetch("/api/canopy", { method: "POST" });
-        const data = (await res.json()) as { status?: string; gameId?: string };
-        if (data.status === "matched" && data.gameId) {
-          setCanopyQueued(false);
-          router.push(`/game/${data.gameId}`);
-        } else if (data.status === "closed") {
-          setCanopyQueued(false);
-        }
-      } catch {
-        // Keep waiting.
-      }
-    }, 3000);
-    return () => window.clearInterval(timer);
-  }, [canopyQueued, router]);
-
-  const leaveCanopyQueue = useCallback(async () => {
-    setCanopyQueued(false);
-    await fetch("/api/canopy", { method: "DELETE" }).catch(() => null);
     void refresh();
   }, [refresh]);
 
@@ -756,7 +686,6 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
   const t = room?.tournament;
   const activeRoundTables = useMemo(() => {
     if (!room || !t) return [];
-    if (t.canopyEventId) return [...room.tables].reverse();
     return room.tables.filter((tbl) => tbl.roundNumber === t.currentRound);
   }, [room, t]);
 
@@ -779,27 +708,6 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
   // Compute the single baton (Law 2: exactly one filled button per surface).
   const baton = useMemo<BatonAction | null>(() => {
     if (!room || !t) return null;
-    if (t.canopyEventId) {
-      if (canopyQueued) {
-        return {
-          label: "Looking for match… (Leave)",
-          onClick: () => {
-            void leaveCanopyQueue();
-          },
-          tone: "slate",
-        };
-      }
-      if (t.status === "live" || t.status === "registration") {
-        return {
-          label: t.status === "live" ? "Play Canopy match" : "Join Canopy lobby",
-          onClick: () => {
-            void handleCanopyQueue();
-          },
-          tone: "emerald",
-        };
-      }
-      return null;
-    }
 
     if (t.status === "draft" && (room.myRole === "host" || room.myRole === "director")) {
       return {
@@ -864,7 +772,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
     }
 
     return null;
-  }, [canopyQueued, currentRoundComplete, handleCanopyQueue, leaveCanopyQueue, room, runAction, t]);
+  }, [currentRoundComplete, room, runAction, t]);
 
   const handleShareCeremony = async (row: StandingRow | null, trn: TournamentRecord) => {
     const line = row
@@ -1008,7 +916,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
             <h2 className="text-[15px] font-semibold text-ink">
               {activeSurface === "standings"
                 ? "Standings"
-                : t.currentRound > 0 && !t.canopyEventId
+                : t.currentRound > 0
                   ? `Round ${t.currentRound} tables`
                   : "Tables"}
             </h2>
@@ -1029,7 +937,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
 
           <div className="flex flex-wrap items-center gap-2">
             <Link
-              href={`/tournaments/${t.canopyEventId ? "canopy" : t.slug}/report`}
+              href={`/tournaments/${t.slug}/report`}
               className="inline-flex min-h-[36px] items-center rounded-[10px] bg-wash px-3 text-[12.5px] font-semibold text-ink-2 transition hover:bg-surface-3 hover:text-ink"
             >
               Report
@@ -1048,7 +956,6 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                 </button>
               )}
             {room.isCrew &&
-              !t.canopyEventId &&
               (!room.myEntry ||
                 room.myEntry.status === "withdrawn" ||
                 room.myEntry.status === "removed") &&
@@ -1063,7 +970,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                   Join event
                 </button>
               )}
-            {room.isCrew && !t.canopyEventId && (
+            {room.isCrew && (
               <button
                 type="button"
                 onClick={() => setDirectorMode((v) => !v)}
@@ -1078,8 +985,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
             )}
             {room.myEntry &&
               room.myEntry.status !== "withdrawn" &&
-              (t.status === "registration" || t.status === "live") &&
-              !t.canopyEventId && (
+              (t.status === "registration" || t.status === "live") && (
                 <button
                   type="button"
                   onClick={() => void runAction("withdraw")}
@@ -1116,7 +1022,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-start gap-3">
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] bg-wash text-gold-ink">
-                  {t.canopyEventId ? <LeafIcon size={22} /> : <TrophyTileIcon size={22} />}
+                  <TrophyTileIcon size={22} />
                 </span>
                 <div>
                   <div className="text-[12px] font-semibold text-gold-ink">
@@ -1157,7 +1063,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                   {copiedShare ? "Copied!" : "Share your result"}
                 </button>
                 <Link
-                  href={`/tournaments/${t.canopyEventId ? "canopy" : t.slug}/report`}
+                  href={`/tournaments/${t.slug}/report`}
                   className="inline-flex min-h-[42px] items-center justify-center rounded-[10px] bg-wash px-4 text-[12.5px] font-semibold text-ink-2 hover:bg-surface-3"
                 >
                   View report
@@ -1309,8 +1215,8 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                           {activePlayersCount} of {t.capacity} players registered
                         </div>
                         <p className="mt-1 text-[13px] text-muted">
-                          {t.kind === "arena" || t.canopyEventId
-                            ? "Tables appear here as players match in the Canopy lobby."
+                          {t.kind === "arena"
+                            ? "Tables appear here as players match in the arena lobby."
                             : t.status === "registration" ||
                                 t.status === "draft" ||
                                 t.status === "checkin"
@@ -1353,14 +1259,13 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                       <TableLedgerRow
                         key={tbl.id}
                         table={tbl}
-                        slug={t.canopyEventId ? "canopy" : t.slug}
+                        slug={t.slug}
                         isMine={room.myTable?.id === tbl.id}
                         viewerUserId={user?.id}
                         showDirectorEdit={
                           directorMode &&
                           room.isCrew &&
                           room.myRole !== "steward" &&
-                          !t.canopyEventId &&
                           !tbl.isBye
                         }
                         onOpenScoreSheet={(target) => setScoreSheetTable(target)}
@@ -1468,7 +1373,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
 
       {scoreSheetTable && user && room.myRole && (
         <ResultSheetModal
-          slug={t.canopyEventId ? "canopy" : t.slug}
+          slug={t.slug}
           table={scoreSheetTable}
           viewerUserId={user.id}
           viewerRole={room.myRole}
