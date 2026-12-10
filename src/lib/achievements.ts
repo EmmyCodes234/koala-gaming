@@ -580,6 +580,12 @@ export function achievementSignals(sources: AchievementSignalSources): Achieveme
 
   const cswPlayed = CSW_BUCKETS.some((key) => bucketGames(key) > 0);
   const nwlPlayed = bucketGames("nwlRapid") > 0;
+  // Untouched buckets stay at the 1500 default. Counting those would show a
+  // 1500 "peak" to a player who has only ever played one format.
+  const playedRatings = ALL_BUCKETS.filter((key) => bucketGames(key) > 0).map((key) => {
+    const value = ratings[key];
+    return typeof value === "number" && Number.isFinite(value) ? value : 0;
+  });
 
   return {
     gamesPlayed: stats?.gamesPlayed ?? 0,
@@ -588,13 +594,7 @@ export function achievementSignals(sources: AchievementSignalSources): Achieveme
     challengesWon: stats?.challengesWon ?? 0,
     bestPlay: stats?.bestPlay ?? 0,
     highGame: stats?.highGame ?? 0,
-    bestRating: Math.max(
-      0,
-      ...ALL_BUCKETS.map((key) => {
-        const value = ratings[key];
-        return typeof value === "number" && Number.isFinite(value) ? value : 0;
-      }),
-    ),
+    bestRating: Math.max(0, ...playedRatings),
     dailyBestStreak: sources.dailyBestStreak ?? 0,
     forgeBestStreak: sources.forgeBestStreak ?? 0,
     formatsPlayed: ALL_BUCKETS.filter((key) => bucketGames(key) > 0).length,

@@ -147,6 +147,20 @@ test("signals derive formats and lexicons from bucket activity", async () => {
   assert.ok(earned.includes("two_lexicons"));
 });
 
+test("unplayed rating buckets do not inflate the peak rating", async () => {
+  const { achievementSignals } = await loadAchievements();
+
+  const signals = achievementSignals({
+    stats: {
+      gamesPlayed: 12,
+      bucketStats: { cswRapid: { gamesPlayed: 12 } },
+    },
+    ratings: { cswRapid: 1483, cswRegular: 1500, cswBlitz: 1500, nwlRapid: 1500 },
+  });
+
+  assert.equal(signals.bestRating, 1483);
+});
+
 test("the HUD slot never leaves the trophy catalogue", async () => {
   const { highestBadgeId, evaluateAchievements } = await loadAchievements();
 
