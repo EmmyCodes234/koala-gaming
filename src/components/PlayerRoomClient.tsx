@@ -2645,7 +2645,14 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                         : "Rematch"
                   }
                   extraAction={
-                    nextLadderBot ? (
+                    isSantaSeriesId(game.seriesId) ? (
+                      <Link
+                        href="/santa"
+                        className="koala-btn-slate flex min-h-[38px] items-center justify-center whitespace-nowrap rounded-[10px] px-4 text-xs font-bold"
+                      >
+                        The twelve doors &rarr;
+                      </Link>
+                    ) : nextLadderBot ? (
                       <button
                         type="button"
                         onClick={handleChallengeNextBot}
