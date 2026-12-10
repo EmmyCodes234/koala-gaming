@@ -1344,9 +1344,11 @@ export async function createGameRecord(input: {
   // rated rematch; seeks default rated.
   const rated =
     input.mode === "bot"
-      ? input.rated === false
+      ? input.botId === "santa"
         ? false
-        : !input.creator.isGuest
+        : input.rated === false
+          ? false
+          : !input.creator.isGuest
       : input.mode === "friend"
         ? (input.rated ?? false)
         : (input.rated ?? true);

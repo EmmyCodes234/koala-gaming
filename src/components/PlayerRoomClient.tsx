@@ -1838,9 +1838,11 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     }
     const botId = oppPlayer?.botId;
     if (!botId) return null;
-    const idx = KOALA_BOTS.findIndex((b) => b.id === botId);
-    if (idx === -1 || idx + 1 >= KOALA_BOTS.length) return null;
-    return KOALA_BOTS[idx + 1];
+    // Santa belongs to his own event, not the practice ladder.
+    const ladder = KOALA_BOTS.filter((bot) => bot.id !== "santa");
+    const idx = ladder.findIndex((b) => b.id === botId);
+    if (idx === -1 || idx + 1 >= ladder.length) return null;
+    return ladder[idx + 1];
   }, [game, mySeat, oppPlayer?.botId]);
 
   const handleChallengeNextBot = async () => {

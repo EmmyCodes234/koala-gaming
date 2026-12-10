@@ -87,7 +87,7 @@ export function BotsClient() {
       <div className="mx-auto w-full max-w-[1120px] px-5 pt-6 pb-10 sm:px-7 sm:pt-8 lg:pb-14">
         <PageHeader
           title="Play a Koala"
-          description="Five house bots, from friendly club play to a genuine endgame test. Every bot game is rated for registered players, so the result moves your rating - guests play casual."
+          description="Five house bots, from friendly club play to a genuine endgame test. Bot games are rated for registered players, except Santa: his games never touch your rating."
           action={
             <Link
               href="/train"
@@ -192,7 +192,7 @@ export function BotsClient() {
 
               <p className="rounded-[10px] border border-line bg-app px-3 py-2 text-[11px] leading-relaxed text-muted">
                 {user && !user.isGuest
-                  ? "Bot games are rated — every result moves your rating for this game type."
+                  ? "Bot games are rated, except Santa's. Event and practice games never touch your rating."
                   : "Bot games are casual for guests. Create a free account to make them rated."}
               </p>
             </div>
