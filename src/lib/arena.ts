@@ -1,7 +1,7 @@
 import type { DictionaryName } from "./gameFormat";
 import { KOALA_BOTS } from "./scrabbleData";
 
-/** The always-on arena boards. Shared by the server and the Watch page. */
+/** The always-on arena board. Shared by the server and the Watch page. */
 export const ARENA_MATCHUPS: {
   slot: number;
   aliasId: string;
@@ -10,15 +10,19 @@ export const ARENA_MATCHUPS: {
   dict: DictionaryName;
   minutes: number;
 }[] = [
-  { slot: 1, aliasId: "arena-1", bot1: "gumleaf", bot2: "dropbear", dict: "CSW24", minutes: 10 },
-  { slot: 2, aliasId: "arena-2", bot1: "bramble", bot2: "gumleaf", dict: "NWL23", minutes: 15 },
-  { slot: 3, aliasId: "arena-3", bot1: "dozey", bot2: "bramble", dict: "CSW24", minutes: 5 },
+  { slot: 1, aliasId: "arena-1", bot1: "santa", bot2: "dropbear", dict: "CSW24", minutes: 10 },
 ];
+
+/** Old arena links still point at the main event. */
+export function arenaSlotForAlias(id: string): number | null {
+  const spec = ARENA_MATCHUPS.find((item) => item.aliasId === id);
+  if (spec) return spec.slot;
+  if (id === "arena-2" || id === "arena-3") return 1;
+  return null;
+}
 
 const ARENA_ACCENTS: Record<number, string> = {
   1: "#F5B800",
-  2: "#87B3D1",
-  3: "#229968",
 };
 
 export interface ArenaSlotMeta {
@@ -36,7 +40,7 @@ export function arenaMetaForSlot(slot: number | null | undefined): ArenaSlotMeta
   const second = KOALA_BOTS.find((bot) => bot.id === spec.bot2)?.name ?? spec.bot2;
   return {
     slot: spec.slot,
-    name: spec.slot === 1 ? "Championship" : spec.slot === 2 ? "Challenger" : "Blitz",
+    name: "Championship",
     blurb: `${first} vs ${second} · ${spec.dict} · ${spec.minutes} min`,
     accent: ARENA_ACCENTS[spec.slot] ?? "#F5B800",
   };

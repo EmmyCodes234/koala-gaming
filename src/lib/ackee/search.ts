@@ -284,8 +284,13 @@ export function estimateBotThinkMs(params: {
   let maxMs = 2800;
 
   if (mode === "arena") {
-    minMs = 4500;
-    maxMs = 7500;
+    if (botId === "santa") {
+      minMs = 5600;
+      maxMs = bagCount <= 14 || moveCount >= 14 ? 9000 : 8000;
+    } else {
+      minMs = 4500;
+      maxMs = 7500;
+    }
   } else if (botId === "dozey") {
     minMs = 1600;
     maxMs = 3000;
@@ -628,6 +633,8 @@ export function chooseAckeeBotMove(params: {
   bag: string[];
   scoreSpread: number;
   deadlineMs?: number;
+  /** Arena-only demon: perfect information and a much wider search. */
+  arenaDemon?: boolean;
 }): BotDecision {
   const {
     botId,
@@ -639,19 +646,37 @@ export function chooseAckeeBotMove(params: {
     bag,
     scoreSpread,
     deadlineMs = 1200,
+    arenaDemon = false,
   } = params;
   const deadline = performance.now() + deadlineMs;
 
-  // Exact endgames. Santa solves deepest, then Dropbear, Gumleaf, Bramble.
+  // Exact endgames. The arena demon solves deepest, then Santa, Dropbear,
+  // Gumleaf and Bramble.
   if (
     bag.length === 0 &&
     (botId === "santa" || botId === "dropbear" || botId === "gumleaf" || botId === "bramble")
   ) {
-    const depth = botId === "santa" ? 17 : botId === "dropbear" ? 14 : botId === "gumleaf" ? 10 : 6;
+    const depth = arenaDemon
+      ? 20
+      : botId === "santa"
+        ? 17
+        : botId === "dropbear"
+          ? 14
+          : botId === "gumleaf"
+            ? 10
+            : 6;
     const budget = Math.max(
       60,
       Math.min(
-        botId === "santa" ? 2400 : botId === "dropbear" ? 1600 : botId === "gumleaf" ? 600 : 180,
+        arenaDemon
+          ? 2400
+          : botId === "santa"
+            ? 2400
+            : botId === "dropbear"
+              ? 1600
+              : botId === "gumleaf"
+                ? 600
+                : 180,
         deadline - performance.now(),
       ),
     );
@@ -662,7 +687,7 @@ export function chooseAckeeBotMove(params: {
       oppRack,
       depth,
       budget,
-      botId === "santa" ? 38 : botId === "dropbear" ? 30 : 20,
+      arenaDemon ? 48 : botId === "santa" ? 38 : botId === "dropbear" ? 30 : 20,
     );
     if (solved?.bestMove) return { kind: "play", move: solved.bestMove };
   }
@@ -758,18 +783,26 @@ export function chooseAckeeBotMove(params: {
     return { kind: "play", move: best };
   }
 
-  // Santa and Dropbear: the full table read. Santa widens the candidate set,
-  // samples more opponent replies and follows up deeper — the same engine,
-  // pushed as far as the think-time budget allows.
+  // Santa and Dropbear: the full table read. The arena demon widens the
+  // candidate set further and, because it is a house exhibition, plays with
+  // perfect information: Dropbear's actual rack is the only opponent line it
+  // must answer, which frees the budget for more candidates and deeper follow-ups.
   const isSanta = botId === "santa";
   const candidates = new Map<string, BotScoredMove>();
-  for (const move of scored.slice(0, isSanta ? 18 : 12)) candidates.set(move.key, move);
+  for (const move of scored.slice(0, arenaDemon ? 30 : isSanta ? 18 : 12)) {
+    candidates.set(move.key, move);
+  }
   for (const move of scored.filter((item) => item.isBingo)) candidates.set(move.key, move);
-  for (const move of [...scored].sort((a, b) => b.score - a.score).slice(0, isSanta ? 10 : 6)) {
+  for (const move of [...scored]
+    .sort((a, b) => b.score - a.score)
+    .slice(0, arenaDemon ? 14 : isSanta ? 10 : 6)) {
     candidates.set(move.key, move);
   }
   const list = [...candidates.values()];
-  const oppSamples = buildOpponentSamples(bag, oppRack, isSanta ? 7 : 5, true);
+  const oppSamples =
+    arenaDemon && oppRack.length > 0
+      ? [[...oppRack]]
+      : buildOpponentSamples(bag, oppRack, isSanta ? 7 : 5, true);
 
   let best = list[0];
   let bestValue = -Infinity;
@@ -788,7 +821,7 @@ export function chooseAckeeBotMove(params: {
       evaluator,
       scoreSpread,
       baselineOpp: baseline.value,
-      followUp: i < (isSanta ? 9 : 5),
+      followUp: i < (arenaDemon ? 16 : isSanta ? 9 : 5),
       deadline,
       fdi,
       deadZone,

@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import { api } from "../../convex/_generated/api";
 import { Board } from "@/lib/ackee/board";
-import { ARENA_MATCHUPS } from "@/lib/arena";
+import { ARENA_MATCHUPS, arenaSlotForAlias } from "@/lib/arena";
 import { LETTER_SCORES, TilePlacement, TILE_BAG_DISTRIBUTION } from "@/lib/ackee/constants";
 import { chooseAckeeBotMove, estimateBotThinkMs } from "@/lib/ackee/search";
 import { validateHumanPlacement } from "@/lib/ackee/validator";
@@ -587,6 +587,7 @@ const ARENA_LOBBY_MIN_INTERVAL_MS = (() => {
   return Number.isFinite(raw) && raw >= 5_000 ? raw : 20_000;
 })();
 let arenaInFlight: Promise<StoredGameRecord[]> | null = null;
+let arenaRetiredStale = false;
 let lastArenaSyncAt = 0;
 
 async function listLiveArenaGames(
@@ -726,7 +727,7 @@ async function applyBotMoveInternal(game: StoredGameRecord): Promise<StoredGameR
   const deadlineMs =
     game.mode === "arena"
       ? mover.botId === "santa"
-        ? 900
+        ? 2400
         : mover.botId === "dropbear"
           ? 900
           : mover.botId === "gumleaf"
@@ -754,6 +755,7 @@ async function applyBotMoveInternal(game: StoredGameRecord): Promise<StoredGameR
     bag: game.bag,
     scoreSpread: mover.score - opp.score,
     deadlineMs,
+    arenaDemon: game.mode === "arena" && mover.botId === "santa",
   });
 
   const next = {
@@ -1231,6 +1233,24 @@ export async function ensureAndAdvanceArenaGames(minIntervalMs = 0): Promise<Sto
   }
 
   arenaInFlight = (async () => {
+    // One-time cleanup: retire any live arena board from the old three-slot
+    // roster so it cannot keep playing beside the main event.
+    if (!arenaRetiredStale) {
+      arenaRetiredStale = true;
+      try {
+        const live = await listLiveGames();
+        const stale = live.filter((g) => {
+          if (g.mode !== "arena" || g.status !== "live") return false;
+          const ids = [g.playerOne.botId, g.playerTwo.botId].sort().join("|");
+          return g.arenaSlot !== 1 || ids !== "dropbear|santa";
+        });
+        if (stale.length > 0) await deleteGames(stale.map((g) => g.id));
+      } catch {
+        // Retry on the next tick.
+        arenaRetiredStale = false;
+      }
+    }
+
     const games = await listLiveArenaGames();
     const changed: StoredGameRecord[] = [];
     let mutated = false;
@@ -1251,9 +1271,7 @@ export async function ensureAndAdvanceArenaGames(minIntervalMs = 0): Promise<Sto
 
       if (liveIdx === -1) {
         let seeded = createFreshArenaGame(spec);
-        for (let t = 0; t < 3; t++) {
-          seeded = await applyBotMoveInternal(seeded);
-        }
+        seeded = await applyBotMoveInternal(seeded);
         const scheduled = scheduleBotThink(seeded);
         games.unshift(scheduled);
         changed.push(scheduled);
@@ -1270,9 +1288,7 @@ export async function ensureAndAdvanceArenaGames(minIntervalMs = 0): Promise<Sto
           mutated = true;
           if (updated.status === "done") {
             let nextMatch = createFreshArenaGame(spec);
-            for (let t = 0; t < 2; t++) {
-              nextMatch = await applyBotMoveInternal(nextMatch);
-            }
+            nextMatch = await applyBotMoveInternal(nextMatch);
             const scheduled = scheduleBotThink(nextMatch);
             games.unshift(scheduled);
             changed.push(scheduled);
@@ -1446,12 +1462,15 @@ export async function createGameRecord(input: {
 }
 
 function resolveArenaGame(games: StoredGameRecord[], id: string): StoredGameRecord | null {
-  const alias = ARENA_MATCHUPS.find((s) => s.aliasId === id);
-  if (alias) {
+  const slot = arenaSlotForAlias(id);
+  if (slot !== null) {
     const live = games.find(
-      (g) => g.mode === "arena" && g.arenaSlot === alias.slot && g.status === "live",
+      (g) => g.mode === "arena" && g.arenaSlot === slot && g.status === "live",
     );
     if (live) return live;
+    // Old alias URLs must not resurrect a finished board; seed a new main event.
+    const exact = games.find((g) => g.id === id);
+    return exact && exact.status === "live" ? exact : null;
   }
   return games.find((g) => g.id === id) ?? null;
 }
@@ -1460,11 +1479,11 @@ export async function recordGameViewer(
   gameId: string,
   viewerKey: string,
 ): Promise<StoredGameRecord | null> {
-  const alias = ARENA_MATCHUPS.find((s) => s.aliasId === gameId);
+  const slot = arenaSlotForAlias(gameId);
   let resolvedId = gameId;
-  if (alias) {
+  if (slot !== null) {
     if (!ARENA_ENABLED) return null;
-    const slotGames = await listLiveArenaGames([alias.slot], [alias.aliasId]);
+    const slotGames = await listLiveArenaGames([slot], [gameId]);
     const resolved =
       resolveArenaGame(slotGames, gameId) ?? resolveArenaGame(await ensureAndAdvanceArenaGames(0), gameId);
     if (!resolved) return null;
@@ -1480,11 +1499,11 @@ export async function recordGameViewer(
 }
 
 export async function getStoredGameById(id: string): Promise<StoredGameRecord | null> {
-  const alias = ARENA_MATCHUPS.find((s) => s.aliasId === id);
+  const slot = arenaSlotForAlias(id);
   let g: StoredGameRecord | null = null;
-  if (alias) {
+  if (slot !== null) {
     if (!ARENA_ENABLED) return null;
-    const slotGames = await listLiveArenaGames([alias.slot], [alias.aliasId]);
+    const slotGames = await listLiveArenaGames([slot], [id]);
     g = resolveArenaGame(slotGames, id);
     if (!g) {
       const seeded = await ensureAndAdvanceArenaGames(0);
