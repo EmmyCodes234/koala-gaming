@@ -17,73 +17,71 @@
   <circle cx="256" cy="256" r="248" fill="url(#santaBg)"/>
   <circle cx="256" cy="256" r="232" fill="none" stroke="#f5b800" stroke-opacity="0.35" stroke-width="3"/>
 
-  <!-- Koala ears, tucked under the hat -->
+  <!-- Ears, mostly tucked behind the head -->
   <g stroke="#14120f" stroke-width="10" stroke-linejoin="round">
-    <circle cx="126" cy="300" r="66" fill="url(#santaFur)"/>
-    <circle cx="386" cy="300" r="66" fill="url(#santaFur)"/>
-    <circle cx="126" cy="300" r="34" fill="#c9ced4" stroke-width="6"/>
-    <circle cx="386" cy="300" r="34" fill="#c9ced4" stroke-width="6"/>
+    <circle cx="116" cy="312" r="66" fill="url(#santaFur)"/>
+    <circle cx="396" cy="312" r="66" fill="url(#santaFur)"/>
+    <circle cx="116" cy="312" r="32" fill="#c9ced4" stroke-width="6"/>
+    <circle cx="396" cy="312" r="32" fill="#c9ced4" stroke-width="6"/>
   </g>
 
-  <!-- Hat cone -->
+  <!-- Head -->
   <path
-    d="M96 268 C112 190 190 132 292 128 C360 126 402 156 414 196 C356 178 300 200 272 258 Z"
-    fill="url(#santaHat)"
+    d="M256 178 C 342 178 402 238 402 322 C 402 400 340 446 256 446 C 172 446 110 400 110 322 C 110 238 170 178 256 178 Z"
+    fill="url(#santaFur)"
     stroke="#14120f"
-    stroke-width="10"
-    stroke-linejoin="round"
-  />
-  <path
-    d="M96 268 C60 232 58 190 88 166 C112 148 150 156 166 186 C176 206 172 232 158 252 Z"
-    fill="url(#santaHat)"
-    stroke="#14120f"
-    stroke-width="10"
+    stroke-width="11"
     stroke-linejoin="round"
   />
 
-  <!-- Fur trim -->
+  <!-- Hat -->
   <path
-    d="M84 300 C150 268 260 262 366 286 C378 289 380 308 366 312 C258 342 140 336 84 322 C72 319 72 306 84 300 Z"
+    d="M112 250 C 98 174 160 116 254 110 C 340 104 404 146 416 208 C 374 178 314 194 286 240 C 240 224 174 230 138 262 Z"
+    fill="url(#santaHat)"
+    stroke="#14120f"
+    stroke-width="11"
+    stroke-linejoin="round"
+  />
+  <rect
+    x="92"
+    y="242"
+    width="330"
+    height="42"
+    rx="21"
+    transform="rotate(-2 256 263)"
     fill="#f7f4ee"
     stroke="#14120f"
-    stroke-width="9"
-    stroke-linejoin="round"
+    stroke-width="10"
   />
+  <circle cx="92" cy="150" r="40" fill="#f7f4ee" stroke="#14120f" stroke-width="10"/>
 
-  <!-- Pom -->
-  <circle cx="70" cy="158" r="38" fill="#f7f4ee" stroke="#14120f" stroke-width="9"/>
-
-  <!-- Face shadow -->
-  <path
-    d="M150 330 C170 386 214 416 256 416 C298 416 342 386 362 330 C314 344 198 344 150 330 Z"
-    fill="#4c525a"
-    stroke="#14120f"
-    stroke-width="9"
-    stroke-linejoin="round"
-  />
-
-  <!-- Eyes -->
-  <g fill="#f7f4ee" stroke="#14120f" stroke-width="8">
-    <ellipse cx="196" cy="318" rx="30" ry="24"/>
-    <ellipse cx="316" cy="318" rx="30" ry="24"/>
+  <!-- Face -->
+  <g fill="#f7f4ee" stroke="#14120f" stroke-width="9">
+    <ellipse cx="204" cy="344" rx="31" ry="26"/>
+    <ellipse cx="308" cy="344" rx="31" ry="26"/>
   </g>
   <g fill="#14120f">
-    <circle cx="202" cy="322" r="12"/>
-    <circle cx="310" cy="322" r="12"/>
+    <circle cx="210" cy="348" r="12"/>
+    <circle cx="302" cy="348" r="12"/>
+  </g>
+  <g stroke="#14120f" stroke-width="9" stroke-linecap="round">
+    <path d="M176 310 L 232 320"/>
+    <path d="M336 310 L 280 320"/>
   </g>
 
-  <!-- Nose -->
+  <!-- Nose and muzzle -->
   <path
-    d="M222 358 C222 344 236 336 256 336 C276 336 290 344 290 358 C290 376 276 388 262 394 L256 400 L250 394 C236 388 222 376 222 358 Z"
+    d="M222 384 C 222 370 236 362 256 362 C 276 362 290 370 290 384 C 290 402 276 414 262 420 L 256 426 L 250 420 C 236 414 222 402 222 384 Z"
     fill="#2b2f34"
     stroke="#14120f"
-    stroke-width="8"
+    stroke-width="9"
     stroke-linejoin="round"
   />
+  <path d="M238 436 C 248 442 264 442 274 436" fill="none" stroke="#14120f" stroke-width="7" stroke-linecap="round"/>
 
   <!-- Collar -->
   <path
-    d="M164 424 C200 444 312 444 348 424 L360 462 C312 486 200 486 152 462 Z"
+    d="M168 438 C 202 456 310 456 344 438 L 358 478 C 312 500 200 500 154 478 Z"
     fill="#f5b800"
     stroke="#14120f"
     stroke-width="9"
