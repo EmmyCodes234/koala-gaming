@@ -495,6 +495,8 @@ function evaluateCandidateDeep(params: {
   deadline: number;
   fdi: FloaterDangerEvaluator;
   deadZone: AsymmetricDeadZoneEvaluator;
+  /** Arena demon: the real bag order for follow-up draws. */
+  perfectBag?: string[];
 }): number {
   const {
     boardBefore,
@@ -511,6 +513,7 @@ function evaluateCandidateDeep(params: {
     deadline,
     fdi,
     deadZone,
+    perfectBag,
   } = params;
 
   const ourLeave = evaluator.getRemainingLeave(botRack, candidate.tilesPlaced);
@@ -521,8 +524,11 @@ function evaluateCandidateDeep(params: {
   const staysAhead = scoreSpread > 30;
   const isBehind = scoreSpread < -30;
 
+  const drawCount = Math.min(Math.max(0, 7 - ourLeave.length), bag.length);
   const draws = followUp
-    ? drawSamples(bag, Math.min(Math.max(0, 7 - ourLeave.length), bag.length), 2)
+    ? perfectBag && perfectBag.length > 0
+      ? null
+      : drawSamples(bag, drawCount, 2)
     : [[]];
 
   for (const sample of oppSamples) {
@@ -532,7 +538,16 @@ function evaluateCandidateDeep(params: {
     if (opp.bingo) oppBingo = true;
     if (followUp && opp.move) {
       const b2 = applyTiles(boardAfter, opp.move.tilesPlaced);
-      for (const draw of draws) {
+      const followDraws =
+        perfectBag && perfectBag.length > 0
+          ? [
+              perfectBag.slice(
+                opp.move.tilesPlaced.length,
+                opp.move.tilesPlaced.length + drawCount,
+              ),
+            ]
+          : (draws ?? [[]]);
+      for (const draw of followDraws) {
         const nextRack = [...ourLeave, ...draw];
         followSum += bestFollowupValue(b2, nextRack, kwg, evaluator);
         followCount += 1;
@@ -825,6 +840,7 @@ export function chooseAckeeBotMove(params: {
       deadline,
       fdi,
       deadZone,
+      perfectBag: arenaDemon ? bag : undefined,
     });
     if (value > bestValue) {
       bestValue = value;
