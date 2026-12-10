@@ -730,7 +730,7 @@ async function applyBotMoveInternal(game: StoredGameRecord): Promise<StoredGameR
   const deadlineMs =
     game.mode === "arena"
       ? mover.botId === "santa"
-        ? 2400
+        ? 1800
         : mover.botId === "dropbear"
           ? 900
           : mover.botId === "gumleaf"
@@ -1273,8 +1273,7 @@ export async function ensureAndAdvanceArenaGames(minIntervalMs = 0): Promise<Sto
       );
 
       if (liveIdx === -1) {
-        let seeded = createFreshArenaGame(spec);
-        seeded = await applyBotMoveInternal(seeded);
+        const seeded = createFreshArenaGame(spec);
         const scheduled = scheduleBotThink(seeded);
         games.unshift(scheduled);
         changed.push(scheduled);
@@ -1290,8 +1289,7 @@ export async function ensureAndAdvanceArenaGames(minIntervalMs = 0): Promise<Sto
           changed.push(updated);
           mutated = true;
           if (updated.status === "done") {
-            let nextMatch = createFreshArenaGame(spec);
-            nextMatch = await applyBotMoveInternal(nextMatch);
+            const nextMatch = createFreshArenaGame(spec);
             const scheduled = scheduleBotThink(nextMatch);
             games.unshift(scheduled);
             changed.push(scheduled);

@@ -545,6 +545,7 @@ function evaluateCandidateDeep(params: {
           ? [perfectBag.slice(0, drawCount)]
           : (draws ?? [[]]);
       for (const draw of followDraws) {
+        if (performance.now() > deadline) break;
         const nextRack = [...ourLeave, ...draw];
         followSum += bestFollowupValue(b2, nextRack, kwg, evaluator);
         followCount += 1;
