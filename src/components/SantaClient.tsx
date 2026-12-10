@@ -1,0 +1,331 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import {
+  SANTA_DAYS,
+  SANTA_EVENT,
+  SANTA_LADDER,
+  santaLadderState,
+} from "@/lib/santa";
+import type { SantaStatus } from "@/server/santa";
+import { AppShell, openAuthModal } from "./AppShell";
+import { PlayerAvatar } from "./PlayerAvatar";
+import { BadgeMedal } from "./badges/BadgeMedal";
+import { ErrorBanner, PageHeader, Panel } from "./lobby/LobbyBits";
+
+function formatRemaining(ms: number): string {
+  const total = Math.floor(Math.max(0, ms) / 1000);
+  const days = Math.floor(total / 86_400);
+  const hours = Math.floor((total % 86_400) / 3_600);
+  const minutes = Math.floor((total % 3_600) / 60);
+  const seconds = total % 60;
+  if (days > 0) return `${days}d ${hours}h`;
+  if (hours > 0) return `${hours}h ${String(minutes).padStart(2, "0")}m`;
+  if (minutes > 0) return `${minutes}m ${String(seconds).padStart(2, "0")}s`;
+  return `${seconds}s`;
+}
+
+export function SantaClient({
+  status,
+  signedIn,
+}: {
+  status: SantaStatus;
+  signedIn: boolean;
+}) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [now, setNow] = useState<number | null>(null);
+
+  useEffect(() => {
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const today = status.today;
+  const remaining = now === null ? null : Math.max(0, status.nextDoorAt - now);
+  const countdown = remaining === null ? "—" : formatRemaining(remaining);
+
+  const ladder = useMemo(
+    () => santaLadderState(status.winningDays, status.doorsOpened),
+    [status.winningDays, status.doorsOpened],
+  );
+
+  const openDoor = async () => {
+    if (!signedIn) {
+      openAuthModal("signup");
+      return;
+    }
+    setError(null);
+    setBusy(true);
+    try {
+      const res = await fetch("/api/santa/start", { method: "POST" });
+      const data = (await res.json().catch(() => ({}))) as { gameId?: string; error?: string };
+      if (res.status === 401) {
+        setBusy(false);
+        openAuthModal("signup");
+        return;
+      }
+      if (!res.ok || !data.gameId) {
+        setError(data.error ?? "Could not open the door.");
+        setBusy(false);
+        return;
+      }
+      router.push(`/game/${data.gameId}`);
+    } catch {
+      setError("Network error. Try again.");
+      setBusy(false);
+    }
+  };
+
+  const headline = (() => {
+    if (status.phase === "before") return "The doors open on 14 December";
+    if (status.phase === "after") return "Santa has gone back to the North Pole";
+    if (!signedIn) return "Create an account to take a door";
+    if (!today) return "The next door opens at midnight UTC";
+    if (today.liveGameId) {
+      const gameNumber = Math.min(today.gamesPlayed + 1, SANTA_EVENT.maxGames);
+      return `Game ${gameNumber} is waiting`;
+    }
+    if (today.complete && today.won) return `Door ${today.index} is yours`;
+    if (today.complete) return `Santa takes door ${today.index}`;
+    return `Door ${today.index} is open`;
+  })();
+
+  const detail = (() => {
+    if (status.phase === "before") return "Twelve doors, one a day, ending on Christmas Day.";
+    if (status.phase === "after") return "Thank you for playing. The badges stay in your case.";
+    if (!signedIn) return "The official attempt needs an account. Practice is free.";
+    if (!today) return "Come back when the clock turns over.";
+    if (today.liveGameId) return "Resume the series. The door stays open until midnight UTC.";
+    if (today.complete) return `The next door opens in ${countdown}.`;
+    return `First to three wins. Santa opens every other game. ${countdown} left on the door.`;
+  })();
+
+  const scoreVisible = Boolean(today && today.opened && status.phase === "open");
+
+  return (
+    <AppShell active="bots">
+      <div className="mx-auto w-full max-w-[1120px] px-5 pt-6 pb-12 sm:px-7 sm:pt-8">
+        <PageHeader
+          title="Santa's Twelve Doors"
+          description="One series a day from 14 to 25 December. First to three, five minutes a side, unrated. Take a door and it stays taken."
+          action={
+            <Link
+              href="/bots"
+              className="inline-flex min-h-[42px] items-center text-xs font-bold text-muted transition hover:text-ink"
+            >
+              Practice against Santa
+            </Link>
+          }
+        />
+
+        <ErrorBanner message={error} onDismiss={() => setError(null)} />
+
+        <Panel className="p-4 sm:p-5">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex min-w-0 items-center gap-3">
+              <PlayerAvatar src="/avatars/bot-santa.svg" name="Santa Claus" size={54} />
+              <div className="min-w-0 leading-tight">
+                <div className="text-[15px] font-bold text-ink">Santa Claus</div>
+                <div className="mt-1 text-[11.5px] font-semibold text-muted">
+                  2600 · Boss · The North Pole
+                </div>
+              </div>
+            </div>
+
+            {scoreVisible && today ? (
+              <div className="flex items-center gap-5 tabular-nums">
+                <div className="text-center">
+                  <div className="text-[11px] font-bold tracking-[0.1em] text-muted uppercase">You</div>
+                  <div className="mt-0.5 text-[22px] leading-none font-bold text-ink">{today.wins}</div>
+                </div>
+                <div className="h-8 w-px bg-line" />
+                <div className="text-center">
+                  <div className="text-[11px] font-bold tracking-[0.1em] text-muted uppercase">Santa</div>
+                  <div className="mt-0.5 text-[22px] leading-none font-bold text-ink">
+                    {today.santaWins}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="text-[11.5px] font-semibold text-muted">Best of five</div>
+            )}
+          </div>
+
+          <div className="mt-4 flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <div className="text-[14px] font-bold text-ink">{headline}</div>
+              <div className="mt-1 text-[12.5px] leading-relaxed text-muted">{detail}</div>
+            </div>
+            {today?.liveGameId ? (
+              <Link
+                href={`/game/${today.liveGameId}`}
+                className="koala-btn-amber inline-flex min-h-[40px] shrink-0 items-center justify-center rounded-[10px] px-4 text-[12.5px] font-extrabold"
+              >
+                Resume series
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={openDoor}
+                disabled={!status.canStart || busy}
+                className="koala-btn-amber inline-flex min-h-[40px] shrink-0 cursor-pointer items-center justify-center rounded-[10px] px-4 text-[12.5px] font-extrabold disabled:cursor-default"
+              >
+                {busy
+                  ? "Opening…"
+                  : status.phase === "before"
+                    ? "Not open yet"
+                    : status.phase === "after"
+                      ? "Event finished"
+                      : today?.complete
+                        ? "Door closed"
+                        : !signedIn
+                          ? "Create account"
+                          : "Face Santa"}
+              </button>
+            )}
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-semibold text-muted">
+            <span>{SANTA_EVENT.minutesPerSide} min a side</span>
+            <span className="text-ink/25">·</span>
+            <span>1 min overtime</span>
+            <span className="text-ink/25">·</span>
+            <span>5-point challenge</span>
+            <span className="text-ink/25">·</span>
+            <span>{SANTA_EVENT.dictionary}</span>
+            <span className="text-ink/25">·</span>
+            <span>Unrated</span>
+          </div>
+        </Panel>
+
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <Panel className="p-3.5">
+            <div className="text-[11px] font-semibold text-muted">Doors opened</div>
+            <div className="mt-1 text-[18px] leading-none font-bold tabular-nums text-ink">
+              {status.doorsOpened}
+              <span className="text-[12px] font-semibold text-muted"> / 12</span>
+            </div>
+          </Panel>
+          <Panel className="p-3.5">
+            <div className="text-[11px] font-semibold text-muted">Series taken</div>
+            <div className="mt-1 text-[18px] leading-none font-bold tabular-nums text-ink">
+              {status.winningDays}
+              <span className="text-[12px] font-semibold text-muted"> / 12</span>
+            </div>
+          </Panel>
+          <Panel className="p-3.5">
+            <div className="text-[11px] font-semibold text-muted">Today</div>
+            <div className="mt-1 text-[18px] leading-none font-bold tabular-nums text-ink">
+              {today ? `${today.wins}–${today.santaWins}` : "—"}
+            </div>
+          </Panel>
+          <Panel className="p-3.5">
+            <div className="text-[11px] font-semibold text-muted">Next door</div>
+            <div className="mt-1 text-[18px] leading-none font-bold tabular-nums text-ink">{countdown}</div>
+          </Panel>
+        </div>
+
+        <section className="mt-6">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h2 className="text-[13px] font-bold text-ink">The twelve doors</h2>
+            <span className="text-[11px] font-semibold text-muted">
+              {today ? `Day ${today.index} of 12` : "14–25 December"}
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+            {SANTA_DAYS.map((day) => {
+              const state = status.days.find((entry) => entry.dayKey === day.dayKey);
+              const won = Boolean(state?.won);
+              const live = Boolean(state?.liveGameId);
+              const used = Boolean(state?.complete);
+              const isToday = today?.dayKey === day.dayKey;
+              const opened = Boolean(state?.opened);
+
+              const tone = won
+                ? "border-gold/45 bg-gold/10"
+                : live
+                  ? "border-emerald/45 bg-emerald/10"
+                  : isToday
+                    ? "border-line-strong bg-surface"
+                    : "border-line bg-rail";
+
+              const statusText = won
+                ? "Taken"
+                : live
+                  ? "In play"
+                  : used
+                    ? "Santa"
+                    : opened
+                      ? "Open"
+                      : isToday
+                        ? "Open now"
+                        : "Waiting";
+
+              return (
+                <div key={day.dayKey} className={`rounded-[12px] border p-3 ${tone}`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10.5px] font-bold tracking-[0.08em] text-muted uppercase">
+                      Day {day.index}
+                    </span>
+                    {won ? (
+                      <span className="h-1.5 w-1.5 rounded-full bg-gold" aria-hidden />
+                    ) : live ? (
+                      <span className="animate-live-breath h-1.5 w-1.5 rounded-full bg-emerald" aria-hidden />
+                    ) : null}
+                  </div>
+                  <div className="mt-2 text-[15px] leading-none font-bold tabular-nums text-ink">
+                    {opened ? `${state?.wins ?? 0}–${state?.santaWins ?? 0}` : day.shortDate}
+                  </div>
+                  <div className="mt-1.5 text-[11px] font-semibold text-muted">
+                    {opened ? statusText : isToday ? "Open now" : "Waiting"}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        <section className="mt-6">
+          <h2 className="mb-3 text-[13px] font-bold text-ink">What the doors give</h2>
+          <Panel>
+            <ul className="divide-y divide-line">
+              {ladder.map(({ reward, unlocked, current, target }) => (
+                <li key={reward.id} className="flex items-center gap-3 px-4 py-3">
+                  <BadgeMedal badgeId={reward.id} size={32} />
+                  <div className="min-w-0 flex-1">
+                    <div className={`text-[12.5px] font-bold ${unlocked ? "text-ink" : "text-ink-2"}`}>
+                      {reward.title}
+                      <span className="ml-1.5 text-[10px] font-bold tracking-[0.08em] text-muted uppercase">
+                        {reward.kind}
+                      </span>
+                    </div>
+                    <div className="mt-0.5 text-[11.5px] text-muted">{reward.detail}</div>
+                  </div>
+                  <div className="shrink-0 text-[11.5px] font-bold tabular-nums text-muted">
+                    {unlocked ? (
+                      <span className="text-gold-ink">Earned</span>
+                    ) : (
+                      `${current} / ${target} ${reward.doorsNeeded > 0 ? "doors" : "days"}`
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+          <p className="mt-2.5 text-[11.5px] leading-relaxed text-muted">
+            Event games are unrated, so your ladder rating is untouched. Practice against Santa from{" "}
+            <Link href="/bots" className="font-semibold text-ink-3 underline-offset-2 hover:text-ink hover:underline">
+              Play a Koala
+            </Link>{" "}
+            without using the day&apos;s door.
+          </p>
+        </section>
+      </div>
+    </AppShell>
+  );
+}

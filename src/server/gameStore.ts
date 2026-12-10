@@ -19,6 +19,7 @@ import {
 import { alphagramRack } from "@/lib/rack";
 import { isPlayerActivityFresh } from "@/lib/playerActivity";
 import { getBotById, KOALA_BOTS } from "@/lib/scrabbleData";
+import { isSantaSeriesId, santaSeriesProgress } from "@/lib/santa";
 import { DictionaryName, getAckeeEvaluator, getKwgLexicon } from "./ackeePool";
 import type { KoachAnalysis } from "@/lib/koach";
 import { adjustUserRating, getPrivateUserByHandle, getUserById, PublicUser } from "./authStore";
@@ -736,20 +737,24 @@ async function applyBotMoveInternal(game: StoredGameRecord): Promise<StoredGameR
 
   const deadlineMs =
     game.mode === "arena"
-      ? mover.botId === "dropbear"
+      ? mover.botId === "santa"
         ? 900
-        : mover.botId === "gumleaf"
-          ? 400
-          : mover.botId === "bramble"
-            ? 160
-            : 50
-      : mover.botId === "dropbear"
-        ? 2000
-        : mover.botId === "gumleaf"
-          ? 800
-          : mover.botId === "bramble"
-            ? 260
-            : 70;
+        : mover.botId === "dropbear"
+          ? 900
+          : mover.botId === "gumleaf"
+            ? 400
+            : mover.botId === "bramble"
+              ? 160
+              : 50
+      : mover.botId === "santa"
+        ? 2600
+        : mover.botId === "dropbear"
+          ? 2000
+          : mover.botId === "gumleaf"
+            ? 800
+            : mover.botId === "bramble"
+              ? 260
+              : 70;
 
   const decision = chooseAckeeBotMove({
     botId: mover.botId,
@@ -1339,7 +1344,9 @@ export async function createGameRecord(input: {
   // rated rematch; seeks default rated.
   const rated =
     input.mode === "bot"
-      ? !input.creator.isGuest
+      ? input.rated === false
+        ? false
+        : !input.creator.isGuest
       : input.mode === "friend"
         ? (input.rated ?? false)
         : (input.rated ?? true);
@@ -2429,6 +2436,34 @@ export async function createOrJoinRematch(
 
   if (prev.mode === "bot") {
     const botId = prev.playerOne.botId ?? prev.playerTwo.botId ?? "bramble";
+
+    // Santa's series is first to three. Once it is decided, the door is shut
+    // until midnight UTC instead of quietly spawning a sixth game.
+    if (isSantaSeriesId(prev.seriesId)) {
+      const summary = await convexQuery<{
+        series: { gamesPlayed: number; userWins: number; oppWins: number; draws: number };
+      }>(api.games.headToHead, {
+        userId: actor.id,
+        opponentKey: `b:${botId}`,
+        seriesId: prev.seriesId,
+      });
+      const progress = santaSeriesProgress({
+        gamesPlayed: summary.series.gamesPlayed,
+        userWins: summary.series.userWins,
+        santaWins: summary.series.oppWins,
+        draws: summary.series.draws,
+      });
+      if (progress.complete) {
+        return {
+          ok: false,
+          error: progress.won
+            ? "You already took this door. The next one opens at midnight UTC."
+            : "This door is closed. The next one opens at midnight UTC.",
+          status: 409,
+        };
+      }
+    }
+
     const rec = await createGameRecord({
       mode: "bot",
       creator: actor,
@@ -2439,6 +2474,7 @@ export async function createOrJoinRematch(
       incrementSec: prev.incrementSec,
       challengeRule: prev.challengeRule,
       firstSeatIsBot: !prev.playerOne.botId,
+      rated: prev.rated,
       seriesId,
       seriesGameNumber: nextNum,
     });

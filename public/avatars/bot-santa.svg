@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Santa, the Christmas house bot">
+  <defs>
+    <linearGradient id="santaBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1c4a3a"/>
+      <stop offset="1" stop-color="#0d2a21"/>
+    </linearGradient>
+    <linearGradient id="santaHat" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e85465"/>
+      <stop offset="1" stop-color="#b52a3d"/>
+    </linearGradient>
+    <linearGradient id="santaFur" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9aa1a8"/>
+      <stop offset="1" stop-color="#6d747c"/>
+    </linearGradient>
+  </defs>
+
+  <circle cx="256" cy="256" r="248" fill="url(#santaBg)"/>
+  <circle cx="256" cy="256" r="232" fill="none" stroke="#f5b800" stroke-opacity="0.35" stroke-width="3"/>
+
+  <!-- Koala ears, tucked under the hat -->
+  <g stroke="#14120f" stroke-width="10" stroke-linejoin="round">
+    <circle cx="126" cy="300" r="66" fill="url(#santaFur)"/>
+    <circle cx="386" cy="300" r="66" fill="url(#santaFur)"/>
+    <circle cx="126" cy="300" r="34" fill="#c9ced4" stroke-width="6"/>
+    <circle cx="386" cy="300" r="34" fill="#c9ced4" stroke-width="6"/>
+  </g>
+
+  <!-- Hat cone -->
+  <path
+    d="M96 268 C112 190 190 132 292 128 C360 126 402 156 414 196 C356 178 300 200 272 258 Z"
+    fill="url(#santaHat)"
+    stroke="#14120f"
+    stroke-width="10"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M96 268 C60 232 58 190 88 166 C112 148 150 156 166 186 C176 206 172 232 158 252 Z"
+    fill="url(#santaHat)"
+    stroke="#14120f"
+    stroke-width="10"
+    stroke-linejoin="round"
+  />
+
+  <!-- Fur trim -->
+  <path
+    d="M84 300 C150 268 260 262 366 286 C378 289 380 308 366 312 C258 342 140 336 84 322 C72 319 72 306 84 300 Z"
+    fill="#f7f4ee"
+    stroke="#14120f"
+    stroke-width="9"
+    stroke-linejoin="round"
+  />
+
+  <!-- Pom -->
+  <circle cx="70" cy="158" r="38" fill="#f7f4ee" stroke="#14120f" stroke-width="9"/>
+
+  <!-- Face shadow -->
+  <path
+    d="M150 330 C170 386 214 416 256 416 C298 416 342 386 362 330 C314 344 198 344 150 330 Z"
+    fill="#4c525a"
+    stroke="#14120f"
+    stroke-width="9"
+    stroke-linejoin="round"
+  />
+
+  <!-- Eyes -->
+  <g fill="#f7f4ee" stroke="#14120f" stroke-width="8">
+    <ellipse cx="196" cy="318" rx="30" ry="24"/>
+    <ellipse cx="316" cy="318" rx="30" ry="24"/>
+  </g>
+  <g fill="#14120f">
+    <circle cx="202" cy="322" r="12"/>
+    <circle cx="310" cy="322" r="12"/>
+  </g>
+
+  <!-- Nose -->
+  <path
+    d="M222 358 C222 344 236 336 256 336 C276 336 290 344 290 358 C290 376 276 388 262 394 L256 400 L250 394 C236 388 222 376 222 358 Z"
+    fill="#2b2f34"
+    stroke="#14120f"
+    stroke-width="8"
+    stroke-linejoin="round"
+  />
+
+  <!-- Collar -->
+  <path
+    d="M164 424 C200 444 312 444 348 424 L360 462 C312 486 200 486 152 462 Z"
+    fill="#f5b800"
+    stroke="#14120f"
+    stroke-width="9"
+    stroke-linejoin="round"
+  />
+</svg>

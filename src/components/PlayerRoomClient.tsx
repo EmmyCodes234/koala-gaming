@@ -12,6 +12,7 @@ import { isLowTimeClock, OVERTIME_MAX_SEC } from "@/lib/clock";
 import { formatChallengeDescription } from "@/lib/gameFormat";
 import { isKoachEligibleGame, type KoachAnalysis, type KoachKeyMoment } from "@/lib/koach";
 import { KOALA_BOTS, VOWELS } from "@/lib/scrabbleData";
+import { isSantaSeriesId, SANTA_SERIES_TARGET } from "@/lib/santa";
 import { tileStyleClassName } from "@/lib/preferences";
 import { alphagramRack, groupAlphabetical, rackStrToTiles } from "@/lib/rack";
 import { playGameSound, playTactileCue } from "@/lib/soundEffects";
@@ -2625,10 +2626,21 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   onStepLast={() => setViewPly(totalMoves)}
                   onExitAnalyze={exitAnalyzeMode}
                   onRematch={
-                    game.canopyEventId || game.tournamentMeta ? undefined : handleRematch
+                    game.canopyEventId ||
+                    game.tournamentMeta ||
+                    (seriesStats &&
+                      isSantaSeriesId(game.seriesId) &&
+                      Math.max(seriesStats.seriesLeftWins, seriesStats.seriesRightWins) >=
+                        SANTA_SERIES_TARGET)
+                      ? undefined
+                      : handleRematch
                   }
                   rematchLabel={
-                    game.mode !== "bot" && game.rematchGameId ? "Accept Rematch →" : "Rematch"
+                    isSantaSeriesId(game.seriesId)
+                      ? "Next game →"
+                      : game.mode !== "bot" && game.rematchGameId
+                        ? "Accept Rematch →"
+                        : "Rematch"
                   }
                   extraAction={
                     nextLadderBot ? (

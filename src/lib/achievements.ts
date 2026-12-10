@@ -121,6 +121,58 @@ export const BADGES: Record<string, BadgeDefinition> = {
     priority: 800,
     family: "events",
   },
+  santa_slayer: {
+    id: "santa_slayer",
+    name: "Santa Slayer",
+    description: "Took a Christmas series from Santa.",
+    rarity: "epic",
+    kind: "trophy",
+    symbol: "bolt",
+    priority: 880,
+    family: "events",
+  },
+  santa_legend: {
+    id: "santa_legend",
+    name: "Christmas Legend",
+    description: "Took all twelve Christmas series.",
+    rarity: "legendary",
+    kind: "trophy",
+    symbol: "crown",
+    priority: 950,
+    family: "events",
+  },
+
+  // Santa's Twelve Doors — event badges earned by the Santa hook, not a metric.
+  santa_nice_list: {
+    id: "santa_nice_list",
+    name: "Nice List",
+    description: "Took a Christmas series on three different days.",
+    rarity: "rare",
+    kind: "badge",
+    symbol: "star",
+    priority: 720,
+    family: "events",
+  },
+  santa_reindeer: {
+    id: "santa_reindeer",
+    name: "Reindeer",
+    description: "Took a Christmas series on seven different days.",
+    rarity: "epic",
+    kind: "badge",
+    symbol: "compass",
+    priority: 760,
+    family: "events",
+  },
+  santa_twelve_days: {
+    id: "santa_twelve_days",
+    name: "Twelve Days",
+    description: "Opened all twelve doors of Santa's event.",
+    rarity: "epic",
+    kind: "badge",
+    symbol: "tile",
+    priority: 740,
+    family: "events",
+  },
 
   // ----------------------------------------------------------------- badges
   // First steps

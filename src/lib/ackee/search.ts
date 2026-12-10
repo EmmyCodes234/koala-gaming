@@ -295,6 +295,9 @@ export function estimateBotThinkMs(params: {
   } else if (botId === "gumleaf") {
     minMs = 3600;
     maxMs = 6200;
+  } else if (botId === "santa") {
+    minMs = 6200;
+    maxMs = bagCount <= 14 || moveCount >= 14 ? 10_000 : 8600;
   } else if (botId === "dropbear") {
     minMs = 5000;
     maxMs = bagCount <= 14 || moveCount >= 14 ? 9000 : 7600;
@@ -639,13 +642,16 @@ export function chooseAckeeBotMove(params: {
   } = params;
   const deadline = performance.now() + deadlineMs;
 
-  // Exact endgames. Dropbear solves deep, Gumleaf clean, Bramble shallow.
-  if (bag.length === 0 && (botId === "dropbear" || botId === "gumleaf" || botId === "bramble")) {
-    const depth = botId === "dropbear" ? 14 : botId === "gumleaf" ? 10 : 6;
+  // Exact endgames. Santa solves deepest, then Dropbear, Gumleaf, Bramble.
+  if (
+    bag.length === 0 &&
+    (botId === "santa" || botId === "dropbear" || botId === "gumleaf" || botId === "bramble")
+  ) {
+    const depth = botId === "santa" ? 17 : botId === "dropbear" ? 14 : botId === "gumleaf" ? 10 : 6;
     const budget = Math.max(
       60,
       Math.min(
-        botId === "dropbear" ? 1600 : botId === "gumleaf" ? 600 : 180,
+        botId === "santa" ? 2400 : botId === "dropbear" ? 1600 : botId === "gumleaf" ? 600 : 180,
         deadline - performance.now(),
       ),
     );
@@ -656,7 +662,7 @@ export function chooseAckeeBotMove(params: {
       oppRack,
       depth,
       budget,
-      botId === "dropbear" ? 30 : 20,
+      botId === "santa" ? 38 : botId === "dropbear" ? 30 : 20,
     );
     if (solved?.bestMove) return { kind: "play", move: solved.bestMove };
   }
@@ -752,15 +758,18 @@ export function chooseAckeeBotMove(params: {
     return { kind: "play", move: best };
   }
 
-  // Dropbear: the full table read.
+  // Santa and Dropbear: the full table read. Santa widens the candidate set,
+  // samples more opponent replies and follows up deeper — the same engine,
+  // pushed as far as the think-time budget allows.
+  const isSanta = botId === "santa";
   const candidates = new Map<string, BotScoredMove>();
-  for (const move of scored.slice(0, 12)) candidates.set(move.key, move);
+  for (const move of scored.slice(0, isSanta ? 18 : 12)) candidates.set(move.key, move);
   for (const move of scored.filter((item) => item.isBingo)) candidates.set(move.key, move);
-  for (const move of [...scored].sort((a, b) => b.score - a.score).slice(0, 6)) {
+  for (const move of [...scored].sort((a, b) => b.score - a.score).slice(0, isSanta ? 10 : 6)) {
     candidates.set(move.key, move);
   }
   const list = [...candidates.values()];
-  const oppSamples = buildOpponentSamples(bag, oppRack, 5, true);
+  const oppSamples = buildOpponentSamples(bag, oppRack, isSanta ? 7 : 5, true);
 
   let best = list[0];
   let bestValue = -Infinity;
@@ -779,7 +788,7 @@ export function chooseAckeeBotMove(params: {
       evaluator,
       scoreSpread,
       baselineOpp: baseline.value,
-      followUp: i < 5,
+      followUp: i < (isSanta ? 9 : 5),
       deadline,
       fdi,
       deadZone,

@@ -73,6 +73,17 @@ export const KOALA_BOTS = [
     tag: "Boss",
     blurb: "Reads the bag, blocks your bingos, and owns the endgame. Almost nobody beats it.",
   },
+  {
+    id: "santa",
+    name: "Santa Claus",
+    handle: "SantaBot",
+    rating: 2600,
+    countryCode: "AU",
+    avatarUrl: "/avatars/bot-santa.svg",
+    color: "#C63548",
+    tag: "Boss",
+    blurb: "A deeper bag read and a longer endgame solve than Dropbear. He keeps the points.",
+  },
 ] as const;
 
 export type KoalaBot = (typeof KOALA_BOTS)[number];

@@ -8,6 +8,7 @@ import { getEloDelta } from "@/lib/gameFormat";
 import { playTactileCue } from "@/lib/soundEffects";
 import { AppShell, openAuthModal } from "./AppShell";
 import { CanopyCard } from "./CanopyCard";
+import { SantaCard } from "./SantaCard";
 import { NextUpStrip } from "./tournaments/NextUpStrip";
 import { LobbyRevisionWatcher } from "./ConvexRealtime";
 import { CountryFlag } from "./CountryFlag";
@@ -292,6 +293,7 @@ export function LobbyClient() {
         {user && <NextUpStrip className="mb-4" />}
 
         <CanopyCard />
+        <SantaCard />
 
         {seekNotice ? (
           <div className="mb-4 flex items-start justify-between gap-3 rounded-[10px] border border-emerald/40 bg-emerald/15 px-3.5 py-2.5 text-[11.5px] font-semibold text-emerald-ink">
