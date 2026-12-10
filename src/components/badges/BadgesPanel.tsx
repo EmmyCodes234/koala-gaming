@@ -113,7 +113,7 @@ export function BadgesPanel({
             placements; badges are everything else.
           </p>
         </div>
-        <span className="text-[11px] font-semibold tabular-nums text-muted-2">
+        <span className="text-[11px] font-semibold tabular-nums text-muted">
           {earnedCount} of {catalog.length}
         </span>
       </div>
@@ -147,7 +147,7 @@ export function BadgesPanel({
           }`}
         >
           All{" "}
-          <span className="tabular-nums opacity-70">
+          <span className="tabular-nums">
             {earnedCount}/{catalog.length}
           </span>
         </button>
@@ -173,7 +173,7 @@ export function BadgesPanel({
                 }`}
               >
                 {entry.label}{" "}
-                <span className="tabular-nums opacity-70">
+                <span className="tabular-nums">
                   {familyEarned}/{familyBadges.length}
                 </span>
               </button>
@@ -196,7 +196,7 @@ export function BadgesPanel({
             </div>
             <div className="mt-0.5 text-[14px] font-bold text-ink">{selected.name}</div>
             <p className="mt-1 text-[11.5px] leading-relaxed text-muted">{selected.description}</p>
-            <div className="mt-2 text-[11px] font-semibold text-muted-2">
+            <div className="mt-2 text-[11px] font-semibold text-muted">
               {selectedEarned
                 ? selectedEarned.detail === BACKFILL_DETAIL
                   ? "Earned earlier — recognised from career stats."
@@ -258,7 +258,7 @@ export function BadgesPanel({
 
               {record ? (
                 backfilled ? null : (
-                  <span className="mt-1 block text-[9.5px] text-muted-2">
+                  <span className="mt-1 block text-[9.5px] text-muted">
                     {formatShortDate(record.earnedAt)}
                   </span>
                 )
@@ -270,13 +270,13 @@ export function BadgesPanel({
                       style={{ width: `${progress.ratio * 100}%` }}
                     />
                   </span>
-                  <span className="mt-1 block text-[9px] tabular-nums text-muted-2">
+                  <span className="mt-1 block text-[9px] tabular-nums text-muted">
                     {formatNumber(progress.current)} / {formatNumber(progress.target)}{" "}
                     {progress.unit}
                   </span>
                 </span>
               ) : (
-                <span className="mt-1 block text-[9.5px] text-muted-2">Not yet</span>
+                <span className="mt-1 block text-[9.5px] text-muted">Not yet</span>
               )}
             </button>
           );
