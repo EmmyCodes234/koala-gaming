@@ -188,6 +188,10 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   const [isOffline, setIsOffline] = useState(false);
   const [syncDegraded, setSyncDegraded] = useState(false);
   const [joiningAsGuest, setJoiningAsGuest] = useState(false);
+  const [finishedGameBadges, setFinishedGameBadges] = useState<
+    { badgeId: string; earnedAt: number }[]
+  >([]);
+  const badgesClaimedRef = useRef<string>("");
   const pollErrorsRef = useRef(0);
   const readySentGameRef = useRef<string>("");
   const lowTimeSoundRef = useRef<string>("");
@@ -243,6 +247,45 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
       // storage may be unavailable
     }
   }, [gameId, localRack]);
+
+  // Claim the badges this specific game crossed, once, while the result card is
+  // fresh. Missing this (closed tab, guest, spectator) is harmless — the next
+  // profile view backfills the same badges as retroactive.
+  useEffect(() => {
+    if (!game || game.status !== "done") {
+      setFinishedGameBadges((prev) => (prev.length === 0 ? prev : []));
+      return;
+    }
+    if (!currentUser || currentUser.isGuest || !isSeatedPlayer) return;
+
+    const claimKey = `${game.id}:${currentUser.id}`;
+    if (badgesClaimedRef.current === claimKey) return;
+    badgesClaimedRef.current = claimKey;
+
+    setFinishedGameBadges([]);
+    void (async () => {
+      try {
+        const res = await fetch("/api/badges/game-end", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ gameId: game.id }),
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as { badges?: unknown };
+        if (!Array.isArray(data.badges)) return;
+        const badges = data.badges.filter(
+          (entry): entry is { badgeId: string; earnedAt: number } =>
+            Boolean(entry) &&
+            typeof entry === "object" &&
+            typeof (entry as Record<string, unknown>).badgeId === "string" &&
+            typeof (entry as Record<string, unknown>).earnedAt === "number",
+        );
+        setFinishedGameBadges(badges);
+      } catch {
+        // The moment is optional; profile sync still catches up.
+      }
+    })();
+  }, [game?.id, game?.status, currentUser?.id, currentUser?.isGuest, isSeatedPlayer]);
 
   useEffect(() => {
     if (!game || game.status !== "live" || !game.rated) return;
@@ -2557,6 +2600,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 <PostGameCard
                   game={game}
                   viewerSeat={mySeat}
+                  newBadges={finishedGameBadges}
                   analyzing={analyzing}
                   curPly={curPly}
                   totalMoves={totalMoves}

@@ -326,12 +326,32 @@ html[data-theme="light"] body {
   }
 }
 
+/* A badge press: arrives oversized, settles once, stays still. */
+@keyframes badgeStampIn {
+  0% {
+    opacity: 0;
+    transform: translateY(3px) scale(1.35);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(0) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 .animate-hero-row {
   animation: heroRowIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-pop-badge {
   animation: popBadgeUp 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-badge-stamp {
+  animation: badgeStampIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-float-gentle {
@@ -382,6 +402,7 @@ html[data-theme="light"] body {
 @media (prefers-reduced-motion: reduce) {
   .animate-hero-row,
   .animate-pop-badge,
+  .animate-badge-stamp,
   .animate-float-gentle,
   .animate-live-breath,
   .blog-tile-pop,

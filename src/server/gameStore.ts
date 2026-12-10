@@ -2896,6 +2896,24 @@ export async function computeUserStats(userId: string): Promise<UserStatsSummary
   return aggregateUserCareerStats(userId, games);
 }
 
+/**
+ * Career stats with and without one finished game. A single read gives the
+ * game-end hook its before/after comparison without a second Convex round-trip.
+ */
+export async function computeUserStatsAroundGame(
+  userId: string,
+  gameId: string,
+): Promise<{ before: UserStatsSummary; after: UserStatsSummary }> {
+  const games = await listUserGames(userId);
+  return {
+    before: aggregateUserCareerStats(
+      userId,
+      games.filter((game) => game.id !== gameId),
+    ),
+    after: aggregateUserCareerStats(userId, games),
+  };
+}
+
 export interface UserGameHistoryItem {
   id: string;
   mode: StoredGameRecord["mode"];

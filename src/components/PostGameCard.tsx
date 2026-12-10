@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { badgeDefinition, type BadgeDefinition, type BadgeRarity } from "@/lib/achievements";
 import { buildPostGameShareText, formatRatingDelta } from "@/lib/gameFormat";
 import { downloadGcgFile } from "@/lib/gcg";
 import type { ClientGameView } from "@/server/gameStore";
+import { BadgeMedal } from "./badges/BadgeMedal";
 
 interface RatingSideDisplay {
   name: string;
@@ -12,6 +14,30 @@ interface RatingSideDisplay {
   ratingDelta: number;
   isBot?: boolean;
 }
+
+const RARITY_LABEL: Record<BadgeRarity, string> = {
+  legendary: "Legendary",
+  epic: "Epic",
+  rare: "Rare",
+  uncommon: "Uncommon",
+  common: "Common",
+};
+
+const RARITY_TONE: Record<BadgeRarity, string> = {
+  legendary: "text-gold-ink",
+  epic: "text-sky-ink",
+  rare: "text-bronze-ink",
+  uncommon: "text-sky-ink",
+  common: "text-emerald-ink",
+};
+
+interface NewBadgeEntry {
+  badgeId: string;
+  earnedAt: number;
+}
+
+/** How many crossed badges the result card shows before "+N more". */
+const BADGE_SHOWCASE_LIMIT = 2;
 
 export function PostGameCard({
   game,
@@ -31,6 +57,7 @@ export function PostGameCard({
   onRematch,
   rematchLabel,
   extraAction,
+  newBadges,
 }: {
   game: ClientGameView;
   viewerSeat: 0 | 1 | "spectator";
@@ -49,6 +76,8 @@ export function PostGameCard({
   onRematch?: () => void;
   rematchLabel?: string;
   extraAction?: React.ReactNode;
+  /** Badges this game crossed, awarded with a real date by the server. */
+  newBadges?: NewBadgeEntry[];
 }) {
   const [sharedCopied, setSharedCopied] = useState(false);
 
@@ -90,6 +119,16 @@ export function PostGameCard({
     game.rated &&
     game.mode !== "arena" &&
     (typeof game.p1RatingAfter === "number" || typeof game.p2RatingAfter === "number");
+
+  const badgeEntries = (newBadges ?? [])
+    .map((entry) => ({ entry, badge: badgeDefinition(entry.badgeId) }))
+    .filter(
+      (item): item is { entry: NewBadgeEntry; badge: BadgeDefinition } => Boolean(item.badge),
+    )
+    .sort((a, b) => b.badge.priority - a.badge.priority);
+  const badgeShowcase = badgeEntries.slice(0, BADGE_SHOWCASE_LIMIT);
+  const badgeOverflow = badgeEntries.length - badgeShowcase.length;
+  const showBadges = typeof viewerSeat === "number" && badgeShowcase.length > 0;
 
   const handleShare = async () => {
     const bestPlay = game.moves
@@ -210,6 +249,49 @@ export function PostGameCard({
           </div>
         )}
       </div>
+
+      {showBadges && (
+        <div
+          aria-live="polite"
+          className="mt-3 border-t border-line pt-2.5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+              <span className="whitespace-nowrap text-[9px] font-bold uppercase tracking-[0.16em] text-muted">
+                New in your case
+              </span>
+              {badgeShowcase.map(({ entry, badge }, index) => (
+                <span
+                  key={entry.badgeId}
+                  className="animate-badge-stamp inline-flex items-center gap-1.5 rounded-full border border-line bg-rail py-0.5 pl-0.5 pr-2.5"
+                  style={{ animationDelay: `${index * 70}ms` }}
+                >
+                  <BadgeMedal badgeId={badge.id} size={26} />
+                  <span className="text-[11px] font-bold leading-none text-ink">
+                    {badge.name}
+                  </span>
+                  <span
+                    className={`text-[8px] font-bold uppercase leading-none tracking-[0.1em] ${RARITY_TONE[badge.rarity]}`}
+                  >
+                    {RARITY_LABEL[badge.rarity]}
+                  </span>
+                </span>
+              ))}
+              {badgeOverflow > 0 && (
+                <span className="text-[10.5px] font-semibold text-muted">
+                  +{badgeOverflow} more
+                </span>
+              )}
+            </div>
+            <Link
+              href="/profile"
+              className="text-[10.5px] font-semibold text-ink-3 transition hover:text-ink"
+            >
+              Open your case &rarr;
+            </Link>
+          </div>
+        </div>
+      )}
 
       {/* Primary Actions: Balanced 2-col on mobile, sleek inline on sm+ */}
       {(canAnalyze || onRematch || extraAction) && (

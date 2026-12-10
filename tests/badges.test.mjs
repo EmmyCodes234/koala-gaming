@@ -161,6 +161,66 @@ test("unplayed rating buckets do not inflate the peak rating", async () => {
   assert.equal(signals.bestRating, 1483);
 });
 
+test("badgesCrossed reports only the thresholds this game pushed over", async () => {
+  const { badgesCrossed } = await loadAchievements();
+
+  const firstWin = badgesCrossed(
+    blankSignals(),
+    blankSignals({ gamesPlayed: 1, gamesWon: 1 }),
+  );
+  assert.deepEqual(firstWin.sort(), ["first_game", "first_win"]);
+
+  const bingoMilestone = badgesCrossed(
+    blankSignals({ bingosPlayed: 24 }),
+    blankSignals({ bingosPlayed: 25 }),
+  );
+  assert.deepEqual(bingoMilestone, ["bingo_25"]);
+
+  assert.deepEqual(
+    badgesCrossed(blankSignals({ gamesPlayed: 12 }), blankSignals({ gamesPlayed: 12 })),
+    [],
+  );
+});
+
+test("a thousandth game celebrates Thousand, not the unclaimed backlog", async () => {
+  const { badgesCrossed } = await loadAchievements();
+
+  const crossed = badgesCrossed(
+    blankSignals({ gamesPlayed: 999 }),
+    blankSignals({ gamesPlayed: 1000 }),
+  );
+  assert.deepEqual(crossed, ["games_1000"]);
+});
+
+test("rating crosses respect the ten-game sample guard", async () => {
+  const { badgesCrossed } = await loadAchievements();
+
+  // Ninth game: the rating rose but the sample is still short.
+  assert.deepEqual(
+    badgesCrossed(
+      blankSignals({ gamesPlayed: 8, bestRating: 1580 }),
+      blankSignals({ gamesPlayed: 9, bestRating: 1620 }),
+    ),
+    [],
+  );
+
+  // Tenth game unlocks both the win and the rating threshold.
+  const qualified = badgesCrossed(
+    blankSignals({ gamesPlayed: 9, bestRating: 1580 }),
+    blankSignals({ gamesPlayed: 10, bestRating: 1620 }),
+  );
+  assert.deepEqual(qualified.sort(), ["games_10", "rating_1600"]);
+
+  // Same sample, higher peak: only the newly reached clubs.
+  assert.deepEqual(
+    badgesCrossed(
+      blankSignals({ gamesPlayed: 12, bestRating: 1550 }),
+      blankSignals({ gamesPlayed: 12, bestRating: 1810 }),
+    ),
+    ["rating_1800", "rating_1600"],
+  );
+});
+
 test("the HUD slot never leaves the trophy catalogue", async () => {
   const { highestBadgeId, evaluateAchievements } = await loadAchievements();
 

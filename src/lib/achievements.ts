@@ -617,6 +617,19 @@ export function evaluateAchievements(signals: AchievementSignals): string[] {
     .map((badge) => badge.id);
 }
 
+/**
+ * Badges a single game pushed the player over. Compares eligibility rather
+ * than records, so a veteran finishing game 1,000 celebrates only Thousand,
+ * not the backlog their first profile view will quietly recognise.
+ */
+export function badgesCrossed(
+  before: AchievementSignals,
+  after: AchievementSignals,
+): string[] {
+  const had = new Set(evaluateAchievements(before));
+  return evaluateAchievements(after).filter((badgeId) => !had.has(badgeId));
+}
+
 export interface AchievementProgress {
   current: number;
   target: number;
