@@ -144,37 +144,45 @@ export default async function ArenaPage() {
                 {summary.lastResults.map((result) => {
                   const winner = arenaWinner(result);
                   return (
-                    <li
-                      key={result.id}
-                      className="flex items-center justify-between gap-3 px-4 py-3"
-                    >
-                      <div className="flex min-w-0 items-center gap-2">
-                        <span
-                          className={`inline-flex h-1.5 w-1.5 shrink-0 rounded-full ${
-                            winner === "santa"
-                              ? "bg-gold"
+                    <li key={result.id}>
+                      <Link
+                        href={`/watch/${result.id}`}
+                        className="group flex items-center justify-between gap-3 px-4 py-3 transition hover:bg-surface-2"
+                      >
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span
+                            className={`inline-flex h-1.5 w-1.5 shrink-0 rounded-full ${
+                              winner === "santa"
+                                ? "bg-gold"
+                                : winner === "dropbear"
+                                  ? "bg-sky"
+                                  : "bg-muted-2"
+                            }`}
+                            aria-hidden
+                          />
+                          <span className="truncate text-[12.5px] font-bold text-ink">
+                            {winner === "santa"
+                              ? "Santa Claus"
                               : winner === "dropbear"
-                                ? "bg-sky"
-                                : "bg-muted-2"
-                          }`}
-                          aria-hidden
-                        />
-                        <span className="truncate text-[12.5px] font-bold text-ink">
-                          {winner === "santa"
-                            ? "Santa Claus"
-                            : winner === "dropbear"
-                              ? "Dropbear"
-                              : "Draw"}
-                        </span>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-3 tabular-nums">
-                        <span className="text-[12.5px] font-bold text-ink">
-                          {result.santaScore} – {result.dropbearScore}
-                        </span>
-                        <span className="text-[11px] font-semibold text-muted">
-                          {formatWhen(result.at)}
-                        </span>
-                      </div>
+                                ? "Dropbear"
+                                : "Draw"}
+                          </span>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-3 tabular-nums">
+                          <span className="text-[12.5px] font-bold text-ink">
+                            {result.santaScore} – {result.dropbearScore}
+                          </span>
+                          <span className="text-[11px] font-semibold text-muted">
+                            {formatWhen(result.at)}
+                          </span>
+                          <span
+                            className="text-[12px] font-bold text-faint transition group-hover:text-ink"
+                            aria-hidden
+                          >
+                            →
+                          </span>
+                        </div>
+                      </Link>
                     </li>
                   );
                 })}
