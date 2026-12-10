@@ -91,6 +91,52 @@ function SymbolMark({
       </g>
     );
   }
+  if (symbol === "tile") {
+    return (
+      <g>
+        <rect
+          x="19.5"
+          y="19.5"
+          width="25"
+          height="25"
+          rx="5"
+          fill="none"
+          stroke={color}
+          strokeWidth="2.4"
+        />
+        <path d="M27 39h10" stroke={color} strokeWidth="2.2" strokeLinecap="round" />
+        <circle cx="38.5" cy="37.5" r="2.1" fill={color} />
+      </g>
+    );
+  }
+  if (symbol === "bolt") {
+    return (
+      <path
+        d="M35.5 15 22.5 34.5h7.6L27 49l13-20h-7.6l3.1-14Z"
+        fill={color}
+        stroke={color}
+        strokeWidth="1.4"
+        strokeLinejoin="round"
+      />
+    );
+  }
+  if (symbol === "compass") {
+    return (
+      <g>
+        <circle cx="32" cy="32" r="13.5" fill="none" stroke={color} strokeWidth="2.2" />
+        <path d="M39 25 34.2 34.2 25 39l4.8-9.2L39 25Z" fill={color} />
+      </g>
+    );
+  }
+  if (symbol === "target") {
+    return (
+      <g>
+        <circle cx="32" cy="32" r="14" fill="none" stroke={color} strokeWidth="2.2" />
+        <circle cx="32" cy="32" r="7.6" fill="none" stroke={color} strokeWidth="2.2" />
+        <circle cx="32" cy="32" r="3" fill={color} />
+      </g>
+    );
+  }
   return (
     <path
       d="m32 17 4.1 8.4 9.2 1.3-6.7 6.5 1.6 9.2-8.2-4.3-8.2 4.3 1.6-9.2-6.7-6.5 9.2-1.3L32 17Z"

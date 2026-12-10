@@ -18,6 +18,13 @@ import type { PublicUser } from "@/server/authStore";
 import type { PlayerActivitySnapshot, UserGameHistoryItem } from "@/server/gameStore";
 import type { AuthStatsSummary } from "./AuthProvider";
 import type { CanopyProfile } from "@/server/canopyStore";
+import {
+  BADGES,
+  achievementSignals,
+  sanitizeAchievements,
+  type UserAchievement,
+} from "@/lib/achievements";
+import { BadgesPanel } from "./badges/BadgesPanel";
 import { TrophyCase } from "./badges/TrophyCase";
 import { LeafIcon } from "./canopy/CanopyBits";
 import { CountryFlag } from "./CountryFlag";
@@ -50,10 +57,35 @@ export function PlayerProfileView({
   profileExtras?: ReactNode;
 }) {
   const [canopy, setCanopy] = useState<CanopyProfile | null>(null);
+  const [achievements, setAchievements] = useState<UserAchievement[]>(
+    () => profileUser.achievements ?? [],
+  );
   const { activity } = usePlayerActivity(profileUser.handle, {
     initialActivity,
     pollMs: 30_000,
   });
+
+  useEffect(() => {
+    setAchievements(profileUser.achievements ?? []);
+  }, [profileUser.achievements]);
+
+  useEffect(() => {
+    if (!isOwner) return;
+    let active = true;
+    // Public profiles sync on the server; the owner's profile is client-rendered
+    // from the auth context, so it asks for a backfill once on mount.
+    void fetch("/api/badges/sync", { method: "POST" })
+      .then(async (res) => (res.ok ? ((await res.json()) as { achievements?: UserAchievement[] }) : null))
+      .then((data) => {
+        if (active && data?.achievements) setAchievements(data.achievements);
+      })
+      .catch(() => {
+        // Badges still render from whatever was already earned.
+      });
+    return () => {
+      active = false;
+    };
+  }, [isOwner]);
 
   useEffect(() => {
     let active = true;
@@ -87,6 +119,16 @@ export function PlayerProfileView({
     title: bucket.profileTitle,
     rating: profileUser.ratings[bucket.id] ?? DEFAULT_RATING,
   }));
+
+  const badgeSignals = achievementSignals({
+    stats,
+    ratings: profileUser.ratings,
+    dailyBestStreak: profileUser.dailyBestStreak,
+    forgeBestStreak: profileUser.forgeBestStreak,
+  });
+  const trophyCount = sanitizeAchievements(achievements).filter(
+    (achievement) => BADGES[achievement.badgeId]?.kind === "trophy",
+  ).length;
 
   const activityInfo = describePlayerActivity(activity ?? null);
   const headerStatus = activity
@@ -300,31 +342,36 @@ export function PlayerProfileView({
         </section>
       ) : null}
 
-      {(profileUser.achievements?.length ?? 0) > 0 || isOwner ? (
+      {trophyCount > 0 || isOwner ? (
         <section className="mt-10 rounded-[16px] border border-line bg-surface p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-[15px] font-bold text-ink">Trophy case</h2>
+              <h2 className="text-[15px] font-bold text-ink">Trophies</h2>
               <p className="mt-1 text-[11.5px] text-muted">
-                Permanent badges and trophies. Your highest badge appears beside your name at the board.
+                Canopy placements, from the top ten to champion. Your highest trophy sits beside
+                your name at the board.
               </p>
             </div>
-            <span className="text-[11px] font-semibold text-muted-2">
-              {profileUser.achievements?.length ?? 0} earned
+            <span className="text-[11px] font-semibold tabular-nums text-muted-2">
+              {trophyCount} earned
             </span>
           </div>
           <div className="mt-4">
             <TrophyCase
-              achievements={profileUser.achievements}
+              achievements={achievements}
               emptyText={
                 isOwner
-                  ? "Play a Canopy or win a rated game to earn your first badge."
-                  : "No badges yet."
+                  ? "No trophies yet. Finish in the top three of a Canopy to earn your first."
+                  : "No trophies yet."
               }
             />
           </div>
         </section>
       ) : null}
+
+      <section className="mt-6 rounded-[16px] border border-line bg-surface p-5">
+        <BadgesPanel achievements={achievements} signals={badgeSignals} />
+      </section>
 
       <section className="mt-10">
         <div className="mb-5">

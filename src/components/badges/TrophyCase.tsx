@@ -29,13 +29,15 @@ const RARITY_TONE: Record<BadgeRarity, string> = {
 export function TrophyCase({
   achievements,
   limit = 8,
-  emptyText = "No badges yet. Play a Canopy to earn your first.",
+  emptyText = "No trophies yet. Finish on a Canopy podium to earn your first.",
 }: {
   achievements?: UserAchievement[];
   limit?: number;
   emptyText?: string;
 }) {
-  const clean = sanitizeAchievements(achievements);
+  const clean = sanitizeAchievements(achievements).filter(
+    (achievement) => BADGES[achievement.badgeId]?.kind === "trophy",
+  );
   const counts = new Map<string, { badge: BadgeDefinition; count: number }>();
   for (const achievement of clean) {
     const badge = BADGES[achievement.badgeId];

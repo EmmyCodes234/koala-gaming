@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser, isSameOriginRequest } from "@/server/httpAuth";
 import { BodyTooLargeError, InvalidJsonError, readJsonBody } from "@/server/httpBody";
 import { getClientIp, rateLimit } from "@/server/rateLimit";
+import { awardAchievements } from "@/server/achievements";
 import {
   createTournament,
   listNoticeboardTournaments,
@@ -72,6 +73,10 @@ export async function POST(req: NextRequest) {
   if (!res.ok) {
     return NextResponse.json({ error: res.error }, { status: 400 });
   }
+
+  // Hosting is its own badge, earned on the first published event.
+  await awardAchievements(user.id, [{ badgeId: "host_first" }]).catch(() => {});
+
   return NextResponse.json(
     { tournament: res.tournament },
     { status: 201, headers: { "Cache-Control": "no-store" } },

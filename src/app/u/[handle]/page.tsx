@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { PlayerProfileView } from "@/components/PlayerProfileView";
 import { getUserByHandle } from "@/server/authStore";
+import { syncAchievements } from "@/server/badges";
 import {
   computeUserStats,
   getPlayerActivitySnapshot,
@@ -44,10 +45,16 @@ export default async function PublicProfilePage({
     getPlayerActivitySnapshot(user.id, user.online).catch(() => null),
   ]);
 
+  // Award any badges this player already qualifies for, so veterans are
+  // backfilled the first time their profile is opened.
+  const achievements = await syncAchievements(user, stats).catch(
+    () => user.achievements ?? [],
+  );
+
   return (
     <AppShell active="profile">
       <PlayerProfileView
-        profileUser={user}
+        profileUser={{ ...user, achievements }}
         stats={stats}
         history={history}
         initialActivity={activity}
