@@ -34,6 +34,8 @@ const RARITY_TONE: Record<BadgeRarity, string> = {
 };
 
 const NEW_WINDOW_MS = 1000 * 60 * 60 * 24 * 7;
+/** Earned badges plus the closest locked ones, before "View all". */
+const INITIAL_VISIBLE = 8;
 
 function formatNumber(value: number): string {
   return value.toLocaleString("en-GB");
@@ -48,6 +50,7 @@ export function BadgesPanel({
 }) {
   const [family, setFamily] = useState<BadgeFamily | "all">("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(false);
 
   const catalog = useMemo(
     () =>
@@ -89,6 +92,9 @@ export function BadgesPanel({
   }, [catalog, earned, family, signals]);
 
   const selected: BadgeDefinition | null = selectedId ? (BADGES[selectedId] ?? null) : null;
+  const collapsed =
+    family === "all" && !expanded && visible.length > INITIAL_VISIBLE;
+  const shown = collapsed ? visible.slice(0, INITIAL_VISIBLE) : visible;
   const selectedEarned = selected ? earned.get(selected.id) : undefined;
   const selectedProgress = selected ? achievementProgress(selected.id, signals) : null;
 
@@ -124,7 +130,10 @@ export function BadgesPanel({
       <div className="mt-4 flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <button
           type="button"
-          onClick={() => setFamily("all")}
+          onClick={() => {
+            setFamily("all");
+            setExpanded(false);
+          }}
           aria-pressed={family === "all"}
           className={`shrink-0 rounded-full border px-2.5 py-1 text-[10.5px] font-bold transition ${
             family === "all"
@@ -146,7 +155,10 @@ export function BadgesPanel({
               <button
                 key={entry.id}
                 type="button"
-                onClick={() => setFamily(entry.id)}
+                onClick={() => {
+                  setFamily(entry.id);
+                  setExpanded(false);
+                }}
                 aria-pressed={active}
                 title={entry.blurb}
                 className={`shrink-0 rounded-full border px-2.5 py-1 text-[10.5px] font-bold transition ${
@@ -201,7 +213,7 @@ export function BadgesPanel({
       ) : null}
 
       <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-        {visible.map(({ badge, record, progress }) => {
+        {shown.map(({ badge, record, progress }) => {
           const backfilled = record?.detail === BACKFILL_DETAIL;
           const isNew = record
             ? !backfilled && Date.now() - record.earnedAt < NEW_WINDOW_MS
@@ -264,6 +276,20 @@ export function BadgesPanel({
           );
         })}
       </div>
+
+      {family === "all" && visible.length > INITIAL_VISIBLE ? (
+        <button
+          type="button"
+          onClick={() => {
+            setExpanded((value) => !value);
+            setSelectedId(null);
+          }}
+          aria-expanded={expanded}
+          className="mt-3 w-full rounded-[10px] border border-line bg-rail/40 px-3 py-2 text-[11px] font-bold text-muted transition hover:border-line-strong hover:text-ink"
+        >
+          {expanded ? "Show fewer" : `View all ${visible.length} badges`}
+        </button>
+      ) : null}
     </div>
   );
 }
