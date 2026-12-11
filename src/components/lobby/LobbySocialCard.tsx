@@ -76,7 +76,7 @@ export function LobbySocialCard({
         <span className="min-w-0 flex-1 truncate text-[11px] font-semibold text-ink-2">
           {onlineLabel}
         </span>
-        <span className="shrink-0 text-[10.5px] font-bold text-gold-ink">
+        <span className="shrink-0 text-[11px] font-bold text-ink-3">
           See all →
         </span>
       </button>
@@ -93,7 +93,7 @@ export function LobbySocialCard({
                 <PlayerAvatar src={c.avatarUrl} name={c.sender} size={22} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
-                    <span className="min-w-0 break-words font-bold text-gold-ink">@{c.handle}</span>
+                    <span className="min-w-0 break-words font-bold text-ink">@{c.handle}</span>
                     <CountryFlag code={c.countryCode} size={12} />
                     <span className="ml-auto shrink-0 text-[10px] text-muted-2">{c.time}</span>
                   </div>

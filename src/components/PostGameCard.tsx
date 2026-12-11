@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { badgeDefinition, type BadgeDefinition, type BadgeRarity } from "@/lib/achievements";
+import { badgeDefinition, type BadgeDefinition } from "@/lib/achievements";
 import { buildPostGameShareText, formatRatingDelta } from "@/lib/gameFormat";
 import { downloadGcgFile } from "@/lib/gcg";
 import type { ClientGameView } from "@/server/gameStore";
@@ -14,22 +14,6 @@ interface RatingSideDisplay {
   ratingDelta: number;
   isBot?: boolean;
 }
-
-const RARITY_LABEL: Record<BadgeRarity, string> = {
-  legendary: "Legendary",
-  epic: "Epic",
-  rare: "Rare",
-  uncommon: "Uncommon",
-  common: "Common",
-};
-
-const RARITY_TONE: Record<BadgeRarity, string> = {
-  legendary: "text-gold-ink",
-  epic: "text-sky-ink",
-  rare: "text-bronze-ink",
-  uncommon: "text-sky-ink",
-  common: "text-emerald-ink",
-};
 
 interface NewBadgeEntry {
   badgeId: string;
@@ -255,12 +239,12 @@ export function PostGameCard({
           {showBadges && (
             <div className="mt-3 border-t border-line pt-2.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="whitespace-nowrap text-[9px] font-bold uppercase tracking-[0.16em] text-muted">
+                <span className="whitespace-nowrap text-[11px] font-semibold text-muted">
                   New in your case
                 </span>
                 <Link
                   href="/profile"
-                  className="whitespace-nowrap text-[10.5px] font-semibold text-ink-3 transition hover:text-ink"
+                  className="whitespace-nowrap text-[11.5px] font-semibold text-ink-3 transition hover:text-ink"
                 >
                   Open your case &rarr;
                 </Link>
@@ -276,15 +260,10 @@ export function PostGameCard({
                     <span className="text-[11px] font-bold leading-none text-ink">
                       {badge.name}
                     </span>
-                    <span
-                      className={`text-[8px] font-bold uppercase leading-none tracking-[0.1em] ${RARITY_TONE[badge.rarity]}`}
-                    >
-                      {RARITY_LABEL[badge.rarity]}
-                    </span>
                   </span>
                 ))}
                 {badgeOverflow > 0 && (
-                  <span className="text-[10.5px] font-semibold text-muted">
+                  <span className="text-[11px] font-semibold text-muted">
                     +{badgeOverflow} more
                   </span>
                 )}

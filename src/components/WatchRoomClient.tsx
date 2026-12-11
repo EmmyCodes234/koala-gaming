@@ -75,7 +75,7 @@ function CrowdCommentRow({
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-1.5">
           {isSystem ? (
-            <span className="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full bg-gold/20 text-[9px] font-extrabold text-gold-ink">
+            <span className="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full bg-gold/20 text-[11px] font-extrabold text-gold-ink">
               K
             </span>
           ) : (
@@ -89,14 +89,14 @@ function CrowdCommentRow({
           {!isSystem && <CountryFlag code={comment.countryCode} size={11} />}
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          <span className="text-[10px] text-muted-2">{comment.time}</span>
+          <span className="text-[11px] text-muted-2">{comment.time}</span>
           {!isSystem && comment.handle && (
             <button
               type="button"
               onClick={onToggleMute}
               aria-pressed={muted}
               title={muted ? `Unmute @${comment.handle}` : `Mute @${comment.handle}`}
-              className={`min-h-[20px] cursor-pointer rounded-[5px] px-1 text-[9px] font-bold ${
+              className={`min-h-[20px] cursor-pointer rounded-[5px] px-1 text-[11px] font-bold ${
                 muted
                   ? "bg-crimson/20 text-crimson-ink"
                   : "text-muted-2 hover:text-ink"
@@ -974,7 +974,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                         <button
                           type="button"
                           onClick={() => setMutedHandles([])}
-                          className="cursor-pointer text-[10px] font-bold text-crimson-ink hover:text-ink"
+                          className="cursor-pointer text-[11px] font-bold text-crimson-ink hover:text-ink"
                         >
                           Clear {mutedHandles.length} mute{mutedHandles.length === 1 ? "" : "s"}
                         </button>
@@ -995,7 +995,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                               type="button"
                               key={v.handle}
                               onClick={() => openPlayerPeek(v)}
-                              className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-rail py-0.5 pr-2 pl-0.5 text-[10.5px] font-semibold text-ink-2 transition hover:bg-wash hover:text-ink"
+                              className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-rail py-0.5 pr-2 pl-0.5 text-[11px] font-semibold text-ink-2 transition hover:bg-wash hover:text-ink"
                             >
                               <PlayerAvatar src={v.avatarUrl} name={v.name} size={16} />
                               {v.name}
@@ -1005,7 +1005,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                       ) : (
                         <p className="text-muted-2">No signed-in spectators listed.</p>
                       )}
-                      <p className="mt-1 text-[10px] text-faint">
+                      <p className="mt-1 text-[11px] text-faint">
                         {game.viewerCount} browser{game.viewerCount === 1 ? "" : "s"} connected
                       </p>
                     </div>
@@ -1136,7 +1136,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                         />
                       </div>
                     </div>
-                    <div className="mt-1 flex items-center gap-1.5 text-[10.5px] font-medium text-muted">
+                    <div className="mt-1 flex items-center gap-1.5 text-[11px] font-medium text-muted">
                       {game.isBotThinking &&
                       game.turnIndex === idx &&
                       game.status === "live" &&
@@ -1235,7 +1235,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                         onClick={() =>
                           void updatePrefs({ showArenaRacks: !prefs.showArenaRacks }, Boolean(currentUser))
                         }
-                        className="cursor-pointer whitespace-nowrap rounded-[6px] border border-line-strong bg-rail px-2 py-0.5 text-[10px] font-bold text-ink-3 hover:text-ink"
+                        className="cursor-pointer whitespace-nowrap rounded-[6px] border border-line-strong bg-rail px-2 py-0.5 text-[11px] font-bold text-ink-3 hover:text-ink"
                       >
                         {prefs.showArenaRacks ? "Hide racks" : "Show racks"}
                       </button>
@@ -1468,7 +1468,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                 challengeRule={game.challengeRule}
                 rated={game.rated}
                 trailing={
-                  <span className="text-[10.5px] font-semibold text-muted">
+                  <span className="text-[11px] font-semibold text-muted">
                     {game.viewerCount} watching
                   </span>
                 }
@@ -1516,7 +1516,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
 
             {/* Mobile Tabs (Crowd | Moves | Bag) */}
             <div className="rounded-[16px] border border-line bg-surface p-3 lg:hidden">
-              <div className="grid grid-cols-3 gap-1 rounded-[10px] bg-rail p-1 text-[10.5px] font-bold">
+              <div className="grid grid-cols-3 gap-1 rounded-[10px] bg-rail p-1 text-[11px] font-bold">
                 {(
                   [
                     { id: "crowd", label: `Crowd (${game.crowdComments.length})` },
@@ -1559,7 +1559,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                         <button
                           type="button"
                           onClick={() => setMutedHandles([])}
-                          className="cursor-pointer text-[10px] font-bold text-crimson-ink"
+                          className="cursor-pointer text-[11px] font-bold text-crimson-ink"
                         >
                           Clear {mutedHandles.length} mute{mutedHandles.length === 1 ? "" : "s"}
                         </button>
@@ -1576,7 +1576,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                                 type="button"
                                 key={v.handle}
                                 onClick={() => openPlayerPeek(v)}
-                                className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-rail py-0.5 pr-2 pl-0.5 text-[10.5px] font-semibold text-ink-2 transition hover:bg-wash hover:text-ink"
+                                className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-rail py-0.5 pr-2 pl-0.5 text-[11px] font-semibold text-ink-2 transition hover:bg-wash hover:text-ink"
                               >
                                 <PlayerAvatar src={v.avatarUrl} name={v.name} size={16} />
                                 {v.name}
@@ -1707,10 +1707,10 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                     {bagDisplay.groups.map((grp) => (
                       <div
                         key={grp[0]}
-                        className="flex items-center justify-between gap-0.5 rounded-[5px] bg-surface-2 px-1 py-1 font-mono text-[10.5px] leading-none"
+                        className="flex items-center justify-between gap-0.5 rounded-[5px] bg-surface-2 px-1 py-1 font-mono text-[11px] leading-none"
                       >
                         <span className="font-bold text-ink-2">{grp[0]}</span>
-                        <span className="text-[9px] tabular-nums text-muted-2">{grp.length}</span>
+                        <span className="text-[11px] tabular-nums text-muted-2">{grp.length}</span>
                       </div>
                     ))}
                   </div>
@@ -1779,15 +1779,15 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                 {bagDisplay.groups.map((grp) => (
                   <div
                     key={grp[0]}
-                    className="flex items-center justify-between gap-0.5 rounded-[5px] bg-surface-2 px-1 py-0.5 font-mono text-[10px] leading-none"
+                    className="flex items-center justify-between gap-0.5 rounded-[5px] bg-surface-2 px-1 py-0.5 font-mono text-[11px] leading-none"
                   >
                     <span className="font-bold text-ink-2">{grp[0]}</span>
-                    <span className="text-[9px] tabular-nums text-muted-2">{grp.length}</span>
+                    <span className="text-[11px] tabular-nums text-muted-2">{grp.length}</span>
                   </div>
                 ))}
               </div>
               <div className="mt-2.5 overflow-hidden rounded-full bg-rail">
-                <div className="flex h-5 text-[10px] font-bold uppercase tabular-nums">
+                <div className="flex h-5 text-[11px] font-bold uppercase tabular-nums">
                   <div
                     className="flex min-w-0 items-center justify-center overflow-hidden whitespace-nowrap bg-sky/35 text-sky-ink"
                     style={{
@@ -1836,7 +1836,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                       ) : (
                         <div className="truncate text-[11px] font-bold text-ink">{pl.name}</div>
                       )}
-                      <div className="text-[9.5px] tabular-nums text-muted">{pl.rating}</div>
+                      <div className="text-[11px] tabular-nums text-muted">{pl.rating}</div>
                     </div>
                     <span className="shrink-0 text-sm font-extrabold tabular-nums text-ink">
                       {score}
@@ -1882,7 +1882,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                               }
                             />
                           </div>
-                          <div className="text-[10px] text-muted">
+                          <div className="text-[11px] text-muted">
                             {pl.rating}
                             {!pl.botId && !pl.handle.startsWith("guest_") && (
                               <>
@@ -1899,7 +1899,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                         </div>
                       </div>
                       {active && (
-                        <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-emerald-ink">
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-ink">
                           <span className="animate-live-breath h-2 w-2 rounded-full bg-emerald" />
                           {thinking && <span>Thinking…</span>}
                         </span>

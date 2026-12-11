@@ -364,12 +364,12 @@ export function PlayerProfileView({
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {history.map((game) => {
-              const badgeTone =
+              const resultTone =
                 game.result === "win"
-                  ? "bg-emerald text-white"
+                  ? "text-emerald-ink"
                   : game.result === "loss"
-                    ? "bg-crimson text-white"
-                    : "bg-surface-3 text-ink-2";
+                    ? "text-crimson-ink"
+                    : "text-muted";
               const hasDelta =
                 game.rated && typeof game.ratingDelta === "number" && game.ratingDelta !== 0;
 
@@ -388,7 +388,7 @@ export function PlayerProfileView({
                       </div>
                     </div>
                     <span
-                      className={`shrink-0 rounded-[7px] px-2 py-0.5 text-[10.5px] font-extrabold capitalize ${badgeTone}`}
+                      className={`shrink-0 pt-0.5 text-[11px] font-bold capitalize ${resultTone}`}
                     >
                       {game.result}
                     </span>
@@ -406,7 +406,7 @@ export function PlayerProfileView({
                           size={30}
                         />
                         <div className="flex min-w-0 items-center gap-1.5">
-                          <span className="break-words text-sm font-bold text-sky-ink">
+                          <span className="break-words text-sm font-bold text-ink">
                             {game.opponent.name}
                           </span>
                           <CountryFlag code={game.opponent.countryCode} size={12} />
@@ -431,36 +431,24 @@ export function PlayerProfileView({
                       </div>
                     </div>
 
-                    <div className="mt-3 flex flex-wrap items-center justify-end gap-1.5 text-[10px] font-extrabold tabular-nums">
-                      <span
-                        className={`rounded-[6px] px-1.5 py-0.5 ${
-                          game.challengeRule === "void"
-                            ? "bg-gold/15 text-gold-ink"
-                            : "bg-sky/15 text-sky-ink"
-                        }`}
-                      >
-                        {formatChallengeBadge(game.challengeRule)}
-                      </span>
+                    <div className="mt-3 flex flex-wrap items-center justify-end gap-x-2 text-[11px] font-semibold tabular-nums text-muted">
+                      <span>{formatChallengeBadge(game.challengeRule)}</span>
                       {hasDelta && game.ratingDelta !== undefined && (
                         <span
-                          className={`rounded-[6px] px-1.5 py-0.5 ${
-                            game.ratingDelta > 0
-                              ? "bg-emerald/20 text-emerald-ink"
-                              : "bg-crimson/20 text-crimson-ink"
-                          }`}
+                          className={
+                            game.ratingDelta > 0 ? "text-emerald-ink" : "text-crimson-ink"
+                          }
                         >
                           {formatRatingDelta(game.ratingDelta)}
                         </span>
                       )}
-                      <span className="rounded-[6px] bg-wash px-1.5 py-0.5 text-ink-2">
-                        {game.viewerWentFirst ? "1st" : "2nd"}
-                      </span>
+                      <span>{game.viewerWentFirst ? "1st" : "2nd"}</span>
                     </div>
                   </Link>
 
                   <Link
                     href={`/watch/${game.id}?analyze=1`}
-                    className="border-t border-line bg-rail/60 py-2.5 text-center text-xs font-extrabold text-sky-ink transition hover:bg-surface-3 hover:text-ink"
+                    className="border-t border-line bg-rail/60 py-2.5 text-center text-xs font-bold text-ink-3 transition hover:bg-surface-3 hover:text-ink"
                   >
                     Analyze
                   </Link>

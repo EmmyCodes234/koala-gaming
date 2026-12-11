@@ -25,14 +25,6 @@ const RARITY_LABEL: Record<BadgeRarity, string> = {
   common: "Common",
 };
 
-const RARITY_TONE: Record<BadgeRarity, string> = {
-  legendary: "text-gold-ink",
-  epic: "text-sky-ink",
-  rare: "text-bronze-ink",
-  uncommon: "text-sky-ink",
-  common: "text-emerald-ink",
-};
-
 const NEW_WINDOW_MS = 1000 * 60 * 60 * 24 * 7;
 /** Earned badges plus the closest locked ones, before "View all". */
 const INITIAL_VISIBLE = 8;
@@ -132,7 +124,7 @@ export function BadgesPanel({
         />
       </div>
 
-      <div className="mt-4 flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="mt-4 flex flex-wrap items-center gap-x-3.5 gap-y-1.5">
         <button
           type="button"
           onClick={() => {
@@ -140,21 +132,14 @@ export function BadgesPanel({
             setExpanded(false);
           }}
           aria-pressed={family === "all"}
-          className={`shrink-0 rounded-full border px-2.5 py-1 text-[10.5px] font-bold transition ${
-            family === "all"
-              ? "border-gold-ink/40 bg-gold/15 text-gold-ink"
-              : "border-line bg-rail text-muted hover:text-ink"
+          className={`text-[11.5px] transition hover:text-ink ${
+            family === "all" ? "font-bold text-ink" : "font-semibold text-muted"
           }`}
         >
-          All{" "}
-          <span className="tabular-nums">
-            {earnedCount}/{catalog.length}
-          </span>
+          All badges
         </button>
         {BADGE_FAMILIES.filter((entry) => catalog.some((badge) => badge.family === entry.id)).map(
           (entry) => {
-            const familyBadges = catalog.filter((badge) => badge.family === entry.id);
-            const familyEarned = familyBadges.filter((badge) => earned.has(badge.id)).length;
             const active = family === entry.id;
             return (
               <button
@@ -166,16 +151,11 @@ export function BadgesPanel({
                 }}
                 aria-pressed={active}
                 title={entry.blurb}
-                className={`shrink-0 rounded-full border px-2.5 py-1 text-[10.5px] font-bold transition ${
-                  active
-                    ? "border-gold-ink/40 bg-gold/15 text-gold-ink"
-                    : "border-line bg-rail text-muted hover:text-ink"
+                className={`text-[11.5px] transition hover:text-ink ${
+                  active ? "font-bold text-ink" : "font-semibold text-muted"
                 }`}
               >
-                {entry.label}{" "}
-                <span className="tabular-nums">
-                  {familyEarned}/{familyBadges.length}
-                </span>
+                {entry.label}
               </button>
             );
           },
@@ -191,7 +171,7 @@ export function BadgesPanel({
             <BadgeMedal badgeId={selected.id} size={60} />
           </span>
           <div className="min-w-0 flex-1 pr-7">
-            <div className={`text-[9.5px] font-bold uppercase tracking-[0.08em] ${RARITY_TONE[selected.rarity]}`}>
+            <div className="mt-0.5 text-[11px] font-semibold text-muted">
               {RARITY_LABEL[selected.rarity]} · {familyLabel(selected.family)}
             </div>
             <div className="mt-0.5 text-[14px] font-bold text-ink">{selected.name}</div>
@@ -240,7 +220,7 @@ export function BadgesPanel({
               }`}
             >
               {isNew ? (
-                <span className="absolute right-2 top-2 rounded-full bg-gold px-1.5 py-0.5 text-[8px] font-extrabold uppercase tracking-[0.08em] text-[#2B1B00]">
+                <span className="absolute right-2 top-2 rounded-full bg-gold px-1.5 py-0.5 text-[11px] font-bold text-[#2B1B00]">
                   New
                 </span>
               ) : null}
@@ -252,32 +232,23 @@ export function BadgesPanel({
               <span className="mt-2 block w-full text-[11px] font-bold leading-tight text-ink">
                 {badge.name}
               </span>
-              <span className={`mt-0.5 block text-[8.5px] font-bold uppercase tracking-[0.1em] ${RARITY_TONE[badge.rarity]}`}>
-                {RARITY_LABEL[badge.rarity]}
-              </span>
 
               {record ? (
                 backfilled ? null : (
-                  <span className="mt-1 block text-[9.5px] text-muted">
+                  <span className="mt-1 block text-[11px] text-muted">
                     {formatShortDate(record.earnedAt)}
                   </span>
                 )
               ) : progress ? (
-                <span className="mt-1.5 block w-full">
+                <span className="mt-2 block w-full" aria-hidden="true">
                   <span className="block h-1 w-full overflow-hidden rounded-full bg-wash">
                     <span
                       className="block h-full rounded-full bg-gold-ink/60"
                       style={{ width: `${progress.ratio * 100}%` }}
                     />
                   </span>
-                  <span className="mt-1 block text-[9px] tabular-nums text-muted">
-                    {formatNumber(progress.current)} / {formatNumber(progress.target)}{" "}
-                    {progress.unit}
-                  </span>
                 </span>
-              ) : (
-                <span className="mt-1 block text-[9.5px] text-muted">Not yet</span>
-              )}
+              ) : null}
             </button>
           );
         })}

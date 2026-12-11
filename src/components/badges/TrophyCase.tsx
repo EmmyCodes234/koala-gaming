@@ -60,7 +60,7 @@ export function TrophyCase({
         <div className="flex items-center gap-4 rounded-[12px] bg-rail p-4">
           <BadgeMedal badgeId={highest.badge.id} size={64} />
           <div className="min-w-0">
-            <div className={`text-[10px] font-bold uppercase tracking-[0.08em] ${RARITY_TONE[highest.badge.rarity]}`}>
+            <div className={`text-[11px] font-bold ${RARITY_TONE[highest.badge.rarity]}`}>
               {RARITY_LABEL[highest.badge.rarity]}
             </div>
             <div className="mt-0.5 text-[15px] font-bold text-ink">{highest.badge.name}</div>
@@ -68,7 +68,7 @@ export function TrophyCase({
               {highest.badge.description}
             </p>
             {counts.get(highest.badge.id)?.count && counts.get(highest.badge.id)!.count > 1 ? (
-              <div className="mt-1 text-[10.5px] font-bold text-muted-2">
+              <div className="mt-1 text-[11px] font-bold text-muted-2">
                 Earned {counts.get(highest.badge.id)!.count} times
               </div>
             ) : null}
@@ -83,10 +83,9 @@ export function TrophyCase({
               <BadgeMedal badgeId={badge.id} size={30} />
               <div className="min-w-0">
                 <div className="break-words text-[11.5px] font-bold text-ink">{badge.name}</div>
-                <div className="text-[9.5px] text-muted-2">
-                  {RARITY_LABEL[badge.rarity]}
-                  {count > 1 ? ` · ×${count}` : ""}
-                </div>
+                {count > 1 ? (
+                  <div className="text-[11px] text-muted-2">×{count}</div>
+                ) : null}
               </div>
             </div>
           ))}
