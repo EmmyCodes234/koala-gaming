@@ -54,10 +54,10 @@ function HeroComposite() {
             <span
               key={`${char}-${index}`}
               aria-hidden="true"
-              className="relative flex aspect-square w-[clamp(32px,7.5vw,56px)] items-center justify-center rounded-[9px] border-[3px] border-[#33363F] bg-[linear-gradient(180deg,#FCEFD2,#F8EAC5)] text-[clamp(19px,4.5vw,30px)] leading-none font-extrabold text-[#33363F] shadow-[0_3px_0_rgba(51,54,63,0.28)]"
+              className="relative flex aspect-square w-[clamp(32px,7.5vw,56px)] items-center justify-center rounded-[9px] border-[3px] border-[#33363F] bg-[linear-gradient(180deg,#FCEFD2,#F8EAC5)] pb-[16%] text-[clamp(17px,4.5vw,30px)] leading-none font-extrabold text-[#33363F] shadow-[0_3px_0_rgba(51,54,63,0.28)]"
             >
               {char}
-              <span className="absolute right-[5px] bottom-[3px] text-[10px] font-bold">
+              <span className="absolute right-[9%] bottom-[7%] text-[clamp(8px,2vw,10px)] leading-none font-bold">
                 {WELCOME_POINTS[char]}
               </span>
             </span>
