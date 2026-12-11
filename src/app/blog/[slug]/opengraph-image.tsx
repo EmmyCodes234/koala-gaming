@@ -6,6 +6,7 @@ export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
 const TILE_LETTERS = ["A", "S", "H", "E", "D"];
+const PHONY_TILES = ["Z", "A", "T"];
 
 export default async function BlogOpenGraphImage({
   params,
@@ -18,6 +19,7 @@ export default async function BlogOpenGraphImage({
   const title = post?.meta.title ?? "Notes from the board";
   const category = post?.meta.category ?? "Koala Journal";
   const author = post?.meta.author.name ?? "Koala";
+  const isPhony = slug === "everyone-has-played-a-phony";
 
   return new ImageResponse(
     (
@@ -107,12 +109,14 @@ export default async function BlogOpenGraphImage({
             borderRadius: 32,
           }}
         >
-          <div style={{ fontSize: 168, fontWeight: 900, letterSpacing: -8, lineHeight: 1 }}>41%</div>
+          <div style={{ fontSize: 168, fontWeight: 900, letterSpacing: -8, lineHeight: 1 }}>
+            {isPhony ? "26" : "41%"}
+          </div>
           <div style={{ fontSize: 20, fontWeight: 700, color: "#8A7A1F", marginTop: 6 }}>
-            have no hooks at all
+            {isPhony ? "caught phonies — CANOLAO was not a word" : "have no hooks at all"}
           </div>
           <div style={{ display: "flex", gap: 8, marginTop: 26 }}>
-            {TILE_LETTERS.map((letter) => (
+            {(isPhony ? PHONY_TILES : TILE_LETTERS).map((letter) => (
               <div
                 key={letter}
                 style={{

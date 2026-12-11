@@ -1,7 +1,11 @@
 import type { BlogPost } from "./types";
 import Post, { meta as hooksMeta } from "./five-letter-words-hooks";
+import PhonyPost, { meta as phonyMeta } from "./everyone-has-played-a-phony";
 
-const REGISTRY: BlogPost[] = [{ meta: hooksMeta, Content: Post }];
+const REGISTRY: BlogPost[] = [
+  { meta: hooksMeta, Content: Post },
+  { meta: phonyMeta, Content: PhonyPost },
+];
 
 /** Newest first. Add a post by importing it here — everything else is derived. */
 export const posts: BlogPost[] = [...REGISTRY].sort(
