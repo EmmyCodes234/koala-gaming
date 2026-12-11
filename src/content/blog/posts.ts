@@ -1,10 +1,12 @@
 import type { BlogPost } from "./types";
 import Post, { meta as hooksMeta } from "./five-letter-words-hooks";
 import PhonyPost, { meta as phonyMeta } from "./everyone-has-played-a-phony";
+import MilestonePost, { meta as milestoneMeta } from "./116-players-and-47-ghosts";
 
 const REGISTRY: BlogPost[] = [
   { meta: hooksMeta, Content: Post },
   { meta: phonyMeta, Content: PhonyPost },
+  { meta: milestoneMeta, Content: MilestonePost },
 ];
 
 /** Newest first. Add a post by importing it here — everything else is derived. */
