@@ -79,7 +79,7 @@ export const KOALA_BOTS = [
     handle: "SantaBot",
     rating: 2600,
     countryCode: "AU",
-    avatarUrl: "/avatars/bot-santa.svg",
+    avatarUrl: "/avatars/bot-santa.png",
     color: "#C63548",
     tag: "Boss",
     blurb: "A deeper bag read and a longer endgame solve than Dropbear. He keeps the points.",
