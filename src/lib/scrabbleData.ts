@@ -75,7 +75,7 @@ export const KOALA_BOTS = [
   },
   {
     id: "santa",
-    name: "Santa Claus",
+    name: "Santa Koalaus",
     handle: "SantaBot",
     rating: 2600,
     countryCode: "AU",

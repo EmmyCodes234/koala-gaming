@@ -128,9 +128,9 @@ export function SantaClient({
         <Panel className="p-4 sm:p-5">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex min-w-0 items-center gap-3">
-              <PlayerAvatar src="/avatars/bot-santa.png" name="Santa Claus" size={54} />
+              <PlayerAvatar src="/avatars/bot-santa.png" name="Santa Koalaus" size={54} />
               <div className="min-w-0 leading-tight">
-                <div className="text-[15px] font-bold text-ink">Santa Claus</div>
+                <div className="text-[15px] font-bold text-ink">Santa Koalaus</div>
                 <div className="mt-1 text-[11.5px] font-semibold text-muted">
                   2600 · Boss · The North Pole
                 </div>

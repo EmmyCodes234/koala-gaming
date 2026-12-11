@@ -25,7 +25,7 @@ async function loadArena() {
   return import(pathToFileURL(outFile).href + `?t=${Date.now()}`);
 }
 
-test("the arena is one board: Santa Claus vs Dropbear", async () => {
+test("the arena is one board: Santa Koalaus vs Dropbear", async () => {
   const { ARENA_MATCHUPS } = await loadArena();
   assert.equal(ARENA_MATCHUPS.length, 1);
   const [main] = ARENA_MATCHUPS;
@@ -48,7 +48,7 @@ test("arena meta names the matchup and drops the retired slots", async () => {
   const meta = arenaMetaForSlot(1);
   assert.ok(meta);
   assert.equal(meta.name, "Championship");
-  assert.match(meta.blurb, /Santa Claus vs Dropbear/);
+  assert.match(meta.blurb, /Santa Koalaus vs Dropbear/);
   assert.equal(arenaMetaForSlot(2), null);
   assert.equal(arenaMetaForSlot(3), null);
 });

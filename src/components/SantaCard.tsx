@@ -51,7 +51,7 @@ export function SantaCard() {
       className="group mb-4 block rounded-[16px] border border-line bg-surface p-4 transition hover:bg-surface-2 sm:p-5"
     >
       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-3 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
-        <PlayerAvatar src="/avatars/bot-santa.png" name="Santa Claus" size={40} />
+        <PlayerAvatar src="/avatars/bot-santa.png" name="Santa Koalaus" size={40} />
 
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">

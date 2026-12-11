@@ -270,7 +270,7 @@ export function BotsClient() {
                 <div className="min-w-0">
                   <h3 className="text-sm font-bold text-ink">Want a harder test?</h3>
                   <p className="mt-1 text-xs leading-relaxed text-muted">
-                    The arena runs Santa Claus against Dropbear, non-stop. Watch the main event to
+                    The arena runs Santa Koalaus against Dropbear, non-stop. Watch the main event to
                     study their leaves and endgames before you challenge either of them.
                   </p>
                   <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5">

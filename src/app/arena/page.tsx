@@ -8,9 +8,9 @@ import { getArenaHeadToHead } from "@/server/gameStore";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "The Arena — Santa Claus vs Dropbear",
+  title: "The Arena — Santa Koalaus vs Dropbear",
   description:
-    "The all-time head-to-head between Santa Claus and Dropbear. Wins, points, biggest margin and every recent result from Koala's arena.",
+    "The all-time head-to-head between Santa Koalaus and Dropbear. Wins, points, biggest margin and every recent result from Koala's arena.",
 };
 
 function formatWhen(at: number): string {
@@ -54,7 +54,7 @@ export default async function ArenaPage() {
         <Panel className="p-5 sm:p-6">
           <div className="grid grid-cols-1 items-center gap-5 sm:grid-cols-[1fr_auto_1fr]">
             <div className="min-w-0">
-              <div className="text-[15px] font-bold text-ink">Santa Claus</div>
+              <div className="text-[15px] font-bold text-ink">Santa Koalaus</div>
               <div className="mt-1 text-[11.5px] font-semibold text-muted">2600 · House bot</div>
             </div>
             <div className="text-center tabular-nums">
@@ -162,7 +162,7 @@ export default async function ArenaPage() {
                           />
                           <span className="truncate text-[12.5px] font-bold text-ink">
                             {winner === "santa"
-                              ? "Santa Claus"
+                              ? "Santa Koalaus"
                               : winner === "dropbear"
                                 ? "Dropbear"
                                 : "Draw"}
