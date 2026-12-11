@@ -29,7 +29,7 @@ export function FoundingBadge({
             }
           : undefined
       }
-      className={`ml-1 inline-flex shrink-0 cursor-help items-center align-middle ${className}`}
+      className={`inline-flex shrink-0 cursor-help items-center align-middle ${className}`}
     >
       <BadgeMedal badgeId="founding_player" size={size} />
     </button>

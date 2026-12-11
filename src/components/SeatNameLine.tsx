@@ -35,25 +35,29 @@ export function SeatNameLine({
   onNameClick?: () => void;
 }) {
   return (
-    <>
+    <span className="inline-flex min-w-0 max-w-full items-center gap-1 align-middle">
       {onNameClick ? (
         <button
           type="button"
           onClick={onNameClick}
           title={`View ${name}'s profile`}
-          className="break-words text-left underline-offset-2 transition hover:text-gold-ink hover:underline focus-visible:rounded-[3px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+          className="min-w-0 truncate text-left underline-offset-2 transition hover:text-gold-ink hover:underline focus-visible:rounded-[3px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
         >
           {name}
         </button>
       ) : (
-        <span className="break-words">{name}</span>
+        <span className="min-w-0 truncate" title={name}>
+          {name}
+        </span>
       )}
-      <CountryFlag code={countryCode} size={flagSize} className={flagClassName} />
-      <BadgeMedal badgeId={highestBadgeId} size={badgeSize} className={badgeClassName} />
-      {isFoundingPlayer ? (
-        <FoundingBadge size={badgeSize + 2} onClick={onNameClick} />
-      ) : null}
-      {trailing}
-    </>
+      <span className="inline-flex shrink-0 items-center gap-1">
+        <CountryFlag code={countryCode} size={flagSize} className="shrink-0" />
+        <BadgeMedal badgeId={highestBadgeId} size={badgeSize} className="shrink-0" />
+        {isFoundingPlayer ? (
+          <FoundingBadge size={badgeSize + 2} onClick={onNameClick} />
+        ) : null}
+        {trailing}
+      </span>
+    </span>
   );
 }
