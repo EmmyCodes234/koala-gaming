@@ -50,6 +50,7 @@ type PlayerLike = {
   avatarUrl?: string;
   countryCode?: string;
   highestBadgeId?: string;
+  isFoundingPlayer?: boolean;
   rating?: number;
   botId?: string;
 };
@@ -744,6 +745,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
       avatarUrl: pl.avatarUrl,
       countryCode: pl.countryCode,
       highestBadgeId: pl.highestBadgeId,
+      isFoundingPlayer: pl.isFoundingPlayer,
       rating: pl.rating,
     });
   };
@@ -1128,6 +1130,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                           name={pl.name}
                           countryCode={pl.countryCode}
                           highestBadgeId={pl.highestBadgeId}
+                          isFoundingPlayer={pl.isFoundingPlayer}
                           onNameClick={
                             !pl.botId && !pl.handle.toLowerCase().startsWith("guest_")
                               ? () => openPlayerPeek(pl)
@@ -1871,6 +1874,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                               name={pl.name}
                               countryCode={pl.countryCode}
                               highestBadgeId={pl.highestBadgeId}
+                              isFoundingPlayer={pl.isFoundingPlayer}
                               flagSize={13}
                               badgeSize={16}
                               flagClassName=""

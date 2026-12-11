@@ -23,6 +23,7 @@ import {
   type UserAchievement,
 } from "@/lib/achievements";
 import { BadgesPanel } from "./badges/BadgesPanel";
+import { FoundingBadge } from "./badges/FoundingBadge";
 import { TrophyCase } from "./badges/TrophyCase";
 import { CountryFlag } from "./CountryFlag";
 import { PlayerAvatar } from "./PlayerAvatar";
@@ -107,6 +108,11 @@ export function PlayerProfileView({
   const trophyCount = sanitizeAchievements(achievements).filter(
     (achievement) => BADGES[achievement.badgeId]?.kind === "trophy",
   ).length;
+  const isFoundingPlayer =
+    Boolean(profileUser.isFoundingPlayer) ||
+    sanitizeAchievements(achievements).some(
+      (achievement) => achievement.badgeId === "founding_player",
+    );
 
   const activityInfo = describePlayerActivity(activity ?? null);
   const headerStatus = activity
@@ -148,6 +154,7 @@ export function PlayerProfileView({
                     {profileUser.fullName}
                   </h1>
                   <CountryFlag code={profileUser.countryCode} size={17} />
+                  {isFoundingPlayer ? <FoundingBadge size={22} /> : null}
                 </div>
                 <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12.5px] text-muted">
                   <span className="break-words">@{profileUser.handle}</span>

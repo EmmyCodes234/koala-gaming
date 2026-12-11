@@ -64,6 +64,7 @@ type PlayerLike = {
   avatarUrl?: string;
   countryCode?: string;
   highestBadgeId?: string;
+  isFoundingPlayer?: boolean;
   rating?: number;
   botId?: string;
 };
@@ -117,6 +118,7 @@ function HudSeatIdentity({
         name={player.name}
         countryCode={player.countryCode}
         highestBadgeId={player.highestBadgeId}
+        isFoundingPlayer={player.isFoundingPlayer}
         flagSize={13}
         badgeSize={16}
         onNameClick={onNameClick}
@@ -2103,6 +2105,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
       avatarUrl: pl.avatarUrl,
       countryCode: pl.countryCode,
       highestBadgeId: pl.highestBadgeId,
+      isFoundingPlayer: pl.isFoundingPlayer,
       rating: pl.rating,
       isSelf,
     });

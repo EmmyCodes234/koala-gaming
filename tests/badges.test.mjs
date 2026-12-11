@@ -308,5 +308,6 @@ test("catalogue stays internally consistent", async () => {
 
   assert.equal(TROPHY_IDS.length + BADGE_IDS.length, Object.keys(BADGES).length);
   assert.ok(BADGE_IDS.includes("santa_nice_list"));
+  assert.ok(BADGE_IDS.includes("founding_player"));
   assert.ok(TROPHY_IDS.includes("santa_slayer"));
 });

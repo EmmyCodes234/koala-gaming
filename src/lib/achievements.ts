@@ -133,6 +133,16 @@ export const BADGES: Record<string, BadgeDefinition> = {
     priority: 740,
     family: "events",
   },
+  founding_player: {
+    id: "founding_player",
+    name: "Founding Player",
+    description: "One of the first 116 registered players on Koala.",
+    rarity: "legendary",
+    kind: "badge",
+    symbol: "star",
+    priority: 790,
+    family: "events",
+  },
 
   // ----------------------------------------------------------------- badges
   // First steps

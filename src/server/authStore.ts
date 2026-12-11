@@ -80,6 +80,7 @@ export interface PublicUser {
   forgeBestStreak?: number;
   achievements?: UserAchievement[];
   highestBadgeId?: string;
+  isFoundingPlayer?: boolean;
 }
 
 /** The currently authenticated user, who may see their own private fields. */
@@ -211,6 +212,9 @@ export function toPublicUser(u: StoredUser): PublicUser {
     ...(typeof u.forgeStreak === "number" ? { forgeStreak: u.forgeStreak } : {}),
     ...(typeof u.forgeBestStreak === "number" ? { forgeBestStreak: u.forgeBestStreak } : {}),
     ...(highest ? { highestBadgeId: highest } : {}),
+    ...(achievements.some((entry) => entry.badgeId === "founding_player")
+      ? { isFoundingPlayer: true }
+      : {}),
     ...(achievements.length ? { achievements } : {}),
   };
 }

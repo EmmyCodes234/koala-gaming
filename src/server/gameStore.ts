@@ -104,6 +104,8 @@ export interface SeatPlayer {
   overtimeMinutesApplied?: number;
   /** Highest earned badge, shown beside the player in the game HUD. */
   highestBadgeId?: string;
+  /** Snapshot at seat creation: one of the founding 116. */
+  isFoundingPlayer?: boolean;
   rack: RackTile[];
 }
 
@@ -282,6 +284,7 @@ export interface PlayerActivitySeat {
   rating: number;
   score: number;
   isBot: boolean;
+  isFoundingPlayer?: boolean;
 }
 
 export interface PlayerActivityGame {
@@ -406,6 +409,7 @@ function makePlayerSeatFromUser(
     score: 0,
     clockSec: minutes * 60,
     ...(user.highestBadgeId ? { highestBadgeId: user.highestBadgeId } : {}),
+    ...(user.isFoundingPlayer ? { isFoundingPlayer: true } : {}),
   };
 }
 
@@ -485,6 +489,7 @@ function toActivitySeat(player: SeatPlayer): PlayerActivitySeat {
     rating: player.rating,
     score: player.score,
     isBot: Boolean(player.botId),
+    ...(player.isFoundingPlayer ? { isFoundingPlayer: true } : {}),
   };
 }
 

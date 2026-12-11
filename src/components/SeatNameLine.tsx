@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { BadgeMedal } from "./badges/BadgeMedal";
+import { FoundingBadge } from "./badges/FoundingBadge";
 import { CountryFlag } from "./CountryFlag";
 
 /**
@@ -16,6 +17,7 @@ export function SeatNameLine({
   badgeSize = 15,
   flagClassName = "ml-1 inline-block align-middle",
   badgeClassName = "ml-1 align-middle",
+  isFoundingPlayer = false,
   trailing,
   onNameClick,
 }: {
@@ -26,6 +28,8 @@ export function SeatNameLine({
   badgeSize?: number;
   flagClassName?: string;
   badgeClassName?: string;
+  /** Renders the founding-player medal beside the highest trophy. */
+  isFoundingPlayer?: boolean;
   trailing?: ReactNode;
   /** Opens the player card. Omit for bots and guests. */
   onNameClick?: () => void;
@@ -46,6 +50,9 @@ export function SeatNameLine({
       )}
       <CountryFlag code={countryCode} size={flagSize} className={flagClassName} />
       <BadgeMedal badgeId={highestBadgeId} size={badgeSize} className={badgeClassName} />
+      {isFoundingPlayer ? (
+        <FoundingBadge size={badgeSize + 2} onClick={onNameClick} />
+      ) : null}
       {trailing}
     </>
   );

@@ -5,6 +5,7 @@ import { useEffect, useId, useRef } from "react";
 import { describePlayerActivity } from "@/lib/playerActivity";
 import { usePlayerActivity } from "@/lib/usePlayerActivity";
 import { BadgeMedal } from "./badges/BadgeMedal";
+import { FoundingBadge } from "./badges/FoundingBadge";
 import { CountryFlag } from "./CountryFlag";
 import {
   ACTIVITY_TONE,
@@ -20,6 +21,7 @@ export interface PlayerPeekTarget {
   avatarUrl?: string;
   countryCode?: string;
   highestBadgeId?: string;
+  isFoundingPlayer?: boolean;
   rating?: number;
   isSelf?: boolean;
 }
@@ -134,6 +136,9 @@ export function PlayerProfilePeek({
                 </>
               )}
               {badgeId && <BadgeMedal badgeId={badgeId} size={18} className="ml-0.5" />}
+              {(player?.isFoundingPlayer ?? target.isFoundingPlayer) ? (
+                <FoundingBadge size={18} />
+              ) : null}
             </div>
           </div>
           <button
