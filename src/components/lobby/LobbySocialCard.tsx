@@ -15,6 +15,7 @@ export function LobbySocialCard({
   onSendChat,
   onSignIn,
   onSignUp,
+  embedded = false,
 }: {
   user: PublicUser | null;
   lobbyChat: LobbyChatMessage[];
@@ -23,6 +24,8 @@ export function LobbySocialCard({
   onSendChat: (event: React.FormEvent) => void;
   onSignIn: () => void;
   onSignUp: () => void;
+  /** Rendered inside the Players/Chat tab panel: no own card or header. */
+  embedded?: boolean;
 }) {
   const { clubroomPlayers } = useAuth();
   const onlineNow = clubroomPlayers.filter((p) => p.online);
@@ -37,7 +40,15 @@ export function LobbySocialCard({
             .join(", ")} +${onlineNow.length - 3}`;
 
   return (
-    <section className="flex min-w-0 flex-col rounded-[16px] border border-line bg-surface p-4">
+    <section
+      className={
+        embedded
+          ? "flex min-w-0 flex-col"
+          : "flex min-w-0 flex-col rounded-[16px] border border-line bg-surface p-4"
+      }
+    >
+      {!embedded ? (
+        <>
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-[15px] font-bold text-ink">Lobby chat</h2>
         <button
@@ -80,8 +91,10 @@ export function LobbySocialCard({
           See all →
         </span>
       </button>
+        </>
+      ) : null}
 
-      <div className="mt-3 flex min-h-0 flex-1 flex-col justify-between">
+      <div className={`${embedded ? "" : "mt-3 "}flex min-h-0 flex-1 flex-col justify-between`}>
         <div className="max-h-56 divide-y divide-line overflow-y-auto pr-0.5 sm:max-h-64">
           {lobbyChat.length === 0 ? (
             <p className="rounded-[10px] bg-surface-2 p-3 text-center text-xs text-muted">

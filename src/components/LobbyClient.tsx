@@ -17,12 +17,13 @@ import { SkeletonList } from "./skeleton/Skeleton";
 import {
   AccountStrip,
   ErrorBanner,
+  LexiconBadge,
   Panel,
   RatingPill,
-  SetupPills,
+  RuleLabel,
 } from "./lobby/LobbyBits";
 import { SeekModal, type SeekAudience } from "./lobby/LobbyModals";
-import { LobbySocialCard } from "./lobby/LobbySocialCard";
+import { PlayersPanel } from "./lobby/PlayersPanel";
 import { SeekFormatLine } from "./lobby/SeekFormatLine";
 import { useGameSetup } from "./lobby/useGameSetup";
 import { useLobbyData } from "./lobby/useLobbyData";
@@ -253,21 +254,10 @@ export function LobbyClient() {
           {ready ? <AccountStrip user={user} /> : <div className="h-10 w-48 rounded-[10px] bg-wash-soft" />}
 
           <div className="flex flex-wrap items-center gap-2">
-            <SetupPills
-              dictionary={setup.dictionary}
-              challengeRule={setup.challengeRule}
-              onToggleDictionary={() =>
-                setup.setDictionary(setup.dictionary === "CSW24" ? "NWL23" : "CSW24")
-              }
-              onCycleRule={() => {
-                const idx = CHALLENGE_RULES.indexOf(setup.challengeRule);
-                setup.setChallengeRule(CHALLENGE_RULES[(idx + 1) % CHALLENGE_RULES.length]);
-              }}
-            />
             <Link
               href="/tournaments"
               onClick={() => playTactileCue("tick")}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[10px] border border-line bg-surface px-2.5 py-1.5 text-[11px] font-bold whitespace-nowrap text-ink transition hover:border-line-strong hover:bg-surface-3 sm:text-xs"
+              className="inline-flex min-h-[38px] items-center gap-1.5 px-1 text-[12px] font-bold whitespace-nowrap text-muted transition hover:text-ink"
             >
               <TrophyTileIcon size={14} className="text-gold-ink" />
               <span>Tournaments</span>
@@ -275,7 +265,7 @@ export function LobbyClient() {
             <Link
               href="/ranks"
               onClick={() => playTactileCue("tick")}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[10px] border border-line bg-surface px-2.5 py-1.5 text-[11px] font-bold whitespace-nowrap text-ink transition hover:border-line-strong hover:bg-surface-3 sm:text-xs"
+              className="inline-flex min-h-[38px] items-center gap-1 px-1 text-[12px] font-bold whitespace-nowrap text-muted transition hover:text-ink"
             >
               <span>Ranks</span>
             </Link>
@@ -332,12 +322,44 @@ export function LobbyClient() {
                       onClick={() => playTactileCue("tick")}
                       className="mt-0.5 text-[11px] font-semibold text-muted transition hover:text-ink"
                     >
-                      {liveWatchGames.length} live
+                      {liveWatchGames.length} live to watch
                     </Link>
                   </div>
                   <p className="mt-2 text-[12px] leading-relaxed text-muted">
                     Paired with an open table when one fits, otherwise a calibrated Koala.
                   </p>
+
+                  <div className="mt-4 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold text-muted">Dictionary</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playTactileCue("tick");
+                          setup.setDictionary(setup.dictionary === "CSW24" ? "NWL23" : "CSW24");
+                        }}
+                        aria-label="Switch dictionary"
+                        className="inline-flex min-h-[34px] cursor-pointer items-center rounded-[8px] border border-line bg-rail px-2 py-1 transition hover:bg-surface-3"
+                      >
+                        <LexiconBadge dictionary={setup.dictionary} />
+                      </button>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold text-muted">Challenge</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playTactileCue("tick");
+                          const idx = CHALLENGE_RULES.indexOf(setup.challengeRule);
+                          setup.setChallengeRule(CHALLENGE_RULES[(idx + 1) % CHALLENGE_RULES.length]);
+                        }}
+                        title="Switch challenge rule"
+                        className="inline-flex min-h-[34px] cursor-pointer items-center rounded-[8px] border border-line bg-rail px-2.5 py-1 text-[11px] font-bold text-ink-3 transition hover:bg-surface-3 hover:text-ink"
+                      >
+                        <RuleLabel rule={setup.challengeRule} />
+                      </button>
+                    </div>
+                  </div>
 
                   <div className="mt-5 grid grid-cols-3 gap-1.5 tabular-nums">
                     {[
@@ -377,19 +399,38 @@ export function LobbyClient() {
                   </button>
                 </div>
 
-                <div className="mt-4 text-[11.5px] font-semibold text-muted">
+                <div className="mt-3 grid grid-cols-3 gap-1 rounded-[10px] border border-line bg-rail p-1">
+                  <Link
+                    href="/bots"
+                    onClick={() => playTactileCue("tick")}
+                    className="flex min-h-[42px] items-center justify-center rounded-[8px] bg-surface-2 px-1.5 py-1.5 text-center text-[11px] leading-tight font-bold text-ink-3 transition hover:bg-surface-3 hover:text-ink"
+                  >
+                    Play a koala
+                  </Link>
                   <button
                     type="button"
                     disabled={busyAction}
                     onClick={() => openSeekSetup("direct")}
-                    className="cursor-pointer transition hover:text-ink disabled:opacity-50"
+                    className="flex min-h-[42px] cursor-pointer items-center justify-center rounded-[8px] bg-surface-2 px-1.5 py-1.5 text-center text-[11px] leading-tight font-bold text-ink-3 transition hover:bg-surface-3 hover:text-ink disabled:opacity-50"
                   >
-                    Challenge a friend →
+                    Challenge a friend
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busyAction}
+                    onClick={() => openSeekSetup("anyone")}
+                    className="flex min-h-[42px] cursor-pointer items-center justify-center rounded-[8px] bg-surface-2 px-1.5 py-1.5 text-center text-[11px] leading-tight font-bold text-ink-3 transition hover:bg-surface-3 hover:text-ink disabled:opacity-50"
+                  >
+                    Open a table
                   </button>
                 </div>
               </Panel>
 
-              <Panel className="flex min-w-0 flex-col">
+              <Panel
+                className={`flex min-w-0 flex-col ${
+                  !user || userActiveGames.length === 0 ? "lg:self-start" : ""
+                }`}
+              >
                 <div className="flex items-center justify-between gap-2 border-b border-line px-5 py-4">
                   <h2 className="text-[15px] font-bold text-ink">Your games</h2>
                   <span className="text-[11.5px] font-bold tabular-nums text-muted-2">
@@ -398,7 +439,7 @@ export function LobbyClient() {
                 </div>
 
                 {!user ? (
-                  <div className="flex flex-1 items-center justify-between gap-3 px-5 py-6">
+                  <div className="flex items-center justify-between gap-3 px-5 py-4">
                     <p className="text-[12.5px] leading-relaxed text-muted">
                       Sign in to keep your games and ratings.
                     </p>
@@ -411,8 +452,10 @@ export function LobbyClient() {
                     </button>
                   </div>
                 ) : userActiveGames.length === 0 ? (
-                  <div className="flex flex-1 items-center justify-center px-5 py-8 text-center">
-                    <p className="text-[12.5px] text-muted">No active games yet.</p>
+                  <div className="px-5 py-4">
+                    <p className="text-[12.5px] text-muted">
+                      No active games yet — your next board is one Start away.
+                    </p>
                   </div>
                 ) : (
                   <div className="max-h-[360px] divide-y divide-line overflow-y-auto">
@@ -459,13 +502,6 @@ export function LobbyClient() {
                       {openSeeks.length}
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => openSeekSetup("anyone")}
-                    className="min-h-[34px] cursor-pointer rounded-[9px] px-2.5 text-[11.5px] font-bold text-muted transition hover:bg-wash hover:text-ink"
-                  >
-                    Open a table
-                  </button>
                 </div>
 
                 <div className="divide-y divide-line">
@@ -528,7 +564,7 @@ export function LobbyClient() {
                 </div>
               </Panel>
 
-              <LobbySocialCard
+              <PlayersPanel
                 user={user}
                 lobbyChat={lobbyChat}
                 chatInput={chatInput}
