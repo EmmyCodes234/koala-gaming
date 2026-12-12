@@ -73,9 +73,9 @@ export function RatingPill({ rating, gamesPlayed }: { rating: number; gamesPlaye
     <Link
       href="/profile"
       onClick={() => playTactileCue("tick")}
-      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[10px] border border-line bg-surface px-2.5 py-1.5 text-[11px] font-bold whitespace-nowrap tabular-nums text-ink transition hover:border-line-strong hover:bg-surface-3 sm:text-xs"
+      className="inline-flex min-h-[38px] items-center gap-1.5 px-1 py-1.5 text-[11px] font-bold whitespace-nowrap tabular-nums text-ink transition hover:text-gold-ink sm:text-xs"
     >
-      <ClockTileIcon size={13} className="text-gold-ink" />
+      <ClockTileIcon size={13} className="text-muted" />
       <span>{rating} Rapid</span>
       <span className="text-ink/30">·</span>
       <span className="text-ink-3">{gamesPlayed} Games</span>

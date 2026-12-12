@@ -8,6 +8,8 @@ import { AuthModal } from "./AuthModal";
 import { useAuth } from "./AuthProvider";
 import { CountryFlag } from "./CountryFlag";
 import { RosterRow } from "./lobby/RosterRow";
+import { BadgeMedal } from "./badges/BadgeMedal";
+import { FoundingBadge } from "./badges/FoundingBadge";
 import { PlayerAvatar } from "./PlayerAvatar";
 import {
   NavBots3DIcon,
@@ -243,7 +245,7 @@ export function AppShell({
             </span>
             <span className={compact ? "hidden" : "flex-1 text-left"}>Players</span>
             {!compact && onlineCount > 0 && (
-              <span className="rounded-full bg-emerald/15 px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums text-emerald-ink">
+              <span className="text-[11px] font-semibold tabular-nums text-muted">
                 {onlineCount} online
               </span>
             )}
@@ -275,6 +277,8 @@ export function AppShell({
                 <div className="flex items-center gap-1.5">
                   <span className="min-w-0 break-words text-[12.5px] font-bold">@{user.handle}</span>
                   <CountryFlag code={user.countryCode} size={13} />
+                  {user.isFoundingPlayer ? <FoundingBadge size={17} /> : null}
+                  {user.highestBadgeId ? <BadgeMedal badgeId={user.highestBadgeId} size={16} /> : null}
                 </div>
               </div>
             </Link>
@@ -309,22 +313,24 @@ export function AppShell({
                 onClick={toggleSound}
                 aria-label={soundOn ? "Mute tile audio" : "Enable tile audio"}
                 title={soundOn ? "Sound on" : "Muted"}
-                className={`flex cursor-pointer items-center justify-center rounded-[8px] py-1.5 transition hover:bg-app hover:text-ink ${
+                className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-[8px] py-1.5 text-[11px] font-bold transition hover:bg-app hover:text-ink ${
                   soundOn ? "text-emerald-ink" : "text-muted-2"
                 }`}
               >
                 <SoundWaveIcon size={16} muted={!soundOn} />
+                <span>Sound</span>
               </button>
               <Link
                 href="/settings"
                 onClick={() => playTactileCue("tick")}
                 aria-label="Settings & preferences"
                 title="Settings & preferences"
-                className={`flex items-center justify-center rounded-[8px] py-1.5 transition hover:bg-app hover:text-ink ${
+                className={`flex items-center justify-center gap-1.5 rounded-[8px] py-1.5 text-[11px] font-bold text-muted-2 transition hover:bg-app hover:text-ink ${
                   active === "settings" ? "text-gold-ink" : ""
                 }`}
               >
                 <SettingsGearIcon size={16} />
+                <span>Settings</span>
               </Link>
             </div>
           )}

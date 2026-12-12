@@ -10,7 +10,6 @@ import type { OpenSeekRecord } from "@/server/seekStore";
 import { AppShell, openAuthModal } from "./AppShell";
 import { CountryFlag } from "./CountryFlag";
 import { PlayerAvatar } from "./PlayerAvatar";
-import { PlusTileIcon } from "./ScrabbleIcons";
 import { AccountStrip, ErrorBanner, Panel } from "./lobby/LobbyBits";
 import { SeekFormatLine } from "./lobby/SeekFormatLine";
 import { SkeletonList } from "./skeleton/Skeleton";
@@ -157,20 +156,19 @@ function SeekSection({
   onJoin: (id: string) => void;
   onCancel: (id: string) => void;
 }) {
+  const count = groups.reduce((sum, g) => sum + g.duplicates, 0);
   return (
-    <Panel className="min-w-0">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
-        <div>
-          <h2 className="text-[15px] font-bold text-ink">{title}</h2>
-          {hint ? <p className="mt-0.5 text-[11.5px] text-muted-2">{hint}</p> : null}
-        </div>
-        <span className="text-[11.5px] font-bold tabular-nums text-muted-2">
-          {groups.reduce((sum, g) => sum + g.duplicates, 0)}
-        </span>
+    <section className="min-w-0">
+      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+        <h2 className="text-[15px] font-bold text-ink">{title}</h2>
+        {hint ? <span className="text-[11.5px] text-muted-2">{hint}</span> : null}
+        {count > 0 ? (
+          <span className="text-[11.5px] font-bold tabular-nums text-muted-2">({count})</span>
+        ) : null}
       </div>
-      <div className="divide-y divide-line">
+      <div className="mt-2 divide-y divide-line border-t border-line">
         {groups.length === 0 ? (
-          <p className="px-5 py-10 text-center text-[13px] text-muted">{empty}</p>
+          <p className="py-3 text-[12.5px] text-muted">{empty}</p>
         ) : (
           groups.map((group) => (
             <SeekCard
@@ -188,7 +186,7 @@ function SeekSection({
           ))
         )}
       </div>
-    </Panel>
+    </section>
   );
 }
 
@@ -339,15 +337,14 @@ export function SeeksClient() {
             <button
               type="button"
               onClick={() => openSetup("anyone")}
-              className="koala-btn-amber inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-[10px] px-3.5 py-1.5 text-xs font-extrabold"
+              className="koala-btn-amber inline-flex min-h-[38px] cursor-pointer items-center rounded-[10px] px-3.5 py-1.5 text-xs font-extrabold"
             >
-              <PlusTileIcon size={13} />
-              Open seek
+              Open a table
             </button>
             <button
               type="button"
               onClick={() => openSetup("direct")}
-              className="koala-btn-slate inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-[10px] px-3.5 py-1.5 text-xs font-bold"
+              className="inline-flex min-h-[38px] cursor-pointer items-center px-1 text-xs font-bold text-muted transition hover:text-ink"
             >
               Challenge a handle
             </button>
@@ -374,13 +371,13 @@ export function SeeksClient() {
             <SkeletonList rows={3} />
           </Panel>
         ) : !user ? (
-          <Panel className="flex flex-col items-center justify-center gap-3 px-5 py-10 text-center">
+          <section className="px-1 py-2">
             <h2 className="text-lg font-bold text-ink">Sign in to join the seek board</h2>
-            <p className="max-w-sm text-xs leading-relaxed text-muted">
+            <p className="mt-2 max-w-sm text-xs leading-relaxed text-muted">
               Seeks are open tables and direct handle challenges posted by club members. Sign in to
               accept one or publish your own.
             </p>
-            <div className="mt-1 flex gap-2">
+            <div className="mt-3 flex gap-2">
               <button
                 type="button"
                 onClick={() => openAuthModal("signin")}
@@ -396,72 +393,70 @@ export function SeeksClient() {
                 Create account
               </button>
             </div>
-          </Panel>
+          </section>
         ) : (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-            <div className="flex min-w-0 flex-col gap-4">
-              <Panel className="p-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <span className="text-[11.5px] font-bold text-muted-2">Filters</span>
-                  <div className="flex items-center gap-1 rounded-[9px] bg-rail p-0.5">
-                    {(
-                      [
-                        { id: "all", label: "All" },
-                        { id: "rated", label: "Rated" },
-                        { id: "casual", label: "Casual" },
-                      ] as const
-                    ).map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => setRatedFilter(opt.id)}
-                        className={`min-h-[36px] cursor-pointer rounded-[7px] px-3 text-[11.5px] font-bold transition ${
-                          ratedFilter === opt.id
-                            ? "bg-surface-4 text-ink"
-                            : "text-muted-2 hover:text-ink"
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <label className="flex min-h-[38px] items-center gap-2 rounded-[9px] border border-line bg-rail px-3 text-[11.5px] font-semibold text-muted">
-                    Rating
-                    <input
-                      value={minRating}
-                      onChange={(e) => setMinRating(e.target.value.replace(/[^\d]/g, "").slice(0, 4))}
-                      inputMode="numeric"
-                      placeholder="Min"
-                      aria-label="Minimum opponent rating"
-                      className="w-12 bg-transparent text-center font-bold tabular-nums text-ink placeholder:text-faint focus:outline-none"
-                    />
-                    <span aria-hidden>–</span>
-                    <input
-                      value={maxRating}
-                      onChange={(e) => setMaxRating(e.target.value.replace(/[^\d]/g, "").slice(0, 4))}
-                      inputMode="numeric"
-                      placeholder="Max"
-                      aria-label="Maximum opponent rating"
-                      className="w-12 bg-transparent text-center font-bold tabular-nums text-ink placeholder:text-faint focus:outline-none"
-                    />
-                  </label>
-                  {filtersActive ? (
+            <div className="flex min-w-0 flex-col gap-8">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-0.5">
+                <span className="text-[11px] font-bold tracking-[0.08em] text-muted-2 uppercase">
+                  Filters
+                </span>
+                <div className="flex items-center gap-3.5">
+                  {(
+                    [
+                      { id: "all", label: "All" },
+                      { id: "rated", label: "Rated" },
+                      { id: "casual", label: "Casual" },
+                    ] as const
+                  ).map((opt) => (
                     <button
+                      key={opt.id}
                       type="button"
-                      onClick={() => {
-                        setRatedFilter("all");
-                        setMinRating("");
-                        setMaxRating("");
-                      }}
-                      className="min-h-[38px] cursor-pointer rounded-[9px] px-3 text-[11.5px] font-semibold text-muted transition hover:text-ink"
+                      onClick={() => setRatedFilter(opt.id)}
+                      className={`min-h-[38px] cursor-pointer px-0.5 text-[12px] transition ${
+                        ratedFilter === opt.id
+                          ? "font-bold text-ink underline decoration-gold decoration-2 underline-offset-4"
+                          : "font-semibold text-muted hover:text-ink"
+                      }`}
                     >
-                      Clear
+                      {opt.label}
                     </button>
-                  ) : null}
+                  ))}
                 </div>
-              </Panel>
+                <span className="flex items-center gap-2 text-[12px] text-muted">
+                  Rating between
+                  <input
+                    value={minRating}
+                    onChange={(e) => setMinRating(e.target.value.replace(/[^\d]/g, "").slice(0, 4))}
+                    inputMode="numeric"
+                    placeholder="Min"
+                    aria-label="Minimum opponent rating"
+                    className="w-14 border-b border-line-strong bg-transparent pb-0.5 text-center text-[12px] font-bold tabular-nums text-ink placeholder:font-semibold placeholder:text-faint focus:border-gold focus:outline-none"
+                  />
+                  and
+                  <input
+                    value={maxRating}
+                    onChange={(e) => setMaxRating(e.target.value.replace(/[^\d]/g, "").slice(0, 4))}
+                    inputMode="numeric"
+                    placeholder="Max"
+                    aria-label="Maximum opponent rating"
+                    className="w-14 border-b border-line-strong bg-transparent pb-0.5 text-center text-[12px] font-bold tabular-nums text-ink placeholder:font-semibold placeholder:text-faint focus:border-gold focus:outline-none"
+                  />
+                </span>
+                {filtersActive ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRatedFilter("all");
+                      setMinRating("");
+                      setMaxRating("");
+                    }}
+                    className="min-h-[38px] cursor-pointer px-0.5 text-[12px] font-semibold text-muted transition hover:text-ink"
+                  >
+                    Clear
+                  </button>
+                ) : null}
+              </div>
               <SeekSection
                 title="Direct challenges"
                 hint="Private seeks aimed at your handle."
@@ -490,7 +485,7 @@ export function SeeksClient() {
               />
             </div>
 
-            <div className="flex min-w-0 flex-col gap-4">
+            <div className="flex min-w-0 flex-col gap-8">
               <SeekSection
                 title="Your seeks"
                 hint="Live until someone accepts or you cancel."
@@ -503,22 +498,20 @@ export function SeeksClient() {
                 onCancel={handleCancel}
               />
 
-              <Panel className="p-5">
+              <div>
                 <h2 className="text-[15px] font-bold text-ink">How seeks work</h2>
-                <ul className="mt-3 space-y-2.5 text-[12.5px] leading-relaxed text-ink-3">
-                  <li>
-                    <span className="font-bold text-gold-ink">Open seek</span> — publish your
-                    settings and any online player can take the seat.
-                  </li>
-                  <li>
-                    <span className="font-bold text-crimson-ink">Direct seek</span> — search a handle
-                    and send a private table only that player can accept.
-                  </li>
-                  <li>
-                    Seeks expire after 30 minutes so old tables never clutter the board.
-                  </li>
-                </ul>
-              </Panel>
+                <div className="mt-2 space-y-2.5 text-[12.5px] leading-relaxed text-muted">
+                  <p>
+                    <strong className="font-bold text-ink">Open seek.</strong> Publish your settings
+                    and any online player can take the seat.
+                  </p>
+                  <p>
+                    <strong className="font-bold text-ink">Direct seek.</strong> Search a handle and
+                    send a private table only that player can accept.
+                  </p>
+                  <p>Seeks expire after 30 minutes so old tables never clutter the board.</p>
+                </div>
+              </div>
             </div>
           </div>
         )}
