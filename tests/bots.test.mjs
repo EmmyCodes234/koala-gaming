@@ -136,3 +136,26 @@ test("Dropbear solves the endgame line and still uses only legal tiles", async (
     "endgame move must use the actual rack",
   );
 });
+
+// Regression: a duplicate-heavy unseen pool (bag=[A], opp rack AAEELLN) has
+// only 4 distinct 7-tile sample racks, fewer than the 5 Dropbear requests.
+// The sampler used to loop forever chasing a fifth distinct sample, which
+// pinned the production event loop and took the site down.
+test("Dropbear returns promptly when the unseen pool has too few distinct samples", async () => {
+  const { search, Board, kwg, evaluator } = await loadEngine();
+  const started = performance.now();
+  const decision = search.chooseAckeeBotMove({
+    botId: "dropbear",
+    board: new Board(),
+    kwg,
+    evaluator,
+    botRack: ["I", "L", "N", "O", "R", "V", "X"],
+    oppRack: ["A", "A", "E", "E", "L", "L", "N"],
+    bag: ["A"],
+    scoreSpread: -78,
+    deadlineMs: 900,
+  });
+  const elapsed = performance.now() - started;
+  assert.equal(decision.kind, "play");
+  assert.ok(elapsed < 20_000, `decision took ${Math.round(elapsed)}ms — sampler loop suspected`);
+});

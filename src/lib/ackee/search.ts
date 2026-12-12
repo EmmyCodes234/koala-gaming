@@ -439,7 +439,12 @@ function buildOpponentSamples(
     add(weightedThreatSample(unseen, Math.min(7, unseen.length)));
     add(weightedThreatSample(unseen, Math.min(7, unseen.length)));
   }
-  while (samples.length < count && unseen.length > 0) {
+  // Bounded: duplicate-heavy unseen pools (common in endgames) may have
+  // fewer distinct sample racks than requested, and `add` dedupes — an
+  // unbounded loop here pinned the event loop forever on such positions.
+  let attempts = 0;
+  while (samples.length < count && unseen.length > 0 && attempts < count * 8) {
+    attempts += 1;
     add(sampleRack(unseen, Math.min(7, unseen.length)));
   }
   return samples.slice(0, count);
