@@ -41,6 +41,12 @@ const nextConfig: NextConfig = {
     "/*": ["./data/ackee/**/*"],
     "/api/**/*": ["./data/ackee/**/*"],
   },
+  async redirects() {
+    return [
+      // The standalone seeks board was folded into the Play page's Open tables panel.
+      { source: "/seeks", destination: "/play#open-tables", permanent: false },
+    ];
+  },
   async headers() {
     return [
       {

@@ -16,7 +16,6 @@ import {
   NavDaily3DIcon,
   NavKoalaLogo3D,
   NavPlay3DIcon,
-  NavSeeks3DIcon,
   NavWatch3DIcon,
   PlusTileIcon,
   SearchTileIcon,
@@ -25,7 +24,7 @@ import {
   TrophyTileIcon,
 } from "./ScrabbleIcons";
 
-export type NavSection = "play" | "watch" | "bots" | "daily" | "seeks" | "tournaments" | "streams" | "profile" | "settings";
+export type NavSection = "play" | "watch" | "bots" | "daily" | "tournaments" | "streams" | "profile" | "settings";
 
 export function openAuthModal(tab: "signin" | "signup" = "signup") {
   window.dispatchEvent(new CustomEvent("koala-open-auth", { detail: { tab } }));
@@ -113,7 +112,6 @@ export function AppShell({
     { id: "watch", label: "Watch", href: "/watch", Icon: NavWatch3DIcon },
     { id: "bots", label: "Bots", href: "/bots", Icon: NavBots3DIcon },
     { id: "daily", label: "Daily", href: "/daily", Icon: NavDaily3DIcon },
-    { id: "seeks", label: "Seeks", href: "/seeks", Icon: NavSeeks3DIcon },
   ];
 
   const roster = useMemo(
@@ -434,7 +432,7 @@ export function AppShell({
 
       {/* Mobile Bottom Dock */}
       {!focus && (
-      <nav className="fixed right-0 bottom-0 left-0 z-40 grid grid-cols-5 border-t border-line bg-rail/95 px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden">
+      <nav className="fixed right-0 bottom-0 left-0 z-40 grid grid-cols-4 border-t border-line bg-rail/95 px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden">
         {navItems.map(({ id, label, href, Icon }) => {
           const isCurrent = active === id;
           return (

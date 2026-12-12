@@ -246,6 +246,20 @@ export function LobbyClient() {
 
   const myRating = user?.ratings.cswRapid ?? DEFAULT_RATING;
 
+  // Open tables: direct challenges addressed to you pin to the top; direct
+  // seeks aimed at somebody else stay out of your list entirely.
+  const directToMe = user
+    ? openSeeks.filter((s) => s.targetUserId === user.id && s.creatorUserId !== user.id)
+    : [];
+  const orderedSeeks = [
+    ...directToMe,
+    ...openSeeks.filter(
+      (s) =>
+        !directToMe.includes(s) &&
+        (!s.targetUserId || s.targetUserId === user?.id || s.creatorUserId === user?.id),
+    ),
+  ];
+
   return (
     <AppShell active="play">
       <LobbyRevisionWatcher onChange={() => void refresh()} />
@@ -494,25 +508,25 @@ export function LobbyClient() {
             </div>
 
             <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-              <Panel className="min-w-0">
+              <Panel id="open-tables" className="min-w-0 scroll-mt-4">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
                   <div className="flex items-center gap-2">
                     <h2 className="text-[15px] font-bold text-ink">Open tables</h2>
                     <span className="text-[11.5px] font-bold tabular-nums text-muted-2">
-                      {openSeeks.length}
+                      {orderedSeeks.length}
                     </span>
                   </div>
                 </div>
 
                 <div className="divide-y divide-line">
-                  {openSeeks.length === 0 ? (
+                  {orderedSeeks.length === 0 ? (
                     <div className="flex flex-col items-center justify-center px-6 py-10 text-center">
                       <p className="max-w-sm text-[13px] leading-relaxed text-muted">
                         No open tables right now.
                       </p>
                     </div>
                   ) : (
-                    openSeeks.map((seek) => {
+                    orderedSeeks.map((seek) => {
                       const delta = getEloDelta(myRating, seek.rating);
                       const isMine = user?.id === seek.creatorUserId;
                       return (
@@ -534,7 +548,11 @@ export function LobbyClient() {
                               </div>
                               <div className="mt-1 text-[11.5px] leading-relaxed tabular-nums text-muted">
                                 <SeekFormatLine seek={seek} />
-                                {seek.targetHandle ? ` · Direct → @${seek.targetHandle}` : ""}
+                                {seek.targetUserId && seek.creatorUserId !== user?.id
+                                  ? " · Direct to you"
+                                  : seek.targetHandle
+                                    ? ` · Direct → @${seek.targetHandle}`
+                                    : ""}
                                 {!isMine ? ` · +${delta.win}/-${delta.loss}` : ""}
                               </div>
                             </div>

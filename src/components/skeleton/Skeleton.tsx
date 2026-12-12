@@ -138,7 +138,7 @@ export function SkeletonPage() {
   );
 }
 
-/** App shell skeleton for /play, /watch, /bots, /events, /seeks, /profile, /settings. */
+/** App shell skeleton for /play, /watch, /bots, /events, /profile, /settings. */
 export function SkeletonAppShell() {
   return (
     <div

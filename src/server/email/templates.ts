@@ -222,7 +222,7 @@ export function buildDirectChallengeEmail(params: {
   rated: boolean;
 }): { subject: string; html: string; text: string } {
   const baseUrl = getPublicSiteUrl();
-  const seeksUrl = `${baseUrl}/seeks`;
+  const seeksUrl = `${baseUrl}/play#open-tables`;
   const kindLabel = params.rated ? "Rated" : "Casual";
 
   const html = renderEmailShell({

@@ -175,12 +175,15 @@ export function PageHeader({
 export function Panel({
   children,
   className = "",
+  id,
 }: {
   children: ReactNode;
   className?: string;
+  id?: string;
 }) {
   return (
     <section
+      id={id}
       className={`overflow-hidden rounded-[16px] border border-line bg-surface ${className}`}
     >
       {children}
