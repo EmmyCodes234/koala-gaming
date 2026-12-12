@@ -3,7 +3,13 @@ import type { ChallengeRule } from "@/lib/gameFormat";
 import { DictionaryName } from "./ackeePool";
 import { getUserById, PublicUser } from "./authStore";
 import { convexMutation, convexPublicQuery, convexQuery } from "./convex";
-import { createGameRecord, pickRating } from "./gameStore";
+import {
+  createGameRecord,
+  enqueueUserGameTask,
+  findLiveGameForUser,
+  LiveGameExistsError,
+  pickRating,
+} from "./gameStore";
 
 export interface OpenSeekRecord {
   id: string;
@@ -106,6 +112,18 @@ export async function acceptOpenSeek(
   seekId: string,
   acceptor: PublicUser,
 ): Promise<{ ok: true; gameId: string } | { ok: false; error: string }> {
+  // Serialized per acceptor: two simultaneous accepts cannot seat them twice.
+  return enqueueUserGameTask(acceptor.id, () => acceptOpenSeekInner(seekId, acceptor));
+}
+
+async function acceptOpenSeekInner(
+  seekId: string,
+  acceptor: PublicUser,
+): Promise<{ ok: true; gameId: string } | { ok: false; error: string }> {
+  const acceptorLive = await findLiveGameForUser(acceptor.id);
+  if (acceptorLive) {
+    return { ok: false, error: "Finish your current game first." };
+  }
   const claimed = await convexMutation<
     { ok: true; seek: OpenSeekRecord } | { ok: false; error: string }
   >(api.seeks.claim, { id: seekId, acceptorId: acceptor.id });
@@ -155,6 +173,9 @@ export async function acceptOpenSeek(
   } catch (e) {
     // Never leave a claimed-but-gameless seek behind.
     await convexMutation(api.seeks.release, { id: seek.id }).catch(() => null);
+    if (e instanceof LiveGameExistsError) {
+      return { ok: false, error: "That player is already in a game." };
+    }
     throw e;
   }
 }

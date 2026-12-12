@@ -92,3 +92,42 @@ export function playerActivityHref(
 ): string | null {
   return description.game ? `/watch/${description.game.id}` : null;
 }
+
+export interface LiveGameCandidate {
+  id: string;
+  mode?: string;
+  status: string;
+  minutesPerSide: number;
+  updatedAt: number;
+  turnStartedAt?: number;
+  playerOne: { userId?: string };
+  playerTwo: { userId?: string };
+}
+
+/**
+ * The fresh live game a user is already seated in, if any. Used to enforce
+ * one live match per player: stale/abandoned tables and waiting lobbies do
+ * not block a new game, arena boards never seat humans.
+ */
+export function findFreshLiveGameForUser<T extends LiveGameCandidate>(
+  games: readonly T[],
+  userId: string,
+  now = Date.now(),
+): T | null {
+  const fresh = games.filter(
+    (g) =>
+      g.status === "live" &&
+      g.mode !== "arena" &&
+      (g.playerOne.userId === userId || g.playerTwo.userId === userId) &&
+      isPlayerActivityFresh(
+        {
+          status: "live",
+          minutesPerSide: g.minutesPerSide,
+          updatedAt: Math.max(g.updatedAt, g.turnStartedAt ?? 0),
+        },
+        now,
+      ),
+  );
+  fresh.sort((a, b) => b.updatedAt - a.updatedAt);
+  return fresh[0] ?? null;
+}

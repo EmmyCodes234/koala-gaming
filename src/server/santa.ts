@@ -15,7 +15,7 @@ import {
 } from "@/lib/santa";
 import type { PublicUser } from "./authStore";
 import { awardAchievements } from "./achievements";
-import { createGameRecord, type StoredGameRecord } from "./gameStore";
+import { createGameRecord, LiveGameExistsError, type StoredGameRecord } from "./gameStore";
 import { convexQuery } from "./convex";
 
 export interface SantaDayState {
@@ -282,21 +282,29 @@ export async function startSantaSeries(user: PublicUser): Promise<SantaStartResu
     };
   }
 
-  const game = await createGameRecord({
-    mode: "bot",
-    creator: user,
-    botId: "santa",
-    dictionary: SANTA_EVENT.dictionary,
-    minutesPerSide: SANTA_EVENT.minutesPerSide,
-    overtimeMaxSec: SANTA_EVENT.overtimeMaxSec,
-    incrementSec: 0,
-    challengeRule: SANTA_EVENT.challengeRule,
-    rated: false,
-    seriesId,
-    seriesGameNumber: progress.gamesPlayed + 1,
-    // Alternate who opens each game of the series.
-    firstSeatIsBot: progress.gamesPlayed % 2 === 1,
-  });
+  let game: StoredGameRecord;
+  try {
+    game = await createGameRecord({
+      mode: "bot",
+      creator: user,
+      botId: "santa",
+      dictionary: SANTA_EVENT.dictionary,
+      minutesPerSide: SANTA_EVENT.minutesPerSide,
+      overtimeMaxSec: SANTA_EVENT.overtimeMaxSec,
+      incrementSec: 0,
+      challengeRule: SANTA_EVENT.challengeRule,
+      rated: false,
+      seriesId,
+      seriesGameNumber: progress.gamesPlayed + 1,
+      // Alternate who opens each game of the series.
+      firstSeatIsBot: progress.gamesPlayed % 2 === 1,
+    });
+  } catch (e) {
+    if (e instanceof LiveGameExistsError) {
+      return { ok: false, error: "Finish your current game first.", status: 409 };
+    }
+    throw e;
+  }
 
   return { ok: true, gameId: game.id };
 }

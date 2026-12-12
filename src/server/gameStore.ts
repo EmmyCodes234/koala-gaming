@@ -22,7 +22,7 @@ import {
   type RatingBucketKey,
 } from "@/lib/gameFormat";
 import { alphagramRack } from "@/lib/rack";
-import { isPlayerActivityFresh } from "@/lib/playerActivity";
+import { findFreshLiveGameForUser, isPlayerActivityFresh } from "@/lib/playerActivity";
 import { getBotById, KOALA_BOTS } from "@/lib/scrabbleData";
 import { isSantaSeriesId, santaSeriesProgress } from "@/lib/santa";
 import { DictionaryName, getAckeeEvaluator, getKwgLexicon } from "./ackeePool";
@@ -478,6 +478,41 @@ async function listUserGames(userId: string): Promise<StoredGameRecord[]> {
 
 export async function listUserActiveGames(userId: string): Promise<StoredGameRecord[]> {
   return await convexQuery<StoredGameRecord[]>(api.games.listUserActive, { userId });
+}
+
+/** Thrown when a creation would seat a player in a second live game. */
+export class LiveGameExistsError extends Error {
+  readonly gameId: string;
+  constructor(gameId: string) {
+    super("Player already has a live game.");
+    this.name = "LiveGameExistsError";
+    this.gameId = gameId;
+  }
+}
+
+/**
+ * Serializes game creation per creator so concurrent double-submits (double
+ * clicks, two tabs, retry storms) cannot both pass the single-live check.
+ * The server is a single process, so an in-memory chain is authoritative.
+ */
+const userGameChains = new Map<string, Promise<unknown>>();
+export function enqueueUserGameTask<T>(userId: string, task: () => Promise<T>): Promise<T> {
+  const prev = userGameChains.get(userId) ?? Promise.resolve();
+  const run = prev.then(task, task);
+  userGameChains.set(
+    userId,
+    run.then(
+      () => undefined,
+      () => undefined,
+    ),
+  );
+  return run;
+}
+
+/** The fresh live game this user is already seated in, if any. */
+export async function findLiveGameForUser(userId: string): Promise<StoredGameRecord | null> {
+  const games = await listUserActiveGames(userId).catch(() => [] as StoredGameRecord[]);
+  return findFreshLiveGameForUser(games, userId);
 }
 
 function toActivitySeat(player: SeatPlayer): PlayerActivitySeat {
@@ -1427,7 +1462,7 @@ export async function ensureAndAdvanceArenaGames(minIntervalMs = 0): Promise<Sto
   return arenaInFlight;
 }
 
-export async function createGameRecord(input: {
+type CreateGameRecordInput = {
   mode: "bot" | "friend" | "seek" | "tournament";
   creator: PublicUser;
   opponentUser?: PublicUser | null;
@@ -1444,7 +1479,19 @@ export async function createGameRecord(input: {
   swapSeatsOnJoin?: boolean;
   rematchTargetUserId?: string;
   tournamentMeta?: TournamentGameMeta;
-}): Promise<StoredGameRecord> {
+};
+
+/**
+ * All casual game creation is serialized per creator and refused while the
+ * creator already has a fresh live game (the watch page must never show one
+ * player in two matches at once). Tournament tables are exempt: pairing
+ * order owns those seats.
+ */
+export function createGameRecord(input: CreateGameRecordInput): Promise<StoredGameRecord> {
+  return enqueueUserGameTask(input.creator.id, () => createGameRecordInner(input));
+}
+
+async function createGameRecordInner(input: CreateGameRecordInput): Promise<StoredGameRecord> {
   const dict: DictionaryName = input.dictionary ?? "CSW24";
   const minsRaw = input.minutesPerSide ?? 10;
   const mins = Number.isFinite(minsRaw) ? Math.max(1, Math.min(180, Math.round(minsRaw))) : 10;
@@ -1468,6 +1515,11 @@ export async function createGameRecord(input: {
       : input.mode === "friend"
         ? (input.rated ?? false)
         : (input.rated ?? true);
+
+  if (input.mode !== "tournament") {
+    const live = await findLiveGameForUser(input.creator.id);
+    if (live) throw new LiveGameExistsError(live.id);
+  }
 
   const fullBag = createShuffledBag();
   const d1 = drawTiles(fullBag, 7, "p1");
@@ -1716,6 +1768,10 @@ export async function joinWaitingGame(
     }
     if (g.status !== "waiting") {
       return { ok: false, error: "This board already has two players.", status: 409 };
+    }
+    const joinerLive = await findLiveGameForUser(joiner.id);
+    if (joinerLive) {
+      return { ok: false, error: "Finish your current game first.", status: 409 };
     }
     if (g.rated && joiner.isGuest) {
       return { ok: false, error: "Create a free account to join rated friend matches.", status: 401 };
@@ -2827,6 +2883,19 @@ export async function listLobbyGamesSummary(viewerUserId?: string | null) {
         pruneViewersMap(a.activeViewers, now).count
       );
     })
+    // One live card per human player: if stale duplicates exist, the
+    // best-ranked game wins and the rest stay off the watch list.
+    .filter((() => {
+      const seated = new Set<string>();
+      return (g) => {
+        const ids = [g.playerOne.userId, g.playerTwo.userId].filter(
+          (id): id is string => Boolean(id),
+        );
+        if (ids.some((id) => seated.has(id))) return false;
+        ids.forEach((id) => seated.add(id));
+        return true;
+      };
+    })())
     .slice(0, 6)
     .map((g) => {
       const last = g.moves[g.moves.length - 1];

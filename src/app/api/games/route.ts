@@ -4,8 +4,11 @@ import { DictionaryName } from "@/server/ackeePool";
 import {
   createGameRecord,
   createOrJoinRematch,
+  findLiveGameForUser,
+  LiveGameExistsError,
   listLobbyGamesSummary,
   pickRating,
+  type StoredGameRecord,
 } from "@/server/gameStore";
 import { getCurrentUser, isSameOriginRequest } from "@/server/httpAuth";
 import { acceptOpenSeek, listActiveSeeks } from "@/server/seekStore";
@@ -55,11 +58,21 @@ export async function POST(req: NextRequest) {
   }
 
   if (typeof body.rematchFromGameId === "string" && body.rematchFromGameId.trim()) {
-    const rematch = await createOrJoinRematch(body.rematchFromGameId.trim(), user);
-    if (!rematch.ok) {
-      return NextResponse.json({ error: rematch.error }, { status: rematch.status });
+    try {
+      const rematch = await createOrJoinRematch(body.rematchFromGameId.trim(), user);
+      if (!rematch.ok) {
+        return NextResponse.json({ error: rematch.error }, { status: rematch.status });
+      }
+      return NextResponse.json({ gameId: rematch.gameId, inviteToken: rematch.inviteToken });
+    } catch (e) {
+      if (e instanceof LiveGameExistsError) {
+        return NextResponse.json(
+          { error: "Finish your current game first.", gameId: e.gameId },
+          { status: 409 },
+        );
+      }
+      throw e;
     }
-    return NextResponse.json({ gameId: rematch.gameId, inviteToken: rematch.inviteToken });
   }
 
   const dict: DictionaryName = body.dictionary === "NWL23" ? "NWL23" : "CSW24";
@@ -82,6 +95,23 @@ export async function POST(req: NextRequest) {
       { status: 401 },
     );
   }
+
+  // One live match per player: bot/quick starts resume the live game instead
+  // of spawning a duplicate; friend tables are refused outright.
+  const liveGame = await findLiveGameForUser(user.id).catch(() => null);
+  if (liveGame) {
+    if (mode === "friend") {
+      return NextResponse.json(
+        { error: "Finish your current game first.", gameId: liveGame.id },
+        { status: 409 },
+      );
+    }
+    return NextResponse.json({ gameId: liveGame.id, resumed: true });
+  }
+  const liveBlockResponse = (gameId: string) =>
+    mode === "friend"
+      ? NextResponse.json({ error: "Finish your current game first.", gameId }, { status: 409 })
+      : NextResponse.json({ gameId, resumed: true });
 
   // Quick Start: registered users match open human seeks first; guests pair with a calibrated Koala bot.
   if (mode === "quick") {
@@ -107,31 +137,43 @@ export async function POST(req: NextRequest) {
     const rating = pickRating(user, dict, mins);
     const autoBot =
       rating >= 2000 ? "dropbear" : rating >= 1700 ? "gumleaf" : rating >= 1300 ? "bramble" : "dozey";
-    const game = await createGameRecord({
-      mode: "bot",
+    let game: StoredGameRecord;
+    try {
+      game = await createGameRecord({
+        mode: "bot",
+        creator: user,
+        botId: autoBot,
+        dictionary: dict,
+        minutesPerSide: mins,
+        incrementSec,
+        overtimeMaxSec: overtimeMinutes * 60,
+        challengeRule: rule,
+        // Bot games are rated for registered players (guests stay unrated).
+      });
+    } catch (e) {
+      if (e instanceof LiveGameExistsError) return liveBlockResponse(e.gameId);
+      throw e;
+    }
+    return NextResponse.json({ gameId: game.id });
+  }
+
+  let game: StoredGameRecord;
+  try {
+    game = await createGameRecord({
+      mode: mode === "friend" ? "friend" : "bot",
       creator: user,
-      botId: autoBot,
+      botId,
       dictionary: dict,
       minutesPerSide: mins,
       incrementSec,
       overtimeMaxSec: overtimeMinutes * 60,
       challengeRule: rule,
-      // Bot games are rated for registered players (guests stay unrated).
+      rated: user.isGuest ? false : body.rated === true,
     });
-    return NextResponse.json({ gameId: game.id });
+  } catch (e) {
+    if (e instanceof LiveGameExistsError) return liveBlockResponse(e.gameId);
+    throw e;
   }
-
-  const game = await createGameRecord({
-    mode: mode === "friend" ? "friend" : "bot",
-    creator: user,
-    botId,
-    dictionary: dict,
-    minutesPerSide: mins,
-    incrementSec,
-    overtimeMaxSec: overtimeMinutes * 60,
-    challengeRule: rule,
-    rated: user.isGuest ? false : body.rated === true,
-  });
   return NextResponse.json({
     gameId: game.id,
     inviteToken: game.mode === "friend" ? game.inviteToken : undefined,

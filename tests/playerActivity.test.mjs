@@ -153,3 +153,43 @@ test("isPlayerActivityFresh ignores abandoned tables and keeps slow clocks", asy
     true,
   );
 });
+
+test("findFreshLiveGameForUser picks the newest fresh live seat and ignores the rest", async () => {
+  const { findFreshLiveGameForUser } = await loadTsModule("src/lib/playerActivity.ts");
+  const now = 10_000_000;
+  const seat = (userId) => ({ userId });
+  const mk = (overrides = {}) => ({
+    id: "g",
+    mode: "bot",
+    status: "live",
+    minutesPerSide: 10,
+    updatedAt: now - 60_000,
+    playerOne: seat("u1"),
+    playerTwo: seat("u2"),
+    ...overrides,
+  });
+
+  const older = mk({ id: "older", updatedAt: now - 5 * 60_000 });
+  const newer = mk({ id: "newer", updatedAt: now - 30_000 });
+  assert.equal(findFreshLiveGameForUser([older, newer], "u1", now)?.id, "newer");
+  assert.equal(findFreshLiveGameForUser([older, newer], "u2", now)?.id, "newer");
+  assert.equal(findFreshLiveGameForUser([older, newer], "u9", now), null);
+
+  // Stale live tables do not block a new game.
+  const stale = mk({ id: "stale", minutesPerSide: 5, updatedAt: now - 30 * 60_000 });
+  assert.equal(findFreshLiveGameForUser([stale], "u1", now), null);
+
+  // Waiting lobbies and arena boards never block.
+  assert.equal(
+    findFreshLiveGameForUser([mk({ id: "w", status: "waiting" })], "u1", now),
+    null,
+  );
+  assert.equal(
+    findFreshLiveGameForUser([mk({ id: "a", mode: "arena" })], "u1", now),
+    null,
+  );
+
+  // A slow-clock game still counts as live inside its window.
+  const slow = mk({ id: "slow", minutesPerSide: 25, updatedAt: now - 30 * 60_000 });
+  assert.equal(findFreshLiveGameForUser([slow], "u1", now)?.id, "slow");
+});

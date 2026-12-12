@@ -11,6 +11,7 @@ import {
   findMatchedSeekForUser,
   listActiveSeeks,
 } from "@/server/seekStore";
+import { findLiveGameForUser } from "@/server/gameStore";
 import { readJsonBody, safeInteger } from "@/server/httpBody";
 import { getClientIp, rateLimit } from "@/server/rateLimit";
 
@@ -69,6 +70,14 @@ export async function POST(req: NextRequest) {
     if (targetUser.id === user.id) {
       return NextResponse.json({ error: "You cannot challenge yourself." }, { status: 400 });
     }
+  }
+
+  const liveGame = await findLiveGameForUser(user.id).catch(() => null);
+  if (liveGame) {
+    return NextResponse.json(
+      { error: "Finish your current game first.", gameId: liveGame.id },
+      { status: 409 },
+    );
   }
 
   const seek = await createOpenSeek(user, {
