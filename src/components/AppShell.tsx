@@ -7,6 +7,8 @@ import type { PublicUser } from "@/server/authStore";
 import { AuthModal } from "./AuthModal";
 import { useAuth } from "./AuthProvider";
 import { CountryFlag } from "./CountryFlag";
+import { BadgeMedal } from "./badges/BadgeMedal";
+import { FoundingBadge } from "./badges/FoundingBadge";
 import { PlayerAvatar } from "./PlayerAvatar";
 import {
   NavBots3DIcon,
@@ -153,6 +155,8 @@ export function AppShell({
             >
               <span className="truncate">{isSelf ? "You" : `@${p.handle}`}</span>
               {!isSelf && <CountryFlag code={p.countryCode} size={13} />}
+              {p.isFoundingPlayer ? <FoundingBadge size={17} /> : null}
+              {p.highestBadgeId ? <BadgeMedal badgeId={p.highestBadgeId} size={16} /> : null}
             </Link>
             <div className="mt-0.5 truncate text-[11px] tabular-nums text-muted">
               {isSelf ? `@${p.handle}` : p.fullName} · {p.ratings.cswRapid}
