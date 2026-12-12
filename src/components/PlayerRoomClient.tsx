@@ -2344,6 +2344,14 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 const scoreTone = isSelf
                   ? "bg-emerald/15 text-emerald-ink"
                   : "bg-sky/15 text-sky-ink";
+                let lastDelta: number | null = null;
+                for (let i = game.moves.length - 1; i >= 0; i--) {
+                  const mv = game.moves[i];
+                  if (mv.playerIndex === seat && mv.points !== 0) {
+                    lastDelta = mv.points;
+                    break;
+                  }
+                }
                 return (
                   <div
                     key={`mhud-${seat}`}
@@ -2380,8 +2388,17 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                     </div>
                     <div className="mt-2 grid grid-cols-2 gap-1.5 text-center">
                       <div
-                        className={`flex h-7 items-center justify-center rounded-[7px] text-sm font-extrabold tabular-nums ${scoreTone}`}
+                        className={`relative flex h-7 items-center justify-center rounded-[7px] text-sm font-extrabold tabular-nums ${scoreTone}`}
                       >
+                        {lastDelta !== null && (
+                          <span
+                            title={`Last move: ${lastDelta > 0 ? "+" : ""}${lastDelta}`}
+                            className="absolute -top-2 right-1 z-10 rounded-full bg-surface px-1.5 py-px text-[9px] font-extrabold tabular-nums text-ink shadow-sm ring-1 ring-line"
+                          >
+                            {lastDelta > 0 ? "+" : ""}
+                            {lastDelta}
+                          </span>
+                        )}
                         {score}
                       </div>
                       <ClockPill
@@ -3271,6 +3288,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                         analyzing={analyzing}
                         curPly={curPly}
                         interactive={game.status === "done"}
+                        autoScroll
                         onSelectMove={(ply) => {
                           setAnalyzing(true);
                           setViewPly(ply);
@@ -3380,6 +3398,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   analyzing={analyzing}
                   curPly={curPly}
                   interactive={game.status === "done"}
+                  autoScroll
                   onSelectMove={(ply) => {
                     setAnalyzing(true);
                     setViewPly(ply);
@@ -3561,6 +3580,14 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 const scoreTone = isSelf
                   ? "bg-emerald/15 text-emerald-ink"
                   : "bg-sky/15 text-sky-ink";
+                let lastDelta: number | null = null;
+                for (let i = game.moves.length - 1; i >= 0; i--) {
+                  const mv = game.moves[i];
+                  if (mv.playerIndex === seat && mv.points !== 0) {
+                    lastDelta = mv.points;
+                    break;
+                  }
+                }
                 return (
                   <div
                     key={`dhud-${seat}`}
@@ -3622,7 +3649,16 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                     </div>
 
                     <div className="mt-2 grid grid-cols-2 gap-2 text-center">
-                      <div className={`flex h-9 items-center justify-center rounded-[9px] text-base font-extrabold tabular-nums ${scoreTone}`}>
+                      <div className={`relative flex h-9 items-center justify-center rounded-[9px] text-base font-extrabold tabular-nums ${scoreTone}`}>
+                        {lastDelta !== null && (
+                          <span
+                            title={`Last move: ${lastDelta > 0 ? "+" : ""}${lastDelta}`}
+                            className="absolute -top-2 right-1 z-10 rounded-full bg-surface px-1.5 py-px text-[9px] font-extrabold tabular-nums text-ink shadow-sm ring-1 ring-line"
+                          >
+                            {lastDelta > 0 ? "+" : ""}
+                            {lastDelta}
+                          </span>
+                        )}
                         {score}
                       </div>
                       <ClockPill

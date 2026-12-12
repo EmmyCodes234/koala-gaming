@@ -19,7 +19,7 @@ export function RosterRow({
   onNavigate?: () => void;
 }) {
   return (
-    <div className="flex items-center justify-between gap-2 rounded-[12px] border border-line bg-surface px-3 py-2.5">
+    <div className="flex items-center justify-between gap-2 px-1 py-2.5">
       <div className="flex min-w-0 items-center gap-2.5">
         <PlayerAvatar
           src={player.avatarUrl}
@@ -56,7 +56,7 @@ export function RosterRow({
             playTactileCue("tick");
             onNavigate?.();
           }}
-          className="koala-btn-amber shrink-0 rounded-[8px] px-3 py-1 text-[11px] font-extrabold"
+          className="shrink-0 cursor-pointer rounded-full border border-line-strong px-3 py-1 text-[11px] font-bold text-muted transition hover:border-gold hover:text-gold-ink"
         >
           Challenge
         </Link>

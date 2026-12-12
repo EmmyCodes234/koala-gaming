@@ -1,6 +1,6 @@
 "use client";
 
-import { memo } from "react";
+import { memo, useEffect, useRef } from "react";
 import { formatClock, OVERTIME_MAX_SEC } from "@/lib/clock";
 import type { MoveLogItem } from "@/server/gameStore";
 import { PlayerAvatar } from "./PlayerAvatar";
@@ -17,6 +17,30 @@ export interface MoveLogListProps {
   interactive?: boolean;
   emptyText?: string;
   onSelectMove?: (ply: number) => void;
+  /** Keep the newest move in view (live boards). Ignored while reviewing a past ply. */
+  autoScroll?: boolean;
+}
+
+/** Woogles-style rack notation: a blank in the pre-move rack becomes `(X)`, the letter it played as. */
+function rackNotation(m: MoveLogItem): string {
+  if (!m.rackStr) return "";
+  const blanks = (m.tilesPlaced ?? []).filter((t) => t.isBlank).map((t) => t.letter.toUpperCase());
+  let i = 0;
+  return m.rackStr
+    .split("")
+    .map((ch) => (ch === "?" ? `(${blanks[i++] ?? "?"})` : ch))
+    .join("");
+}
+
+function ChallengeVerdict({ challenged, result }: { challenged?: boolean; result?: string }) {
+  if (!challenged) return null;
+  if (result === "upheld") {
+    return <span className="shrink-0 text-[10px] font-bold text-crimson-ink">Challenged off</span>;
+  }
+  if (result === "denied") {
+    return <span className="shrink-0 text-[10px] font-bold text-emerald-ink">Challenge failed</span>;
+  }
+  return null;
 }
 
 export const MoveLogList = memo(function MoveLogList({
@@ -30,7 +54,14 @@ export const MoveLogList = memo(function MoveLogList({
   interactive = false,
   emptyText = "Waiting for first word.",
   onSelectMove,
+  autoScroll = false,
 }: MoveLogListProps) {
+  const lastRowRef = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (!autoScroll || (analyzing && curPly !== null)) return;
+    lastRowRef.current?.scrollIntoView({ block: "nearest" });
+  }, [moves.length, autoScroll, analyzing, curPly]);
+
   if (moves.length === 0) {
     return <p className="p-2 text-xs text-muted-2">{emptyText}</p>;
   }
@@ -45,6 +76,7 @@ export const MoveLogList = memo(function MoveLogList({
           return (
             <button
               key={`${m.turn}-${m.kind}-${idx}`}
+              ref={idx === moves.length - 1 ? (node) => { lastRowRef.current = node; } : undefined}
               type="button"
               disabled={!interactive}
               onClick={() => {
@@ -69,17 +101,19 @@ export const MoveLogList = memo(function MoveLogList({
                     </span>
                   )}
                   <span
-                    className={`min-w-0 [overflow-wrap:anywhere] font-extrabold ${
+                    title={m.hookedWord}
+                    className={`min-w-0 truncate font-extrabold ${
                       isOvertime ? "text-crimson-ink" : "text-ink"
                     }`}
                   >
                     {m.hookedWord}
                   </span>
+                  <ChallengeVerdict challenged={m.challenged} result={m.challengeResult} />
                 </div>
                 {detailed && (
-                  <div className="text-[10.5px] text-muted-2">
+                  <div className="truncate text-[10.5px] text-muted-2">
                     {formatClock(m.clockSecAfter, overtimeMaxSec)}
-                    {m.rackStr ? ` · ${m.rackStr}` : ""}
+                    {m.rackStr ? ` · ${rackNotation(m)}` : ""}
                   </div>
                 )}
               </div>
@@ -109,6 +143,7 @@ export const MoveLogList = memo(function MoveLogList({
         return (
           <button
             key={`${m.turn}-${m.kind}-${idx}`}
+            ref={idx === moves.length - 1 ? (node) => { lastRowRef.current = node; } : undefined}
             type="button"
             disabled={!interactive}
             onClick={() => {
@@ -126,18 +161,19 @@ export const MoveLogList = memo(function MoveLogList({
             <div className="flex min-w-0 flex-1 items-center gap-2.5">
               <PlayerAvatar src={m.avatarUrl} name={m.playerName} size={28} />
               <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                <div className="flex min-w-0 items-baseline gap-x-1.5">
                   {isOvertime ? (
                     <span className="shrink-0 font-mono text-[11px] font-bold text-crimson-ink">
                       {formatClock(m.clockSecAfter, overtimeMaxSec)}
                     </span>
                   ) : (
-                    <span className="shrink-0 font-mono text-[11px] font-bold text-muted">
+                    <span className="w-8 shrink-0 font-mono text-[11px] font-bold text-muted">
                       {m.coord}
                     </span>
                   )}
                   <span
-                    className={`min-w-0 [overflow-wrap:anywhere] font-extrabold ${
+                    title={m.hookedWord}
+                    className={`min-w-0 truncate font-extrabold ${
                       isOvertime ? "text-crimson-ink" : "text-ink"
                     }`}
                   >
@@ -146,18 +182,19 @@ export const MoveLogList = memo(function MoveLogList({
                   {m.points >= 50 && (
                     <StarSquareIcon size={11} className="shrink-0 self-center text-gold-ink" />
                   )}
+                  <ChallengeVerdict challenged={m.challenged} result={m.challengeResult} />
                 </div>
                 {detailed && (
-                  <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-muted-2">
+                  <div className="mt-0.5 flex min-w-0 items-center gap-x-2 overflow-hidden text-[10px] text-muted-2">
                     {showPlayerName && (
-                      <span className="font-semibold text-muted">{m.playerName}</span>
+                      <span className="shrink-0 font-semibold text-muted">{m.playerName}</span>
                     )}
                     {!isOvertime && (
-                      <span className="whitespace-nowrap">
+                      <span className="shrink-0 whitespace-nowrap tabular-nums">
                         {formatClock(m.clockSecAfter, overtimeMaxSec)}
                       </span>
                     )}
-                    {m.rackStr && <span className="font-mono tracking-wide">{m.rackStr}</span>}
+                    {m.rackStr && <span className="min-w-0 truncate font-mono tracking-wide">{rackNotation(m)}</span>}
                   </div>
                 )}
               </div>

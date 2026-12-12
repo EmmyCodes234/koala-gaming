@@ -128,13 +128,13 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
   const [game, setGame] = useState<ClientGameView | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [commentText, setCommentText] = useState("");
-  const [leftTab, setLeftTab] = useState<"players" | "crowd">("crowd");
+  const [leftTab, setLeftTab] = useState<"players" | "crowd">("players");
   const [mobileTab, setMobileTab] = useState<"crowd" | "moves" | "bag">("crowd");
   const [detailedLog, setDetailedLog] = useState(true);
   const [logColumns, setLogColumns] = useState<1 | 2>(1);
   const [unreadCrowd, setUnreadCrowd] = useState(false);
   const [mutedHandles, setMutedHandles] = useState<string[]>([]);
-  const [viewerListOpen, setViewerListOpen] = useState(false);
+  const [viewerListOpen, setViewerListOpen] = useState(true);
   const [peekPlayer, setPeekPlayer] = useState<PlayerPeekTarget | null>(null);
 
   // Explicit Woogles Analyzer mode toggle: off by default in Live Watch, opened via "Analyze" and exited via "Done"
@@ -981,7 +981,6 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                           Clear {mutedHandles.length} mute{mutedHandles.length === 1 ? "" : "s"}
                         </button>
                       )}
-                      <span>Hidden from players</span>
                     </div>
                   </div>
 
@@ -1051,12 +1050,14 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                         placeholder="Drop a live comment..."
                         className="min-w-0 flex-1 rounded-[10px] border border-line-strong bg-rail px-3 py-2 text-xs text-ink focus:border-gold focus:outline-none"
                       />
-                      <button
-                        type="submit"
-                        className="koala-btn-crimson cursor-pointer rounded-[10px] px-3.5 py-2 text-xs font-extrabold"
-                      >
-                        Send
-                      </button>
+                      {commentText.trim() && (
+                        <button
+                          type="submit"
+                          className="shrink-0 cursor-pointer rounded-[10px] px-2.5 py-2 text-xs font-bold text-muted transition hover:text-ink"
+                        >
+                          Send
+                        </button>
+                      )}
                     </form>
                   ) : !authLoaded ? (
                     <div className="mt-2 h-9 shrink-0 rounded-[10px] bg-wash-soft" aria-hidden="true" />
@@ -1428,7 +1429,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
             )}
 
             {!postGameAnalysis && (
-              <div className="hidden shrink-0 space-y-2 lg:block">
+              <div className="hidden shrink-0 lg:block">
                 <GameInfoStrip
                   dictionary={game.dictionary}
                   minutesPerSide={game.minutesPerSide}
@@ -1436,28 +1437,30 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                   incrementSec={game.incrementSec}
                   challengeRule={game.challengeRule}
                   rated={game.rated}
-                />
-                {seriesStats &&
-                  (seriesStats.totalGames > 0 ||
-                    Boolean(game.seriesId) ||
-                    (game.seriesGameNumber ?? 1) > 1) && (
-                    <div className="rounded-[12px] border border-line bg-surface px-4 py-2 text-[11px] tabular-nums">
-                      <span className="font-bold text-muted">
-                        {game.seriesId || (game.seriesGameNumber ?? 1) > 1
-                          ? `Series #${game.seriesGameNumber ?? 1}: `
-                          : "H2H: "}
-                      </span>
-                      <span className="font-extrabold text-ink">
-                        {seriesStats.leftName}{" "}
-                        <span className="text-gold-ink">
+                  trailing={
+                    seriesStats &&
+                    (seriesStats.totalGames > 0 ||
+                      Boolean(game.seriesId) ||
+                      (game.seriesGameNumber ?? 1) > 1) ? (
+                      <span className="text-[11px] tabular-nums">
+                        <span className="font-bold text-muted">
                           {game.seriesId || (game.seriesGameNumber ?? 1) > 1
-                            ? `${seriesStats.seriesLeftWins}–${seriesStats.seriesRightWins}`
-                            : `${seriesStats.leftWins}–${seriesStats.rightWins}`}
-                        </span>{" "}
-                        {seriesStats.rightName}
+                            ? `Series #${game.seriesGameNumber ?? 1}: `
+                            : "H2H: "}
+                        </span>
+                        <span className="font-extrabold whitespace-nowrap text-ink">
+                          {seriesStats.leftName}{" "}
+                          <span className="text-gold-ink">
+                            {game.seriesId || (game.seriesGameNumber ?? 1) > 1
+                              ? `${seriesStats.seriesLeftWins}–${seriesStats.seriesRightWins}`
+                              : `${seriesStats.leftWins}–${seriesStats.rightWins}`}
+                          </span>{" "}
+                          {seriesStats.rightName}
+                        </span>
                       </span>
-                    </div>
-                  )}
+                    ) : undefined
+                  }
+                />
               </div>
             )}
 
@@ -1566,9 +1569,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                         >
                           Clear {mutedHandles.length} mute{mutedHandles.length === 1 ? "" : "s"}
                         </button>
-                      ) : (
-                        <span>Hidden from players</span>
-                      )}
+                      ) : null}
                     </div>
                     {viewerListOpen && (
                       <div className="rounded-[10px] border border-line bg-surface-2 p-2 text-[11px]">
@@ -1627,12 +1628,14 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                           placeholder="Drop a live comment..."
                           className="min-w-0 flex-1 rounded-[10px] border border-line-strong bg-rail px-3.5 py-2 text-xs text-ink placeholder:text-muted-2 focus:border-gold focus:outline-none"
                         />
-                        <button
-                          type="submit"
-                          className="koala-btn-crimson shrink-0 cursor-pointer rounded-[10px] px-4 py-2 text-xs font-extrabold"
-                        >
-                          Send
-                        </button>
+                        {commentText.trim() && (
+                          <button
+                            type="submit"
+                            className="shrink-0 cursor-pointer rounded-[10px] px-2.5 py-2 text-xs font-bold text-muted transition hover:text-ink"
+                          >
+                            Send
+                          </button>
+                        )}
                       </form>
                     ) : !authLoaded ? (
                       <div className="h-9 rounded-[10px] bg-wash-soft" aria-hidden="true" />
@@ -1697,6 +1700,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                         analyzing={analyzing}
                         curPly={viewState.ply}
                         interactive
+                        autoScroll
                         onSelectMove={(ply) => {
                           setAnalyzing(true);
                           setViewPly(ply);
@@ -1760,6 +1764,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                   analyzing={analyzing}
                   curPly={viewState.ply}
                   interactive
+                  autoScroll
                   onSelectMove={(ply) => {
                     setAnalyzing(true);
                     setViewPly(ply);
@@ -1858,6 +1863,17 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                   game.status === "live" &&
                   !viewState.isHistorical;
                 const thinking = active && game.isBotThinking;
+                const visibleMoves = viewState.isHistorical
+                  ? game.moves.slice(0, viewState.ply ?? game.moves.length)
+                  : game.moves;
+                let lastDelta: number | null = null;
+                for (let i = visibleMoves.length - 1; i >= 0; i--) {
+                  const mv = visibleMoves[i];
+                  if (mv.playerIndex === seatIdx && mv.points !== 0) {
+                    lastDelta = mv.points;
+                    break;
+                  }
+                }
                 return (
                   <div
                     key={`${pl.handle}-${seatIdx}`}
@@ -1911,10 +1927,19 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                     </div>
                     <div className="mt-2 grid grid-cols-2 gap-2 text-center">
                       <div
-                        className={`flex h-9 items-center justify-center rounded-[9px] text-base font-extrabold text-ink tabular-nums ${
+                        className={`relative flex h-9 items-center justify-center rounded-[9px] text-base font-extrabold text-ink tabular-nums ${
                           seatIdx === 0 ? "bg-emerald" : "bg-sky"
                         }`}
                       >
+                        {lastDelta !== null && (
+                          <span
+                            title={`Last move: ${lastDelta > 0 ? "+" : ""}${lastDelta}`}
+                            className="absolute -top-2 right-1 z-10 rounded-full bg-surface px-1.5 py-px text-[9px] font-extrabold tabular-nums text-ink shadow-sm ring-1 ring-line"
+                          >
+                            {lastDelta > 0 ? "+" : ""}
+                            {lastDelta}
+                          </span>
+                        )}
                         {score}
                       </div>
                       <ClockPill

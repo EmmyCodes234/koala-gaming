@@ -94,7 +94,7 @@ export function PlayersPanel({
             aria-label="Search players"
             className="min-h-[38px] w-full rounded-[10px] border border-line bg-rail px-3 text-xs text-ink placeholder:text-muted-2 focus:border-gold focus:outline-none"
           />
-          <div className="mt-3 max-h-[420px] space-y-2 overflow-y-auto pr-0.5">
+          <div className="mt-3 max-h-[420px] divide-y divide-line/70 overflow-y-auto pr-0.5">
             {roster.length === 0 ? (
               <p className="px-1 py-4 text-center text-[12px] text-muted">
                 {searchText ? "No players match that search." : "Nobody else is online right now."}

@@ -27,7 +27,7 @@ export function GameInfoStrip({
       className={
         compactMobile
           ? "flex w-full max-w-[540px] flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-[12px] border border-line bg-surface px-4 py-2.5"
-          : "rounded-[16px] border border-line bg-surface px-4 py-3.5"
+          : "flex items-start justify-between gap-3 rounded-[16px] border border-line bg-surface px-4 py-3.5"
       }
     >
       <div className="min-w-0">

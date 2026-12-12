@@ -346,7 +346,7 @@ export function AppShell({
             : "pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0"
         } ${lockDesktopHeight ? "lg:h-dvh" : "min-h-dvh"} ${
           focus ? "" : compact ? "lg:pl-[72px]" : "lg:pl-[188px]"
-        }`}
+        } ${friendsDrawerOpen && !lockDesktopHeight && !focus ? "lg:pr-[320px]" : ""} transition-[padding] duration-200`}
       >
         {/* Mobile Top Bar */}
         {!focus && (
@@ -458,14 +458,14 @@ export function AppShell({
       {/* Real Registered Players Drawer */}
       {friendsDrawerOpen && (
         <div
-          className="fixed inset-0 z-50 flex justify-end bg-black/55 backdrop-blur-[1px]"
+          className="fixed inset-0 z-50 flex justify-end bg-black/55 backdrop-blur-[1px] lg:pointer-events-none lg:bg-transparent lg:backdrop-blur-none"
           onClick={() => setFriendsDrawerOpen(false)}
         >
           <div
             role="dialog"
             aria-modal="true"
             aria-label="Players"
-            className="flex h-full w-full max-w-[340px] flex-col border-l border-line bg-rail p-5 text-ink shadow-float"
+            className="pointer-events-auto flex h-full w-full max-w-[320px] flex-col border-l border-line bg-rail p-5 text-ink shadow-float"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-2">
@@ -506,7 +506,7 @@ export function AppShell({
               />
             </div>
 
-            <div className="mt-4 flex-1 space-y-4 overflow-y-auto">
+            <div className="mt-4 flex-1 space-y-4 overflow-y-auto pb-3">
               {filteredPlayers.length === 0 ? (
                 <p className="rounded-[12px] border border-line bg-surface p-4 text-center text-xs text-muted">
                   {searchTerm
@@ -530,7 +530,7 @@ export function AppShell({
                           : "Nobody else is online right now."}
                       </p>
                     ) : (
-                      <div className="space-y-2">
+                      <div className="divide-y divide-line/70">
                         {onlineNow.map(renderRosterRow)}
                       </div>
                     )}
@@ -545,7 +545,7 @@ export function AppShell({
                           {offlineNow.length}
                         </span>
                       </div>
-                      <div className="space-y-2">
+                      <div className="divide-y divide-line/70">
                         {offlineNow.map(renderRosterRow)}
                       </div>
                     </section>
