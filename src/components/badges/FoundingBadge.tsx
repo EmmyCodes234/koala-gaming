@@ -1,4 +1,4 @@
-import { BadgeMedal } from "./BadgeMedal";
+import { FlairToken } from "./FlairIcons";
 
 export const FOUNDING_TOOLTIP = "Founding Player — one of the first 116 registered players on Koala";
 
@@ -31,7 +31,7 @@ export function FoundingBadge({
       }
       className={`inline-flex shrink-0 cursor-help items-center align-middle ${className}`}
     >
-      <BadgeMedal badgeId="founding_player" size={size} />
+      <FlairToken type="founding" size={size} />
     </button>
   );
 }

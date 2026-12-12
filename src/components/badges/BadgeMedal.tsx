@@ -7,6 +7,7 @@ import {
   type BadgeRarity,
   type BadgeSymbol,
 } from "@/lib/achievements";
+import { FlairToken } from "./FlairIcons";
 
 const PALETTES: Record<
   BadgeRarity,
@@ -157,6 +158,18 @@ export function BadgeMedal({
   const badge: BadgeDefinition | null = badgeDefinition(badgeId);
   const uid = useId().replace(/:/g, "");
   if (!badge) return null;
+  // Founding Player is a flair, not a medal: bespoke token art everywhere
+  // the badge is rendered (HUD, profile header, badge wall, detail panel).
+  if (badge.id === "founding_player") {
+    return (
+      <span
+        className={`inline-flex shrink-0 items-center gap-2 ${className}`}
+        title={`${badge.name} — ${badge.description}`}
+      >
+        <FlairToken type="founding" size={size} className="shrink-0" />
+      </span>
+    );
+  }
   const palette = PALETTES[badge.rarity];
   const discId = `disc-${uid}`;
   const shieldId = `shield-${uid}`;
