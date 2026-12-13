@@ -277,8 +277,8 @@ function TableLedgerRow({
             : ""
       }`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
-        <div className="flex items-center gap-2.5">
+      <div className="flex items-center justify-between gap-2 text-[11.5px]">
+        <div className="flex shrink-0 items-center gap-2.5 whitespace-nowrap">
           <span className="font-semibold tabular-nums text-ink-2">
             Table {table.tableNumber}
           </span>
@@ -293,15 +293,7 @@ function TableLedgerRow({
           )}
         </div>
 
-        <div className="flex items-center gap-3">
-          {slip ? (
-            <span className="text-muted">
-              {slip.endReason} · {formatRelativeAge(slip.recordedAt)}
-            </span>
-          ) : table.lookers.length > 0 ? (
-            <span className="text-muted">{table.lookers.length} looking on</span>
-          ) : null}
-
+        <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
           {showDirectorEdit && onOpenScoreSheet && (
             <button
               type="button"
@@ -346,11 +338,19 @@ function TableLedgerRow({
         </div>
       </div>
 
-      <div className="mt-1.5 flex items-center gap-2.5 text-[10px] font-semibold tracking-wide text-muted-2 uppercase">
-        <span className="w-[26px] shrink-0" />
-        <span className="min-w-0 flex-1">Players</span>
-        <span className="w-14 shrink-0 text-right">Record</span>
-        <span className="w-12 shrink-0 text-right">Score</span>
+      {(slip || table.lookers.length > 0) && (
+        <div className="mt-1 truncate text-[11.5px] text-muted">
+          {slip
+            ? `${slip.endReason} · ${formatRelativeAge(slip.recordedAt)}`
+            : `${table.lookers.length} looking on`}
+        </div>
+      )}
+
+      <div className="mt-1.5 grid grid-cols-[26px_minmax(0,1fr)_56px_48px] items-center gap-2.5 text-[10px] font-semibold tracking-wide text-muted-2 uppercase">
+        <span />
+        <span className="min-w-0">Players</span>
+        <span className="text-right">Record</span>
+        <span className="text-right">Score</span>
       </div>
       <div className="mt-1 space-y-1">
         {[
@@ -359,7 +359,7 @@ function TableLedgerRow({
         ].map(({ seat, score, won }, idx) => {
           const entry = seat ? entryByUserId?.get(seat.userId) : undefined;
           return (
-            <div key={idx} className="flex items-center gap-2.5">
+            <div key={idx} className="grid grid-cols-[26px_minmax(0,1fr)_56px_48px] items-center gap-2.5">
               {seat ? (
                 <PlayerAvatar src={seat.avatarUrl} name={seat.name} size={26} />
               ) : (
@@ -391,11 +391,11 @@ function TableLedgerRow({
                     : "Waiting for a player"}
                 </div>
               </div>
-              <span className="w-14 shrink-0 text-right text-[12px] font-medium tabular-nums text-muted">
+              <span className="text-right text-[12px] font-medium tabular-nums text-muted">
                 {entry ? `${entry.wins}–${entry.losses}` : ""}
               </span>
               <span
-                className={`w-12 shrink-0 text-right text-[15px] font-bold tabular-nums ${
+                className={`text-right text-[15px] font-bold tabular-nums ${
                   won ? "text-gold-ink" : "text-ink-2"
                 }`}
               >
@@ -456,14 +456,17 @@ function StandingsList({
                   {row.entry.draws > 0 ? `–${row.entry.draws}` : ""}
                 </span>
               </div>
-              <div className="mt-2.5 flex items-center gap-2.5">
+              <div className="mt-3">
                 <PlayerAvatar
                   src={row.entry.avatarUrl}
                   name={row.entry.name}
-                  size={34}
+                  size={36}
                 />
-                <div className="min-w-0">
-                  <div className="truncate text-[13.5px] font-semibold text-ink">
+                <div className="mt-2 min-w-0">
+                  <div
+                    title={row.entry.name}
+                    className="truncate text-[13.5px] font-semibold text-ink"
+                  >
                     {row.entry.name}
                   </div>
                   <div className="truncate text-[11.5px] text-muted">
@@ -487,7 +490,7 @@ function StandingsList({
         </div>
       )}
 
-      <Panel className="divide-y divide-line overflow-hidden">
+      <Panel className="divide-y divide-line overflow-hidden shadow-card">
         <div className="grid grid-cols-[minmax(58px,auto)_minmax(0,1fr)_56px_68px] items-center gap-2.5 bg-rail/60 px-4 py-2.5 text-[11.5px] font-medium text-muted sm:px-5">
           <span>Place</span>
           <span>Player</span>
@@ -591,7 +594,7 @@ function VerticalRoundLedger({
 }) {
   if (t.kind === "arena") {
     return (
-      <Panel className="overflow-hidden">
+      <Panel className="overflow-hidden shadow-card">
         <div className="border-b border-line px-4 py-3 sm:px-5">
           <h2 className="text-[13.5px] font-semibold text-ink">Format & pace</h2>
         </div>
@@ -620,7 +623,7 @@ function VerticalRoundLedger({
     let tone = "text-muted";
     if (done) {
       stateText = "Complete";
-      tone = "text-sky-ink";
+      tone = "font-semibold text-ink-2";
     } else if (current) {
       stateText = rec
         ? `${rec.completedTables}/${rec.totalTables} done`
@@ -635,7 +638,7 @@ function VerticalRoundLedger({
   });
 
   return (
-    <Panel className="overflow-hidden">
+    <Panel className="overflow-hidden shadow-card">
       <div className="flex items-center justify-between border-b border-line px-4 py-3 sm:px-5">
         <h2 className="text-[13.5px] font-semibold text-ink">Rounds</h2>
         <span className="text-[12px] tabular-nums text-muted">
@@ -950,7 +953,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
           </span>
         </div>
 
-        <section className="rounded-[16px] border border-line bg-surface px-5 py-4">
+        <section className="rounded-[16px] border border-line bg-surface px-5 py-4 shadow-card">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
@@ -995,7 +998,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
         <ErrorBanner message={error} onDismiss={() => setError(null)} />
 
         {/* Room tabs (Woogles-familiar skeleton, Koala names) + participant utilities */}
-        <div className="mb-5 mt-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="mb-5 mt-4 flex flex-wrap items-end justify-between gap-3 border-b border-line">
           <div className="flex items-center gap-5" role="tablist" aria-label="Tournament room">
             {(
               [
@@ -1021,7 +1024,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
             ))}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 pb-2">
             <Link
               href={`/tournaments/${t.slug}/report`}
               className="inline-flex min-h-[36px] items-center rounded-[10px] bg-wash px-3 text-[12.5px] font-semibold text-ink-2 transition hover:bg-surface-3 hover:text-ink"
@@ -1148,10 +1151,10 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
           </Panel>
         )}
 
-        <div className="grid gap-5 lg:grid-cols-[290px_minmax(0,1fr)_300px] lg:items-start">
+        <div className="grid gap-5 lg:grid-cols-[248px_minmax(0,1fr)_264px] lg:items-start">
           {/* Left rail: Players / Room — Woogles pane, Koala contents (feed lives here now) */}
           <aside className="order-2 min-w-0 lg:order-1 lg:sticky lg:top-4">
-            <Panel className="overflow-hidden">
+            <Panel className="overflow-hidden shadow-card">
               <div className="flex border-b border-line" role="tablist" aria-label="Players and room">
                 {(
                   [
@@ -1195,11 +1198,17 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                         ) : (
                           <div className="divide-y divide-line">
                             {members.map((e) => {
-                              const here = e.status === "checked_in" || e.status === "active";
+                              const eventDone =
+                                t.status === "final" || t.status === "archived";
+                              const here =
+                                !eventDone &&
+                                (e.status === "checked_in" || e.status === "active");
                               const statusLabel =
-                                e.status === "finished"
+                                eventDone
                                   ? "Finished"
-                                  : e.status === "no_show"
+                                  : e.status === "finished"
+                                    ? "Finished"
+                                    : e.status === "no_show"
                                     ? "No-show"
                                     : e.status === "waitlisted"
                                       ? "Waitlist"
@@ -1494,7 +1503,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                     )}
                   </Panel>
                 ) : (
-                  <Panel className="divide-y divide-line overflow-hidden">
+                  <Panel className="divide-y divide-line overflow-hidden shadow-card">
                     {shownRoundTables.map((tbl) => (
                       <TableLedgerRow
                         key={tbl.id}
@@ -1523,7 +1532,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
 
                 {/* Round browser — pinned while scrolling the tables */}
                 {t.totalRounds > 0 && (
-                  <div className="sticky bottom-3 z-10 mt-4 flex justify-center">
+                  <div className="mt-4 flex justify-center">
                     <div className="inline-flex items-center gap-1 rounded-full border border-line bg-rail/95 px-1.5 py-1 shadow-card backdrop-blur">
                       <button
                         type="button"
@@ -1536,7 +1545,9 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                       </button>
                       <span className="px-2 text-[12.5px] font-bold whitespace-nowrap tabular-nums text-ink">
                         Round {shownRound} of {t.totalRounds}
-                        {shownRound === t.currentRound && t.currentRound > 0 ? " · now" : ""}
+                        {shownRound === t.currentRound && t.currentRound > 0 && t.status === "live"
+                          ? " · now"
+                          : ""}
                       </span>
                       <button
                         type="button"
@@ -1563,7 +1574,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
               tablesCount={room.tables.length}
             />
 
-            <Panel className="overflow-hidden">
+            <Panel className="overflow-hidden shadow-card">
               <div className="border-b border-line px-4 py-3 sm:px-5">
                 <h2 className="text-[13.5px] font-semibold text-ink">
                   About this night
