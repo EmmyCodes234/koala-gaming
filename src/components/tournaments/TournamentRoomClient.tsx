@@ -127,8 +127,8 @@ function tableStatusMeta(
     case "recorded":
       return {
         label: slip?.status === "amended" ? "Edited" : "Final",
-        dot: "bg-sky",
-        text: "text-sky-ink",
+        dot: "bg-gold",
+        text: "text-gold-ink",
       };
     case "disputed":
       return {
@@ -300,7 +300,7 @@ function TableLedgerRow({
             <button
               type="button"
               onClick={() => onOpenScoreSheet(table)}
-              className="cursor-pointer rounded-[8px] bg-wash px-2.5 py-1 text-[11.5px] font-semibold text-ink transition hover:bg-surface-3"
+              className="cursor-pointer rounded-[5px] border border-line-strong px-2.5 py-[5px] text-[11.5px] font-semibold whitespace-nowrap text-ink-2 transition hover:border-gold-ink/50 hover:text-ink"
             >
               {slip ? "Edit result" : "Post result"}
             </button>
@@ -330,6 +330,7 @@ function TableLedgerRow({
             return (
               <div key={idx} className="flex items-center gap-1.5 leading-[1.4]">
                 <span
+                  title={seat ? seat.name : undefined}
                   className={`truncate text-[15px] font-semibold ${
                     won ? "text-ink" : "text-ink-2"
                   }`}
@@ -470,7 +471,7 @@ function StandingsList({
                   />
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
-                      <span className="truncate text-[15px] font-semibold text-ink">
+                      <span title={row.entry.name} className="truncate text-[15px] font-semibold text-ink">
                         {row.entry.name}
                       </span>
                       {row.entry.countryCode && (
@@ -1139,12 +1140,12 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                 >
                   {bannerLabel}
                 </div>
-                <div className="mt-0.5 truncate text-[18px] font-extrabold tracking-[-0.01em]">
+                <div className="mt-0.5 line-clamp-2 text-[18px] font-extrabold tracking-[-0.01em]">
                   {bannerTitle}
                 </div>
                 {bannerSub && (
                   <div
-                    className={`mt-1 truncate text-[12.5px] ${
+                    className={`mt-1 line-clamp-2 text-[12.5px] ${
                       bannerKind === "champion" ? "text-[#6b5518]" : "text-[#d8cfba]"
                     }`}
                     title={bannerSub}
@@ -1269,7 +1270,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                     return (
                       <div key={div.id}>
                         <div className="border-b border-[#d9b45c] bg-gradient-to-r from-[#eecf7d] to-[#dfa92e] px-4 py-2.5 text-[13px] font-bold text-[#2a1e05]">
-                          {div.name} · {members.length}
+                          {div.name} ({members.length})
                         </div>
                         {members.length === 0 ? (
                           <p className="px-4 py-3 text-[12px] text-muted">No players yet.</p>
@@ -1300,7 +1301,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                                   <PlayerAvatar src={e.avatarUrl} name={e.name} size={32} />
                                   <div className="min-w-0 flex-1 leading-tight">
                                     <div className="flex items-center gap-1.5">
-                                      <span className="truncate text-[14px] font-semibold text-ink">
+                                      <span title={e.name} className="truncate text-[14px] font-semibold text-ink">
                                         {e.name}
                                       </span>
                                       {e.countryCode && (
