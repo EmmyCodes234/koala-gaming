@@ -1046,9 +1046,20 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                 : bannerKind === "paused"
                   ? "Paused"
                   : "Draft";
+  const canJoinAsCrew =
+    room.isCrew &&
+    (!room.myEntry ||
+      room.myEntry.status === "withdrawn" ||
+      room.myEntry.status === "removed") &&
+    (t.status === "registration" || (t.status === "live" && t.kind === "arena"));
+  const canWithdraw =
+    Boolean(room.myEntry) &&
+    room.myEntry!.status !== "withdrawn" &&
+    (t.status === "registration" || t.status === "live");
+
   const bannerIcon =
     bannerKind === "champion" ? (
-      <TrophyTileIcon size={30} />
+      <TrophyTileIcon size={26} />
     ) : bannerKind === "paused" ? (
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M8 5v14M16 5v14" /></svg>
     ) : bannerKind === "draft" ? (
@@ -1064,7 +1075,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
   return (
     <AppShell active="tournaments" focus>
       <TournamentRoomWatcher slug={t.slug} onChange={() => void refresh()} />
-      <div className="mx-auto flex w-full flex-col px-4 pt-3 pb-6 sm:px-6 lg:h-[calc(100dvh-1.5rem)] lg:px-8 lg:pb-4">
+      <div className="mx-auto flex w-full flex-col px-4 pt-2 pb-6 sm:px-6 lg:h-[calc(100dvh-1rem)] lg:px-8 lg:pb-3">
         {/* Gum-tree clubroom backdrop (generated art) */}
         <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0">
           <img src="/tournaments/room-bg.jpg" alt="" className="h-full w-full object-cover" />
@@ -1073,9 +1084,9 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
         </div>
         <div className="relative z-10 flex min-h-0 flex-1 flex-col">
         {/* Fullscreen tournament top bar (Woogles geometry, Koala branding) */}
-        <div className="mb-1 flex h-11 items-center justify-between">
-          <Link href="/" className="flex items-center gap-2 text-[19px] font-bold tracking-[-0.02em] text-[#f8f4e8]">
-            <NavKoalaLogo3D size={30} />
+        <div className="mb-1 flex h-12 items-center justify-between">
+          <Link href="/" className="flex items-center gap-2 text-[21px] font-bold tracking-[-0.02em] text-[#f8f4e8]">
+            <NavKoalaLogo3D size={34} />
             Koala.
           </Link>
           <nav className="flex items-center gap-5 text-[12px] font-semibold tracking-[0.14em] uppercase">
@@ -1091,21 +1102,6 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
           </nav>
         </div>
 
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-[12.5px] text-[#d8cfba]">
-          <Link href="/tournaments" className="font-medium transition hover:text-white">
-            &larr; Noticeboard
-          </Link>
-          <span>
-            {room.isCrew
-              ? "You're on the crew"
-              : t.where === "online"
-                ? "Online event"
-                : t.where === "in_person"
-                  ? "In-person event"
-                  : "Hybrid event"}
-          </span>
-        </div>
-
         <ErrorBanner message={error} onDismiss={() => setError(null)} />
 
         {/* Dynamic state banner — one hero that morphs with the tournament state */}
@@ -1119,10 +1115,10 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
           }`}
           aria-label={bannerLabel}
         >
-          <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:gap-4 sm:px-5">
+          <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:gap-4 sm:px-5">
             <div className="flex min-w-0 flex-1 items-center gap-3.5">
               <span
-                className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full ${
+                className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full ${
                   bannerKind === "champion"
                     ? "border-2 border-dashed border-[#b8912f]/70 bg-[#2a1e05]/10 text-[#7a5b12]"
                     : "bg-white/10 text-[#f2c14e] ring-1 ring-white/20"
@@ -1139,7 +1135,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                 >
                   {bannerLabel}
                 </div>
-                <div className="mt-0.5 truncate text-[20px] font-extrabold tracking-[-0.01em]">
+                <div className="mt-0.5 truncate text-[18px] font-extrabold tracking-[-0.01em]">
                   {bannerTitle}
                 </div>
                 {bannerSub && (
@@ -1220,6 +1216,11 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
           {/* Left rail: Players / Room — Woogles pane, Koala contents (feed lives here now) */}
           <aside className="order-2 flex min-h-0 min-w-0 flex-col lg:order-1 lg:h-full">
             <section className="flex min-h-0 flex-col overflow-hidden rounded-[10px] border border-line bg-surface shadow-[0_12px_32px_rgba(6,18,12,0.35)] lg:h-full">
+              <div className="shrink-0 border-b border-line px-4 py-2">
+                <Link href="/tournaments" className="text-[11px] font-bold tracking-[0.16em] text-muted uppercase transition hover:text-ink">
+                  ‹ All tournaments
+                </Link>
+              </div>
               <div className="shrink-0 border-b border-line px-4 py-3">
               <div className="flex items-center gap-1 rounded-full bg-rail p-1" role="tablist" aria-label="Players and room">
                 {(
@@ -1291,8 +1292,8 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                                           ? "Here"
                                           : "Entered";
                               return (
-                                <div key={e.id} className="flex items-center gap-2.5 px-4 py-2.5">
-                                  <PlayerAvatar src={e.avatarUrl} name={e.name} size={28} />
+                                <div key={e.id} className="flex items-center gap-2.5 px-4 py-3">
+                                  <PlayerAvatar src={e.avatarUrl} name={e.name} size={32} />
                                   <div className="min-w-0 flex-1 leading-tight">
                                     <div className="flex items-center gap-1.5">
                                       <span className="truncate text-[14px] font-semibold text-ink">
@@ -1365,13 +1366,26 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                   </div>
                 </div>
               )}
+              <div className="flex shrink-0 items-center justify-between border-t border-line bg-rail/60 px-4 py-3 text-[11.5px] font-semibold tabular-nums text-muted">
+                <span>
+                  {isChampionState
+                    ? `${room.standings.length} finished`
+                    : `${hereCount} here · ${activePlayersCount} entered`}
+                </span>
+                <span>
+                  {isChampionState
+                    ? formatEventStateWord(t.status)
+                    : `Round ${Math.max(1, t.currentRound)} of ${t.totalRounds}`}
+                </span>
+              </div>
             </section>
           </aside>
 
           {/* Center pane: state line, tabs, surface, pinned round bar (Woogles geometry, Koala skin) */}
           <section className="order-1 flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[10px] border border-line bg-surface shadow-[0_12px_32px_rgba(6,18,12,0.35)] lg:order-2 lg:h-full">
-            {/* State line: the one sentence + participant actions + the baton */}
-            <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-line px-4 py-2.5">
+            {/* State line: only when it carries secondary actions (banner owns the story) */}
+            {(canJoinAsCrew || canWithdraw) && (
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-line px-4 py-2">
               <span className="min-w-0 truncate text-[13px] font-semibold tabular-nums text-ink-2">
                 {shownRound !== t.currentRound
                   ? `Viewing round ${shownRound} of ${t.totalRounds}`
@@ -1407,6 +1421,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                   )}
               </div>
             </div>
+            )}
 
             {/* Tabs */}
             <div className="flex shrink-0 justify-center border-b border-line px-4 py-2.5">
