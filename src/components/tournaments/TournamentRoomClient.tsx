@@ -266,6 +266,8 @@ function TableLedgerRow({
   );
 
   const winnerSeat = slip?.winnerSeat;
+  const entry1 = s1 ? entryByUserId?.get(s1.userId) : undefined;
+  const entry2 = s2 ? entryByUserId?.get(s2.userId) : undefined;
 
   return (
     <div
@@ -318,92 +320,80 @@ function TableLedgerRow({
               </button>
             )}
 
+        </div>
+      </div>
+
+      <div className="mt-1.5 grid grid-cols-[minmax(0,1fr)_58px_54px_96px] items-center gap-3">
+        <div className="min-w-0">
+          {[s1, s2].map((seat, idx) => {
+            const won = idx === 0 ? winnerSeat === 0 : winnerSeat === 1;
+            return (
+              <div key={idx} className="flex items-center gap-1.5 leading-[1.4]">
+                <span
+                  className={`truncate text-[13.5px] font-medium ${
+                    won ? "text-ink" : "text-ink-2"
+                  }`}
+                >
+                  {seat ? seat.name : "Open seat"}
+                </span>
+                {seat?.countryCode && (
+                  <CountryFlag code={seat.countryCode} className="h-3 w-4 shrink-0" />
+                )}
+                {seat && (
+                  <span className="min-w-0 truncate text-[11.5px] text-muted">
+                    @{seat.handle}
+                  </span>
+                )}
+                {won && (
+                  <span className="shrink-0 rounded-full bg-gold/15 px-1.5 py-px text-[10px] font-bold text-gold-ink">
+                    Won
+                  </span>
+                )}
+                {slip && slip.firstSeat === idx && (
+                  <span className="shrink-0 rounded-full bg-emerald/15 px-1.5 py-px text-[10px] font-bold text-emerald-ink">
+                    1st
+                  </span>
+                )}
+              </div>
+            );
+          })}
+          {!slip && (
+            <div className="mt-0.5 text-[11px] font-medium text-muted">
+              {meta.label}
+              {table.lookers.length > 0 ? ` · ${table.lookers.length} looking on` : ""}
+            </div>
+          )}
+        </div>
+        <div className="flex flex-col gap-[3px] text-center text-[13px] tabular-nums text-ink-2">
+          <span>{entry1 ? `(${entry1.wins}–${entry1.losses})` : ""}</span>
+          <span>{entry2 ? `(${entry2.wins}–${entry2.losses})` : ""}</span>
+        </div>
+        <div className="flex flex-col gap-[3px] text-right text-[13.5px] tabular-nums">
+          <span className={winnerSeat === 0 ? "font-bold text-ink" : "text-ink-2"}>
+            {slip?.p1Score ?? ""}
+          </span>
+          <span className={winnerSeat === 1 ? "font-bold text-ink" : "text-ink-2"}>
+            {slip?.p2Score ?? ""}
+          </span>
+        </div>
+        <div className="flex flex-col items-end gap-1">
           {slip && table.gameId && (
             <Link
               href={`/watch/${table.gameId}?analyze=1`}
               onClick={() => playTactileCue("tick")}
-              className="rounded-[8px] bg-wash px-2.5 py-1 text-[11.5px] font-bold text-ink-2 transition hover:bg-surface-3 hover:text-ink"
+              className="rounded-[5px] border border-gold-ink/50 px-3 py-[5px] text-[12px] font-semibold whitespace-nowrap text-gold-ink transition hover:bg-gold/10"
             >
               Analyze
             </Link>
           )}
-
           <Link
             href={href}
             onClick={() => playTactileCue("tick")}
-            className="font-semibold text-ink-3 transition hover:text-ink"
+            className="text-[12px] font-semibold whitespace-nowrap text-gold-ink underline-offset-4 hover:underline"
           >
             {isMine ? "Open table" : "Look on"} &rsaquo;
           </Link>
         </div>
-      </div>
-
-      {(slip || table.lookers.length > 0) && (
-        <div className="mt-1 truncate text-[11.5px] text-muted">
-          {slip
-            ? `${slip.endReason} · ${formatRelativeAge(slip.recordedAt)}`
-            : `${table.lookers.length} looking on`}
-        </div>
-      )}
-
-      <div className="mt-1.5 grid grid-cols-[26px_minmax(0,1fr)_56px_48px] items-center gap-2.5 text-[10px] font-semibold tracking-wide text-muted-2 uppercase">
-        <span />
-        <span className="min-w-0">Players</span>
-        <span className="text-right">Record</span>
-        <span className="text-right">Score</span>
-      </div>
-      <div className="mt-1 space-y-1">
-        {[
-          { seat: s1, score: slip?.p1Score, won: winnerSeat === 0 },
-          { seat: s2, score: slip?.p2Score, won: winnerSeat === 1 },
-        ].map(({ seat, score, won }, idx) => {
-          const entry = seat ? entryByUserId?.get(seat.userId) : undefined;
-          return (
-            <div key={idx} className="grid grid-cols-[26px_minmax(0,1fr)_56px_48px] items-center gap-2.5">
-              {seat ? (
-                <PlayerAvatar src={seat.avatarUrl} name={seat.name} size={26} />
-              ) : (
-                <span className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full bg-wash text-[10px] text-muted">
-                  —
-                </span>
-              )}
-              <div className="min-w-0 flex-1 leading-tight">
-                <div className="flex items-center gap-1.5">
-                  <span
-                    className={`truncate text-[13.5px] font-semibold ${
-                      won ? "text-ink" : "text-ink-2"
-                    }`}
-                  >
-                    {seat ? seat.name : "Open seat"}
-                  </span>
-                  {seat?.countryCode && (
-                    <CountryFlag code={seat.countryCode} className="h-3 w-4 shrink-0" />
-                  )}
-                  {won && (
-                    <span className="shrink-0 text-[10px] font-bold text-gold-ink">Won</span>
-                  )}
-                </div>
-                <div className="truncate text-[11px] tabular-nums text-muted">
-                  {seat
-                    ? `@${seat.handle} · ${seat.rating}${
-                        entry && entry.firsts > 0 ? ` · ${entry.firsts} firsts` : ""
-                      }`
-                    : "Waiting for a player"}
-                </div>
-              </div>
-              <span className="text-right text-[12px] font-medium tabular-nums text-muted">
-                {entry ? `${entry.wins}–${entry.losses}` : ""}
-              </span>
-              <span
-                className={`text-right text-[15px] font-bold tabular-nums ${
-                  won ? "text-gold-ink" : "text-ink-2"
-                }`}
-              >
-                {typeof score === "number" ? score : "—"}
-              </span>
-            </div>
-          );
-        })}
       </div>
     </div>
   );
@@ -422,7 +412,7 @@ function StandingsList({
 
   if (rows.length === 0) {
     return (
-      <Panel className="p-6 text-center">
+      <Panel className="m-4 p-6 text-center">
         <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-[12px] bg-wash text-gold-ink">
           <TrophyTileIcon size={22} />
         </div>
@@ -439,62 +429,17 @@ function StandingsList({
   const placeTone = ["text-gold-ink", "text-ink-3", "text-bronze-ink"];
 
   return (
-    <div className="space-y-4">
-      {isComplete && rows.length >= 2 && (
-        <div className="grid gap-3 sm:grid-cols-3">
-          {rows.slice(0, 3).map((row, idx) => (
-            <Panel
-              key={row.entry.userId}
-              className={`p-4 ${idx === 0 ? "border-gold/40 bg-gold/[0.05]" : ""}`}
-            >
-              <div className="flex items-center justify-between text-[11.5px] font-semibold">
-                <span className={placeTone[idx] ?? "text-muted"}>
-                  {formatStandingRank(row.rank, row.tied)}
-                </span>
-                <span className="tabular-nums text-muted">
-                  {row.entry.wins}–{row.entry.losses}
-                  {row.entry.draws > 0 ? `–${row.entry.draws}` : ""}
-                </span>
-              </div>
-              <div className="mt-3">
-                <PlayerAvatar
-                  src={row.entry.avatarUrl}
-                  name={row.entry.name}
-                  size={36}
-                />
-                <div className="mt-2 min-w-0">
-                  <div
-                    title={row.entry.name}
-                    className="truncate text-[13.5px] font-semibold text-ink"
-                  >
-                    {row.entry.name}
-                  </div>
-                  <div className="truncate text-[11.5px] text-muted">
-                    @{row.entry.handle}
-                  </div>
-                </div>
-              </div>
-              <div
-                className={`mt-2 text-[12px] font-semibold tabular-nums ${
-                  row.entry.spread > 0
-                    ? "text-emerald-ink"
-                    : row.entry.spread < 0
-                      ? "text-crimson-ink"
-                      : "text-muted"
-                }`}
-              >
-                Spread {formatSpread(row.entry.spread)}
-              </div>
-            </Panel>
-          ))}
-        </div>
+    <div>
+      {!isComplete && (
+        <p className="px-4 pt-3 text-[12px] text-muted">
+          Standings are provisional until every result is in.
+        </p>
       )}
-
-      <Panel className="divide-y divide-line overflow-hidden shadow-card">
-        <div className="grid grid-cols-[minmax(58px,auto)_minmax(0,1fr)_56px_68px] items-center gap-2.5 bg-rail/60 px-4 py-2.5 text-[11.5px] font-medium text-muted sm:px-5">
-          <span>Place</span>
+      <div className="divide-y divide-line">
+        <div className="grid grid-cols-[minmax(0,1fr)_36px_36px_64px] items-center gap-2 border-b border-line px-4 py-2 text-[11px] font-semibold tracking-[0.12em] text-muted-2 uppercase">
           <span>Player</span>
-          <span className="text-right">W–L</span>
+          <span className="text-center">W</span>
+          <span className="text-center">L</span>
           <span className="text-right">Spread</span>
         </div>
         {rows.map((row) => {
@@ -509,19 +454,18 @@ function StandingsList({
                     cur === row.entry.userId ? null : row.entry.userId,
                   )
                 }
-                className="grid w-full min-h-[56px] cursor-pointer grid-cols-[minmax(58px,auto)_minmax(0,1fr)_56px_68px] items-center gap-2.5 px-4 py-2.5 text-left transition hover:bg-surface-2 sm:px-5"
+                className="grid w-full min-h-[54px] cursor-pointer grid-cols-[minmax(0,1fr)_36px_36px_64px] items-center gap-2 px-4 py-2 text-left transition hover:bg-surface-2"
               >
-                <span
-                  className={`text-[12.5px] font-semibold tabular-nums ${
-                    row.rank <= 3
-                      ? placeTone[row.rank - 1] ?? "text-ink"
-                      : "text-muted"
-                  }`}
-                >
-                  {formatStandingRank(row.rank, row.tied)}
-                </span>
-
                 <div className="flex min-w-0 items-center gap-2.5">
+                  <span
+                    className={`w-6 shrink-0 text-[12.5px] font-semibold tabular-nums ${
+                      row.rank <= 3
+                        ? placeTone[row.rank - 1] ?? "text-ink"
+                        : "text-muted"
+                    }`}
+                  >
+                    {formatStandingRank(row.rank, row.tied)}
+                  </span>
                   <PlayerAvatar
                     src={row.entry.avatarUrl}
                     name={row.entry.name}
@@ -545,9 +489,11 @@ function StandingsList({
                   </div>
                 </div>
 
-                <span className="text-right text-[13.5px] font-semibold tabular-nums text-ink">
-                  {row.entry.wins}–{row.entry.losses}
-                  {row.entry.draws > 0 ? `–${row.entry.draws}` : ""}
+                <span className="text-center text-[13.5px] font-medium tabular-nums text-ink-2">
+                  {row.entry.wins}
+                </span>
+                <span className="text-center text-[13.5px] font-medium tabular-nums text-ink-2">
+                  {row.entry.losses}
                 </span>
 
                 <span
@@ -564,11 +510,12 @@ function StandingsList({
               </button>
 
               {isOpen && (
-                <div className="border-t border-line bg-rail/60 px-4 py-3 text-[12.5px] text-ink-3 sm:px-5">
+                <div className="border-t border-line bg-rail/60 px-4 py-3 text-[12.5px] text-ink-3">
                   <div>{row.tiebreakNote}</div>
                   <div className="mt-1 text-muted">
                     Firsts: {row.entry.firsts} · High game:{" "}
                     {row.entry.highGame || "—"}
+                    {row.entry.draws > 0 ? ` · Draws: ${row.entry.draws}` : ""}
                     {row.entry.bestWord
                       ? ` · Best word: ${row.entry.bestWord.word} (+${row.entry.bestWord.points})`
                       : ""}
@@ -578,7 +525,7 @@ function StandingsList({
             </div>
           );
         })}
-      </Panel>
+      </div>
     </div>
   );
 }
@@ -937,7 +884,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
   return (
     <AppShell active="tournaments">
       <TournamentRoomWatcher slug={t.slug} onChange={() => void refresh()} />
-      <div className="mx-auto w-full max-w-[1440px] px-4 pt-5 pb-16 sm:px-7 sm:pt-7">
+      <div className="mx-auto flex w-full max-w-[1240px] flex-col px-4 pt-4 pb-6 sm:px-5 lg:h-[calc(100dvh-2rem)] lg:pb-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-[12.5px] text-muted">
           <Link href="/tournaments" className="font-medium hover:text-ink">
             &larr; Noticeboard
@@ -953,125 +900,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
           </span>
         </div>
 
-        <section className="rounded-[16px] border border-line bg-surface px-5 py-4 shadow-card">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                <span
-                  className={`h-2 w-2 shrink-0 rounded-full ${eventStatusDot(t.status)}`}
-                  aria-hidden="true"
-                />
-                <h1 className="text-[20px] font-bold leading-tight tracking-[-0.01em] text-ink">
-                  {t.name}
-                </h1>
-                <span className="text-[12px] font-medium text-muted">
-                  {formatEventStateWord(t.status)}
-                </span>
-              </div>
-
-              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-muted">
-                <span>{formatTournamentSummaryLine(t)}</span>
-                <span className="tabular-nums">
-                  {activePlayersCount} of {t.capacity} players
-                </span>
-                <span>
-                  Hosted by{" "}
-                  <Link
-                    href={`/directors/${encodeURIComponent(t.hostHandle)}`}
-                    className="font-medium text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink"
-                  >
-                    @{t.hostHandle}
-                  </Link>
-                </span>
-                {heroNote && <span className="tabular-nums">{heroNote}</span>}
-              </div>
-            </div>
-
-            {baton && (
-              <div className="shrink-0">
-                <BatonButton baton={baton} busy={busy} />
-              </div>
-            )}
-          </div>
-        </section>
-
         <ErrorBanner message={error} onDismiss={() => setError(null)} />
-
-        {/* Room tabs (Woogles-familiar skeleton, Koala names) + participant utilities */}
-        <div className="mb-5 mt-4 flex flex-wrap items-end justify-between gap-3 border-b border-line">
-          <div className="flex items-center gap-5" role="tablist" aria-label="Tournament room">
-            {(
-              [
-                { id: "tables", label: "Tables" },
-                { id: "standings", label: "Standings" },
-                ...(room.isCrew ? [{ id: "run", label: "Run sheet" }] : []),
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={activeTab === tab.id}
-                onClick={() => setTabChoice(tab.id as "tables" | "standings" | "run")}
-                className={`min-h-[40px] cursor-pointer border-b-2 px-1 text-[13px] transition ${
-                  activeTab === tab.id
-                    ? "border-gold-ink font-bold text-ink"
-                    : "border-transparent font-semibold text-muted hover:text-ink"
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 pb-2">
-            <Link
-              href={`/tournaments/${t.slug}/report`}
-              className="inline-flex min-h-[36px] items-center rounded-[10px] bg-wash px-3 text-[12.5px] font-semibold text-ink-2 transition hover:bg-surface-3 hover:text-ink"
-            >
-              Report
-            </Link>
-            {t.where !== "online" &&
-              room.myEntry &&
-              room.myEntry.status === "registered" &&
-              t.currentRound === 0 && (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void runAction("check_in")}
-                  className="koala-btn-emerald min-h-[36px] cursor-pointer rounded-[10px] px-3.5 text-[12.5px] font-extrabold disabled:opacity-50"
-                >
-                  I&apos;m here
-                </button>
-              )}
-            {room.isCrew &&
-              (!room.myEntry ||
-                room.myEntry.status === "withdrawn" ||
-                room.myEntry.status === "removed") &&
-              (t.status === "registration" ||
-                (t.status === "live" && t.kind === "arena")) && (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void runAction("join")}
-                  className="min-h-[36px] cursor-pointer rounded-[10px] bg-wash px-3.5 text-[12.5px] font-semibold text-gold-ink transition hover:bg-surface-3 disabled:opacity-50"
-                >
-                  Join event
-                </button>
-              )}
-            {room.myEntry &&
-              room.myEntry.status !== "withdrawn" &&
-              (t.status === "registration" || t.status === "live") && (
-                <button
-                  type="button"
-                  onClick={() => void runAction("withdraw")}
-                  className="min-h-[36px] cursor-pointer px-2 text-[12.5px] font-medium text-muted hover:text-crimson-ink"
-                >
-                  Withdraw
-                </button>
-              )}
-          </div>
-        </div>
 
         {/* Quiet Pause Banner (Flow F4) */}
         {t.status === "paused" && (
@@ -1151,11 +980,11 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
           </Panel>
         )}
 
-        <div className="grid gap-5 lg:grid-cols-[248px_minmax(0,1fr)_264px] lg:items-start">
+        <div className="grid min-h-0 flex-1 gap-[18px] lg:grid-cols-[340px_minmax(0,1fr)_330px]">
           {/* Left rail: Players / Room — Woogles pane, Koala contents (feed lives here now) */}
-          <aside className="order-2 min-w-0 lg:order-1 lg:sticky lg:top-4">
-            <Panel className="overflow-hidden shadow-card">
-              <div className="flex border-b border-line" role="tablist" aria-label="Players and room">
+          <aside className="order-2 flex min-h-0 min-w-0 flex-col lg:order-1 lg:h-full">
+            <section className="flex min-h-0 flex-col overflow-hidden rounded-[10px] border border-line bg-surface shadow-card lg:h-full">
+              <div className="flex shrink-0 items-center justify-center gap-10 border-b border-line px-4" role="tablist" aria-label="Players and room">
                 {(
                   [
                     { id: "players", label: "Players" },
@@ -1168,10 +997,10 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                     role="tab"
                     aria-selected={leftTab === tab.id}
                     onClick={() => setLeftTab(tab.id)}
-                    className={`min-h-[40px] flex-1 cursor-pointer border-b-2 text-[12px] transition ${
+                    className={`min-h-[44px] cursor-pointer border-b-2 px-1 text-[12px] font-semibold tracking-[0.14em] uppercase transition ${
                       leftTab === tab.id
-                        ? "border-gold-ink font-bold text-ink"
-                        : "border-transparent font-semibold text-muted hover:text-ink"
+                        ? "border-gold-ink text-gold-ink"
+                        : "border-transparent text-muted hover:text-ink"
                     }`}
                   >
                     {tab.label}
@@ -1180,7 +1009,13 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
               </div>
 
               {leftTab === "players" ? (
-                <div className="max-h-[560px] overflow-y-auto">
+                <div className="min-h-0 flex-1 overflow-y-auto max-lg:max-h-[380px]">
+                  <div className="flex items-center justify-between gap-2 px-4 py-2.5">
+                    <span className="truncate text-[13px] font-semibold text-ink">{t.name}</span>
+                    <span className="shrink-0 text-[11px] font-semibold tracking-[0.12em] text-muted-2 uppercase">
+                      {activePlayersCount} players
+                    </span>
+                  </div>
                   {t.divisions.map((div) => {
                     const members = room.entries.filter(
                       (e) =>
@@ -1190,7 +1025,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                     );
                     return (
                       <div key={div.id}>
-                        <div className="border-b border-line bg-rail/60 px-4 py-2 text-[11px] font-bold tracking-wide text-muted-2 uppercase">
+                        <div className="border-b border-line bg-[#f6ead0] px-4 py-2 text-[12.5px] font-semibold text-ink-2">
                           {div.name} · {members.length}
                         </div>
                         {members.length === 0 ? (
@@ -1254,8 +1089,8 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                   })}
                 </div>
               ) : (
-                <div>
-                  <div className="flex items-center justify-between px-4 py-2.5">
+                <div className="flex min-h-0 flex-1 flex-col">
+                  <div className="flex shrink-0 items-center justify-between px-4 py-2.5">
                     <span className="text-[11px] font-bold tracking-wide text-muted-2 uppercase">
                       Room feed
                     </span>
@@ -1269,7 +1104,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                       </button>
                     )}
                   </div>
-                  <div className="max-h-[520px] divide-y divide-line overflow-y-auto border-t border-line">
+                  <div className="min-h-0 flex-1 divide-y divide-line overflow-y-auto border-t border-line max-lg:max-h-[380px]">
                     {room.feed.length === 0 ? (
                       <div className="px-4 py-4 text-[12.5px] text-muted">
                         Room opened. Score slips and round announcements appear here.
@@ -1292,13 +1127,112 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                   </div>
                 </div>
               )}
-            </Panel>
+            </section>
           </aside>
 
-          {/* Primary Column: Your Table + Main Surface */}
-          <div className="order-1 min-w-0 space-y-6 lg:order-2">
+          {/* Center pane: state line, tabs, surface, pinned round bar (Woogles geometry, Koala skin) */}
+          <section className="order-1 flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[10px] border border-line bg-surface shadow-card lg:order-2 lg:h-full">
+            {/* State line: the one sentence + participant actions + the baton */}
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-line px-4 py-2.5">
+              <span className="min-w-0 truncate text-[12.5px] font-medium tabular-nums text-muted">
+                {heroNote ||
+                  `${formatEventStateWord(t.status)} · ${formatTournamentSummaryLine(t)}`}
+              </span>
+              <div className="flex shrink-0 items-center gap-2">
+                {t.where !== "online" &&
+                  room.myEntry &&
+                  room.myEntry.status === "registered" &&
+                  t.currentRound === 0 && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void runAction("check_in")}
+                      className="koala-btn-emerald min-h-[36px] cursor-pointer rounded-[10px] px-3.5 text-[12.5px] font-extrabold disabled:opacity-50"
+                    >
+                      I&apos;m here
+                    </button>
+                  )}
+                {room.isCrew &&
+                  (!room.myEntry ||
+                    room.myEntry.status === "withdrawn" ||
+                    room.myEntry.status === "removed") &&
+                  (t.status === "registration" ||
+                    (t.status === "live" && t.kind === "arena")) && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void runAction("join")}
+                      className="min-h-[36px] cursor-pointer rounded-[10px] bg-wash px-3.5 text-[12.5px] font-semibold text-gold-ink transition hover:bg-surface-3 disabled:opacity-50"
+                    >
+                      Join event
+                    </button>
+                  )}
+                {room.myEntry &&
+                  room.myEntry.status !== "withdrawn" &&
+                  (t.status === "registration" || t.status === "live") && (
+                    <button
+                      type="button"
+                      onClick={() => void runAction("withdraw")}
+                      className="min-h-[36px] cursor-pointer px-2 text-[12.5px] font-medium text-muted hover:text-crimson-ink"
+                    >
+                      Withdraw
+                    </button>
+                  )}
+                <BatonButton baton={baton} busy={busy} />
+              </div>
+            </div>
+
+            {/* Tabs */}
+            <div
+              className="flex shrink-0 items-center justify-center gap-8 border-b border-line px-4 sm:gap-12"
+              role="tablist"
+              aria-label="Tournament room"
+            >
+              {(
+                [
+                  { id: "tables", label: "Tables" },
+                  { id: "standings", label: "Standings" },
+                  ...(room.isCrew ? [{ id: "run", label: "Run sheet" }] : []),
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === tab.id}
+                  onClick={() => setTabChoice(tab.id as "tables" | "standings" | "run")}
+                  className={`min-h-[44px] cursor-pointer border-b-2 px-1 text-[12px] font-semibold tracking-[0.14em] uppercase transition ${
+                    activeTab === tab.id
+                      ? "border-gold-ink text-gold-ink"
+                      : "border-transparent text-muted hover:text-ink"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Division selector (Woogles-style dropdown, Koala skin) */}
+            {t.divisions.length > 1 && activeTab !== "run" && (
+              <div className="shrink-0 border-b border-line px-4 py-3">
+                <select
+                  aria-label="Division"
+                  value={selectedDivisionId ?? t.divisions[0].id}
+                  onChange={(e) => setSelectedDivisionId(e.target.value)}
+                  className="h-[40px] w-full rounded-[6px] border border-line-strong bg-surface px-3 text-[14px] text-ink focus:border-gold focus:outline-none sm:max-w-[240px]"
+                >
+                  {t.divisions.map((div) => (
+                    <option key={div.id} value={div.id}>
+                      {div.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            <div className="min-h-0 flex-1 lg:overflow-y-auto">
             {room.myTable && t.status === "live" && (
-              <section>
+              <section className="px-4 pt-4">
                 {room.myTable.isBye ? (
                   <Panel className="overflow-hidden border-gold/35">
                     <TableLedgerRow table={room.myTable} slug={t.slug} isMine />
@@ -1375,36 +1309,6 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
               </section>
             )}
 
-            {/* Division switcher — shared by Tables and Standings */}
-            {t.divisions.length > 1 && activeTab !== "run" && (
-              <div
-                className="inline-flex flex-wrap rounded-[11px] border border-line bg-rail p-1"
-                role="tablist"
-                aria-label="Division"
-              >
-                {t.divisions.map((div) => {
-                  const active =
-                    (selectedDivisionId ?? t.divisions[0].id) === div.id;
-                  return (
-                    <button
-                      key={div.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => setSelectedDivisionId(div.id)}
-                      className={`min-h-[34px] cursor-pointer rounded-[8px] px-3 text-[12.5px] font-medium transition ${
-                        active
-                          ? "bg-wash font-semibold text-ink shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
-                          : "text-muted hover:text-ink"
-                      }`}
-                    >
-                      {div.name}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
             {activeTab === "run" && room.isCrew && room.myRole ? (
               <DirectorPanel
                 room={room}
@@ -1431,31 +1335,20 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
               </section>
             ) : (
               <section>
-                <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <h2 className="text-[15px] font-semibold text-ink">
-                    {t.currentRound > 0 ? `Round ${shownRound} tables` : "Tables"}
-                  </h2>
-                  {shownRoundTables.length > 0 && (
-                    <span className="text-[12px] tabular-nums text-muted">
-                      {shownRoundTables.filter((tbl) => tbl.status === "recorded").length} of{" "}
-                      {shownRoundTables.length} finished
-                    </span>
-                  )}
-                  {shownRound !== t.currentRound && (
-                    <span className="text-[12px] font-medium text-gold-ink">
-                      Looking back ·{" "}
-                      <button
-                        type="button"
-                        onClick={() => setViewRound(null)}
-                        className="cursor-pointer underline underline-offset-4 hover:text-ink"
-                      >
-                        back to round {t.currentRound}
-                      </button>
-                    </span>
-                  )}
-                </div>
+                {shownRound !== t.currentRound && (
+                  <div className="flex flex-wrap items-center gap-x-3 px-4 py-2.5 text-[12px] font-medium text-gold-ink">
+                    <span>Looking back at round {shownRound}</span>
+                    <button
+                      type="button"
+                      onClick={() => setViewRound(null)}
+                      className="cursor-pointer underline underline-offset-4 hover:text-ink"
+                    >
+                      back to round {t.currentRound}
+                    </button>
+                  </div>
+                )}
                 {shownRoundTables.length === 0 ? (
-                  <Panel className="p-5 sm:p-6">
+                  <Panel className="m-4 p-5 sm:p-6">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <div className="text-[15px] font-semibold text-ink">
@@ -1503,7 +1396,14 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                     )}
                   </Panel>
                 ) : (
-                  <Panel className="divide-y divide-line overflow-hidden shadow-card">
+                  <div>
+                    <div className="grid grid-cols-[minmax(0,1fr)_58px_54px_96px] items-center gap-3 border-b border-line px-4 py-2 text-[11px] font-semibold tracking-[0.12em] text-muted-2 uppercase">
+                      <span>Players</span>
+                      <span className="text-center">W/L</span>
+                      <span className="text-right">Score</span>
+                      <span />
+                    </div>
+                    <div className="divide-y divide-line">
                     {shownRoundTables.map((tbl) => (
                       <TableLedgerRow
                         key={tbl.id}
@@ -1527,92 +1427,124 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                         }}
                       />
                     ))}
-                  </Panel>
-                )}
-
-                {/* Round browser — pinned while scrolling the tables */}
-                {t.totalRounds > 0 && (
-                  <div className="mt-4 flex justify-center">
-                    <div className="inline-flex items-center gap-1 rounded-full border border-line bg-rail/95 px-1.5 py-1 shadow-card backdrop-blur">
-                      <button
-                        type="button"
-                        aria-label="Previous round"
-                        disabled={shownRound <= 1}
-                        onClick={() => setViewRound(shownRound - 1)}
-                        className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[15px] font-bold text-muted transition hover:bg-surface-3 hover:text-ink disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent"
-                      >
-                        ‹
-                      </button>
-                      <span className="px-2 text-[12.5px] font-bold whitespace-nowrap tabular-nums text-ink">
-                        Round {shownRound} of {t.totalRounds}
-                        {shownRound === t.currentRound && t.currentRound > 0 && t.status === "live"
-                          ? " · now"
-                          : ""}
-                      </span>
-                      <button
-                        type="button"
-                        aria-label="Next round"
-                        disabled={shownRound >= maxPairedRound}
-                        onClick={() => setViewRound(shownRound + 1)}
-                        className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[15px] font-bold text-muted transition hover:bg-surface-3 hover:text-ink disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent"
-                      >
-                        ›
-                      </button>
                     </div>
                   </div>
                 )}
+
               </section>
             )}
+            </div>
 
-          </div>
-
-          {/* Right Summary Rail: Vertical Round Ledger & Event Details */}
-          <aside className="order-3 space-y-5 lg:sticky lg:top-4">
-            <VerticalRoundLedger
-              t={t}
-              rounds={room.rounds}
-              tablesCount={room.tables.length}
-            />
-
-            <Panel className="overflow-hidden shadow-card">
-              <div className="border-b border-line px-4 py-3 sm:px-5">
-                <h2 className="text-[13.5px] font-semibold text-ink">
-                  About this night
-                </h2>
-              </div>
-              {t.description && (
-                <div className="border-b border-line px-4 py-3 text-[12.5px] leading-relaxed whitespace-pre-line text-ink-2 sm:px-5">
-                  {t.description}
+            {/* Round bar — center card footer (Woogles geometry, Koala sand) */}
+            {t.totalRounds > 0 && (
+              <div className="flex h-[54px] shrink-0 items-stretch border-t border-line">
+                <button
+                  type="button"
+                  aria-label="Previous round"
+                  disabled={shownRound <= 1}
+                  onClick={() => setViewRound(shownRound - 1)}
+                  className="flex w-[34%] cursor-pointer items-center gap-2 px-3 disabled:cursor-default disabled:opacity-40"
+                >
+                  <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full border border-line-strong text-[16px] leading-none text-ink">
+                    ‹
+                  </span>
+                  {shownRound > 1 && (
+                    <span className="text-[13px] font-semibold whitespace-nowrap text-gold-ink">
+                      Round {shownRound - 1}
+                    </span>
+                  )}
+                </button>
+                <div className="flex flex-1 items-center justify-center bg-[#f1e3bd] text-[16px] font-semibold tabular-nums whitespace-nowrap text-ink">
+                  Round {shownRound}
                 </div>
-              )}
-              <div className="divide-y divide-line text-[13px]">
-                <div className="flex items-center justify-between px-4 py-2.5 sm:px-5">
+                <button
+                  type="button"
+                  aria-label="Next round"
+                  disabled={shownRound >= maxPairedRound}
+                  onClick={() => setViewRound(shownRound + 1)}
+                  className="flex w-[34%] cursor-pointer items-center justify-end gap-2 px-3 disabled:cursor-default disabled:opacity-40"
+                >
+                  {shownRound < maxPairedRound && (
+                    <span className="text-[12px] font-medium whitespace-nowrap text-muted">
+                      Round {shownRound + 1}
+                    </span>
+                  )}
+                  <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full border border-line-strong text-[16px] leading-none text-ink">
+                    ›
+                  </span>
+                </button>
+              </div>
+            )}
+          </section>
+
+          {/* Right Summary Rail: About this night & round ledger */}
+          <aside className="order-3 min-h-0 space-y-5 lg:h-full lg:overflow-y-auto lg:pr-0.5">
+            <section className="overflow-hidden rounded-[10px] border border-line bg-surface shadow-card">
+              <div className="px-5 py-4">
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`h-2 w-2 shrink-0 rounded-full ${eventStatusDot(t.status)}`}
+                    aria-hidden="true"
+                  />
+                  <h1 className="text-[21px] font-bold leading-tight text-ink">{t.name}</h1>
+                </div>
+                <div className="mt-1 text-[12.5px] text-muted">
+                  {formatEventStateWord(t.status)} · {formatTournamentSummaryLine(t)}
+                </div>
+                <div className="mt-2 text-[13.5px] text-muted">
+                  Hosted by{" "}
+                  <Link
+                    href={`/directors/${encodeURIComponent(t.hostHandle)}`}
+                    className="font-semibold text-gold-ink hover:underline underline-offset-4"
+                  >
+                    @{t.hostHandle}
+                  </Link>
+                </div>
+                <div className="mt-5 text-[11px] font-semibold tracking-[0.18em] text-muted-2 uppercase">
+                  About this night
+                </div>
+                {t.description ? (
+                  <div className="mt-2 text-[13.5px] leading-relaxed whitespace-pre-line text-ink-2">
+                    {t.description}
+                  </div>
+                ) : (
+                  <div className="mt-2 text-[13px] text-muted">No notes from the host yet.</div>
+                )}
+              </div>
+              <div className="divide-y divide-line border-t border-line text-[13px]">
+                <div className="flex items-center justify-between px-5 py-2.5">
                   <span className="text-muted">Lexicon</span>
                   <LexiconBadge dictionary={t.rules.dictionary} />
                 </div>
-                <div className="flex items-center justify-between px-4 py-2.5 sm:px-5">
+                <div className="flex items-center justify-between px-5 py-2.5">
                   <span className="text-muted">Clock</span>
                   <span className="font-medium tabular-nums text-ink">
                     {t.rules.minutesPerSide} min
                     {t.rules.incrementSec ? ` + ${t.rules.incrementSec}s` : ""}
                   </span>
                 </div>
-                <div className="flex items-center justify-between px-4 py-2.5 sm:px-5">
+                <div className="flex items-center justify-between px-5 py-2.5">
                   <span className="text-muted">Challenge</span>
                   <span className="font-medium text-ink">
                     {formatChallengeRuleShort(t.rules.challengeRule)}
                   </span>
                 </div>
-                <div className="flex items-center justify-between px-4 py-2.5 sm:px-5">
-                  <span className="text-muted">Director</span>
+                <div className="flex items-center justify-between px-5 py-2.5">
+                  <span className="text-muted">Players</span>
+                  <span className="font-medium tabular-nums text-ink">
+                    {activePlayersCount} of {t.capacity}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between px-5 py-2.5">
+                  <span className="text-muted">Report</span>
                   <Link
-                    href={`/directors/${encodeURIComponent(t.hostHandle)}`}
-                    className="font-medium text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink"
+                    href={`/tournaments/${t.slug}/report`}
+                    className="font-semibold text-gold-ink hover:underline underline-offset-4"
                   >
-                    @{t.hostHandle}
+                    View report
                   </Link>
                 </div>
-                <div className="flex items-center justify-between px-4 py-2.5 sm:px-5">
+                <div className="flex items-center justify-between px-5 py-2.5">
                   <span className="text-muted">Share</span>
                   <button
                     type="button"
@@ -1631,7 +1563,13 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                   </button>
                 </div>
               </div>
-            </Panel>
+            </section>
+
+            <VerticalRoundLedger
+              t={t}
+              rounds={room.rounds}
+              tablesCount={room.tables.length}
+            />
           </aside>
         </div>
       </div>

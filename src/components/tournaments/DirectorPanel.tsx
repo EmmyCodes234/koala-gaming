@@ -217,8 +217,41 @@ export function DirectorPanel({
   };
 
   return (
-    <div className="mb-6 space-y-4">
+    <div className="space-y-4 px-4 py-4">
       <ErrorBanner message={error} onDismiss={() => setError(null)} />
+
+      {/* Entrants first (Woogles Director Tools pattern) */}
+      <Panel className="overflow-hidden">
+        {t.divisions.map((div) => {
+          const members = room.entries.filter(
+            (e) =>
+              e.divisionId === div.id &&
+              e.status !== "withdrawn" &&
+              e.status !== "removed",
+          );
+          return (
+            <div key={div.id}>
+              <div className="bg-[#f6ead0] px-4 py-2.5 text-[14px] font-semibold text-ink">
+                {div.name} entrants
+              </div>
+              {members.length === 0 ? (
+                <p className="px-4 py-3 text-[12.5px] text-muted">No players yet.</p>
+              ) : (
+                <div className="py-1.5">
+                  {members.map((e) => (
+                    <div key={e.id} className="px-4 py-[3px] text-[13px] text-ink-2">
+                      {e.name}{" "}
+                      <span className="text-muted">
+                        ({e.wins}–{e.losses})
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </Panel>
 
       {/* Draft Readiness Checklist (Flow B7) */}
       {t.status === "draft" && bundle && (
@@ -254,8 +287,8 @@ export function DirectorPanel({
 
       {/* 5-Row Director Run Sheet (Section 8.4 — no 18-button toolbox) */}
       <Panel className="divide-y divide-line overflow-hidden">
-        <div className="flex items-center justify-between px-4 py-3 sm:px-5">
-          <span className="text-[13.5px] font-semibold text-ink">Run sheet</span>
+        <div className="flex items-center justify-between bg-[#f6ead0] px-4 py-2.5">
+          <span className="text-[14px] font-semibold text-ink">Run sheet</span>
           <span className="text-[12px] font-medium text-muted capitalize">{myRole}</span>
         </div>
 
@@ -800,7 +833,7 @@ export function DirectorPanel({
       {/* Attention / Escalated / Disputed Tables (Flow D11 / D16 / E7) */}
       {attentionTables.length > 0 && (
         <Panel className="divide-y divide-line">
-          <div className="px-4 py-3 text-[13px] font-bold text-ink sm:px-5">
+          <div className="bg-[#f6ead0] px-4 py-2.5 text-[14px] font-semibold text-ink">
             Tables needing attention
           </div>
           {attentionTables.map((tbl) => (
