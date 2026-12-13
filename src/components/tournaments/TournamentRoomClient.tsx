@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   computeStandings,
   formatEventStateWord,
@@ -323,7 +323,7 @@ function TableLedgerRow({
         </div>
       </div>
 
-      <div className="mt-1.5 grid grid-cols-[minmax(0,1fr)_58px_54px_96px] items-center gap-3">
+      <div className="mt-1.5 grid grid-cols-[minmax(0,1fr)_54px_50px_88px] items-center gap-2.5">
         <div className="min-w-0">
           {[s1, s2].map((seat, idx) => {
             const won = idx === 0 ? winnerSeat === 0 : winnerSeat === 1;
@@ -338,11 +338,6 @@ function TableLedgerRow({
                 </span>
                 {seat?.countryCode && (
                   <CountryFlag code={seat.countryCode} className="h-3 w-4 shrink-0" />
-                )}
-                {seat && (
-                  <span className="min-w-0 truncate text-[11.5px] text-muted">
-                    @{seat.handle}
-                  </span>
                 )}
                 {won && (
                   <span className="shrink-0 rounded-full bg-gold/15 px-1.5 py-px text-[10px] font-bold text-gold-ink">
@@ -740,6 +735,10 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
 
   const activeTab: "tables" | "standings" | "run" =
     tabChoice ?? (directorMode && room?.isCrew ? "run" : defaultSurface);
+  const contentRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    contentRef.current?.scrollTo({ top: 0 });
+  }, [activeTab, shownRound]);
 
   // Compute the single baton (Law 2: exactly one filled button per surface).
   const baton = useMemo<BatonAction | null>(() => {
@@ -911,72 +910,57 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
 
         {/* Ceremony (Flow G2) when final or archived */}
         {(t.status === "final" || t.status === "archived") && (
-          <Panel className="mb-6 p-5 sm:p-6">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-start gap-3">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] bg-wash text-gold-ink">
-                  <TrophyTileIcon size={22} />
-                </span>
-                <div>
-                  <div className="text-[12px] font-semibold text-gold-ink">
+          <Panel className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-wash text-gold-ink">
+                <TrophyTileIcon size={19} />
+              </span>
+              <div className="min-w-0 leading-tight">
+                <div className="truncate text-[13.5px]">
+                  <span className="font-semibold text-gold-ink">
                     {t.status === "final" ? "Provisional champion" : "Champion"}
-                  </div>
-                  <div className="mt-0.5 text-[18px] font-semibold text-ink">
-                    {room.champion
-                      ? `${room.champion.entry.name} (@${room.champion.entry.handle})`
-                      : "Event complete"}
-                  </div>
+                  </span>
                   {room.champion && (
-                    <div className="mt-0.5 text-[13px] text-muted">
-                      {room.champion.entry.wins}W–{room.champion.entry.losses}L ·{" "}
-                      {formatSpread(room.champion.entry.spread)} · Division 1 · Open
-                    </div>
-                  )}
-                  {t.status === "final" && t.provisionalUntil && (
-                    <div className="mt-1 text-[12px] text-muted">
-                      Provisional until{" "}
-                      {new Date(t.provisionalUntil).toLocaleString(undefined, {
-                        month: "short",
-                        day: "numeric",
-                        hour: "numeric",
-                        minute: "2-digit",
-                      })}
-                      .
-                    </div>
+                    <span className="font-semibold text-ink">
+                      {" "}
+                      · {room.champion.entry.name} (@{room.champion.entry.handle})
+                    </span>
                   )}
                 </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => void handleShareCeremony(myStanding ?? room.champion, t)}
-                  className="koala-btn-amber min-h-[42px] cursor-pointer rounded-[10px] px-4 text-[12.5px] font-extrabold"
-                >
-                  {copiedShare ? "Copied!" : "Share your result"}
-                </button>
-                <Link
-                  href={`/tournaments/${t.slug}/report`}
-                  className="inline-flex min-h-[42px] items-center justify-center rounded-[10px] bg-wash px-4 text-[12.5px] font-semibold text-ink-2 hover:bg-surface-3"
-                >
-                  View report
-                </Link>
+                <div className="truncate text-[12px] text-muted">
+                  {room.champion
+                    ? `${room.champion.entry.wins}W–${room.champion.entry.losses}L · ${formatSpread(room.champion.entry.spread)}`
+                    : "Event complete"}
+                  {myStanding
+                    ? ` · Your finish ${formatStandingRank(myStanding.rank, myStanding.tied)} · ${myStanding.entry.wins}W–${myStanding.entry.losses}L · ${formatSpread(myStanding.entry.spread)}`
+                    : ""}
+                  {t.status === "final" &&
+                    t.provisionalUntil &&
+                    ` · Provisional until ${new Date(t.provisionalUntil).toLocaleString(undefined, {
+                      month: "short",
+                      day: "numeric",
+                      hour: "numeric",
+                      minute: "2-digit",
+                    })}`}
+                </div>
               </div>
             </div>
 
-            {myStanding && (
-              <div className="mt-4 border-t border-line pt-3 text-[13px] text-ink-2">
-                Your finish:{" "}
-                <strong>
-                  {formatStandingRank(myStanding.rank, myStanding.tied)}
-                </strong>{" "}
-                · {myStanding.entry.wins}W–{myStanding.entry.losses}L ·{" "}
-                {formatSpread(myStanding.entry.spread)}
-                {myStanding.entry.highGame > 0
-                  ? ` · Best game ${myStanding.entry.highGame}`
-                  : ""}
-              </div>
-            )}
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void handleShareCeremony(myStanding ?? room.champion, t)}
+                className="koala-btn-amber min-h-[38px] cursor-pointer rounded-[10px] px-4 text-[12.5px] font-extrabold"
+              >
+                {copiedShare ? "Copied!" : "Share your result"}
+              </button>
+              <Link
+                href={`/tournaments/${t.slug}/report`}
+                className="inline-flex min-h-[38px] items-center justify-center rounded-[10px] bg-wash px-4 text-[12.5px] font-semibold text-ink-2 hover:bg-surface-3"
+              >
+                View report
+              </Link>
+            </div>
           </Panel>
         )}
 
@@ -1230,7 +1214,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
               </div>
             )}
 
-            <div className="min-h-0 flex-1 lg:overflow-y-auto">
+            <div ref={contentRef} className="min-h-0 flex-1 lg:overflow-y-auto">
             {room.myTable && t.status === "live" && (
               <section className="px-4 pt-4">
                 {room.myTable.isBye ? (
@@ -1397,7 +1381,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                   </Panel>
                 ) : (
                   <div>
-                    <div className="grid grid-cols-[minmax(0,1fr)_58px_54px_96px] items-center gap-3 border-b border-line px-4 py-2 text-[11px] font-semibold tracking-[0.12em] text-muted-2 uppercase">
+                    <div className="grid grid-cols-[minmax(0,1fr)_54px_50px_88px] items-center gap-2.5 border-b border-line px-4 py-2 text-[11px] font-semibold tracking-[0.12em] text-muted-2 uppercase">
                       <span>Players</span>
                       <span className="text-center">W/L</span>
                       <span className="text-right">Score</span>
