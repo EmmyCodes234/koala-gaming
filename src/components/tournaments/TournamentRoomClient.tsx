@@ -1059,7 +1059,11 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
 
   const bannerIcon =
     bannerKind === "champion" ? (
-      <TrophyTileIcon size={26} />
+      <img
+        src="/tournaments/trophy.png"
+        alt=""
+        className="h-[68px] w-[68px] object-contain drop-shadow-[0_4px_10px_rgba(90,64,8,0.35)]"
+      />
     ) : bannerKind === "paused" ? (
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M8 5v14M16 5v14" /></svg>
     ) : bannerKind === "draft" ? (
@@ -1106,7 +1110,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
 
         {/* Dynamic state banner — one hero that morphs with the tournament state */}
         <section
-          className={`relative mb-4 overflow-hidden rounded-[14px] border shadow-[0_12px_32px_rgba(6,18,12,0.35)] ${
+          className={`relative mx-auto mb-4 w-full max-w-[880px] overflow-hidden rounded-[14px] border shadow-[0_12px_32px_rgba(6,18,12,0.35)] ${
             bannerKind === "champion"
               ? "border-[#e7c65a]/70 bg-gradient-to-r from-[#f7e7b4] via-[#fff3cf] to-[#eac96a] text-[#2a1e05]"
               : bannerKind === "paused"
@@ -1118,11 +1122,11 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
           <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:gap-4 sm:px-5">
             <div className="flex min-w-0 flex-1 items-center gap-3.5">
               <span
-                className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full ${
+                className={
                   bannerKind === "champion"
-                    ? "border-2 border-dashed border-[#b8912f]/70 bg-[#2a1e05]/10 text-[#7a5b12]"
-                    : "bg-white/10 text-[#f2c14e] ring-1 ring-white/20"
-                }`}
+                    ? "flex h-[72px] w-[72px] shrink-0 items-center justify-center"
+                    : "flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/10 text-[#f2c14e] ring-1 ring-white/20"
+                }
                 aria-hidden="true"
               >
                 {bannerIcon}
