@@ -216,11 +216,112 @@ export function DirectorPanel({
     setPickedUserId(null);
   };
 
+  const toolClass = (active: boolean) =>
+    active
+      ? "inline-flex min-h-[38px] items-center rounded-[6px] border border-transparent bg-gold px-3.5 text-[12.5px] font-bold whitespace-nowrap text-[#201806] transition hover:bg-gold"
+      : "inline-flex min-h-[38px] items-center rounded-[6px] border border-gold-ink/40 px-3.5 text-[12.5px] font-semibold whitespace-nowrap text-gold-ink transition hover:bg-gold/10";
+
   return (
     <div className="space-y-4 px-4 py-4">
       <ErrorBanner message={error} onDismiss={() => setError(null)} />
 
-      {/* Entrants first (Woogles Director Tools pattern) */}
+      {/* Attention first — problems outrank everything else */}
+      {attentionTables.length > 0 && (
+        <Panel className="divide-y divide-line overflow-hidden">
+          <div className="bg-gradient-to-r from-[#eecf7d] to-[#dfa92e] px-4 py-3 text-[15px] font-bold text-[#2a1e05]">
+            Needs attention · {attentionTables.length}
+          </div>
+          {attentionTables.map((tbl) => (
+            <div
+              key={tbl.id}
+              className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-[13px]"
+            >
+              <div className="min-w-0">
+                <div className="font-bold text-ink">
+                  Table {tbl.tableNumber} · @{tbl.seats[0]?.handle} vs @{tbl.seats[1]?.handle}
+                </div>
+                <div className="text-[12px] text-muted">
+                  {(() => {
+                    const graceMs = t.where === "online" ? 180_000 : 300_000;
+                    const roundStartAt =
+                      room.rounds.find((r) => r.roundNumber === tbl.roundNumber)?.publishedAt ??
+                      tbl.updatedAt;
+                    const graceExpired =
+                      (tbl.status === "waiting" || tbl.status === "half_seated") &&
+                      now - roundStartAt >= graceMs;
+                    if (tbl.status === "disputed") {
+                      return `Flagged: ${tbl.dispute?.category.replace("_", " ")}`;
+                    }
+                    if (tbl.escalatedAt) {
+                      return `Director asked ${formatRelativeAge(tbl.escalatedAt)}${graceExpired ? " · Grace expired" : ""}`;
+                    }
+                    if (graceExpired) {
+                      return "Grace expired · ready to assign or forfeit";
+                    }
+                    return tbl.status === "half_seated" ? "1 seated · waiting" : "Waiting for seats";
+                  })()}
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {canPairOrManage &&
+                  (tbl.status === "waiting" || tbl.status === "half_seated") && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void seatPlayer(tbl.tableNumber)}
+                      className="min-h-[38px] cursor-pointer rounded-[6px] border border-gold-ink/40 px-3 text-[12px] font-bold whitespace-nowrap text-gold-ink transition hover:bg-gold/10 disabled:opacity-50"
+                    >
+                      Seat both
+                    </button>
+                  )}
+                {myRole !== "steward" && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenScoreSheet(tbl)}
+                    className="min-h-[38px] cursor-pointer rounded-[6px] border border-gold-ink/40 px-3 text-[12px] font-bold whitespace-nowrap text-gold-ink transition hover:bg-gold/10"
+                  >
+                    Resolve
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </Panel>
+      )}
+
+      {/* Draft readiness checklist — before entrants while setting up */}
+      {t.status === "draft" && bundle && (
+        <Panel className="p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-[14px] font-bold text-ink">Readiness checklist</h2>
+            {canPairOrManage && (
+              <button
+                type="button"
+                onClick={onPublish}
+                className="koala-btn-amber min-h-[40px] cursor-pointer rounded-[10px] px-4 text-[12.5px] font-extrabold"
+              >
+                Ready to publish
+              </button>
+            )}
+          </div>
+          <div className="mt-3 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+            {bundle.checklist.map((item) => (
+              <Link
+                key={item.id}
+                href={item.href}
+                className="flex items-center justify-between rounded-[8px] border border-line bg-rail px-3 py-2 text-[12.5px] hover:bg-surface-2"
+              >
+                <span className="text-ink-2">{item.label}</span>
+                <span className={item.ok ? "font-bold text-emerald-ink" : "font-bold text-gold-ink"}>
+                  {item.ok ? "Ready" : "Fix"}
+                </span>
+              </Link>
+            ))}
+          </div>
+        </Panel>
+      )}
+
+      {/* Entrants (Woogles Director Tools pattern) */}
       <Panel className="overflow-hidden">
         {t.divisions.map((div) => {
           const members = room.entries.filter(
@@ -253,38 +354,6 @@ export function DirectorPanel({
         })}
       </Panel>
 
-      {/* Draft Readiness Checklist (Flow B7) */}
-      {t.status === "draft" && bundle && (
-        <Panel className="p-4 sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-[14px] font-bold text-ink">Readiness checklist</h2>
-            {canPairOrManage && (
-              <button
-                type="button"
-                onClick={onPublish}
-                className="koala-btn-amber min-h-[40px] cursor-pointer rounded-[10px] px-4 text-[12.5px] font-extrabold"
-              >
-                Ready to publish
-              </button>
-            )}
-          </div>
-          <div className="mt-3 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-            {bundle.checklist.map((item) => (
-              <Link
-                key={item.id}
-                href={item.href}
-                className="flex items-center justify-between rounded-[8px] border border-line bg-rail px-3 py-2 text-[12.5px] hover:bg-surface-2"
-              >
-                <span className="text-ink-2">{item.label}</span>
-                <span className={item.ok ? "font-bold text-emerald-ink" : "font-bold text-gold-ink"}>
-                  {item.ok ? "Ready" : "Fix"}
-                </span>
-              </Link>
-            ))}
-          </div>
-        </Panel>
-      )}
-
       {/* 5-Row Director Run Sheet (Section 8.4 — no 18-button toolbox) */}
       <Panel className="divide-y divide-line overflow-hidden">
         <div className="flex items-center justify-between bg-gradient-to-r from-[#eecf7d] to-[#dfa92e] px-4 py-3">
@@ -304,7 +373,7 @@ export function DirectorPanel({
             <button
               type="button"
               onClick={() => toggleTool("add_player")}
-              className="min-h-[36px] cursor-pointer rounded-[9px] bg-wash px-3 text-[12px] font-semibold text-ink transition hover:bg-surface-3"
+              className="min-h-[38px] cursor-pointer rounded-[6px] border border-gold-ink/40 px-3.5 text-[12.5px] font-semibold whitespace-nowrap text-gold-ink transition hover:bg-gold/10"
             >
               {activeTool === "add_player" ? "Close" : "Add player"}
             </button>
@@ -327,7 +396,7 @@ export function DirectorPanel({
         )}
 
         {/* Row 3: Current round */}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-[13px] sm:px-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-gold/[0.07] px-4 py-3 text-[13px] sm:px-5">
           <div>
             <span className="font-semibold text-ink">
               {t.currentRound > 0 ? `Round ${t.currentRound}` : "Round 1"}
@@ -337,6 +406,16 @@ export function DirectorPanel({
                 ? `${completedInRound} of ${currentRoundTables.length} tables finished`
                 : "Not paired"}
             </span>
+            {currentRoundTables.length > 0 && (
+              <div className="mt-1.5 h-[5px] w-44 max-w-full overflow-hidden rounded-full bg-wash" aria-hidden="true">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-[#c9962e] to-[#f2c14e] transition-all duration-500"
+                  style={{
+                    width: `${Math.round((completedInRound / Math.max(1, currentRoundTables.length)) * 100)}%`,
+                  }}
+                />
+              </div>
+            )}
           </div>
           {canPairOrManage && (
             t.currentRound === 0 && t.status === "registration" ? (
@@ -357,7 +436,7 @@ export function DirectorPanel({
                     currentRoundTables[0];
                   if (target) onOpenScoreSheet(target);
                 }}
-                className="min-h-[36px] cursor-pointer rounded-[9px] bg-wash px-3 text-[12px] font-semibold text-ink transition hover:bg-surface-3"
+                className="min-h-[38px] cursor-pointer rounded-[6px] border border-gold-ink/40 px-3.5 text-[12.5px] font-semibold whitespace-nowrap text-gold-ink transition hover:bg-gold/10"
               >
                 Post result
               </button>
@@ -404,7 +483,7 @@ export function DirectorPanel({
                 <button
                   type="button"
                   onClick={onFinish}
-                  className="min-h-[36px] cursor-pointer rounded-[9px] bg-wash px-3 text-[12px] font-semibold text-ink transition hover:bg-surface-3"
+                  className="min-h-[38px] cursor-pointer rounded-[6px] border border-gold-ink/40 px-3.5 text-[12.5px] font-semibold whitespace-nowrap text-gold-ink transition hover:bg-gold/10"
                 >
                   Finish event
                 </button>
@@ -413,7 +492,7 @@ export function DirectorPanel({
                 <button
                   type="button"
                   onClick={() => setReopenOpen((v) => !v)}
-                  className="min-h-[36px] cursor-pointer rounded-[9px] bg-wash px-3 text-[12px] font-semibold text-ink transition hover:bg-surface-3"
+                  className="min-h-[38px] cursor-pointer rounded-[6px] border border-gold-ink/40 px-3.5 text-[12.5px] font-semibold whitespace-nowrap text-gold-ink transition hover:bg-gold/10"
                 >
                   {reopenOpen ? "Close" : "Reopen event"}
                 </button>
@@ -487,14 +566,14 @@ export function DirectorPanel({
 
       {/* Pairing Chooser + Draw Preview + Manual Pairing (Flows D2–D5, F2) */}
       {chooserOpen && bundle?.pairing && (
-        <Panel className="p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <Panel className="overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-[#eecf7d] to-[#dfa92e] px-4 py-3">
             <div>
-              <h3 className="text-[16px] font-bold text-ink">
+              <h3 className="text-[15px] font-bold text-[#2a1e05]">
                 Pair round {bundle.pairing.roundNumber}
               </h3>
               {bundle.pairing.pendingTablesCount > 0 && (
-                <p className="mt-0.5 text-[12.5px] text-gold-ink">
+                <p className="mt-0.5 text-[12px] font-medium text-[#5c470e]">
                   {bundle.pairing.pendingTablesCount} table
                   {bundle.pairing.pendingTablesCount === 1 ? "" : "s"} still playing. Their
                   results will count when posted.
@@ -504,11 +583,12 @@ export function DirectorPanel({
             <button
               type="button"
               onClick={() => setChooserOpen(false)}
-              className="min-h-[38px] cursor-pointer rounded-[8px] px-3 text-[12px] font-semibold text-muted hover:bg-surface-3"
+              className="min-h-[36px] cursor-pointer rounded-[6px] border border-[#2a1e05]/30 bg-white/40 px-3 text-[12px] font-bold whitespace-nowrap text-[#2a1e05] transition hover:bg-white/70"
             >
               Close
             </button>
           </div>
+          <div className="p-4">
 
           {!manualMode ? (
             <>
@@ -827,108 +907,32 @@ export function DirectorPanel({
               </div>
             </div>
           )}
-        </Panel>
-      )}
-
-      {/* Attention / Escalated / Disputed Tables (Flow D11 / D16 / E7) */}
-      {attentionTables.length > 0 && (
-        <Panel className="divide-y divide-line">
-          <div className="bg-gradient-to-r from-[#eecf7d] to-[#dfa92e] px-4 py-3 text-[15px] font-bold text-[#2a1e05]">
-            Tables needing attention
           </div>
-          {attentionTables.map((tbl) => (
-            <div
-              key={tbl.id}
-              className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-[13px] sm:px-5"
-            >
-              <div className="min-w-0">
-                <div className="font-bold text-ink">
-                  Table {tbl.tableNumber} · @{tbl.seats[0]?.handle} vs @{tbl.seats[1]?.handle}
-                </div>
-                <div className="text-[12px] text-muted">
-                  {(() => {
-                    const graceMs = t.where === "online" ? 180_000 : 300_000;
-                    const roundStartAt =
-                      room.rounds.find((r) => r.roundNumber === tbl.roundNumber)?.publishedAt ??
-                      tbl.updatedAt;
-                    const graceExpired =
-                      (tbl.status === "waiting" || tbl.status === "half_seated") &&
-                      now - roundStartAt >= graceMs;
-                    if (tbl.status === "disputed") {
-                      return `Flagged: ${tbl.dispute?.category.replace("_", " ")}`;
-                    }
-                    if (tbl.escalatedAt) {
-                      return `Director asked ${formatRelativeAge(tbl.escalatedAt)}${graceExpired ? " · Grace expired" : ""}`;
-                    }
-                    if (graceExpired) {
-                      return "Grace expired · ready to assign or forfeit";
-                    }
-                    return tbl.status === "half_seated" ? "1 seated · waiting" : "Waiting for seats";
-                  })()}
-                </div>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {canPairOrManage &&
-                  (tbl.status === "waiting" || tbl.status === "half_seated") && (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void seatPlayer(tbl.tableNumber)}
-                      className="min-h-[38px] cursor-pointer rounded-[8px] border border-line bg-rail px-3 text-[12px] font-bold text-ink hover:bg-surface-3"
-                    >
-                      Seat both
-                    </button>
-                  )}
-                {myRole !== "steward" && (
-                  <button
-                    type="button"
-                    onClick={() => onOpenScoreSheet(tbl)}
-                    className="min-h-[38px] cursor-pointer rounded-[8px] border border-line bg-rail px-3 text-[12px] font-bold text-ink hover:bg-surface-3"
-                  >
-                    Resolve
-                  </button>
-                )}
-              </div>
-            </div>
-          ))}
         </Panel>
       )}
 
-      {/* Quiet "More" overflow — capped at 6 core items */}
-      {(
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-1 text-[12px] font-semibold text-muted">
-          <Link href={`/tournaments/${t.slug}/settings`} className="hover:text-ink">
+      {/* More tools — Woogles outline-button grid */}
+      <section>
+        <div className="mb-2 text-[11px] font-bold tracking-[0.16em] text-muted-2 uppercase">
+          More tools
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link href={`/tournaments/${t.slug}/settings`} className={toolClass(false)}>
             Event settings
           </Link>
-          <button
-            type="button"
-            onClick={() => toggleTool("crew")}
-            className={`cursor-pointer hover:text-ink ${activeTool === "crew" ? "text-ink underline underline-offset-4" : ""}`}
-          >
+          <button type="button" onClick={() => toggleTool("crew")} className={toolClass(activeTool === "crew")}>
             Crew ({t.crew.length})
           </button>
           {t.where !== "online" ? (
-            <button
-              type="button"
-              onClick={() => toggleTool("door")}
-              className={`cursor-pointer hover:text-ink ${activeTool === "door" ? "text-ink underline underline-offset-4" : ""}`}
-            >
+            <button type="button" onClick={() => toggleTool("door")} className={toolClass(activeTool === "door")}>
               Door list
             </button>
           ) : (
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="cursor-pointer hover:text-ink"
-            >
+            <button type="button" onClick={() => window.print()} className={toolClass(false)}>
               Print cards
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => toggleTool("announce")}
-            className={`cursor-pointer hover:text-ink ${activeTool === "announce" ? "text-ink underline underline-offset-4" : ""}`}
-          >
+          <button type="button" onClick={() => toggleTool("announce")} className={toolClass(activeTool === "announce")}>
             Announce
           </button>
           {canPairOrManage && (t.status === "live" || t.status === "paused") && (
@@ -937,16 +941,12 @@ export function DirectorPanel({
               onClick={() =>
                 void callDirector({ action: t.status === "paused" ? "resume" : "pause" })
               }
-              className="cursor-pointer hover:text-ink"
+              className={toolClass(false)}
             >
               {t.status === "paused" ? "Resume event" : "Pause event"}
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => toggleTool("audit")}
-            className={`cursor-pointer hover:text-ink ${activeTool === "audit" ? "text-ink underline underline-offset-4" : ""}`}
-          >
+          <button type="button" onClick={() => toggleTool("audit")} className={toolClass(activeTool === "audit")}>
             Audit log
           </button>
           {canPairOrManage &&
@@ -960,7 +960,7 @@ export function DirectorPanel({
                     reason: "Re-pair requested before start",
                   })
                 }
-                className="cursor-pointer text-crimson-ink hover:underline"
+                className="inline-flex min-h-[38px] items-center rounded-[6px] border border-crimson/50 px-3.5 text-[12.5px] font-semibold whitespace-nowrap text-crimson-ink transition hover:bg-crimson/10"
               >
                 Re-pair round
               </button>
@@ -980,13 +980,14 @@ export function DirectorPanel({
                   router.push(`/tournaments/${d.tournament.slug}`);
                 }
               }}
-              className="cursor-pointer text-gold-ink hover:underline"
+              className={toolClass(false)}
             >
               Next occurrence
             </button>
           )}
         </div>
-      )}
+      </section>
+
 
       {/* Crew Sheet (Flow B9) */}
       {activeTool === "crew" && (
