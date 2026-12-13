@@ -27,7 +27,7 @@ import { TournamentRoomWatcher } from "../ConvexRealtime";
 import { ErrorBanner, LexiconBadge, Panel } from "../lobby/LobbyBits";
 import { CountryFlag } from "../CountryFlag";
 import { PlayerAvatar } from "../PlayerAvatar";
-import { TrophyTileIcon } from "../ScrabbleIcons";
+import { NavKoalaLogo3D, TrophyTileIcon } from "../ScrabbleIcons";
 import { DirectorPanel } from "./DirectorPanel";
 import { ResultSheetModal } from "./ResultSheetModal";
 
@@ -330,7 +330,7 @@ function TableLedgerRow({
             return (
               <div key={idx} className="flex items-center gap-1.5 leading-[1.4]">
                 <span
-                  className={`truncate text-[13.5px] font-medium ${
+                  className={`truncate text-[15px] font-semibold ${
                     won ? "text-ink" : "text-ink-2"
                   }`}
                 >
@@ -359,11 +359,11 @@ function TableLedgerRow({
             </div>
           )}
         </div>
-        <div className="flex flex-col gap-[3px] text-center text-[13px] tabular-nums text-ink-2">
+        <div className="flex flex-col gap-[3px] text-center text-[14px] font-medium tabular-nums text-ink-2">
           <span>{entry1 ? `(${entry1.wins}–${entry1.losses})` : ""}</span>
           <span>{entry2 ? `(${entry2.wins}–${entry2.losses})` : ""}</span>
         </div>
-        <div className="flex flex-col gap-[3px] text-right text-[13.5px] tabular-nums">
+        <div className="flex flex-col gap-[3px] text-right text-[15px] font-medium tabular-nums">
           <span className={winnerSeat === 0 ? "font-bold text-ink" : "text-ink-2"}>
             {slip?.p1Score ?? ""}
           </span>
@@ -468,7 +468,7 @@ function StandingsList({
                   />
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
-                      <span className="truncate text-[13.5px] font-semibold text-ink">
+                      <span className="truncate text-[15px] font-semibold text-ink">
                         {row.entry.name}
                       </span>
                       {row.entry.countryCode && (
@@ -484,15 +484,15 @@ function StandingsList({
                   </div>
                 </div>
 
-                <span className="text-center text-[13.5px] font-medium tabular-nums text-ink-2">
+                <span className="text-center text-[14.5px] font-medium tabular-nums text-ink-2">
                   {row.entry.wins}
                 </span>
-                <span className="text-center text-[13.5px] font-medium tabular-nums text-ink-2">
+                <span className="text-center text-[14.5px] font-medium tabular-nums text-ink-2">
                   {row.entry.losses}
                 </span>
 
                 <span
-                  className={`text-right text-[13px] font-semibold tabular-nums ${
+                  className={`text-right text-[14.5px] font-semibold tabular-nums ${
                     row.entry.spread > 0
                       ? "text-emerald-ink"
                       : row.entry.spread < 0
@@ -824,7 +824,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
 
   if (loading && !room) {
     return (
-      <AppShell active="tournaments">
+      <AppShell active="tournaments" focus>
         <div className="mx-auto w-full max-w-[920px] px-5 pt-8 sm:px-8">
           <Panel className="p-6 text-[13.5px] text-muted">Opening the room…</Panel>
         </div>
@@ -834,7 +834,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
 
   if (!room || !t) {
     return (
-      <AppShell active="tournaments">
+      <AppShell active="tournaments" focus>
         <div className="mx-auto w-full max-w-[920px] px-5 pt-8 sm:px-8">
           <Panel className="p-6">
             <h1 className="text-[18px] font-bold text-ink">Tournament not found</h1>
@@ -881,9 +881,28 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
   const myStanding = room.standings.find((r) => r.entry.userId === user?.id) ?? null;
 
   return (
-    <AppShell active="tournaments">
+    <AppShell active="tournaments" focus>
       <TournamentRoomWatcher slug={t.slug} onChange={() => void refresh()} />
-      <div className="mx-auto flex w-full max-w-[1240px] flex-col px-4 pt-4 pb-6 sm:px-5 lg:h-[calc(100dvh-2rem)] lg:pb-4">
+      <div className="mx-auto flex w-full flex-col px-4 pt-3 pb-6 sm:px-6 lg:h-[calc(100dvh-1.5rem)] lg:px-8 lg:pb-4">
+        {/* Fullscreen tournament top bar (Woogles geometry, Koala branding) */}
+        <div className="mb-1 flex h-11 items-center justify-between">
+          <Link href="/" className="flex items-center gap-2 text-[19px] font-bold tracking-[-0.02em] text-ink">
+            <NavKoalaLogo3D size={30} />
+            Koala.
+          </Link>
+          <nav className="flex items-center gap-5 text-[12px] font-semibold tracking-[0.14em] uppercase">
+            <Link href="/play" className="hidden text-muted transition hover:text-ink sm:inline">
+              Play
+            </Link>
+            <Link href="/watch" className="hidden text-muted transition hover:text-ink sm:inline">
+              Watch
+            </Link>
+            <Link href="/tournaments" className="text-gold-ink">
+              Tournaments
+            </Link>
+          </nav>
+        </div>
+
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-[12.5px] text-muted">
           <Link href="/tournaments" className="font-medium hover:text-ink">
             &larr; Noticeboard
@@ -964,7 +983,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
           </Panel>
         )}
 
-        <div className="grid min-h-0 flex-1 gap-[18px] lg:grid-cols-[340px_minmax(0,1fr)_330px]">
+        <div className="grid min-h-0 flex-1 gap-[18px] lg:grid-cols-[360px_minmax(0,1fr)_380px]">
           {/* Left rail: Players / Room — Woogles pane, Koala contents (feed lives here now) */}
           <aside className="order-2 flex min-h-0 min-w-0 flex-col lg:order-1 lg:h-full">
             <section className="flex min-h-0 flex-col overflow-hidden rounded-[10px] border border-line bg-surface shadow-card lg:h-full">
@@ -981,7 +1000,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                     role="tab"
                     aria-selected={leftTab === tab.id}
                     onClick={() => setLeftTab(tab.id)}
-                    className={`min-h-[44px] cursor-pointer border-b-2 px-1 text-[12px] font-semibold tracking-[0.14em] uppercase transition ${
+                    className={`min-h-[50px] cursor-pointer border-b-2 px-1 text-[13px] font-bold tracking-[0.16em] uppercase transition ${
                       leftTab === tab.id
                         ? "border-gold-ink text-gold-ink"
                         : "border-transparent text-muted hover:text-ink"
@@ -1041,7 +1060,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                                   <PlayerAvatar src={e.avatarUrl} name={e.name} size={28} />
                                   <div className="min-w-0 flex-1 leading-tight">
                                     <div className="flex items-center gap-1.5">
-                                      <span className="truncate text-[13px] font-semibold text-ink">
+                                      <span className="truncate text-[14px] font-semibold text-ink">
                                         {e.name}
                                       </span>
                                       {e.countryCode && (
@@ -1118,7 +1137,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
           <section className="order-1 flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[10px] border border-line bg-surface shadow-card lg:order-2 lg:h-full">
             {/* State line: the one sentence + participant actions + the baton */}
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-line px-4 py-2.5">
-              <span className="min-w-0 truncate text-[12.5px] font-medium tabular-nums text-muted">
+              <span className="min-w-0 truncate text-[13px] font-semibold tabular-nums text-ink-2">
                 {heroNote ||
                   `${formatEventStateWord(t.status)} · ${formatTournamentSummaryLine(t)}`}
               </span>
@@ -1185,7 +1204,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                   role="tab"
                   aria-selected={activeTab === tab.id}
                   onClick={() => setTabChoice(tab.id as "tables" | "standings" | "run")}
-                  className={`min-h-[44px] cursor-pointer border-b-2 px-1 text-[12px] font-semibold tracking-[0.14em] uppercase transition ${
+                  className={`min-h-[50px] cursor-pointer border-b-2 px-1 text-[13px] font-bold tracking-[0.16em] uppercase transition ${
                     activeTab === tab.id
                       ? "border-gold-ink text-gold-ink"
                       : "border-transparent text-muted hover:text-ink"
@@ -1381,7 +1400,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                   </Panel>
                 ) : (
                   <div>
-                    <div className="grid grid-cols-[minmax(0,1fr)_54px_50px_88px] items-center gap-2.5 border-b border-line px-4 py-2 text-[11px] font-semibold tracking-[0.12em] text-muted-2 uppercase">
+                    <div className="grid grid-cols-[minmax(0,1fr)_54px_50px_88px] items-center gap-2.5 border-b border-line px-4 py-2.5 text-[12px] font-semibold tracking-[0.14em] text-muted-2 uppercase">
                       <span>Players</span>
                       <span className="text-center">W/L</span>
                       <span className="text-right">Score</span>
@@ -1421,7 +1440,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
 
             {/* Round bar — center card footer (Woogles geometry, Koala sand) */}
             {t.totalRounds > 0 && (
-              <div className="flex h-[54px] shrink-0 items-stretch border-t border-line">
+              <div className="flex h-[60px] shrink-0 items-stretch border-t border-line">
                 <button
                   type="button"
                   aria-label="Previous round"
@@ -1429,7 +1448,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                   onClick={() => setViewRound(shownRound - 1)}
                   className="flex w-[34%] cursor-pointer items-center gap-2 px-3 disabled:cursor-default disabled:opacity-40"
                 >
-                  <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full border border-line-strong text-[16px] leading-none text-ink">
+                  <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full border border-line-strong text-[17px] leading-none text-ink">
                     ‹
                   </span>
                   {shownRound > 1 && (
@@ -1438,7 +1457,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                     </span>
                   )}
                 </button>
-                <div className="flex flex-1 items-center justify-center bg-[#f1e3bd] text-[16px] font-semibold tabular-nums whitespace-nowrap text-ink">
+                <div className="flex flex-1 items-center justify-center bg-[#f1e3bd] text-[19px] font-bold tabular-nums whitespace-nowrap text-ink">
                   Round {shownRound}
                 </div>
                 <button
@@ -1453,7 +1472,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                       Round {shownRound + 1}
                     </span>
                   )}
-                  <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full border border-line-strong text-[16px] leading-none text-ink">
+                  <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full border border-line-strong text-[17px] leading-none text-ink">
                     ›
                   </span>
                 </button>
@@ -1470,7 +1489,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                     className={`h-2 w-2 shrink-0 rounded-full ${eventStatusDot(t.status)}`}
                     aria-hidden="true"
                   />
-                  <h1 className="text-[21px] font-bold leading-tight text-ink">{t.name}</h1>
+                  <h1 className="text-[23px] font-extrabold leading-tight text-ink">{t.name}</h1>
                 </div>
                 <div className="mt-1 text-[12.5px] text-muted">
                   {formatEventStateWord(t.status)} · {formatTournamentSummaryLine(t)}
