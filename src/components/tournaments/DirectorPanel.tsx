@@ -231,7 +231,7 @@ export function DirectorPanel({
           );
           return (
             <div key={div.id}>
-              <div className="bg-[#f6ead0] px-4 py-3 text-[15px] font-semibold text-ink">
+              <div className="bg-gradient-to-r from-[#eecf7d] to-[#dfa92e] px-4 py-3 text-[15px] font-bold text-[#2a1e05]">
                 {div.name} entrants
               </div>
               {members.length === 0 ? (
@@ -287,7 +287,7 @@ export function DirectorPanel({
 
       {/* 5-Row Director Run Sheet (Section 8.4 — no 18-button toolbox) */}
       <Panel className="divide-y divide-line overflow-hidden">
-        <div className="flex items-center justify-between bg-[#f6ead0] px-4 py-3">
+        <div className="flex items-center justify-between bg-gradient-to-r from-[#eecf7d] to-[#dfa92e] px-4 py-3">
           <span className="text-[15px] font-semibold text-ink">Run sheet</span>
           <span className="text-[12px] font-medium text-muted capitalize">{myRole}</span>
         </div>
@@ -833,7 +833,7 @@ export function DirectorPanel({
       {/* Attention / Escalated / Disputed Tables (Flow D11 / D16 / E7) */}
       {attentionTables.length > 0 && (
         <Panel className="divide-y divide-line">
-          <div className="bg-[#f6ead0] px-4 py-3 text-[15px] font-semibold text-ink">
+          <div className="bg-gradient-to-r from-[#eecf7d] to-[#dfa92e] px-4 py-3 text-[15px] font-bold text-[#2a1e05]">
             Tables needing attention
           </div>
           {attentionTables.map((tbl) => (
