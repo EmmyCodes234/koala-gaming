@@ -882,6 +882,185 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
 
   const myStanding = room.standings.find((r) => r.entry.userId === user?.id) ?? null;
 
+  // Dynamic state banner derivation (one hero, every tournament state)
+  const hereCount = room.entries.filter(
+    (e) => e.status === "checked_in" || e.status === "active",
+  ).length;
+  const registeredCount = room.entries.filter(
+    (e) =>
+      e.status === "registered" ||
+      e.status === "checked_in" ||
+      e.status === "active" ||
+      e.status === "finished",
+  ).length;
+  const canCheckIn =
+    t.where !== "online" && room.myEntry?.status === "registered" && t.currentRound === 0;
+  const isChampionState = t.status === "final" || t.status === "archived";
+  const isBetweenRounds =
+    t.status === "live" && currentRoundComplete && t.currentRound < t.totalRounds;
+  const isAllRoundsIn =
+    t.status === "live" && currentRoundComplete && t.currentRound >= t.totalRounds;
+  const leader = room.standings[0] ?? null;
+  const championDivision = room.champion
+    ? t.divisions.find((d) => d.id === room.champion!.entry.divisionId)?.name
+    : undefined;
+  const myOpponentName = room.myTable?.seats.find((s) => s.userId !== user?.id)?.name;
+  const myTablePending =
+    room.myTable && !room.myTable.isBye && room.myTable.status !== "recorded";
+  const bannerKind: "champion" | "paused" | "draft" | "checkin" | "between" | "allIn" | "live" | "registration" =
+    isChampionState
+      ? "champion"
+      : t.status === "paused"
+        ? "paused"
+        : t.status === "draft"
+          ? "draft"
+          : t.status === "checkin"
+            ? "checkin"
+            : isAllRoundsIn
+              ? "allIn"
+              : isBetweenRounds
+                ? "between"
+                : t.status === "live"
+                  ? "live"
+                  : "registration";
+  const bannerLabel =
+    bannerKind === "champion"
+      ? room.champion
+        ? t.status === "final"
+          ? "Provisional champion"
+          : "Champion"
+        : "Event complete"
+      : bannerKind === "paused"
+        ? "Paused"
+        : bannerKind === "draft"
+          ? "Draft · Not published"
+          : bannerKind === "checkin"
+            ? "Check-in open"
+            : bannerKind === "between"
+              ? `Round ${t.currentRound} complete`
+              : bannerKind === "allIn"
+                ? "All rounds played"
+                : bannerKind === "live"
+                  ? myTablePending
+                    ? "Your table"
+                    : `Round ${t.currentRound} live`
+                  : t.capacity - activePlayersCount <= 0
+                    ? "Field full"
+                    : "Entries open";
+  const bannerTitle =
+    bannerKind === "champion"
+      ? room.champion
+        ? `${room.champion.entry.name} (@${room.champion.entry.handle})`
+        : "Event complete"
+      : bannerKind === "paused"
+        ? "Event paused"
+        : bannerKind === "draft"
+          ? "Finish setup, then publish"
+          : bannerKind === "checkin"
+            ? `${hereCount} of ${registeredCount} checked in`
+            : bannerKind === "between"
+              ? `Round ${t.currentRound + 1} pairings are next`
+            : bannerKind === "allIn"
+              ? "All rounds are in"
+              : bannerKind === "live"
+                ? myTablePending
+                  ? `Table ${room.myTable!.tableNumber}${myOpponentName ? ` · vs ${myOpponentName}` : ""}`
+                  : `${finishedCount} of ${Math.max(1, activeRoundTables.length)} tables finished`
+                : `${activePlayersCount} of ${t.capacity} seats filled`;
+  const bannerSub =
+    bannerKind === "champion"
+      ? [
+          room.champion
+            ? `${room.champion.entry.wins} wins · ${formatSpread(room.champion.entry.spread)} spread${championDivision ? ` · ${championDivision}` : ""}`
+            : "",
+          myStanding
+            ? `Your finish ${formatStandingRank(myStanding.rank, myStanding.tied)} · ${myStanding.entry.wins}W–${myStanding.entry.losses}L · ${formatSpread(myStanding.entry.spread)}`
+            : "",
+          t.status === "final" && t.provisionalUntil
+            ? `Provisional until ${new Date(t.provisionalUntil).toLocaleString(undefined, {
+                month: "short",
+                day: "numeric",
+                hour: "numeric",
+                minute: "2-digit",
+              })}`
+            : "",
+        ]
+          .filter(Boolean)
+          .join("  ·  ")
+      : bannerKind === "paused"
+        ? `Paused by @${t.hostHandle} · Live boards continue; new pairings resume shortly.`
+        : bannerKind === "draft"
+          ? `${formatTournamentSummaryLine(t)} · Only crew can see this room`
+          : bannerKind === "checkin"
+            ? canCheckIn
+              ? "Tap I'm here when you arrive — round 1 follows check-in."
+              : "Players check in here before round 1."
+            : bannerKind === "between"
+              ? `All tables in · Standings updated${leader && leader.entry.wins > 0 ? ` · ${leader.entry.name} leads` : ""}`
+              : bannerKind === "allIn"
+                ? leader
+                  ? `Provisional leader ${leader.entry.name} · ${formatSpread(leader.entry.spread)}`
+                  : "Finish the event to crown the champion."
+                : bannerKind === "live"
+                  ? myTablePending
+                    ? room.myTable!.status === "live"
+                      ? "Your clock is running."
+                      : room.myTable!.status === "set"
+                        ? "Both players seated — dealing tiles."
+                        : room.myTable!.status === "held"
+                          ? "Someone asked for a minute."
+                          : "Take your seat when you're ready."
+                    : formatTournamentSummaryLine(t)
+                  : t.startsAt && Date.now() < t.startsAt
+                    ? `Starts ${new Date(t.startsAt).toLocaleString(undefined, {
+                        weekday: "short",
+                        month: "short",
+                        day: "numeric",
+                        hour: "numeric",
+                        minute: "2-digit",
+                      })} · ${formatTournamentSummaryLine(t)}`
+                    : "Waiting for the host to open round 1.";
+  const bannerProgress =
+    bannerKind === "live" && activeRoundTables.length > 0
+      ? Math.round((finishedCount / activeRoundTables.length) * 100)
+      : bannerKind === "checkin" && registeredCount > 0
+        ? Math.round((hereCount / registeredCount) * 100)
+        : (bannerKind === "between" || bannerKind === "allIn")
+          ? 100
+          : bannerKind === "registration" && t.capacity > 0
+            ? Math.round((activePlayersCount / t.capacity) * 100)
+            : null;
+  const bannerPill =
+    bannerKind === "champion"
+      ? "1st Place"
+      : bannerKind === "live" && activeRoundTables.length > 0
+        ? `${finishedCount}/${activeRoundTables.length} done`
+        : bannerKind === "between"
+          ? "Standings updated"
+          : bannerKind === "allIn"
+            ? "Ready to finish"
+            : bannerKind === "checkin"
+              ? `${hereCount} here now`
+              : bannerKind === "registration"
+                ? `${activePlayersCount}/${t.capacity} entered`
+                : bannerKind === "paused"
+                  ? "Paused"
+                  : "Draft";
+  const bannerIcon =
+    bannerKind === "champion" ? (
+      <TrophyTileIcon size={30} />
+    ) : bannerKind === "paused" ? (
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M8 5v14M16 5v14" /></svg>
+    ) : bannerKind === "draft" ? (
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4a3 3 0 0 1 6 0M9 12l2 2 4-4" /></svg>
+    ) : bannerKind === "checkin" ? (
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" /></svg>
+    ) : bannerKind === "registration" ? (
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>
+    ) : (
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3.5 2" /></svg>
+    );
+
   return (
     <AppShell active="tournaments" focus>
       <TournamentRoomWatcher slug={t.slug} onChange={() => void refresh()} />
@@ -929,68 +1108,113 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
 
         <ErrorBanner message={error} onDismiss={() => setError(null)} />
 
-        {/* Quiet Pause Banner (Flow F4) */}
-        {t.status === "paused" && (
-          <Panel className="mb-5 border-gold/40 bg-gold/10 p-4 text-[13px] font-medium text-ink">
-            Event paused by @{t.hostHandle}. Live boards continue; new pairings resume shortly.
-          </Panel>
-        )}
-
-        {/* Ceremony (Flow G2) when final or archived */}
-        {(t.status === "final" || t.status === "archived") && (
-          <Panel className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 shadow-[0_12px_32px_rgba(6,18,12,0.35)]">
-            <div className="flex min-w-0 items-center gap-3">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-wash text-gold-ink">
-                <TrophyTileIcon size={19} />
+        {/* Dynamic state banner — one hero that morphs with the tournament state */}
+        <section
+          className={`relative mb-4 overflow-hidden rounded-[14px] border shadow-[0_12px_32px_rgba(6,18,12,0.35)] ${
+            bannerKind === "champion"
+              ? "border-[#e7c65a]/70 bg-gradient-to-r from-[#f7e7b4] via-[#fff3cf] to-[#eac96a] text-[#2a1e05]"
+              : bannerKind === "paused"
+                ? "border-[#8a5a12]/60 bg-gradient-to-r from-[#3d2708] via-[#54400f] to-[#2e1f08] text-[#f8e8c8]"
+                : "border-white/10 bg-gradient-to-r from-[#123524] via-[#1b4a31] to-[#33502a] text-[#f8f4e8]"
+          }`}
+          aria-label={bannerLabel}
+        >
+          <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:gap-4 sm:px-5">
+            <div className="flex min-w-0 flex-1 items-center gap-3.5">
+              <span
+                className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full ${
+                  bannerKind === "champion"
+                    ? "border-2 border-dashed border-[#b8912f]/70 bg-[#2a1e05]/10 text-[#7a5b12]"
+                    : "bg-white/10 text-[#f2c14e] ring-1 ring-white/20"
+                }`}
+                aria-hidden="true"
+              >
+                {bannerIcon}
               </span>
               <div className="min-w-0 leading-tight">
-                <div className="truncate text-[13.5px]">
-                  <span className="font-semibold text-gold-ink">
-                    {t.status === "final" ? "Provisional champion" : "Champion"}
-                  </span>
-                  {room.champion && (
-                    <span className="font-semibold text-ink">
-                      {" "}
-                      · {room.champion.entry.name} (@{room.champion.entry.handle})
-                    </span>
-                  )}
+                <div
+                  className={`text-[11px] font-bold tracking-[0.18em] uppercase ${
+                    bannerKind === "champion" ? "text-[#8a6d1c]" : "text-[#f2c14e]"
+                  }`}
+                >
+                  {bannerLabel}
                 </div>
-                <div className="truncate text-[12px] text-muted">
-                  {room.champion
-                    ? `${room.champion.entry.wins}W–${room.champion.entry.losses}L · ${formatSpread(room.champion.entry.spread)}`
-                    : "Event complete"}
-                  {myStanding
-                    ? ` · Your finish ${formatStandingRank(myStanding.rank, myStanding.tied)} · ${myStanding.entry.wins}W–${myStanding.entry.losses}L · ${formatSpread(myStanding.entry.spread)}`
-                    : ""}
-                  {t.status === "final" &&
-                    t.provisionalUntil &&
-                    ` · Provisional until ${new Date(t.provisionalUntil).toLocaleString(undefined, {
-                      month: "short",
-                      day: "numeric",
-                      hour: "numeric",
-                      minute: "2-digit",
-                    })}`}
+                <div className="mt-0.5 truncate text-[20px] font-extrabold tracking-[-0.01em]">
+                  {bannerTitle}
                 </div>
+                {bannerSub && (
+                  <div
+                    className={`mt-1 truncate text-[12.5px] ${
+                      bannerKind === "champion" ? "text-[#6b5518]" : "text-[#d8cfba]"
+                    }`}
+                    title={bannerSub}
+                  >
+                    {bannerSub}
+                  </div>
+                )}
               </div>
             </div>
 
-            <div className="flex shrink-0 flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => void handleShareCeremony(myStanding ?? room.champion, t)}
-                className="koala-btn-amber min-h-[38px] cursor-pointer rounded-[10px] px-4 text-[12.5px] font-extrabold"
-              >
-                {copiedShare ? "Copied!" : "Share your result"}
-              </button>
-              <Link
-                href={`/tournaments/${t.slug}/report`}
-                className="inline-flex min-h-[38px] items-center justify-center rounded-[10px] bg-wash px-4 text-[12.5px] font-semibold text-ink-2 hover:bg-surface-3"
-              >
-                View report
-              </Link>
+            <div className="flex shrink-0 flex-col items-stretch gap-2 sm:items-end">
+              {bannerKind === "champion" ? (
+                <>
+                  <span className="inline-flex items-center justify-center gap-1.5 self-start rounded-full bg-white/80 px-3.5 py-1.5 text-[12.5px] font-extrabold whitespace-nowrap text-[#2a1e05] shadow-sm sm:self-end">
+                    <TrophyTileIcon size={15} />
+                    {bannerPill}
+                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handleShareCeremony(myStanding ?? room.champion, t)}
+                      className="koala-btn-amber min-h-[38px] cursor-pointer rounded-[10px] px-4 text-[12.5px] font-extrabold"
+                    >
+                      {copiedShare ? "Copied!" : "Share your result"}
+                    </button>
+                    <Link
+                      href={`/tournaments/${t.slug}/report`}
+                      className="inline-flex min-h-[38px] items-center justify-center rounded-[10px] bg-white/70 px-4 text-[12.5px] font-semibold text-[#2a1e05] transition hover:bg-white"
+                    >
+                      View report
+                    </Link>
+                  </div>
+                </>
+              ) : (
+                <>
+                  {canCheckIn ? (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void runAction("check_in")}
+                      className="koala-btn-emerald min-h-[44px] cursor-pointer rounded-[12px] px-5 text-[13.5px] font-extrabold whitespace-nowrap disabled:opacity-50"
+                    >
+                      I&apos;m here
+                    </button>
+                  ) : baton ? (
+                    <BatonButton baton={baton} busy={busy} />
+                  ) : (
+                    <span className="inline-flex items-center justify-center rounded-full bg-white/10 px-3.5 py-1.5 text-[12.5px] font-bold whitespace-nowrap text-[#f8f4e8] ring-1 ring-white/20">
+                      {bannerPill}
+                    </span>
+                  )}
+                  {canCheckIn && baton && (
+                    <div className="flex justify-center sm:justify-end">
+                      <BatonButton baton={baton} busy={busy} />
+                    </div>
+                  )}
+                </>
+              )}
             </div>
-          </Panel>
-        )}
+          </div>
+
+          {bannerProgress !== null && (
+            <div className="absolute inset-x-0 bottom-0 h-[5px] bg-black/15" aria-hidden="true">
+              <div
+                className="h-full bg-gradient-to-r from-[#c9962e] to-[#f2c14e] transition-all duration-500"
+                style={{ width: `${bannerProgress}%` }}
+              />
+            </div>
+          )}
+        </section>
 
         <div className="grid min-h-0 flex-1 gap-[18px] lg:grid-cols-[360px_minmax(0,1fr)_380px]">
           {/* Left rail: Players / Room — Woogles pane, Koala contents (feed lives here now) */}
@@ -1149,23 +1373,12 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
             {/* State line: the one sentence + participant actions + the baton */}
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-line px-4 py-2.5">
               <span className="min-w-0 truncate text-[13px] font-semibold tabular-nums text-ink-2">
-                {heroNote ||
-                  `${formatEventStateWord(t.status)} · ${formatTournamentSummaryLine(t)}`}
+                {shownRound !== t.currentRound
+                  ? `Viewing round ${shownRound} of ${t.totalRounds}`
+                  : heroNote ||
+                    `${formatEventStateWord(t.status)} · ${formatTournamentSummaryLine(t)}`}
               </span>
               <div className="flex shrink-0 items-center gap-2">
-                {t.where !== "online" &&
-                  room.myEntry &&
-                  room.myEntry.status === "registered" &&
-                  t.currentRound === 0 && (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void runAction("check_in")}
-                      className="koala-btn-emerald min-h-[36px] cursor-pointer rounded-[10px] px-3.5 text-[12.5px] font-extrabold disabled:opacity-50"
-                    >
-                      I&apos;m here
-                    </button>
-                  )}
                 {room.isCrew &&
                   (!room.myEntry ||
                     room.myEntry.status === "withdrawn" ||
@@ -1192,7 +1405,6 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                       Withdraw
                     </button>
                   )}
-                <BatonButton baton={baton} busy={busy} />
               </div>
             </div>
 
