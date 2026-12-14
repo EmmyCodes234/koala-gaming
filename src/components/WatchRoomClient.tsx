@@ -135,6 +135,13 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [commentText, setCommentText] = useState("");
   const [leftTab, setLeftTab] = useState<"players" | "crowd">("players");
+  const leftTabTouchedRef = useRef(false);
+  const appliedLeftDefaultRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!game || leftTabTouchedRef.current || appliedLeftDefaultRef.current === game.id) return;
+    appliedLeftDefaultRef.current = game.id;
+    if (game.crowdComments.length > 0) setLeftTab("crowd");
+  }, [game]);
   const [mobileTab, setMobileTab] = useState<"crowd" | "moves" | "bag">("crowd");
   const [detailedLog, setDetailedLog] = useState(true);
   const [logColumns, setLogColumns] = useState<1 | 2>(1);
@@ -821,7 +828,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
       const max = game?.moves.length ?? 0;
       setViewPly(Math.max(0, Math.min(ply, max)));
       requestAnimationFrame(() => {
-        boardRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+        boardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
       });
     },
     [game?.moves.length],
@@ -855,7 +862,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
     setPinnedCandIdx(null);
     showKoachMoment(moment);
     requestAnimationFrame(() => {
-      boardRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      boardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
   };
   const handleShowPostGameMoment = (moment: KoachKeyMoment) => {
@@ -918,7 +925,10 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
               <div className="grid shrink-0 grid-cols-2 border-b border-line text-[12.5px] font-bold">
                 <button
                   type="button"
-                  onClick={() => setLeftTab("players")}
+                  onClick={() => {
+                    leftTabTouchedRef.current = true;
+                    setLeftTab("players");
+                  }}
                   className={`cursor-pointer border-b-2 py-3 transition ${
                     leftTab === "players"
                       ? "border-ink/40 text-ink"
@@ -929,7 +939,10 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setLeftTab("crowd")}
+                  onClick={() => {
+                    leftTabTouchedRef.current = true;
+                    setLeftTab("crowd");
+                  }}
                   className={`cursor-pointer border-b-2 py-3 transition ${
                     leftTab === "crowd"
                       ? "border-ink/40 text-ink"
@@ -1350,7 +1363,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                   onClick={stepFirst}
                   disabled={curPly <= 0}
                   aria-label="First move"
-                  className="koala-btn-slate cursor-pointer rounded-[9px] px-3 py-1.5 text-xs font-extrabold disabled:opacity-35"
+                  className="koala-btn-slate flex h-10 min-w-[44px] cursor-pointer items-center justify-center rounded-[9px] px-3 text-base font-extrabold disabled:opacity-35"
                 >
                   &laquo;
                 </button>
@@ -1359,7 +1372,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                   onClick={stepPrev}
                   disabled={curPly <= 0}
                   aria-label="Previous move"
-                  className="koala-btn-slate cursor-pointer rounded-[9px] px-3.5 py-1.5 text-xs font-extrabold disabled:opacity-35"
+                  className="koala-btn-slate flex h-10 min-w-[44px] cursor-pointer items-center justify-center rounded-[9px] px-3 text-base font-extrabold disabled:opacity-35"
                 >
                   &lsaquo;
                 </button>
@@ -1368,7 +1381,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                   onClick={stepNext}
                   disabled={viewPly === null}
                   aria-label="Next move"
-                  className="koala-btn-slate cursor-pointer rounded-[9px] px-3.5 py-1.5 text-xs font-extrabold disabled:opacity-35"
+                  className="koala-btn-slate flex h-10 min-w-[44px] cursor-pointer items-center justify-center rounded-[9px] px-3 text-base font-extrabold disabled:opacity-35"
                 >
                   &rsaquo;
                 </button>
@@ -1377,14 +1390,14 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                   onClick={stepLive}
                   disabled={viewPly === null}
                   aria-label="Jump to live"
-                  className="koala-btn-slate cursor-pointer rounded-[9px] px-3 py-1.5 text-xs font-extrabold disabled:opacity-35"
+                  className="koala-btn-slate flex h-10 min-w-[44px] cursor-pointer items-center justify-center rounded-[9px] px-3 text-base font-extrabold disabled:opacity-35"
                 >
                   &raquo;
                 </button>
                 <button
                   type="button"
                   onClick={exitAnalyzer}
-                  className="koala-btn-amber ml-1.5 cursor-pointer rounded-[9px] px-4 py-1.5 text-xs font-extrabold"
+                  className="koala-btn-amber ml-2 min-h-[40px] cursor-pointer rounded-[9px] px-5 text-[13px] font-extrabold"
                 >
                   Done
                 </button>
@@ -1454,7 +1467,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                             ? `Series #${game.seriesGameNumber ?? 1}: `
                             : "H2H: "}
                         </span>
-                        <span className="font-extrabold whitespace-nowrap text-ink">
+                        <span className="font-extrabold break-words text-ink">
                           {seriesStats.leftName}{" "}
                           <span className="text-gold-ink">
                             {game.seriesId || (game.seriesGameNumber ?? 1) > 1
@@ -1789,7 +1802,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                 </span>
                 <span className="text-[11px] font-medium text-muted">A–Z</span>
               </div>
-              <div className="mt-2 grid grid-cols-9 gap-1">
+              <div className="mt-2 grid grid-cols-6 gap-1">
                 {bagDisplay.groups.map((grp) => (
                   <div
                     key={grp[0]}
@@ -1800,28 +1813,31 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                   </div>
                 ))}
               </div>
-              <div className="mt-2.5 overflow-hidden rounded-full bg-rail">
-                <div className="flex h-5 text-[11px] font-bold uppercase tabular-nums">
+              <div className="mt-2.5 flex items-center justify-between gap-2 text-[11px] font-bold tabular-nums">
+                <span className="text-sky-ink">{bagDisplay.vowels} vowels</span>
+                <span className="text-muted">
+                  {bagDisplay.consonants} consonants
+                  {bagDisplay.blanks > 0 ? ` · ${bagDisplay.blanks}?` : ""}
+                </span>
+              </div>
+              <div className="mt-1.5 flex h-2.5 overflow-hidden rounded-full bg-surface-4">
+                <div
+                  className="h-full bg-sky/70"
+                  style={{
+                    width: `${Math.round((bagDisplay.vowels / Math.max(1, bagDisplay.count)) * 100)}%`,
+                  }}
+                />
+                {bagDisplay.blanks > 0 && (
                   <div
-                    className="flex min-w-0 items-center justify-center overflow-hidden whitespace-nowrap bg-sky/35 text-sky-ink"
+                    className="h-full bg-gold/70"
                     style={{
                       width: `${Math.max(
-                        24,
-                        Math.round((bagDisplay.vowels / Math.max(1, bagDisplay.count)) * 100),
+                        4,
+                        Math.round((bagDisplay.blanks / Math.max(1, bagDisplay.count)) * 100),
                       )}%`,
                     }}
-                  >
-                    {bagDisplay.vowels} vowels
-                  </div>
-                  <div className="flex min-w-0 flex-1 items-center justify-center overflow-hidden whitespace-nowrap bg-surface-4 text-ink">
-                    {bagDisplay.consonants} consonants
-                  </div>
-                  {bagDisplay.blanks > 0 && (
-                    <div className="flex shrink-0 items-center justify-center whitespace-nowrap bg-surface-3 px-1.5 text-ink-3">
-                      {bagDisplay.blanks}?
-                    </div>
-                  )}
-                </div>
+                  />
+                )}
               </div>
             </div>
             )}
@@ -1940,7 +1956,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                         {lastDelta !== null && (
                           <span
                             title={`Last move: ${lastDelta > 0 ? "+" : ""}${lastDelta}`}
-                            className="absolute -top-2 right-1 z-10 rounded-full bg-surface px-1.5 py-px text-[9px] font-extrabold tabular-nums text-ink shadow-sm ring-1 ring-line"
+                            className="absolute -top-2 left-1 z-10 rounded-full bg-surface px-1.5 py-px text-[9px] font-extrabold tabular-nums text-ink shadow-sm ring-1 ring-line"
                           >
                             {lastDelta > 0 ? "+" : ""}
                             {lastDelta}

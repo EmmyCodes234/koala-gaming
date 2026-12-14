@@ -2397,7 +2397,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                         {lastDelta !== null && (
                           <span
                             title={`Last move: ${lastDelta > 0 ? "+" : ""}${lastDelta}`}
-                            className="absolute -top-2 right-1 z-10 rounded-full bg-surface px-1.5 py-px text-[9px] font-extrabold tabular-nums text-ink shadow-sm ring-1 ring-line"
+                            className="absolute -top-2 left-1 z-10 rounded-full bg-surface px-1.5 py-px text-[9px] font-extrabold tabular-nums text-ink shadow-sm ring-1 ring-line"
                           >
                             {lastDelta > 0 ? "+" : ""}
                             {lastDelta}
@@ -3661,7 +3661,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                         {lastDelta !== null && (
                           <span
                             title={`Last move: ${lastDelta > 0 ? "+" : ""}${lastDelta}`}
-                            className="absolute -top-2 right-1 z-10 rounded-full bg-surface px-1.5 py-px text-[9px] font-extrabold tabular-nums text-ink shadow-sm ring-1 ring-line"
+                            className="absolute -top-2 left-1 z-10 rounded-full bg-surface px-1.5 py-px text-[9px] font-extrabold tabular-nums text-ink shadow-sm ring-1 ring-line"
                           >
                             {lastDelta > 0 ? "+" : ""}
                             {lastDelta}
