@@ -1,10 +1,15 @@
 import {
   attachKoachMovePreviews,
+  koachBingoClaimValid,
+  koachMomentFallbackText,
+  koachMomentTag,
+  scrubBingoClaims,
   type KoachAnalysis,
   type KoachKeyMoment,
   type KoachMomentTag,
   type KoachSkillMetric,
   type SeatTelemetry,
+  type TurnTelemetry,
 } from "@/lib/koach";
 
 export interface KoachLlmConfig {
@@ -84,13 +89,13 @@ function buildSkillMetrics(telemetry: SeatTelemetry): KoachSkillMetric[] {
       key: "rackDiscipline",
       label: "Rack Balance",
       score: telemetry.skills.rackDiscipline,
-      note: "Measures whether leftover tiles set up smooth follow-up turns.",
+      note: `Scored ${telemetry.skills.rackDiscipline}/100 from the leaves you kept after each play.`,
     },
     {
       key: "boardCraft",
       label: "Board Scoring",
       score: telemetry.skills.boardCraft,
-      note: "Tracks how cleanly you captured bonus squares across the match.",
+      note: `Scored ${telemetry.skills.boardCraft}/100 from points left on the table versus the best available play each turn.`,
     },
     {
       key: "endgamePrecision",
@@ -104,17 +109,19 @@ function buildSkillMetrics(telemetry: SeatTelemetry): KoachSkillMetric[] {
   ];
 }
 
-function normalizeTag(raw: unknown): KoachMomentTag {
-  if (
-    raw === "turning_point" ||
-    raw === "missed_bingo" ||
-    raw === "brilliant" ||
-    raw === "better_line" ||
-    raw === "endgame"
-  ) {
-    return raw;
+function defaultMomentTitle(tag: KoachMomentTag, turn: TurnTelemetry): string {
+  switch (tag) {
+    case "missed_bingo":
+      return "Missed 7-tile bingo";
+    case "brilliant":
+      return "Best play of the game";
+    case "endgame":
+      return "Endgame swing";
+    case "turning_point":
+      return "Turning point";
+    default:
+      return `Turn ${turn.turnNumber} — better line`;
   }
-  return "turning_point";
 }
 
 function cleanStr(val: unknown, maxLen: number): string {
@@ -170,23 +177,35 @@ export async function generateKoachNarrative(params: {
       bagTilesLeft: t.bagCountBefore,
       scoreBefore: `${t.playerScoreBefore}-${t.opponentScoreBefore}`,
       played: `${t.playedCoord} ${t.playedWord} (${t.playedScore} pts)`,
+      playedTilesPlaced: t.playedTilesPlacedCount,
+      playedIsBingo: t.playedIsBingo,
+      playedLeave: t.playedLeave || "(empty)",
       bestMove: `${t.bestCoord} ${t.bestWord} (${t.bestScore} pts${t.bestIsBingo ? ", BINGO" : ""})`,
-      bestRemainingLetters: t.bestLeave || "(empty)",
+      bestTilesPlaced: t.bestTilesPlacedCount,
+      bestIsBingo: t.bestIsBingo,
+      bestLeave: t.bestLeave || "(empty)",
+      scoreDelta: t.scoreDelta,
+      leaveDelta: t.leaveDelta,
       missedValue: t.equityLoss,
     })),
   };
 
   const systemPrompt = [
-    "You are Koach, a warm, clear, deeply insightful Scrabble coach on Koala (koalas.lol).",
-    "Speak in crisp PLAIN ENGLISH to the player who just finished a match.",
+    "You are Koach, an expert Scrabble coach on Koala (koalas.lol) who has played thousands of competitive games. You speak plainly and precisely to a strong intermediate player. You never pad, flatter generically, or sound like a beginner's textbook.",
+    "DOMAIN RULES (get these exactly right):",
+    "- A BINGO is a play that places ALL SEVEN tiles from the rack (score already includes the +50 bonus). It is a property of the PLAY, never of a single word: in parallel plays the main word can be 6 letters while still being a bingo. Never write 'the X bingo' naming a word shorter than 7 letters as if the word itself were the bingo; write 'a 7-tile bingo play' and cite the word it formed.",
+    "- bestIsBingo/playedIsBingo booleans and tilesPlaced counts in the facts are the ONLY authority on bingos. If bestIsBingo is false, no bingo was available that turn — do not mention a missed bingo for it.",
+    "- Judge turns by both score now and the leave afterwards (bestLeave vs playedLeave, leaveDelta). Name the actual leftover letters when you discuss rack management (e.g. 'leaving BE gives back too much' beats 'rack balance').",
+    "- Use the bag count: with few tiles left, unseen-tile swings dominate; do not advise 'hunting bingos' when bagTilesLeft is small.",
     "STRICT RULES:",
     "1) Never use robotic terms like 'totalEquity', 'equity loss', 'ply EV', 'klv2', or spreadsheet jargon. Say 'turn value', 'leftover letters', or 'points left on the table'.",
-    "2) ONLY cite words, squares, scores, racks, and turn numbers present in the supplied JSON facts. Never invent moves or words.",
-    "3) If outcome is 'won': warmly praise what earned the win, AND constructively point out 1-2 specific turns where they could have scored even higher or kept tighter control.",
-    "4) If outcome is 'lost' or 'draw': be encouraging, diagnose honestly WHY they lost, and explain clearly how specific better choices on the board would have won the game.",
-    "5) Format for scanning. Write the verdict as TWO short paragraphs separated by a blank line: first what happened, then the exact turn that decided it. Each howToWinNext item is one imperative sentence. Each keyMoments explanation is 1-2 sentences naming both the played move and the better move with squares and scores.",
-    "6) Use plain text only. No markdown, no asterisks, no bullet characters inside strings.",
-    "7) Return valid JSON matching this exact shape:",
+    "2) ONLY cite words, squares, scores, racks, leaves, and turn numbers present in the supplied JSON facts. Never invent moves, words, squares, or leaves.",
+    "3) Banned filler: no 'bonus squares', 'kept things steady', 'cleanly captured', 'solid play', or motivational padding. Every sentence must carry a number, a coordinate, a named leave, or a concrete board fact.",
+    "4) If outcome is 'won': name what earned the win, AND pinpoint 1-2 specific turns where a better-scoring or better-leaving move existed, with coordinates and both scores.",
+    "5) If outcome is 'lost' or 'draw': diagnose honestly WHY, citing the exact turns and the point/leave swings that decided it. Do not soften real mistakes.",
+    "6) Format for scanning. Write the verdict as TWO short paragraphs separated by a blank line: first what happened, then the exact turn that decided it. Each howToWinNext item is one imperative sentence tied to a specific fact. Each keyMoments explanation is 1-2 sentences naming both the played move and the better move with squares, scores, and leaves.",
+    "7) Use plain text only. No markdown, no asterisks, no bullet characters inside strings.",
+    "8) Return valid JSON matching this exact shape:",
     "{",
     '  "headline": "short punchy 6-12 word takeaway",',
     '  "verdict": "two short paragraphs separated by a blank line: what happened, then where it turned",',
@@ -213,9 +232,9 @@ export async function generateKoachNarrative(params: {
       },
       body: JSON.stringify({
         model: cfg.model,
-        temperature: 0.35,
+        temperature: 0.2,
         max_tokens: 2500,
-        ...(cfg.provider === "groq" ? { reasoning_effort: "low" } : {}),
+        ...(cfg.provider === "groq" ? { reasoning_effort: "medium" } : {}),
         response_format: { type: "json_object" },
         messages: [
           { role: "system", content: systemPrompt },
@@ -243,9 +262,13 @@ export async function generateKoachNarrative(params: {
     // "not available" rather than printing a hollow shell.
     if (!headline || !verdict) return null;
 
+    const bingoAllowed = telemetry.bingosPlayed + telemetry.bingosMissed > 0;
+    const safeHeadline = scrubBingoClaims(headline, bingoAllowed);
+    const safeVerdict = scrubBingoClaims(verdict, bingoAllowed);
+
     const howToWinNext = Array.isArray(parsed.howToWinNext)
       ? parsed.howToWinNext
-          .map((item) => cleanStr(item, 220))
+          .map((item) => scrubBingoClaims(cleanStr(item, 220), bingoAllowed))
           .filter(Boolean)
           .slice(0, 3)
       : [];
@@ -259,12 +282,15 @@ export async function generateKoachNarrative(params: {
         if (!turn) continue;
         const explanation = cleanProse(rm.explanation, 420);
         if (!explanation) continue;
+        const rawTitle = cleanStr(rm.title, 70) || `Turn ${turn.turnNumber}`;
+        const tag = koachMomentTag(turn);
+        const claimValid = koachBingoClaimValid(`${rawTitle} ${explanation}`, turn);
         parsedMoments.push({
           ply: turn.ply,
           turnNumber: turn.turnNumber,
-          tag: normalizeTag(rm.tag),
-          title: cleanStr(rm.title, 70) || `Turn ${turn.turnNumber}`,
-          explanation,
+          tag,
+          title: claimValid ? rawTitle : defaultMomentTitle(tag, turn),
+          explanation: claimValid ? explanation : koachMomentFallbackText(turn),
           playedSummary: `${turn.playedCoord} ${turn.playedWord} (${turn.playedScore} pts)`,
           bestSummary: `${turn.bestCoord} ${turn.bestWord} (${turn.bestScore} pts)`,
         });
@@ -272,7 +298,9 @@ export async function generateKoachNarrative(params: {
     }
 
     const skills: KoachSkillMetric[] = buildSkillMetrics(telemetry).map((s) => {
-      const note = cleanStr(parsed.skillNotes?.[s.key], 180);
+      // Bingo vision is a count, not an opinion: keep the deterministic note.
+      if (s.key === "bingoVision") return s;
+      const note = scrubBingoClaims(cleanStr(parsed.skillNotes?.[s.key], 180), bingoAllowed);
       return note ? { ...s, note } : s;
     });
 
@@ -284,8 +312,8 @@ export async function generateKoachNarrative(params: {
         outcome,
         provider: cfg.provider,
         model: cfg.model,
-        headline,
-        verdict,
+        headline: safeHeadline,
+        verdict: safeVerdict,
         howToWinNext,
         skills,
         keyMoments: parsedMoments,

@@ -135,7 +135,11 @@ export async function runKoachForGame(params: {
   const seat = resolveTargetKoachSeat(game, requestedSeat, currentUserId);
   const seatKey: "0" | "1" = seat === 0 ? "0" : "1";
   const cachedReport = game.koachReports?.[seatKey];
-  if (cachedReport && !isLegacyFallbackReport(cachedReport)) {
+  if (
+    cachedReport &&
+    !isLegacyFallbackReport(cachedReport) &&
+    cachedReport.analysisVersion === KOACH_ANALYSIS_VERSION
+  ) {
     // Keep the "Drill N leaks" link accurate on repeat views.
     const cachedSeatObj = seat === 0 ? game.playerOne : game.playerTwo;
     let cachedLeakCount = 0;

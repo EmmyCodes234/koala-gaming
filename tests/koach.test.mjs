@@ -367,3 +367,65 @@ test("resolveKoachLlmConfig switches between Groq and DeepSeek, and reports unav
     else process.env.DEEPSEEK_API_KEY = prevDs;
   }
 });
+
+test("koachMomentTag is deterministic from telemetry facts, never the model's guess", async () => {
+  const { koachMomentTag } = await loadTsModule("src/lib/koach.ts");
+  const base = { bagCountBefore: 40, equityLoss: 20, playedScore: 30 };
+  assert.equal(
+    koachMomentTag({ ...base, bestIsBingo: true, playedIsBingo: false }),
+    "missed_bingo",
+  );
+  assert.equal(
+    koachMomentTag({ ...base, bestIsBingo: true, playedIsBingo: true }),
+    "brilliant",
+  );
+  assert.equal(
+    koachMomentTag({ ...base, bagCountBefore: 4, bestIsBingo: false, playedIsBingo: false }),
+    "endgame",
+  );
+  assert.equal(
+    koachMomentTag({ ...base, equityLoss: 0.5, playedScore: 62, bestIsBingo: false, playedIsBingo: false }),
+    "brilliant",
+  );
+  assert.equal(
+    koachMomentTag({ ...base, bestIsBingo: false, playedIsBingo: false }),
+    "turning_point",
+  );
+  assert.equal(
+    koachMomentTag({ ...base, equityLoss: 5, bestIsBingo: false, playedIsBingo: false }),
+    "better_line",
+  );
+});
+
+test("bingo claims validate against tiles placed, and fallbacks never call a short word a bingo", async () => {
+  const { koachBingoClaimValid, koachMomentFallbackText, scrubBingoClaims } =
+    await loadTsModule("src/lib/koach.ts");
+
+  // ABOLLA shape: a 7-tile parallel play whose longest word is 6 letters.
+  const abollaTurn = {
+    turnNumber: 17,
+    playedWord: "CALF",
+    playedCoord: "3G",
+    playedScore: 18,
+    playedIsBingo: false,
+    playedLeave: "AE",
+    bestWord: "ABOLLA",
+    bestCoord: "F10",
+    bestScore: 82,
+    bestIsBingo: true,
+    bestLeave: "",
+    equityLoss: 38.4,
+  };
+  assert.equal(koachBingoClaimValid("you missed a bingo here", abollaTurn), true);
+  const fallback = koachMomentFallbackText(abollaTurn);
+  assert.match(fallback, /7-tile bingo play/);
+  assert.doesNotMatch(fallback, /ABOLLA bingo/);
+  assert.match(fallback, /ABOLLA at F10 \(82 pts\)/);
+
+  const noBingoTurn = { ...abollaTurn, bestIsBingo: false, bestTilesPlacedCount: 6 };
+  assert.equal(koachBingoClaimValid("you missed the ABOLLA bingo", noBingoTurn), false);
+  assert.equal(koachBingoClaimValid("you missed a better play", noBingoTurn), true);
+
+  assert.equal(scrubBingoClaims("Great bingo hunting", false), "Great big play hunting");
+  assert.equal(scrubBingoClaims("Great bingo hunting", true), "Great bingo hunting");
+});

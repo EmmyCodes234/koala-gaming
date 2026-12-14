@@ -562,8 +562,12 @@ function walkGameForAnalysis(params: {
               bestLeave: top.leave,
               bestTilesPlaced: isNotableMiss ? top.tilesPlaced : [],
               playedTilesPlaced: isValidPlay ? (mv.tilesPlaced ?? []) : [],
+              playedTilesPlacedCount: isValidPlay ? (mv.tilesPlaced?.length ?? 0) : 0,
+              bestTilesPlacedCount: top.tilesPlaced.length,
+              playedLeave: evaluator.getRemainingLeave(rack, mv.tilesPlaced ?? []).join(""),
               equityLoss: Number(loss.toFixed(1)),
               scoreDelta,
+              leaveDelta: Number(Math.max(0, top.leaveEquity - playedLeaveEq).toFixed(1)),
               ...(isNotableMiss ? { boardTilesBefore: snapshotBoardTiles(board) } : {}),
             });
           }

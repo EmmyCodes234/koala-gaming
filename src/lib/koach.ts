@@ -35,7 +35,7 @@ export interface KoachKeyMoment {
 }
 
 /** Bump when the persisted report shape gains required preview data. */
-export const KOACH_ANALYSIS_VERSION = 2;
+export const KOACH_ANALYSIS_VERSION = 3;
 
 export interface KoachAnalysis {
   seatIndex: 0 | 1;
@@ -100,10 +100,63 @@ export interface TurnTelemetry {
   bestLeave: string;
   bestTilesPlaced: TilePlacement[];
   playedTilesPlaced?: TilePlacement[];
+  playedTilesPlacedCount: number;
+  bestTilesPlacedCount: number;
+  playedLeave: string;
   equityLoss: number;
   scoreDelta: number;
+  leaveDelta: number;
   /** Compact list of tiles on board right before this turn (only stored when needed). */
   boardTilesBefore?: Array<{ r: number; c: number; letter: string; isBlank?: boolean }>;
+}
+
+/**
+ * Deterministic moment tag from telemetry facts. The LLM never decides
+ * whether a turn was a missed bingo — the engine does.
+ */
+export function koachMomentTag(
+  turn: Pick<
+    TurnTelemetry,
+    "bestIsBingo" | "playedIsBingo" | "equityLoss" | "playedScore" | "bagCountBefore"
+  >,
+): KoachMomentTag {
+  if (turn.bestIsBingo && !turn.playedIsBingo) return "missed_bingo";
+  if (turn.playedIsBingo) return "brilliant";
+  if (turn.bagCountBefore <= 9 && turn.equityLoss >= 6) return "endgame";
+  if (turn.playedScore >= 50 && turn.equityLoss <= 1) return "brilliant";
+  if (turn.equityLoss >= 10) return "turning_point";
+  return "better_line";
+}
+
+/** A bingo claim is only valid when the played or best move placed all 7 tiles. */
+export function koachBingoClaimValid(
+  text: string,
+  turn: Pick<TurnTelemetry, "bestIsBingo" | "playedIsBingo">,
+): boolean {
+  if (!/\bbingo/i.test(text)) return true;
+  return turn.bestIsBingo || turn.playedIsBingo;
+}
+
+/** Replace bingo wording when no bingo fact exists anywhere in the game. */
+export function scrubBingoClaims(text: string, allowed: boolean): string {
+  return allowed ? text : text.replace(/\bbingos?\b/gi, "big play");
+}
+
+/**
+ * Templated moment explanation built purely from telemetry — the floor when
+ * the model's prose fails validation. A bingo is always described as a
+ * 7-tile *play*, never as the word itself.
+ */
+export function koachMomentFallbackText(turn: TurnTelemetry): string {
+  const playedLeave = turn.playedLeave || "nothing";
+  const bestLeave = turn.bestLeave || "nothing";
+  const bingoBit =
+    turn.bestIsBingo && !turn.playedIsBingo
+      ? ", a 7-tile bingo play"
+      : turn.playedIsBingo
+        ? ", a 7-tile bingo play"
+        : "";
+  return `Turn ${turn.turnNumber}: you played ${turn.playedWord} at ${turn.playedCoord} (${turn.playedScore} pts), leaving ${playedLeave}. The board offered ${turn.bestWord} at ${turn.bestCoord} (${turn.bestScore} pts)${bingoBit}, leaving ${bestLeave} — about ${Math.round(turn.equityLoss)} points of value on the table.`;
 }
 
 export interface SeatTelemetry {
