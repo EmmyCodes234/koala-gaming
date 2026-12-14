@@ -184,7 +184,6 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   );
   const wasMyTurnRef = useRef(false);
   const [detailedLog, setDetailedLog] = useState(true);
-  const [logColumns, setLogColumns] = useState<1 | 2>(1);
   const [chatText, setChatText] = useState("");
   const [unreadChat, setUnreadChat] = useState(false);
   const [notes, setNotes] = useState("");
@@ -3266,13 +3265,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                       <div className="flex items-center gap-2.5 text-[11px] font-bold">
                         <button
                           type="button"
-                          onClick={() => setLogColumns((c) => (c === 1 ? 2 : 1))}
-                          className="cursor-pointer text-muted hover:text-ink"
-                        >
-                          {logColumns === 1 ? "1 col" : "2 col"}
-                        </button>
-                        <button
-                          type="button"
+                          aria-pressed={detailedLog}
                           onClick={() => setDetailedLog((v) => !v)}
                           className="cursor-pointer text-sky-ink hover:underline"
                         >
@@ -3287,7 +3280,6 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                       <MoveLogList
                         moves={game.moves}
                         detailed={detailedLog}
-                        columns={logColumns}
                         overtimeMaxSec={game.overtimeMaxSec}
                         analyzing={analyzing}
                         curPly={curPly}
@@ -3370,7 +3362,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
 
             {/* Desktop: Detailed Turn Log (Woogles Hooked Notation + Rack + Clock) */}
             {!postGameAnalysis && (
-            <div className="hidden min-h-0 flex-1 flex-col rounded-[14px] border border-line bg-surface lg:flex">
+            <div className="hidden min-h-[260px] flex-1 flex-col rounded-[14px] border border-line bg-surface lg:flex">
               <div className="flex shrink-0 items-center justify-between border-b border-line px-4 py-2.5">
                 <span className="text-xs font-bold text-ink">
                   {analyzing && replayState ? `Turn ${replayState.ply} of ${totalMoves}` : `Turn ${game.turnCount}`}
@@ -3378,13 +3370,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 <div className="flex items-center gap-2.5 text-[11px] font-bold">
                   <button
                     type="button"
-                    onClick={() => setLogColumns((c) => (c === 1 ? 2 : 1))}
-                    className="cursor-pointer text-muted hover:text-ink"
-                  >
-                    {logColumns === 1 ? "1 col" : "2 col"}
-                  </button>
-                  <button
-                    type="button"
+                    aria-pressed={detailedLog}
                     onClick={() => setDetailedLog((v) => !v)}
                     className="cursor-pointer text-sky-ink hover:underline"
                   >
@@ -3401,7 +3387,6 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 <MoveLogList
                   moves={game.moves}
                   detailed={detailedLog}
-                  columns={logColumns}
                   overtimeMaxSec={game.overtimeMaxSec}
                   analyzing={analyzing}
                   curPly={curPly}

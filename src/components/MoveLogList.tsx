@@ -9,6 +9,7 @@ import { StarSquareIcon } from "./ScrabbleIcons";
 export interface MoveLogListProps {
   moves: MoveLogItem[];
   detailed?: boolean;
+  /** @deprecated The cramped 2-column layout was removed; rows are always single-column. */
   columns?: 1 | 2;
   showPlayerName?: boolean;
   overtimeMaxSec?: number;
@@ -46,7 +47,6 @@ function ChallengeVerdict({ challenged, result }: { challenged?: boolean; result
 export const MoveLogList = memo(function MoveLogList({
   moves,
   detailed = true,
-  columns = 1,
   showPlayerName = false,
   overtimeMaxSec = OVERTIME_MAX_SEC,
   analyzing = false,
@@ -83,74 +83,6 @@ export const MoveLogList = memo(function MoveLogList({
     return <p className="p-2 text-xs text-muted-2">{emptyText}</p>;
   }
 
-  if (columns === 2) {
-    return (
-      <div className="grid grid-cols-2 gap-1.5">
-        {moves.map((m, idx) => {
-          const isActive = analyzing && curPly === idx + 1;
-          const isOvertime = m.kind === "overtime";
-          const isNegative = m.points < 0;
-          return (
-            <button
-              key={`${m.turn}-${m.kind}-${idx}`}
-              ref={idx === moves.length - 1 ? (node) => { lastRowRef.current = node; } : undefined}
-              type="button"
-              disabled={!interactive}
-              onClick={() => {
-                if (!interactive || !onSelectMove) return;
-                onSelectMove(idx + 1);
-              }}
-              className={`${
-                m.playerIndex === 0 ? "col-start-1" : "col-start-2"
-              } flex items-center justify-between gap-1.5 rounded-[9px] border border-line bg-surface-2/70 px-2.5 py-2 text-left text-[11.5px] transition ${
-                isActive
-                  ? "bg-wash ring-1 ring-line-strong"
-                  : interactive
-                    ? "cursor-pointer hover:bg-surface-3"
-                    : "cursor-default"
-              }`}
-            >
-              <div className="min-w-0 flex-1">
-                <div className="flex min-w-0 flex-wrap items-baseline gap-1">
-                  {!isOvertime && m.coord && m.coord !== "—" && (
-                    <span className="shrink-0 font-mono text-[10px] font-bold text-muted">
-                      {m.coord}
-                    </span>
-                  )}
-                  <span
-                    title={m.hookedWord}
-                    className={`min-w-0 truncate font-extrabold ${
-                      isOvertime ? "text-crimson-ink" : "text-ink"
-                    }`}
-                  >
-                    {m.hookedWord}
-                  </span>
-                  <ChallengeVerdict challenged={m.challenged} result={m.challengeResult} />
-                </div>
-                {detailed && (
-                  <div className="truncate text-[10.5px] text-muted-2">
-                    {formatClock(m.clockSecAfter, overtimeMaxSec)}
-                    {m.rackStr ? ` · ${rackNotation(m)}` : ""}
-                  </div>
-                )}
-              </div>
-              <div className="shrink-0 text-right tabular-nums">
-                <div
-                  className={`text-[10px] font-bold ${
-                    isNegative ? "text-crimson-ink" : "text-emerald-ink"
-                  }`}
-                >
-                  {isNegative ? `-${Math.abs(m.points)}` : `+${m.points}`}
-                </div>
-                <div className="text-[11px] font-extrabold text-ink">{m.totalScore}</div>
-              </div>
-            </button>
-          );
-        })}
-      </div>
-    );
-  }
-
   return (
     <>
       {moves.map((m, idx) => {
@@ -168,7 +100,7 @@ export const MoveLogList = memo(function MoveLogList({
               if (!interactive || !onSelectMove) return;
               onSelectMove(idx + 1);
             }}
-            className={`flex w-full items-center gap-3 rounded-[10px] px-3 py-2.5 text-left transition ${
+            className={`flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-2.5 text-left transition ${
               isActive
                 ? "bg-wash ring-1 ring-line-strong"
                 : interactive
@@ -176,8 +108,8 @@ export const MoveLogList = memo(function MoveLogList({
                   : "cursor-default hover:bg-surface-3"
             }`}
           >
-            <PlayerAvatar src={m.avatarUrl} name={m.playerName} size={40} />
-            <div className="w-[54px] shrink-0 leading-tight">
+            <PlayerAvatar src={m.avatarUrl} name={m.playerName} size={36} />
+            <div className="w-[48px] shrink-0 leading-tight">
               {isOvertime ? (
                 <span className="text-[12.5px] font-bold tabular-nums text-crimson-ink">
                   {formatClock(m.clockSecAfter, overtimeMaxSec)}
