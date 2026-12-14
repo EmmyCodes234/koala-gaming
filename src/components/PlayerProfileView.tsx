@@ -121,7 +121,10 @@ export function PlayerProfileView({
         (BADGES[b.badgeId]?.priority ?? 0) - (BADGES[a.badgeId]?.priority ?? 0),
     )[0];
   const patronDef = patronBadge ? BADGES[patronBadge.badgeId] : undefined;
-  const patronScarcity = patronDef?.tooltipFooter?.split("·")[1]?.trim();
+  const patronFooter = patronDef?.tooltipFooter;
+  const patronScarcity = patronFooter?.startsWith("Limited")
+    ? ` — ${patronFooter[0].toLowerCase()}${patronFooter.slice(1)}`
+    : "";
 
   const activityInfo = describePlayerActivity(activity ?? null);
   const headerStatus = activity
@@ -201,38 +204,21 @@ export function PlayerProfileView({
           )}
 
           {patronBadge && patronDef && (
-            <div className="mt-4 flex items-center gap-3 rounded-[12px] border border-gold/40 bg-gold/10 px-3.5 py-3">
+            <div className="mt-4 flex items-center gap-3.5 rounded-[12px] border border-gold/40 bg-gold/10 px-3.5 py-3">
               <BadgeMedal
                 badgeId={patronBadge.badgeId}
-                size={42}
+                size={44}
                 earnedAt={patronBadge.earnedAt}
               />
               <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="text-[10px] font-extrabold tracking-[0.14em] text-gold-ink uppercase">
-                    Founding Patron
-                  </span>
-                  {patronScarcity && (
-                    <span className="rounded-full border border-gold-ink/40 px-1.5 py-px text-[9px] font-extrabold tracking-wide whitespace-nowrap text-gold-ink uppercase">
-                      {patronScarcity}
-                    </span>
-                  )}
-                </div>
-                <div className="mt-0.5 text-[15px] leading-tight font-extrabold text-ink">
+                <div className="text-[15px] leading-tight font-extrabold text-ink">
                   {patronDef.name}
                 </div>
-                <div className="text-[12px] leading-snug whitespace-nowrap text-ink-2">
-                  Keeps Koala running
+                <div className="mt-0.5 text-[12.5px] leading-snug text-ink-2">
+                  {patronDef.description.replace(/\.$/, "")}
+                  {patronScarcity}.
                 </div>
               </div>
-              {patronDef.thresholdLabel && (
-                <span
-                  className="shrink-0 rounded-full bg-gold/20 px-2.5 py-1 text-[12px] font-extrabold whitespace-nowrap text-gold-ink tabular-nums"
-                  style={{ fontFamily: "'Segoe UI', 'Noto Sans', Arial, sans-serif" }}
-                >
-                  {patronDef.thresholdLabel}
-                </span>
-              )}
             </div>
           )}
         </div>
