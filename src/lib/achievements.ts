@@ -153,7 +153,7 @@ export const BADGES: Record<string, BadgeDefinition> = {
   // Founding Patrons — supporter badges, granted by pledge, shown forever.
   patron_joey: {
     id: "patron_joey",
-    name: "Joey Patron",
+    name: "Joey Tier",
     description: "₦2,000+ Joey tier contributor during Koala's 2026 Founding Patron drive.",
     thresholdLabel: "₦2,000+",
     rarity: "common",
@@ -165,7 +165,7 @@ export const BADGES: Record<string, BadgeDefinition> = {
   },
   patron_bilby: {
     id: "patron_bilby",
-    name: "Bilby Patron",
+    name: "Bilby Tier",
     description: "₦10,000+ Bilby tier contributor during Koala's 2026 Founding Patron drive.",
     thresholdLabel: "₦10,000+",
     rarity: "uncommon",
@@ -177,7 +177,7 @@ export const BADGES: Record<string, BadgeDefinition> = {
   },
   patron_quokka: {
     id: "patron_quokka",
-    name: "Quokka Patron",
+    name: "Quokka Tier",
     description: "₦25,000+ Quokka tier contributor during Koala's 2026 Founding Patron drive.",
     thresholdLabel: "₦25,000+",
     rarity: "rare",
@@ -189,7 +189,7 @@ export const BADGES: Record<string, BadgeDefinition> = {
   },
   patron_wombat: {
     id: "patron_wombat",
-    name: "Wombat Patron",
+    name: "Wombat Tier",
     description: "₦50,000+ Wombat tier contributor during Koala's 2026 Founding Patron drive.",
     thresholdLabel: "₦50,000+",
     rarity: "epic",
@@ -201,7 +201,7 @@ export const BADGES: Record<string, BadgeDefinition> = {
   },
   patron_guardian: {
     id: "patron_guardian",
-    name: "Gum Guardian",
+    name: "Gum Guardian Tier",
     description: "₦150,000+ Gum Guardian tier contributor during Koala's 2026 Founding Patron drive.",
     thresholdLabel: "₦150,000+",
     rarity: "legendary",
@@ -213,7 +213,7 @@ export const BADGES: Record<string, BadgeDefinition> = {
   },
   patron_sponsor: {
     id: "patron_sponsor",
-    name: "Sleigh Sponsor",
+    name: "Sleigh Sponsor Tier",
     description: "₦500,000+ Sleigh Sponsor tier contributor during Koala's 2026 Founding Patron drive.",
     thresholdLabel: "₦500,000+",
     rarity: "legendary",
