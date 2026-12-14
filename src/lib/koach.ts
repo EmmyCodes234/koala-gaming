@@ -137,6 +137,48 @@ export function koachBingoClaimValid(
   return turn.bestIsBingo || turn.playedIsBingo;
 }
 
+/**
+ * True when text asserts a bingo about a word whose play did NOT place all
+ * 7 tiles (adjacent "...WORD bingo..." or "bingo ...WORD..." within 40 chars).
+ */
+export function hasFalseBingoWordClaim(
+  text: string,
+  turn: Pick<TurnTelemetry, "playedWord" | "bestWord" | "playedTilesPlacedCount" | "bestTilesPlacedCount">,
+): boolean {
+  const candidates: Array<{ word: string; tiles: number }> = [];
+  if (turn.bestWord) candidates.push({ word: turn.bestWord, tiles: turn.bestTilesPlacedCount });
+  if (turn.playedWord) candidates.push({ word: turn.playedWord, tiles: turn.playedTilesPlacedCount });
+  for (const { word, tiles } of candidates) {
+    if (tiles >= 7) continue;
+    const wordFirst = new RegExp(`\\b${word}\\b[^\\n]{0,40}\\bbingo\\b`, "i");
+    const bingoFirst = new RegExp(`\\bbingo\\b[^\\n]{0,40}\\b${word}\\b`, "i");
+    if (wordFirst.test(text) || bingoFirst.test(text)) return true;
+  }
+  return false;
+}
+
+/**
+ * Rephrase adjacent "WORD bingo" claims: a short word formed by a 7-tile
+ * play becomes "bingo play WORD"; a word whose play placed fewer than 7
+ * tiles becomes "WORD big play". Applies across all supplied turns.
+ */
+export function fixBingoWordClaims(
+  text: string,
+  turns: readonly TurnTelemetry[],
+): string {
+  let out = text;
+  for (const turn of turns) {
+    const pairs: Array<{ word: string; tiles: number }> = [];
+    if (turn.bestWord) pairs.push({ word: turn.bestWord, tiles: turn.bestTilesPlacedCount });
+    if (turn.playedWord) pairs.push({ word: turn.playedWord, tiles: turn.playedTilesPlacedCount });
+    for (const { word, tiles } of pairs) {
+      const re = new RegExp(`\\b(${word})\\s+bingo\\b`, "gi");
+      out = out.replace(re, tiles >= 7 ? "bingo play $1" : "$1 big play");
+    }
+  }
+  return out;
+}
+
 /** Replace bingo wording when no bingo fact exists anywhere in the game. */
 export function scrubBingoClaims(text: string, allowed: boolean): string {
   return allowed ? text : text.replace(/\bbingos?\b/gi, "big play");

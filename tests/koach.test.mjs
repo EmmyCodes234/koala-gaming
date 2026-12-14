@@ -429,3 +429,26 @@ test("bingo claims validate against tiles placed, and fallbacks never call a sho
   assert.equal(scrubBingoClaims("Great bingo hunting", false), "Great big play hunting");
   assert.equal(scrubBingoClaims("Great bingo hunting", true), "Great bingo hunting");
 });
+
+test("fixBingoWordClaims rephrases word-as-bingo claims by tiles actually placed", async () => {
+  const { fixBingoWordClaims, hasFalseBingoWordClaim } = await loadTsModule("src/lib/koach.ts");
+  const abollaTurn = {
+    playedWord: "CALF",
+    playedTilesPlacedCount: 4,
+    bestWord: "ABOLLA",
+    bestTilesPlacedCount: 7,
+  };
+  // 7-tile play, 6-letter word: "ABOLLA bingo" becomes "bingo play ABOLLA".
+  assert.equal(
+    fixBingoWordClaims("the missed 82-point ABOLLA bingo on turn 17", [abollaTurn]),
+    "the missed 82-point bingo play ABOLLA on turn 17",
+  );
+  assert.equal(hasFalseBingoWordClaim("the missed ABOLLA bingo", abollaTurn), false);
+  // 6-tile play: claiming a bingo at all is false.
+  const sixTileTurn = { ...abollaTurn, bestTilesPlacedCount: 6 };
+  assert.equal(hasFalseBingoWordClaim("the missed ABOLLA bingo", sixTileTurn), true);
+  assert.equal(
+    fixBingoWordClaims("the missed ABOLLA bingo", [sixTileTurn]),
+    "the missed ABOLLA big play",
+  );
+});

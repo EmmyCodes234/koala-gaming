@@ -1,5 +1,7 @@
 import {
   attachKoachMovePreviews,
+  fixBingoWordClaims,
+  hasFalseBingoWordClaim,
   koachBingoClaimValid,
   koachMomentFallbackText,
   koachMomentTag,
@@ -263,12 +265,20 @@ export async function generateKoachNarrative(params: {
     if (!headline || !verdict) return null;
 
     const bingoAllowed = telemetry.bingosPlayed + telemetry.bingosMissed > 0;
-    const safeHeadline = scrubBingoClaims(headline, bingoAllowed);
-    const safeVerdict = scrubBingoClaims(verdict, bingoAllowed);
+    const safeHeadline = fixBingoWordClaims(
+      scrubBingoClaims(headline, bingoAllowed),
+      telemetry.keyTurns,
+    );
+    const safeVerdict = fixBingoWordClaims(
+      scrubBingoClaims(verdict, bingoAllowed),
+      telemetry.keyTurns,
+    );
 
     const howToWinNext = Array.isArray(parsed.howToWinNext)
       ? parsed.howToWinNext
-          .map((item) => scrubBingoClaims(cleanStr(item, 220), bingoAllowed))
+          .map((item) =>
+            fixBingoWordClaims(scrubBingoClaims(cleanStr(item, 220), bingoAllowed), telemetry.keyTurns),
+          )
           .filter(Boolean)
           .slice(0, 3)
       : [];
@@ -284,13 +294,21 @@ export async function generateKoachNarrative(params: {
         if (!explanation) continue;
         const rawTitle = cleanStr(rm.title, 70) || `Turn ${turn.turnNumber}`;
         const tag = koachMomentTag(turn);
-        const claimValid = koachBingoClaimValid(`${rawTitle} ${explanation}`, turn);
+        const claimText = `${rawTitle} ${explanation}`;
+        const claimValid =
+          koachBingoClaimValid(claimText, turn) &&
+          !hasFalseBingoWordClaim(claimText, turn) &&
+          !/\b\d{1,2}[A-O]\b/.test(claimText);
         parsedMoments.push({
           ply: turn.ply,
           turnNumber: turn.turnNumber,
           tag,
-          title: claimValid ? rawTitle : defaultMomentTitle(tag, turn),
-          explanation: claimValid ? explanation : koachMomentFallbackText(turn),
+          title: claimValid
+            ? fixBingoWordClaims(rawTitle, [turn])
+            : defaultMomentTitle(tag, turn),
+          explanation: claimValid
+            ? fixBingoWordClaims(explanation, [turn])
+            : koachMomentFallbackText(turn),
           playedSummary: `${turn.playedCoord} ${turn.playedWord} (${turn.playedScore} pts)`,
           bestSummary: `${turn.bestCoord} ${turn.bestWord} (${turn.bestScore} pts)`,
         });
@@ -300,7 +318,10 @@ export async function generateKoachNarrative(params: {
     const skills: KoachSkillMetric[] = buildSkillMetrics(telemetry).map((s) => {
       // Bingo vision is a count, not an opinion: keep the deterministic note.
       if (s.key === "bingoVision") return s;
-      const note = scrubBingoClaims(cleanStr(parsed.skillNotes?.[s.key], 180), bingoAllowed);
+      const note = fixBingoWordClaims(
+        scrubBingoClaims(cleanStr(parsed.skillNotes?.[s.key], 180), bingoAllowed),
+        telemetry.keyTurns,
+      );
       return note ? { ...s, note } : s;
     });
 
@@ -318,7 +339,12 @@ export async function generateKoachNarrative(params: {
         skills,
         keyMoments: parsedMoments,
         nextPracticeFocus:
-          cleanStr(parsed.nextPracticeFocus, 240) || howToWinNext[0] || "",
+          fixBingoWordClaims(
+            scrubBingoClaims(cleanStr(parsed.nextPracticeFocus, 240), bingoAllowed),
+            telemetry.keyTurns,
+          ) ||
+          howToWinNext[0] ||
+          "",
         generatedAt: Date.now(),
       },
       telemetry,
