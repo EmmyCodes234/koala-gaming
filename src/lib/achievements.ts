@@ -152,7 +152,7 @@ export const BADGES: Record<string, BadgeDefinition> = {
   patron_joey: {
     id: "patron_joey",
     name: "Joey Patron",
-    description: "$2 Joey tier contributor during Koala's 2026 Founding Patron drive.",
+    description: "₦2,000+ Joey tier contributor during Koala's 2026 Founding Patron drive.",
     rarity: "common",
     kind: "badge",
     symbol: "leaf",
@@ -163,7 +163,7 @@ export const BADGES: Record<string, BadgeDefinition> = {
   patron_bilby: {
     id: "patron_bilby",
     name: "Bilby Patron",
-    description: "$10 Bilby tier contributor during Koala's 2026 Founding Patron drive.",
+    description: "₦10,000+ Bilby tier contributor during Koala's 2026 Founding Patron drive.",
     rarity: "uncommon",
     kind: "badge",
     symbol: "compass",
@@ -174,7 +174,7 @@ export const BADGES: Record<string, BadgeDefinition> = {
   patron_quokka: {
     id: "patron_quokka",
     name: "Quokka Patron",
-    description: "$25 Quokka tier contributor during Koala's 2026 Founding Patron drive.",
+    description: "₦25,000+ Quokka tier contributor during Koala's 2026 Founding Patron drive.",
     rarity: "rare",
     kind: "badge",
     symbol: "star",
@@ -185,7 +185,7 @@ export const BADGES: Record<string, BadgeDefinition> = {
   patron_wombat: {
     id: "patron_wombat",
     name: "Wombat Patron",
-    description: "$60 Wombat tier contributor during Koala's 2026 Founding Patron drive.",
+    description: "₦50,000+ Wombat tier contributor during Koala's 2026 Founding Patron drive.",
     rarity: "epic",
     kind: "badge",
     symbol: "tile",
@@ -196,7 +196,7 @@ export const BADGES: Record<string, BadgeDefinition> = {
   patron_guardian: {
     id: "patron_guardian",
     name: "Gum Guardian",
-    description: "$150 Gum Guardian tier contributor during Koala's 2026 Founding Patron drive.",
+    description: "₦150,000+ Gum Guardian tier contributor during Koala's 2026 Founding Patron drive.",
     rarity: "legendary",
     kind: "badge",
     symbol: "crown",
@@ -207,7 +207,7 @@ export const BADGES: Record<string, BadgeDefinition> = {
   patron_sponsor: {
     id: "patron_sponsor",
     name: "Sleigh Sponsor",
-    description: "$500 Sleigh Sponsor tier contributor during Koala's 2026 Founding Patron drive.",
+    description: "₦500,000+ Sleigh Sponsor tier contributor during Koala's 2026 Founding Patron drive.",
     rarity: "legendary",
     kind: "badge",
     symbol: "bolt",
