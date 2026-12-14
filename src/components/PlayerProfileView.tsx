@@ -215,7 +215,7 @@ export function PlayerProfileView({
                   {patronDef.name}
                 </div>
                 <div className="text-[12px] leading-snug text-ink-2">
-                  Koala&rsquo;s 2026 patron drive
+                  2026 patron drive
                   {patronScarcity ? ` · ${patronScarcity}` : ""}
                 </div>
               </div>
