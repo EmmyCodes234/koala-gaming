@@ -1,4 +1,4 @@
-import { AckeeCandidateMove, LETTER_SCORES, TilePlacement } from "./constants";
+import { AckeeCandidateMove, LETTER_SCORES, TILE_BAG_DISTRIBUTION, TilePlacement } from "./constants";
 import type { Board } from "./board";
 import type { KwgLexicon } from "./kwg";
 import { KwgMoveGenerator } from "./movegen";
@@ -466,6 +466,27 @@ function drawSamples(pool: string[], count: number, samples: number): string[][]
   return out;
 }
 
+/**
+ * Tiles the bot cannot see, computed legally: the full distribution minus
+ * tiles on the board (blanks count as blanks, whatever letter they show)
+ * minus the bot's own rack. Never touches the opponent's actual rack.
+ */
+function legalUnseenPool(board: Board, botRack: string[]): string[] {
+  const counts = new Map<string, number>();
+  for (const [letter, n] of Object.entries(TILE_BAG_DISTRIBUTION)) counts.set(letter, n);
+  const take = (key: string) => counts.set(key, (counts.get(key) ?? 0) - 1);
+  for (const cell of board.grid) {
+    if (!cell) continue;
+    take(cell.isBlank ? "?" : cell.letter.toUpperCase());
+  }
+  for (const t of botRack) take(t === "?" ? "?" : t.toUpperCase());
+  const pool: string[] = [];
+  for (const [letter, n] of counts) {
+    for (let i = 0; i < n; i++) pool.push(letter);
+  }
+  return pool;
+}
+
 function bestFollowupValue(
   board: Board,
   rack: string[],
@@ -668,33 +689,56 @@ export function chooseAckeeBotMove(params: {
   } = params;
   const deadline = performance.now() + deadlineMs;
 
-  // Exact endgames. The arena demon solves deepest, then Santa, Dropbear,
-  // Gumleaf and Bramble.
-  if (
+  // Exact endgames. The arena demon solves deepest, then Dropbear, Gumleaf
+  // and Bramble. Human Santa is the exception: no peeking at the opponent's
+  // real rack — he solves against racks sampled from the legal unseen pool
+  // and picks the move with the best average outcome (strength without cheating).
+  if (bag.length === 0 && botId === "santa" && !arenaDemon) {
+    const pool = legalUnseenPool(board, botRack);
+    const oppSize = oppRack.length;
+    if (oppSize > 0 && pool.length >= oppSize) {
+      const samples = drawSamples(pool, oppSize, 5);
+      const remaining = deadline - performance.now();
+      const perSample = Math.max(
+        80,
+        Math.floor(Math.min(2400, remaining) / Math.max(1, samples.length)),
+      );
+      const agg = new Map<
+        string,
+        { move: AckeeCandidateMove; sum: number; count: number }
+      >();
+      for (const sample of samples) {
+        if (performance.now() > deadline) break;
+        const solved = solveEndgameWithPv(kwg, board, botRack, sample, 17, perSample, 38);
+        if (!solved?.bestMove) continue;
+        const mv = solved.bestMove;
+        const key = `${mv.coord}|${mv.word}|${mv.tilesPlaced
+          .map((t) => `${t.r},${t.c},${t.letter}${t.isBlank ? 1 : 0}`)
+          .join(";")}`;
+        const cur = agg.get(key);
+        if (cur) {
+          cur.sum += solved.evalSpread;
+          cur.count += 1;
+        } else {
+          agg.set(key, { move: mv, sum: solved.evalSpread, count: 1 });
+        }
+      }
+      let bestAgg: { move: AckeeCandidateMove; avg: number } | null = null;
+      for (const entry of agg.values()) {
+        const avg = entry.sum / entry.count;
+        if (!bestAgg || avg > bestAgg.avg) bestAgg = { move: entry.move, avg };
+      }
+      if (bestAgg) return { kind: "play", move: bestAgg.move };
+    }
+  } else if (
     bag.length === 0 &&
-    (botId === "santa" || botId === "dropbear" || botId === "gumleaf" || botId === "bramble")
+    (arenaDemon || botId === "dropbear" || botId === "gumleaf" || botId === "bramble")
   ) {
-    const depth = arenaDemon
-      ? 20
-      : botId === "santa"
-        ? 17
-        : botId === "dropbear"
-          ? 14
-          : botId === "gumleaf"
-            ? 10
-            : 6;
+    const depth = arenaDemon ? 20 : botId === "dropbear" ? 14 : botId === "gumleaf" ? 10 : 6;
     const budget = Math.max(
       60,
       Math.min(
-        arenaDemon
-          ? 2400
-          : botId === "santa"
-            ? 2400
-            : botId === "dropbear"
-              ? 1600
-              : botId === "gumleaf"
-                ? 600
-                : 180,
+        arenaDemon ? 2400 : botId === "dropbear" ? 1600 : botId === "gumleaf" ? 600 : 180,
         deadline - performance.now(),
       ),
     );
@@ -705,7 +749,7 @@ export function chooseAckeeBotMove(params: {
       oppRack,
       depth,
       budget,
-      arenaDemon ? 48 : botId === "santa" ? 38 : botId === "dropbear" ? 30 : 20,
+      arenaDemon ? 48 : botId === "dropbear" ? 30 : 20,
     );
     if (solved?.bestMove) return { kind: "play", move: solved.bestMove };
   }
@@ -807,20 +851,31 @@ export function chooseAckeeBotMove(params: {
   // must answer, which frees the budget for more candidates and deeper follow-ups.
   const isSanta = botId === "santa";
   const candidates = new Map<string, BotScoredMove>();
-  for (const move of scored.slice(0, arenaDemon ? 30 : isSanta ? 18 : 12)) {
+  for (const move of scored.slice(0, arenaDemon ? 30 : isSanta ? 24 : 12)) {
     candidates.set(move.key, move);
   }
   for (const move of scored.filter((item) => item.isBingo)) candidates.set(move.key, move);
   for (const move of [...scored]
     .sort((a, b) => b.score - a.score)
-    .slice(0, arenaDemon ? 14 : isSanta ? 10 : 6)) {
+    .slice(0, arenaDemon ? 14 : isSanta ? 14 : 6)) {
     candidates.set(move.key, move);
   }
   const list = [...candidates.values()];
+  // Human Santa never sees the real rack: samples come from the unseen pool
+  // (bag + opponent tiles as one unknown pool). The arena demon keeps its
+  // disclosed perfect-information exhibition line.
   const oppSamples =
     arenaDemon && oppRack.length > 0
       ? [[...oppRack]]
-      : buildOpponentSamples(bag, oppRack, isSanta ? 7 : 5, true);
+      : buildOpponentSamples(bag, oppRack, isSanta ? 9 : 5, !isSanta);
+
+  const sampledBaselineValues = oppSamples
+    .slice(0, 3)
+    .map((s) => bestOpponentResponse(board, s, kwg, evaluator).value);
+  const legalBaseline =
+    arenaDemon || sampledBaselineValues.length === 0
+      ? baseline.value
+      : Math.max(...sampledBaselineValues);
 
   let best = list[0];
   let bestValue = -Infinity;
@@ -838,8 +893,8 @@ export function chooseAckeeBotMove(params: {
       kwg,
       evaluator,
       scoreSpread,
-      baselineOpp: baseline.value,
-      followUp: i < (arenaDemon ? 16 : isSanta ? 9 : 5),
+      baselineOpp: legalBaseline,
+      followUp: i < (arenaDemon ? 16 : isSanta ? 12 : 5),
       deadline,
       fdi,
       deadZone,

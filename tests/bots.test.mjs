@@ -83,7 +83,7 @@ test("every bot produces a legal opening play, and Dropbear finds the bingo", as
   const bag = bagWithout(rack, constants.TILE_BAG_DISTRIBUTION);
   const oppRack = ["C", "D", "L", "N", "O", "O", "P"];
 
-  for (const botId of ["dozey", "bramble", "gumleaf", "dropbear"]) {
+  for (const botId of ["dozey", "bramble", "gumleaf", "dropbear", "santa"]) {
     const decision = search.chooseAckeeBotMove({
       botId,
       board: new Board(),
@@ -135,6 +135,35 @@ test("Dropbear solves the endgame line and still uses only legal tiles", async (
     moveIsFromRack(decision.move, puzzle.initial.youRack),
     "endgame move must use the actual rack",
   );
+});
+
+test("human Santa solves the endgame legally (sampled racks, within budget)", async () => {
+  const { search, sequence, kwg, evaluator } = await loadEngine();
+  const puzzle = sequence.generateForgePuzzle({ kwg, evaluator, seed: 11 });
+  assert.ok(puzzle);
+
+  const started = performance.now();
+  const decision = search.chooseAckeeBotMove({
+    botId: "santa",
+    board: puzzle.initial.board,
+    kwg,
+    evaluator,
+    botRack: puzzle.initial.youRack,
+    // Deliberately wrong opponent rack: human Santa must not depend on it.
+    oppRack: puzzle.initial.themRack.map(() => "A"),
+    bag: [],
+    scoreSpread: puzzle.initial.youScore - puzzle.initial.themScore,
+    deadlineMs: 2600,
+  });
+  const elapsed = performance.now() - started;
+
+  assert.equal(decision.kind, "play");
+  assert.ok(decision.move.tilesPlaced.length > 0);
+  assert.ok(
+    moveIsFromRack(decision.move, puzzle.initial.youRack),
+    "Santa endgame move must use only its own rack",
+  );
+  assert.ok(elapsed < 20_000, `Santa endgame took ${Math.round(elapsed)}ms`);
 });
 
 // Regression: a duplicate-heavy unseen pool (bag=[A], opp rack AAEELLN) has
