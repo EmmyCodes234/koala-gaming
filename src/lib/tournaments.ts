@@ -136,6 +136,9 @@ export interface TournamentEntry {
   avatarUrl: string;
   countryCode: string;
   rating: number;
+  /** Badge snapshot at join: shown beside the name in tables/standings. */
+  highestBadgeId?: string;
+  isFoundingPlayer?: boolean;
   status: EntryStatus;
   divisionId: string;
   seed: number;
@@ -175,6 +178,8 @@ export interface TableSeat {
   avatarUrl: string;
   countryCode: string;
   rating: number;
+  highestBadgeId?: string;
+  isFoundingPlayer?: boolean;
   seatedAt?: number;
   lastSeenAt?: number;
   holdUsed?: boolean;
