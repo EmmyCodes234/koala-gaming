@@ -109,8 +109,8 @@ export function SantaClient({
           <PlayerAvatar src={row.avatarUrl} name={row.name} size={32} />
           <div className="min-w-0 leading-tight">
             <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-              <span className="text-[14px] font-semibold break-words text-ink [overflow-wrap:anywhere]">
-                {row.name}
+              <span className="text-[14px] font-semibold break-all text-ink">
+                @{row.handle}
               </span>
               {row.countryCode && <CountryFlag code={row.countryCode} size={13} />}
               {isMine && (
@@ -119,7 +119,6 @@ export function SantaClient({
                 </span>
               )}
             </div>
-            <div className="text-[11.5px] break-all text-muted">@{row.handle}</div>
           </div>
         </div>
         <div className="flex flex-col items-end gap-1">
