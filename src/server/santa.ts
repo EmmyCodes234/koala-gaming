@@ -315,17 +315,24 @@ export async function startSantaSeries(user: PublicUser): Promise<SantaStartResu
 export type { SantaLeaderboardRow };
 
 let leaderboardCache: { at: number; rows: SantaLeaderboardRow[] } | null = null;
+let leaderboardInflight: Promise<SantaLeaderboardRow[]> | null = null;
+
+/** Fresh window: serve from cache without touching Convex. */
+const LEADERBOARD_TTL_MS = 5 * 60_000;
 
 /**
  * Public leaderboard: everyone who has finished games against Santa.
- * Prefers the dedicated done-games query; until that Convex function is
- * deployed it falls back to per-user game lists for recently active
- * registered players (Santa players are necessarily recent). Cached 60s.
+ * Prefers the dedicated done-games query; on failure it falls back to
+ * per-user game lists for recently active registered players.
+ *
+ * Stale-while-revalidate: past the TTL, the last good rows are served
+ * immediately while a single refresh runs in the background, so nobody
+ * waits on the cold Convex scan. Empty results from a *failed* load are
+ * never cached (that is what made the board flash empty for a minute).
  */
-export async function getSantaLeaderboard(limit = 50): Promise<SantaLeaderboardRow[]> {
-  if (leaderboardCache && Date.now() - leaderboardCache.at < 60_000) {
-    return leaderboardCache.rows.slice(0, limit);
-  }
+async function loadSantaLeaderboard(
+  limit: number,
+): Promise<{ rows: SantaLeaderboardRow[]; cacheable: boolean }> {
   let games: SantaLeaderboardGame[] | null = null;
   try {
     games = await convexQuery<SantaLeaderboardGame[]>(api.games.listSantaSeriesDone, {});
@@ -370,9 +377,31 @@ export async function getSantaLeaderboard(limit = 50): Promise<SantaLeaderboardR
           score: g.playerTwo.score,
         },
       }));
+    const rows = buildSantaLeaderboard(games, Math.max(limit, 50));
+    return { rows, cacheable: rows.length > 0 };
   }
-  const rows = buildSantaLeaderboard(games, Math.max(limit, 50));
-  leaderboardCache = { at: Date.now(), rows };
+  return { rows: buildSantaLeaderboard(games, Math.max(limit, 50)), cacheable: true };
+}
+
+export async function getSantaLeaderboard(limit = 50): Promise<SantaLeaderboardRow[]> {
+  if (leaderboardCache && Date.now() - leaderboardCache.at < LEADERBOARD_TTL_MS) {
+    return leaderboardCache.rows.slice(0, limit);
+  }
+  if (!leaderboardInflight) {
+    leaderboardInflight = loadSantaLeaderboard(limit)
+      .then(({ rows, cacheable }) => {
+        if (cacheable) leaderboardCache = { at: Date.now(), rows };
+        return rows;
+      })
+      .finally(() => {
+        leaderboardInflight = null;
+      });
+  }
+  if (leaderboardCache) {
+    // Refresh already running in the background; serve the last good rows.
+    return leaderboardCache.rows.slice(0, limit);
+  }
+  const rows = await leaderboardInflight;
   return rows.slice(0, limit);
 }
 

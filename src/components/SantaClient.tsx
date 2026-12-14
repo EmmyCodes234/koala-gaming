@@ -42,17 +42,35 @@ export function SantaClient({
   const [now, setNow] = useState<number | null>(null);
   const { user } = useAuth();
   const [leaderboard, setLeaderboard] = useState<SantaLeaderboardRow[]>([]);
+  const [leaderboardLoading, setLeaderboardLoading] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/santa/leaderboard", { cache: "no-store" })
-      .then(async (res) =>
-        res.ok ? ((await res.json()) as { leaderboard?: SantaLeaderboardRow[] }) : null,
-      )
-      .then((data) => {
-        if (!cancelled && data?.leaderboard) setLeaderboard(data.leaderboard);
-      })
-      .catch(() => {});
+    const load = async (attempt = 0): Promise<void> => {
+      if (cancelled) return;
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 8_000);
+        const res = await fetch("/api/santa/leaderboard", {
+          cache: "no-store",
+          signal: ctrl.signal,
+        });
+        clearTimeout(timer);
+        if (!res.ok) throw new Error(`Leaderboard request failed: ${res.status}`);
+        const data = (await res.json()) as { leaderboard?: SantaLeaderboardRow[] };
+        if (cancelled) return;
+        setLeaderboard(data.leaderboard ?? []);
+        setLeaderboardLoading(false);
+      } catch {
+        if (cancelled) return;
+        if (attempt < 2) {
+          setTimeout(() => void load(attempt + 1), 1_000 * (attempt + 1));
+        } else {
+          setLeaderboardLoading(false);
+        }
+      }
+    };
+    void load();
     return () => {
       cancelled = true;
     };
@@ -332,7 +350,9 @@ export function SantaClient({
                 Top spot becomes a Koala bot
               </span>
             </div>
-            {leaderboard.length === 0 ? (
+            {leaderboardLoading && leaderboard.length === 0 ? (
+              <p className="px-4 py-5 text-[13px] text-muted">Loading the leaderboard…</p>
+            ) : leaderboard.length === 0 ? (
               <p className="px-4 py-5 text-[13px] text-muted">
                 No doors taken yet. Be the first name on Santa&apos;s list.
               </p>
