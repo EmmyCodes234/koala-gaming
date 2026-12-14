@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import type { PublicUser } from "@/server/authStore";
 
 import type { ChallengeRule, DictionaryName } from "@/lib/gameFormat";
@@ -124,6 +125,39 @@ export async function searchPlayers(query: string) {
   } catch {
     return { ok: false as const, error: "Network error searching players." };
   }
+}
+
+/**
+ * Suggestions-as-you-type for player search: debounced server search across
+ * all registered players (the clubroom list alone only holds recent rows).
+ * Queries under 2 chars are ignored; stale responses are discarded.
+ */
+export function usePlayerSearch(query: string) {
+  const [suggestions, setSuggestions] = useState<PublicUser[]>([]);
+  const [searching, setSearching] = useState(false);
+  const term = query.trim().replace(/^@/, "");
+
+  useEffect(() => {
+    if (term.length < 2) {
+      setSuggestions([]);
+      setSearching(false);
+      return;
+    }
+    let cancelled = false;
+    setSearching(true);
+    const timer = setTimeout(async () => {
+      const res = await searchPlayers(term);
+      if (cancelled) return;
+      setSearching(false);
+      setSuggestions(res.ok ? res.players : []);
+    }, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [term]);
+
+  return { suggestions, searching };
 }
 
 export function joinOpenTable(seekId: string) {

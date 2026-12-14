@@ -207,6 +207,52 @@ export const listRegistered = query({
 });
 
 /**
+ * Handle/name search across ALL registered users (bounded scan of the most
+ * recent 500 by lastSeenAt), relevance-scored: exact handle > handle prefix >
+ * name prefix > handle substring > name substring. Ties break by recency.
+ */
+export const searchRegistered = query({
+  args: {
+    q: v.string(),
+    excludeId: v.optional(v.string()),
+    limit: v.optional(v.number()),
+    now: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    const term = args.q.trim().replace(/^@/, "").toLowerCase();
+    if (term.length < 2) return [];
+    const take = Math.min(Math.max(args.limit ?? 8, 1), 20);
+    const rows = await ctx.db
+      .query("users")
+      .withIndex("by_lastSeenAt")
+      .order("desc")
+      .take(500);
+    const scored: Array<{ row: (typeof rows)[number]; score: number }> = [];
+    for (const row of rows) {
+      if (row.id === args.excludeId) continue;
+      const u = row.data as AnyUser;
+      const handle = String(u.handle ?? "").toLowerCase();
+      const name = String(u.fullName ?? "").toLowerCase();
+      if (!handle.includes(term) && !name.includes(term)) continue;
+      let score = 20;
+      if (handle === term) score = 100;
+      else if (handle.startsWith(term)) score = 80;
+      else if (name.startsWith(term)) score = 60;
+      else if (handle.includes(term)) score = 40;
+      scored.push({ row, score });
+    }
+    scored.sort(
+      (a, b) =>
+        b.score - a.score ||
+        ((b.row.lastSeenAt as number) ?? 0) - ((a.row.lastSeenAt as number) ?? 0),
+    );
+    return scored
+      .slice(0, take)
+      .map(({ row }) => publicUser(row.data as AnyUser, args.now ?? 0));
+  },
+});
+
+/**
  * Admin-only cleanup utility runnable strictly via `npx convex run` (internalMutation).
  * Removes specified QA/test user IDs (plus their sessions, seeks, games, and lobby chat),
  * explicit game IDs, open seeks, and legacy waiting play-a-friend tables.

@@ -857,6 +857,28 @@ export async function listRegisteredPlayers(excludeUserId?: string): Promise<Pub
 }
 
 /**
+ * Search across all registered players by handle or name (server-side, so
+ * suggestions-as-you-type can find anyone, not just recent clubroom rows).
+ */
+export async function searchRegisteredPlayers(
+  query: string,
+  excludeUserId?: string,
+  limit = 8,
+): Promise<PublicUser[]> {
+  const q = query.trim().replace(/^@/, "").toLowerCase();
+  if (q.length < 2) return [];
+  const rows = await convexPublicQuery<PublicUser[]>(api.users.searchRegistered, {
+    q,
+    excludeId: excludeUserId,
+    limit,
+    now: Date.now(),
+  });
+  return rows.filter(
+    (u) => !u.isGuest && !u.handle.toLowerCase().startsWith("guest_"),
+  );
+}
+
+/**
  * A slightly wider clubroom list for the public rankings page. Convex keeps
  * this bounded; the page sorts the returned players by the chosen rating.
  */

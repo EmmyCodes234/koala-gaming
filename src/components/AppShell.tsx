@@ -8,6 +8,7 @@ import { AuthModal } from "./AuthModal";
 import { useAuth } from "./AuthProvider";
 import { CountryFlag } from "./CountryFlag";
 import { RosterRow } from "./lobby/RosterRow";
+import { usePlayerSearch } from "./lobby/lobbyApi";
 import { BadgeMedal } from "./badges/BadgeMedal";
 import { FoundingBadge } from "./badges/FoundingBadge";
 import { PlayerAvatar } from "./PlayerAvatar";
@@ -131,6 +132,15 @@ export function AppShell({
   const onlineNow = filteredPlayers.filter((p) => p.online);
   const offlineNow = filteredPlayers.filter((p) => !p.online);
   const onlineCount = roster.filter((p) => p.online).length;
+
+  // Server suggestions find any registered player, not just clubroom rows.
+  const { suggestions, searching: searchingPlayers } = usePlayerSearch(
+    friendsDrawerOpen ? searchText : "",
+  );
+  const extraPlayers = useMemo(() => {
+    const ids = new Set(roster.map((p) => p.id));
+    return suggestions.filter((p) => !ids.has(p.id));
+  }, [suggestions, roster]);
 
   const renderRosterRow = (p: PublicUser) => (
     <RosterRow
@@ -505,34 +515,30 @@ export function AppShell({
             </div>
 
             <div className="mt-4 flex-1 space-y-4 overflow-y-auto pb-3">
-              {filteredPlayers.length === 0 ? (
+              {filteredPlayers.length === 0 && extraPlayers.length === 0 ? (
                 <p className="rounded-[12px] border border-line bg-surface p-4 text-center text-xs text-muted">
-                  {searchTerm
-                    ? `No players match “${searchText.trim()}”.`
-                    : "No other registered players yet. Open a seek from the Seeks board to invite someone."}
+                  {searchingPlayers
+                    ? "Searching…"
+                    : searchTerm
+                      ? `No players match “${searchText.trim()}”.`
+                      : "No other registered players yet. Open a seek from the Seeks board to invite someone."}
                 </p>
               ) : (
                 <>
-                  <section>
-                    <div className="mb-2 flex items-center gap-1.5 text-[10.5px] font-extrabold tracking-wide text-muted-2 uppercase">
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald" />
-                      Online now
-                      <span className="ml-auto tabular-nums text-ink-3">
-                        {onlineNow.length}
-                      </span>
-                    </div>
-                    {onlineNow.length === 0 ? (
-                      <p className="rounded-[12px] border border-line bg-surface p-3 text-center text-[11.5px] text-muted">
-                        {searchTerm
-                          ? "No online player matches that search."
-                          : "Nobody else is online right now."}
-                      </p>
-                    ) : (
+                  {onlineNow.length > 0 && (
+                    <section>
+                      <div className="mb-2 flex items-center gap-1.5 text-[10.5px] font-extrabold tracking-wide text-muted-2 uppercase">
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald" />
+                        Online now
+                        <span className="ml-auto tabular-nums text-ink-3">
+                          {onlineNow.length}
+                        </span>
+                      </div>
                       <div className="divide-y divide-line/70">
                         {onlineNow.map(renderRosterRow)}
                       </div>
-                    )}
-                  </section>
+                    </section>
+                  )}
 
                   {offlineNow.length > 0 && (
                     <section>
@@ -547,6 +553,25 @@ export function AppShell({
                         {offlineNow.map(renderRosterRow)}
                       </div>
                     </section>
+                  )}
+
+                  {extraPlayers.length > 0 && (
+                    <section>
+                      <div className="mb-2 flex items-center gap-1.5 text-[10.5px] font-extrabold tracking-wide text-muted-2 uppercase">
+                        <span className="h-1.5 w-1.5 rounded-full bg-gold" />
+                        All players
+                        <span className="ml-auto tabular-nums text-ink-3">
+                          {extraPlayers.length}
+                        </span>
+                      </div>
+                      <div className="divide-y divide-line/70">
+                        {extraPlayers.map(renderRosterRow)}
+                      </div>
+                    </section>
+                  )}
+
+                  {searchingPlayers && (
+                    <p className="text-center text-[11px] text-muted-2">Searching…</p>
                   )}
                 </>
               )}

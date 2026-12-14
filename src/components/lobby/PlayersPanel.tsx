@@ -5,6 +5,7 @@ import type { PublicUser } from "@/server/authStore";
 import type { LobbyChatMessage } from "@/server/chatStore";
 import { useAuth } from "../AuthProvider";
 import { LobbySocialCard } from "./LobbySocialCard";
+import { usePlayerSearch } from "./lobbyApi";
 import { RosterRow } from "./RosterRow";
 
 /**
@@ -53,6 +54,13 @@ export function PlayersPanel({
       );
   }, [clubroomPlayers, searchText]);
 
+  // Server suggestions find any registered player, not just clubroom rows.
+  const { suggestions, searching } = usePlayerSearch(searchText);
+  const extraPlayers = useMemo(() => {
+    const ids = new Set(clubroomPlayers.map((p) => p.id));
+    return suggestions.filter((p) => !ids.has(p.id));
+  }, [suggestions, clubroomPlayers]);
+
   const tabClass = (active: boolean) =>
     `min-h-[38px] flex-1 cursor-pointer border-b-2 px-2 text-[11px] font-bold tracking-[0.08em] uppercase transition ${
       active ? "border-gold-ink text-ink" : "border-transparent text-muted hover:text-ink"
@@ -95,14 +103,33 @@ export function PlayersPanel({
             className="min-h-[38px] w-full rounded-[10px] border border-line bg-rail px-3 text-xs text-ink placeholder:text-muted-2 focus:border-gold focus:outline-none"
           />
           <div className="mt-3 max-h-[420px] divide-y divide-line/70 overflow-y-auto pr-0.5">
-            {roster.length === 0 ? (
+            {roster.length === 0 && extraPlayers.length === 0 ? (
               <p className="px-1 py-4 text-center text-[12px] text-muted">
-                {searchText ? "No players match that search." : "Nobody else is online right now."}
+                {searching
+                  ? "Searching…"
+                  : searchText
+                    ? "No players match that search."
+                    : "Nobody else is online right now."}
               </p>
             ) : (
-              roster.map((p) => (
-                <RosterRow key={p.id} player={p} isSelf={user?.id === p.id} />
-              ))
+              <>
+                {roster.map((p) => (
+                  <RosterRow key={p.id} player={p} isSelf={user?.id === p.id} />
+                ))}
+                {extraPlayers.length > 0 && (
+                  <>
+                    <div className="px-1 pt-3 pb-1 text-[10.5px] font-extrabold tracking-wide text-muted-2 uppercase">
+                      All players
+                    </div>
+                    {extraPlayers.map((p) => (
+                      <RosterRow key={p.id} player={p} isSelf={user?.id === p.id} />
+                    ))}
+                  </>
+                )}
+                {searching && (
+                  <p className="px-1 py-2 text-center text-[11px] text-muted-2">Searching…</p>
+                )}
+              </>
             )}
           </div>
         </div>

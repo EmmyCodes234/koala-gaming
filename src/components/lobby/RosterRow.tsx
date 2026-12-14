@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import type { PublicUser } from "@/server/authStore";
+import { BADGES, sanitizeAchievements } from "@/lib/achievements";
 import { playTactileCue } from "@/lib/soundEffects";
 import { CountryFlag } from "../CountryFlag";
 import { PlayerAvatar } from "../PlayerAvatar";
@@ -18,6 +19,10 @@ export function RosterRow({
   isSelf: boolean;
   onNavigate?: () => void;
 }) {
+  const patronBadge = sanitizeAchievements(player.achievements)
+    .filter((a) => BADGES[a.badgeId]?.family === "patrons")
+    .sort((a, b) => (BADGES[b.badgeId]?.priority ?? 0) - (BADGES[a.badgeId]?.priority ?? 0))[0];
+
   return (
     <div className="flex items-center justify-between gap-2 px-1 py-2.5">
       <div className="flex min-w-0 items-center gap-2.5">
@@ -38,6 +43,13 @@ export function RosterRow({
             {player.isFoundingPlayer ? <FoundingBadge size={17} /> : null}
             {player.highestBadgeId ? (
               <BadgeMedal badgeId={player.highestBadgeId} size={16} />
+            ) : null}
+            {patronBadge ? (
+              <BadgeMedal
+                badgeId={patronBadge.badgeId}
+                size={16}
+                earnedAt={patronBadge.earnedAt}
+              />
             ) : null}
           </Link>
           <div className="mt-0.5 truncate text-[11px] tabular-nums text-muted">
