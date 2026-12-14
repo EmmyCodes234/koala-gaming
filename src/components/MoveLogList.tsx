@@ -108,16 +108,16 @@ export const MoveLogList = memo(function MoveLogList({
                   : "cursor-default hover:bg-surface-3"
             }`}
           >
-            <PlayerAvatar src={m.avatarUrl} name={m.playerName} size={36} />
-            <div className="w-[48px] shrink-0 leading-tight">
+            <PlayerAvatar src={m.avatarUrl} name={m.playerName} size={34} />
+            <div className="w-[44px] shrink-0 leading-tight">
               {isOvertime ? (
                 <span className="text-[12.5px] font-bold tabular-nums text-crimson-ink">
                   {formatClock(m.clockSecAfter, overtimeMaxSec)}
                 </span>
               ) : (
                 <>
-                  <div className="text-[13px] font-bold tabular-nums text-ink">{m.coord}</div>
-                  <div className="text-[11.5px] tabular-nums text-muted">
+                  <div className="text-[12.5px] font-bold tabular-nums text-ink">{m.coord}</div>
+                  <div className="text-[11px] tabular-nums text-muted">
                     {formatClock(m.clockSecAfter, overtimeMaxSec)}
                   </div>
                 </>
@@ -127,7 +127,7 @@ export const MoveLogList = memo(function MoveLogList({
               <div className="flex min-w-0 items-center gap-1.5">
                 <span
                   title={m.hookedWord}
-                  className={`min-w-0 truncate text-[15px] font-bold ${
+                  className={`min-w-0 text-[14px] font-bold [overflow-wrap:anywhere] ${
                     isOvertime
                       ? "text-crimson-ink"
                       : m.kind === "play"
@@ -146,7 +146,7 @@ export const MoveLogList = memo(function MoveLogList({
                 <ChallengeVerdict challenged={m.challenged} result={m.challengeResult} />
               </div>
               {detailed && m.rackStr && (
-                <div className="mt-0.5 truncate text-[11.5px] tracking-[0.08em] text-muted">
+                <div className="mt-0.5 text-[11.5px] tracking-[0.08em] text-muted [overflow-wrap:anywhere]">
                   {rackNotation(m)}
                 </div>
               )}
