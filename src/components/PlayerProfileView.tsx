@@ -120,6 +120,8 @@ export function PlayerProfileView({
       (a, b) =>
         (BADGES[b.badgeId]?.priority ?? 0) - (BADGES[a.badgeId]?.priority ?? 0),
     )[0];
+  const patronDef = patronBadge ? BADGES[patronBadge.badgeId] : undefined;
+  const patronScarcity = patronDef?.tooltipFooter?.split("·")[1]?.trim();
 
   const activityInfo = describePlayerActivity(activity ?? null);
   const headerStatus = activity
@@ -198,16 +200,33 @@ export function PlayerProfileView({
             ) : null
           )}
 
-          {patronBadge && BADGES[patronBadge.badgeId] && (
-            <div className="mt-3 flex items-center gap-2">
+          {patronBadge && patronDef && (
+            <div className="mt-4 flex items-center gap-3 rounded-[12px] border border-gold/40 bg-gold/10 px-3.5 py-3">
               <BadgeMedal
                 badgeId={patronBadge.badgeId}
-                size={26}
+                size={42}
                 earnedAt={patronBadge.earnedAt}
               />
-              <span className="text-[13px] text-ink-2">
-                {BADGES[patronBadge.badgeId].description}
-              </span>
+              <div className="min-w-0 flex-1">
+                <div className="text-[10px] font-extrabold tracking-[0.14em] text-gold-ink uppercase">
+                  Founding Patron
+                </div>
+                <div className="mt-0.5 text-[15px] leading-tight font-extrabold text-ink">
+                  {patronDef.name}
+                </div>
+                <div className="text-[12px] leading-snug text-ink-2">
+                  Koala&rsquo;s 2026 patron drive
+                  {patronScarcity ? ` · ${patronScarcity}` : ""}
+                </div>
+              </div>
+              {patronDef.thresholdLabel && (
+                <span
+                  className="shrink-0 rounded-full bg-gold/20 px-2.5 py-1 text-[12px] font-extrabold whitespace-nowrap text-gold-ink tabular-nums"
+                  style={{ fontFamily: "'Segoe UI', 'Noto Sans', Arial, sans-serif" }}
+                >
+                  {patronDef.thresholdLabel}
+                </span>
+              )}
             </div>
           )}
         </div>

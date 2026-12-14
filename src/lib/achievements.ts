@@ -56,6 +56,8 @@ export interface BadgeDefinition {
   unit?: string;
   /** Extra line in the hover card (patron tier context). */
   tooltipFooter?: string;
+  /** Contribution threshold shown as a pill (patron tiers). */
+  thresholdLabel?: string;
 }
 
 export interface UserAchievement {
@@ -153,6 +155,7 @@ export const BADGES: Record<string, BadgeDefinition> = {
     id: "patron_joey",
     name: "Joey Patron",
     description: "₦2,000+ Joey tier contributor during Koala's 2026 Founding Patron drive.",
+    thresholdLabel: "₦2,000+",
     rarity: "common",
     kind: "badge",
     symbol: "leaf",
@@ -164,6 +167,7 @@ export const BADGES: Record<string, BadgeDefinition> = {
     id: "patron_bilby",
     name: "Bilby Patron",
     description: "₦10,000+ Bilby tier contributor during Koala's 2026 Founding Patron drive.",
+    thresholdLabel: "₦10,000+",
     rarity: "uncommon",
     kind: "badge",
     symbol: "compass",
@@ -175,6 +179,7 @@ export const BADGES: Record<string, BadgeDefinition> = {
     id: "patron_quokka",
     name: "Quokka Patron",
     description: "₦25,000+ Quokka tier contributor during Koala's 2026 Founding Patron drive.",
+    thresholdLabel: "₦25,000+",
     rarity: "rare",
     kind: "badge",
     symbol: "star",
@@ -186,6 +191,7 @@ export const BADGES: Record<string, BadgeDefinition> = {
     id: "patron_wombat",
     name: "Wombat Patron",
     description: "₦50,000+ Wombat tier contributor during Koala's 2026 Founding Patron drive.",
+    thresholdLabel: "₦50,000+",
     rarity: "epic",
     kind: "badge",
     symbol: "tile",
@@ -197,6 +203,7 @@ export const BADGES: Record<string, BadgeDefinition> = {
     id: "patron_guardian",
     name: "Gum Guardian",
     description: "₦150,000+ Gum Guardian tier contributor during Koala's 2026 Founding Patron drive.",
+    thresholdLabel: "₦150,000+",
     rarity: "legendary",
     kind: "badge",
     symbol: "crown",
@@ -208,6 +215,7 @@ export const BADGES: Record<string, BadgeDefinition> = {
     id: "patron_sponsor",
     name: "Sleigh Sponsor",
     description: "₦500,000+ Sleigh Sponsor tier contributor during Koala's 2026 Founding Patron drive.",
+    thresholdLabel: "₦500,000+",
     rarity: "legendary",
     kind: "badge",
     symbol: "bolt",
