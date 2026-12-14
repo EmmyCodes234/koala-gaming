@@ -295,6 +295,24 @@ export interface PairingPreviewTable {
   repeatRound?: number;
 }
 
+export interface PairingMatrixCell {
+  roundNumber: number;
+  opponentHandle: string | null;
+  opponentName: string | null;
+  opponentSeed: number | null;
+  isFirst: boolean;
+  isBye: boolean;
+  isRepeat: boolean;
+}
+
+export interface PairingMatrixRow {
+  userId: string;
+  handle: string;
+  name: string;
+  seed: number;
+  cells: PairingMatrixCell[];
+}
+
 export interface PairingPreviewResult {
   intent: PairingIntent;
   roundNumber: number;
@@ -302,6 +320,9 @@ export interface PairingPreviewResult {
   byeUser: { userId: string; handle: string; name: string } | null;
   repeats: Array<{ p1Handle: string; p2Handle: string; priorRound: number }>;
   nextRoundPreview: string[];
+  /** Remaining-rounds schedule matrix (simulated; higher seed wins each game). */
+  scheduleRounds: number[];
+  scheduleMatrix: PairingMatrixRow[];
   hasBlocker: boolean;
   blockerMessage?: string;
 }
@@ -1003,43 +1024,142 @@ export function buildPairingPreview(input: {
     ? `${repeats.length} repeat pairing (${repeats[0].p1Handle} and ${repeats[0].p2Handle} met in round ${repeats[0].priorRound}).`
     : undefined;
 
-  // Simulate round N+1 top pairing assuming higher-rated wins round N, to show real lookahead.
+  // Simulate the remaining rounds (higher-rated player wins each game) to
+  // build the round-by-round schedule matrix and the round N+1 lookahead.
   const simEntries = input.entries.map((e) => ({ ...e }));
   const simMap = new Map(simEntries.map((e) => [e.userId, e]));
   const simTables: TournamentTable[] = [...input.previousTables];
-  for (const tbl of tables) {
-    const e1 = simMap.get(tbl.p1UserId);
-    const e2 = simMap.get(tbl.p2UserId);
-    if (e1 && e2) {
-      const p1Wins = e1.rating >= e2.rating;
-      e1.points += p1Wins ? 1 : 0;
-      e2.points += p1Wins ? 0 : 1;
-      e1.firsts += 1;
-      simTables.push({
-        id: `sim_${input.roundNumber}_${tbl.tableNumber}`,
-        tournamentId: "sim",
-        roundNumber: input.roundNumber,
-        tableNumber: tbl.tableNumber,
-        divisionId: DIVISION_DEFAULT_ID,
-        status: "recorded",
-        playerOneUserId: tbl.p1UserId,
-        playerTwoUserId: tbl.p2UserId,
-        seats: [],
-        nudges: [],
-        lookers: [],
-        updatedAt: 0,
-      });
+  const totalRounds = Math.max(
+    input.roundNumber,
+    Math.min(input.advanced?.totalRounds ?? input.roundNumber, input.roundNumber + 11),
+  );
+  const roundsSim: Array<{
+    roundNumber: number;
+    pairings: Array<{ p1: TournamentEntry; p2: TournamentEntry }>;
+    bye: TournamentEntry | null;
+  }> = [{ roundNumber: input.roundNumber, pairings, bye: byeEntry }];
+
+  const applySimRound = (
+    roundPairings: Array<{ p1: TournamentEntry; p2: TournamentEntry }>,
+    roundNumber: number,
+    bye: TournamentEntry | null,
+  ) => {
+    for (const pair of roundPairings) {
+      const e1 = simMap.get(pair.p1.userId);
+      const e2 = simMap.get(pair.p2.userId);
+      if (e1 && e2) {
+        const p1Wins = e1.rating >= e2.rating;
+        e1.points += p1Wins ? 1 : 0;
+        e2.points += p1Wins ? 0 : 1;
+        if (p1Wins) { e1.wins += 1; e2.losses += 1; } else { e2.wins += 1; e1.losses += 1; }
+        e1.firsts += 1;
+        simTables.push({
+          id: `sim_${roundNumber}_${pair.p1.userId}_${pair.p2.userId}`,
+          tournamentId: "sim",
+          roundNumber,
+          tableNumber: simTables.length + 1,
+          divisionId: DIVISION_DEFAULT_ID,
+          status: "recorded",
+          playerOneUserId: pair.p1.userId,
+          playerTwoUserId: pair.p2.userId,
+          seats: [],
+          nudges: [],
+          lookers: [],
+          updatedAt: 0,
+        });
+      }
     }
+    if (bye) {
+      const eb = simMap.get(bye.userId);
+      if (eb) { eb.byes += 1; eb.points += 1; }
+    }
+  };
+
+  applySimRound(pairings, input.roundNumber, byeEntry);
+  for (let r = input.roundNumber + 1; r <= totalRounds; r += 1) {
+    const simulated = pairRoundEntries({
+      entries: simEntries,
+      previousTables: simTables,
+      roundNumber: r,
+      intent: input.intent,
+      advanced: input.advanced,
+    });
+    roundsSim.push({ roundNumber: r, pairings: simulated.pairings, bye: simulated.byeEntry });
+    applySimRound(simulated.pairings, r, simulated.byeEntry);
   }
-  const nextRound = pairRoundEntries({
-    entries: simEntries,
-    previousTables: simTables,
-    roundNumber: input.roundNumber + 1,
-    intent: input.intent,
-  });
-  const nextRoundPreview = nextRound.pairings
+
+  const nextRoundPreview = (roundsSim[1]?.pairings ?? [])
     .slice(0, 3)
     .map((p) => `@${p.p1.handle} vs @${p.p2.handle}`);
+
+  const scheduleRounds = roundsSim.map((r) => r.roundNumber);
+  const seenPairs = new Map<string, number>(priorRoundMap);
+  const cellsByUser = new Map<string, PairingMatrixCell[]>();
+  for (const round of roundsSim) {
+    const cellByUser = new Map<string, PairingMatrixCell>();
+    for (const pair of round.pairings) {
+      const isRepeat = seenPairs.has(pairKey(pair.p1.userId, pair.p2.userId));
+      cellByUser.set(pair.p1.userId, {
+        roundNumber: round.roundNumber,
+        opponentHandle: pair.p2.handle,
+        opponentName: pair.p2.name,
+        opponentSeed: pair.p2.seed,
+        isFirst: true,
+        isBye: false,
+        isRepeat,
+      });
+      cellByUser.set(pair.p2.userId, {
+        roundNumber: round.roundNumber,
+        opponentHandle: pair.p1.handle,
+        opponentName: pair.p1.name,
+        opponentSeed: pair.p1.seed,
+        isFirst: false,
+        isBye: false,
+        isRepeat,
+      });
+    }
+    if (round.bye) {
+      cellByUser.set(round.bye.userId, {
+        roundNumber: round.roundNumber,
+        opponentHandle: null,
+        opponentName: null,
+        opponentSeed: null,
+        isFirst: false,
+        isBye: true,
+        isRepeat: false,
+      });
+    }
+    for (const pair of round.pairings) {
+      seenPairs.set(pairKey(pair.p1.userId, pair.p2.userId), round.roundNumber);
+    }
+    for (const [userId, cell] of cellByUser) {
+      const arr = cellsByUser.get(userId) ?? [];
+      arr.push(cell);
+      cellsByUser.set(userId, arr);
+    }
+  }
+  const activeForMatrix = input.entries
+    .filter((e) => e.status === "registered" || e.status === "checked_in" || e.status === "active")
+    .slice()
+    .sort((a, b) => a.seed - b.seed);
+  const scheduleMatrix: PairingMatrixRow[] = activeForMatrix.map((e) => ({
+    userId: e.userId,
+    handle: e.handle,
+    name: e.name,
+    seed: e.seed,
+    cells: scheduleRounds.map(
+      (rn) =>
+        (cellsByUser.get(e.userId) ?? []).find((c) => c.roundNumber === rn) ?? {
+          roundNumber: rn,
+          opponentHandle: null,
+          opponentName: null,
+          opponentSeed: null,
+          isFirst: false,
+          isBye: false,
+          isRepeat: false,
+        },
+    ),
+  }));
 
   return {
     intent: input.intent,
@@ -1050,6 +1170,8 @@ export function buildPairingPreview(input: {
       : null,
     repeats,
     nextRoundPreview,
+    scheduleRounds,
+    scheduleMatrix,
     hasBlocker,
     blockerMessage,
   };

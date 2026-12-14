@@ -306,6 +306,40 @@ test("buildPairingPreview surfaces repeats and buildChooserOptions gives real 2-
   assert.ok(options[0].twoRoundLines.length >= 1);
 });
 
+test("buildPairingPreview simulates the full remaining schedule matrix", async () => {
+  const trn = await loadBundle("src/lib/tournaments.ts");
+  const entries = [
+    makeEntry("ana", 1),
+    makeEntry("ben", 2),
+    makeEntry("cy", 3),
+    makeEntry("dee", 4),
+  ];
+  const preview = trn.buildPairingPreview({
+    entries,
+    previousTables: [],
+    roundNumber: 1,
+    intent: "everyone_plays_everyone",
+    allowRepeat: true,
+    advanced: { totalRounds: 3 },
+  });
+  assert.deepEqual(preview.scheduleRounds, [1, 2, 3]);
+  assert.equal(preview.scheduleMatrix.length, 4);
+  // 4 players over 3 rounds: everyone meets everyone exactly once, no byes.
+  for (const row of preview.scheduleMatrix) {
+    assert.equal(row.cells.length, 3);
+    const opps = row.cells.map((c) => c.opponentHandle);
+    assert.equal(new Set(opps).size, 3, `${row.handle} should meet 3 distinct opponents`);
+    assert.ok(!opps.includes(null));
+  }
+  // Exactly one first-player per pairing per round.
+  for (const rn of preview.scheduleRounds) {
+    const firsts = preview.scheduleMatrix.filter(
+      (r) => r.cells.find((c) => c.roundNumber === rn)?.isFirst,
+    ).length;
+    assert.equal(firsts, 2, `round ${rn} should have 2 firsts (one per table)`);
+  }
+});
+
 test("recomputeEntriesFromTables derives canonical standings across amendments and voids", async () => {
   const trn = await loadBundle("src/lib/tournaments.ts");
   const entries = [

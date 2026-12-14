@@ -654,7 +654,7 @@ export function DirectorPanel({
                   <button
                     type="button"
                     onClick={openManualFromPreview}
-                    className="cursor-pointer text-[12px] font-bold text-gold-ink hover:underline"
+                    className="inline-flex min-h-[32px] items-center rounded-[6px] border border-gold-ink/40 px-2.5 text-[12px] font-semibold whitespace-nowrap text-gold-ink transition hover:bg-gold/10"
                   >
                     Edit tables
                   </button>
@@ -672,7 +672,7 @@ export function DirectorPanel({
                       </span>
                       {tbl.isRepeat && (
                         <span className="font-bold text-gold-ink">
-                          Repeat · R{tbl.repeatRound}
+                          Rematch · round {tbl.repeatRound}
                         </span>
                       )}
                     </div>
@@ -683,6 +683,77 @@ export function DirectorPanel({
                     </div>
                   )}
                 </div>
+
+                {bundle.pairing.preview.scheduleRounds.length > 1 &&
+                  bundle.pairing.preview.scheduleMatrix.length > 0 && (
+                    <div className="mt-4">
+                      <div className="text-[13px] font-bold text-ink">Round-by-round schedule</div>
+                      <p className="mt-0.5 text-[12px] leading-snug text-muted">
+                        Simulated with the higher-rated player winning each game — a planning
+                        view, not a promise.
+                      </p>
+                      <div className="mt-2 overflow-x-auto rounded-[10px] border border-line bg-surface">
+                        <table className="w-full min-w-[560px] text-[12px]">
+                          <thead>
+                            <tr className="bg-rail/70 text-left text-[10.5px] font-semibold tracking-[0.1em] text-muted-2 uppercase">
+                              <th className="px-3 py-2 font-semibold">#</th>
+                              <th className="px-2 py-2 font-semibold">Player</th>
+                              {bundle.pairing.preview.scheduleRounds.map((rn) => (
+                                <th key={rn} className="px-2 py-2 text-center font-semibold">
+                                  R{rn}
+                                </th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-line">
+                            {bundle.pairing.preview.scheduleMatrix.map((row) => (
+                              <tr key={row.userId} className="hover:bg-surface-2/60">
+                                <td className="px-3 py-1.5 tabular-nums text-muted">{row.seed}</td>
+                                <td className="max-w-[170px] px-2 py-1.5">
+                                  <span
+                                    title={row.name}
+                                    className="block truncate font-medium text-ink-2"
+                                  >
+                                    @{row.handle}
+                                  </span>
+                                </td>
+                                {row.cells.map((cell) => (
+                                  <td
+                                    key={cell.roundNumber}
+                                    className="px-2 py-1.5 text-center whitespace-nowrap"
+                                  >
+                                    {cell.isBye ? (
+                                      <span className="rounded-full bg-wash px-1.5 py-px text-[10px] font-bold text-muted">
+                                        Bye
+                                      </span>
+                                    ) : cell.opponentHandle ? (
+                                      <span
+                                        title={cell.opponentName ?? undefined}
+                                        className={
+                                          cell.isRepeat
+                                            ? "font-bold text-gold-ink"
+                                            : "text-ink-2"
+                                        }
+                                      >
+                                        {cell.isFirst && (
+                                          <span className="mr-0.5 font-bold text-emerald-ink">
+                                            1st
+                                          </span>
+                                        )}
+                                        {cell.opponentSeed}. @{cell.opponentHandle}
+                                      </span>
+                                    ) : (
+                                      <span className="text-faint">—</span>
+                                    )}
+                                  </td>
+                                ))}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
 
                 {bundle.pairing.preview.hasBlocker && (
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-gold/40 bg-gold/10 px-3 py-2 text-[12.5px] text-ink">
@@ -991,17 +1062,18 @@ export function DirectorPanel({
 
       {/* Crew Sheet (Flow B9) */}
       {activeTool === "crew" && (
-        <Panel className="space-y-4 p-4 sm:p-5">
-          <div className="flex items-center justify-between">
-            <div className="text-[14px] font-bold text-ink">Crew sheet</div>
+        <Panel className="overflow-hidden">
+          <div className="flex items-center justify-between bg-gradient-to-r from-[#eecf7d] to-[#dfa92e] px-4 py-3">
+            <div className="text-[15px] font-bold text-[#2a1e05]">Crew sheet</div>
             <button
               type="button"
               onClick={() => setActiveTool(null)}
-              className="cursor-pointer text-[12px] font-semibold text-muted hover:text-ink"
+              className="min-h-[34px] cursor-pointer rounded-[6px] border border-[#2a1e05]/30 bg-white/40 px-3 text-[12px] font-bold text-[#2a1e05] transition hover:bg-white/70"
             >
               Close
             </button>
           </div>
+          <div className="space-y-4 p-4">
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {CREW_ROLE_CARDS.map((card) => (
               <div key={card.role} className="rounded-[10px] border border-line bg-rail p-3">
@@ -1075,16 +1147,17 @@ export function DirectorPanel({
               </button>
             </div>
           )}
+          </div>
         </Panel>
       )}
 
       {/* Door List (Flows C5–C8 for In person / Hybrid) */}
       {activeTool === "door" && t.where !== "online" && (
-        <Panel className="space-y-4 p-4 sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <Panel className="overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-[#eecf7d] to-[#dfa92e] px-4 py-3">
             <div>
-              <div className="text-[14px] font-bold text-ink">Door list</div>
-              <div className="text-[12px] text-muted">
+              <div className="text-[15px] font-bold text-[#2a1e05]">Door list</div>
+              <div className="text-[12px] font-medium text-[#5c470e]">
                 {
                   room.entries.filter(
                     (e) => e.status === "checked_in" || e.status === "active",
@@ -1104,12 +1177,13 @@ export function DirectorPanel({
                 type="button"
                 disabled={busy}
                 onClick={() => void callDirector({ action: "door_close" })}
-                className="min-h-[38px] cursor-pointer rounded-[8px] border border-line bg-rail px-3 text-[12px] font-bold text-ink hover:bg-surface-3"
+                className="min-h-[36px] cursor-pointer rounded-[6px] border border-[#2a1e05]/30 bg-white/40 px-3 text-[12px] font-bold whitespace-nowrap text-[#2a1e05] transition hover:bg-white/70"
               >
                 Close door (mark no-shows)
               </button>
             )}
           </div>
+          <div className="space-y-4 p-4">
 
           <input
             type="text"
@@ -1194,22 +1268,23 @@ export function DirectorPanel({
               </button>
             </div>
           )}
+          </div>
         </Panel>
       )}
 
       {activeTool === "announce" && (
-        <Panel className="p-4">
-          <div className="flex items-center justify-between">
-            <div className="text-[13px] font-bold text-ink">Post to the room feed</div>
+        <Panel className="overflow-hidden">
+          <div className="flex items-center justify-between bg-gradient-to-r from-[#eecf7d] to-[#dfa92e] px-4 py-3">
+            <div className="text-[15px] font-bold text-[#2a1e05]">Post to the room feed</div>
             <button
               type="button"
               onClick={() => setActiveTool(null)}
-              className="cursor-pointer text-[12px] font-semibold text-muted hover:text-ink"
+              className="min-h-[34px] cursor-pointer rounded-[6px] border border-[#2a1e05]/30 bg-white/40 px-3 text-[12px] font-bold text-[#2a1e05] transition hover:bg-white/70"
             >
               Close
             </button>
           </div>
-          <div className="mt-2 flex gap-2">
+          <div className="flex gap-2 p-4">
             <input
               type="text"
               value={announceText}
@@ -1236,19 +1311,20 @@ export function DirectorPanel({
       )}
 
       {activeTool === "audit" && bundle && (
-        <Panel className="divide-y divide-line">
-          <div className="flex items-center justify-between px-4 py-3 sm:px-5">
-            <span className="text-[13px] font-bold text-ink">
+        <Panel className="overflow-hidden">
+          <div className="flex items-center justify-between bg-gradient-to-r from-[#eecf7d] to-[#dfa92e] px-4 py-3">
+            <span className="text-[15px] font-bold text-[#2a1e05]">
               Audit ledger ({bundle.audit.length})
             </span>
             <button
               type="button"
               onClick={() => setActiveTool(null)}
-              className="cursor-pointer text-[12px] font-semibold text-muted hover:text-ink"
+              className="min-h-[34px] cursor-pointer rounded-[6px] border border-[#2a1e05]/30 bg-white/40 px-3 text-[12px] font-bold text-[#2a1e05] transition hover:bg-white/70"
             >
               Close
             </button>
           </div>
+          <div className="divide-y divide-line">
           {bundle.audit.length === 0 ? (
             <div className="p-4 text-[12.5px] text-muted">No audit entries yet.</div>
           ) : (
@@ -1265,6 +1341,7 @@ export function DirectorPanel({
               </div>
             ))
           )}
+          </div>
         </Panel>
       )}
     </div>
