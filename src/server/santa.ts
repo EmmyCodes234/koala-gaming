@@ -19,7 +19,7 @@ import {
 import type { PublicUser } from "./authStore";
 import { awardAchievements } from "./achievements";
 import { createGameRecord, LiveGameExistsError, type StoredGameRecord } from "./gameStore";
-import { convexQuery } from "./convex";
+import { convexPublicQuery, convexQuery } from "./convex";
 
 export interface SantaDayState {
   dayKey: string;
@@ -314,10 +314,64 @@ export async function startSantaSeries(user: PublicUser): Promise<SantaStartResu
 
 export type { SantaLeaderboardRow };
 
-/** Public leaderboard: everyone who has finished games against Santa. */
+let leaderboardCache: { at: number; rows: SantaLeaderboardRow[] } | null = null;
+
+/**
+ * Public leaderboard: everyone who has finished games against Santa.
+ * Prefers the dedicated done-games query; until that Convex function is
+ * deployed it falls back to per-user game lists for recently active
+ * registered players (Santa players are necessarily recent). Cached 60s.
+ */
 export async function getSantaLeaderboard(limit = 50): Promise<SantaLeaderboardRow[]> {
-  const games = await convexQuery<SantaLeaderboardGame[]>(api.games.listSantaSeriesDone, {});
-  return buildSantaLeaderboard(games, limit);
+  if (leaderboardCache && Date.now() - leaderboardCache.at < 60_000) {
+    return leaderboardCache.rows.slice(0, limit);
+  }
+  let games: SantaLeaderboardGame[] | null = null;
+  try {
+    games = await convexQuery<SantaLeaderboardGame[]>(api.games.listSantaSeriesDone, {});
+  } catch {
+    games = null;
+  }
+  if (!games) {
+    const users = await convexPublicQuery<PublicUser[]>(api.users.listRegistered, { limit: 50 });
+    const perUser = await Promise.all(
+      users.map(async (u) => {
+        try {
+          return await listSantaGames(u.id);
+        } catch {
+          return [] as StoredGameRecord[];
+        }
+      }),
+    );
+    games = perUser
+      .flat()
+      .filter((g) => g.status === "done")
+      .map((g) => ({
+        seriesId: g.seriesId ?? "",
+        winnerIndex: g.winnerIndex ?? null,
+        playerOne: {
+          userId: g.playerOne.userId,
+          handle: g.playerOne.handle,
+          name: g.playerOne.name,
+          avatarUrl: g.playerOne.avatarUrl,
+          countryCode: g.playerOne.countryCode,
+          botId: g.playerOne.botId ?? null,
+          score: g.playerOne.score,
+        },
+        playerTwo: {
+          userId: g.playerTwo.userId,
+          handle: g.playerTwo.handle,
+          name: g.playerTwo.name,
+          avatarUrl: g.playerTwo.avatarUrl,
+          countryCode: g.playerTwo.countryCode,
+          botId: g.playerTwo.botId ?? null,
+          score: g.playerTwo.score,
+        },
+      }));
+  }
+  const rows = buildSantaLeaderboard(games, Math.max(limit, 50));
+  leaderboardCache = { at: Date.now(), rows };
+  return rows.slice(0, limit);
 }
 
 /** Series score helpers for the result screen. */
