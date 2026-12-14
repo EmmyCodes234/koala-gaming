@@ -121,10 +121,6 @@ export function PlayerProfileView({
         (BADGES[b.badgeId]?.priority ?? 0) - (BADGES[a.badgeId]?.priority ?? 0),
     )[0];
   const patronDef = patronBadge ? BADGES[patronBadge.badgeId] : undefined;
-  const patronFooter = patronDef?.tooltipFooter;
-  const patronScarcity = patronFooter?.startsWith("Limited")
-    ? ` — ${patronFooter[0].toLowerCase()}${patronFooter.slice(1)}`
-    : "";
 
   const activityInfo = describePlayerActivity(activity ?? null);
   const headerStatus = activity
@@ -215,8 +211,7 @@ export function PlayerProfileView({
                   {patronDef.name}
                 </div>
                 <div className="mt-0.5 text-[12.5px] leading-snug text-ink-2">
-                  {patronDef.description.replace(/\.$/, "")}
-                  {patronScarcity}.
+                  {patronDef.description}
                 </div>
               </div>
             </div>

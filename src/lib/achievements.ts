@@ -197,7 +197,7 @@ export const BADGES: Record<string, BadgeDefinition> = {
   },
   patron_guardian: {
     id: "patron_guardian",
-    name: "Gum Guardian Tier",
+    name: "Guardian Tier",
     description: "Gave ₦150,000+ during Koala's 2026 Founding Patron Drive.",
     thresholdLabel: "₦150,000+",
     rarity: "legendary",
@@ -205,11 +205,10 @@ export const BADGES: Record<string, BadgeDefinition> = {
     symbol: "crown",
     priority: 830,
     family: "patrons",
-    tooltipFooter: "Limited to 20 patrons",
   },
   patron_sponsor: {
     id: "patron_sponsor",
-    name: "Sleigh Sponsor Tier",
+    name: "Sponsor Tier",
     description: "Gave ₦500,000+ during Koala's 2026 Founding Patron Drive.",
     thresholdLabel: "₦500,000+",
     rarity: "legendary",
@@ -217,7 +216,6 @@ export const BADGES: Record<string, BadgeDefinition> = {
     symbol: "bolt",
     priority: 850,
     family: "patrons",
-    tooltipFooter: "Limited to 3 patrons",
   },
 
   // ----------------------------------------------------------------- badges
