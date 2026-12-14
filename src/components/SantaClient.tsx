@@ -92,7 +92,7 @@ export function SantaClient({
     return (
       <div
         key={row.userId}
-        className={`grid grid-cols-[34px_minmax(0,1fr)_64px_72px_84px] items-center gap-2 px-4 py-2.5 ${
+        className={`grid grid-cols-[34px_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 ${
           isMine ? "bg-gold/[0.08]" : ""
         }`}
       >
@@ -108,8 +108,8 @@ export function SantaClient({
         <div className="flex min-w-0 items-center gap-2.5">
           <PlayerAvatar src={row.avatarUrl} name={row.name} size={32} />
           <div className="min-w-0 leading-tight">
-            <div className="flex items-center gap-1.5">
-              <span title={row.name} className="truncate text-[13.5px] font-semibold text-ink">
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+              <span className="text-[14px] font-semibold break-words text-ink [overflow-wrap:anywhere]">
                 {row.name}
               </span>
               {row.countryCode && <CountryFlag code={row.countryCode} size={13} />}
@@ -119,27 +119,31 @@ export function SantaClient({
                 </span>
               )}
             </div>
-            <div className="truncate text-[11px] text-muted">@{row.handle}</div>
+            <div className="text-[11.5px] break-all text-muted">@{row.handle}</div>
           </div>
         </div>
-        <span className="text-[13px] font-bold tabular-nums text-ink">
-          {row.seriesWon}
-          <span className="font-medium text-muted">/12</span>
-        </span>
-        <span className="text-[12.5px] font-medium tabular-nums text-ink-2">
-          {row.wins}–{row.santaWins}
-        </span>
-        <span
-          className={`justify-self-end rounded-full px-2.5 py-[3px] text-[12px] font-bold tabular-nums ${
-            row.margin > 0
-              ? "bg-emerald/15 text-emerald-ink"
-              : row.margin < 0
-                ? "bg-crimson/15 text-crimson-ink"
-                : "bg-wash text-muted"
-          }`}
-        >
-          {row.margin > 0 ? `+${row.margin}` : row.margin}
-        </span>
+        <div className="flex flex-col items-end gap-1">
+          <span className="text-[15px] leading-none font-extrabold tabular-nums whitespace-nowrap text-ink">
+            {row.seriesWon}
+            <span className="text-[11px] font-semibold text-muted"> /12 series</span>
+          </span>
+          <div className="flex items-center gap-1.5 whitespace-nowrap">
+            <span className="text-[12px] font-medium tabular-nums text-ink-2">
+              {row.wins}–{row.santaWins} vs Santa
+            </span>
+            <span
+              className={`rounded-full px-2 py-[3px] text-[11.5px] font-bold tabular-nums ${
+                row.margin > 0
+                  ? "bg-emerald/15 text-emerald-ink"
+                  : row.margin < 0
+                    ? "bg-crimson/15 text-crimson-ink"
+                    : "bg-wash text-muted"
+              }`}
+            >
+              {row.margin > 0 ? `+${row.margin}` : row.margin}
+            </span>
+          </div>
+        </div>
       </div>
     );
   };
@@ -334,12 +338,10 @@ export function SantaClient({
               </p>
             ) : (
               <div className="divide-y divide-line">
-                <div className="grid grid-cols-[34px_minmax(0,1fr)_64px_72px_84px] items-center gap-2 px-4 py-2 text-[10.5px] font-semibold tracking-[0.1em] text-muted-2 uppercase">
+                <div className="grid grid-cols-[34px_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2 text-[10.5px] font-semibold tracking-[0.1em] text-muted-2 uppercase">
                   <span>#</span>
                   <span>Player</span>
-                  <span>Series</span>
-                  <span>vs Santa</span>
-                  <span className="text-right">Margin</span>
+                  <span className="text-right">Series taken</span>
                 </div>
                 {visibleLeaderboard.map(renderLeaderboardRow)}
                 {myRowBeyond && (
