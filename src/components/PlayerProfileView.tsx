@@ -208,15 +208,21 @@ export function PlayerProfileView({
                 earnedAt={patronBadge.earnedAt}
               />
               <div className="min-w-0 flex-1">
-                <div className="text-[10px] font-extrabold tracking-[0.14em] text-gold-ink uppercase">
-                  Founding Patron
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="text-[10px] font-extrabold tracking-[0.14em] text-gold-ink uppercase">
+                    Founding Patron
+                  </span>
+                  {patronScarcity && (
+                    <span className="rounded-full border border-gold-ink/40 px-1.5 py-px text-[9px] font-extrabold tracking-wide whitespace-nowrap text-gold-ink uppercase">
+                      {patronScarcity}
+                    </span>
+                  )}
                 </div>
                 <div className="mt-0.5 text-[15px] leading-tight font-extrabold text-ink">
                   {patronDef.name}
                 </div>
-                <div className="text-[12px] leading-snug text-ink-2">
+                <div className="text-[12px] leading-snug whitespace-nowrap text-ink-2">
                   Keeps Koala running
-                  {patronScarcity ? ` · ${patronScarcity}` : ""}
                 </div>
               </div>
               {patronDef.thresholdLabel && (
