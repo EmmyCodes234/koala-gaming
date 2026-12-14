@@ -29,6 +29,8 @@ import { ClockPill } from "./ClockPill";
 import { GameRevisionWatcher, convexRealtimeEnabled } from "./ConvexRealtime";
 import { CountryFlag } from "./CountryFlag";
 import { SeatNameLine } from "./SeatNameLine";
+import { BadgeMedal } from "./badges/BadgeMedal";
+import { FoundingBadge } from "./badges/FoundingBadge";
 import { GameInfoStrip } from "./GameInfoStrip";
 import { GhostBoardTile, LiveGameBoard } from "./LiveGameBoard";
 import { MoveLogList } from "./MoveLogList";
@@ -88,6 +90,10 @@ function CrowdCommentRow({
             {isSystem ? "Koala" : comment.sender}
           </span>
           {!isSystem && <CountryFlag code={comment.countryCode} size={11} />}
+          {!isSystem && comment.isFoundingPlayer && <FoundingBadge size={15} />}
+          {!isSystem && comment.highestBadgeId && (
+            <BadgeMedal badgeId={comment.highestBadgeId} size={15} />
+          )}
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           <span className="text-[11px] text-muted-2">{comment.time}</span>

@@ -130,6 +130,7 @@ export const listSantaSeriesDone = query({
             avatarUrl: p.avatarUrl ?? null,
             countryCode: p.countryCode ?? null,
             botId: p.botId ?? null,
+            highestBadgeId: p.highestBadgeId ?? null,
             score: typeof p.score === "number" ? p.score : 0,
           }
         : null;

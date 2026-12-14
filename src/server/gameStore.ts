@@ -86,6 +86,8 @@ export interface ChatItem {
   avatarUrl: string;
   countryCode: string;
   badge?: string;
+  highestBadgeId?: string;
+  isFoundingPlayer?: boolean;
   text: string;
   time: string;
   createdAt: number;
@@ -2422,7 +2424,14 @@ async function commitPlayerActionOnce(
 export async function postGameChat(
   gameId: string,
   channel: "player" | "crowd",
-  sender: { name: string; handle: string; avatarUrl: string; countryCode: string },
+  sender: {
+    name: string;
+    handle: string;
+    avatarUrl: string;
+    countryCode: string;
+    highestBadgeId?: string;
+    isFoundingPlayer?: boolean;
+  },
   text: string,
   badge?: string,
 ): Promise<StoredGameRecord | null> {
@@ -2436,6 +2445,8 @@ export async function postGameChat(
     avatarUrl: sender.avatarUrl,
     countryCode: sender.countryCode,
     badge,
+    highestBadgeId: sender.highestBadgeId,
+    isFoundingPlayer: sender.isFoundingPlayer,
     text: clean,
     time: formatHHMM(),
     createdAt: Date.now(),

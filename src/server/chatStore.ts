@@ -8,6 +8,8 @@ export interface LobbyChatMessage {
   handle: string;
   avatarUrl: string;
   countryCode: string;
+  highestBadgeId?: string;
+  isFoundingPlayer?: boolean;
   text: string;
   time: string;
   createdAt: number;

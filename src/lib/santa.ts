@@ -6,6 +6,8 @@
  * cannot mean one thing at midnight and another in the UI.
  */
 
+import { BADGES } from "./achievements";
+
 export const SANTA_BOT_ID = "santa";
 
 export const SANTA_EVENT = {
@@ -227,6 +229,7 @@ export interface SantaLeaderboardGameSeat {
   avatarUrl?: string | null;
   countryCode?: string | null;
   botId?: string | null;
+  highestBadgeId?: string | null;
   score?: number | null;
 }
 
@@ -246,6 +249,7 @@ export interface SantaLeaderboardRow {
   countryCode: string;
   seriesWon: number;
   doorsOpened: number;
+  patronBadgeId: string | null;
   wins: number;
   santaWins: number;
   draws: number;
@@ -275,6 +279,7 @@ export function buildSantaLeaderboard(
     draws: number;
     margin: number;
     gamesPlayed: number;
+    patronBadgeId: string | null;
   }
   const byUser = new Map<string, Agg>();
 
@@ -306,8 +311,17 @@ export function buildSantaLeaderboard(
         draws: 0,
         margin: 0,
         gamesPlayed: 0,
+        patronBadgeId: null,
       };
       byUser.set(userId, agg);
+    }
+    // Highest-priority patron badge seen across this player's games.
+    if (human.highestBadgeId?.startsWith("patron_")) {
+      const prevPriority = agg.patronBadgeId
+        ? (BADGES[agg.patronBadgeId]?.priority ?? 0)
+        : -1;
+      const nextPriority = BADGES[human.highestBadgeId]?.priority ?? 0;
+      if (nextPriority >= prevPriority) agg.patronBadgeId = human.highestBadgeId;
     }
     // Freshest profile snapshot wins.
     if (human.handle) agg.handle = human.handle;
@@ -358,6 +372,7 @@ export function buildSantaLeaderboard(
       countryCode: agg.countryCode,
       seriesWon,
       doorsOpened: agg.days.size,
+      patronBadgeId: agg.patronBadgeId,
       wins: agg.wins,
       santaWins: agg.santaWins,
       draws: agg.draws,

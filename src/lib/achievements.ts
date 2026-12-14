@@ -19,7 +19,8 @@ export type BadgeFamily =
   | "rating"
   | "streaks"
   | "explorer"
-  | "events";
+  | "events"
+  | "patrons";
 
 /** A stat that can be compared against a badge target. */
 export type BadgeMetric =
@@ -53,6 +54,8 @@ export interface BadgeDefinition {
   minGames?: number;
   /** Human label for the progress row. */
   unit?: string;
+  /** Extra line in the hover card (patron tier context). */
+  tooltipFooter?: string;
 }
 
 export interface UserAchievement {
@@ -72,6 +75,7 @@ export const BADGE_FAMILIES: { id: BadgeFamily; label: string; blurb: string }[]
   { id: "streaks", label: "Streaks", blurb: "Showing up, day after day." },
   { id: "explorer", label: "Explorer", blurb: "Formats, lexicons and variety." },
   { id: "events", label: "Events", blurb: "Seasonal events and community play." },
+  { id: "patrons", label: "Patrons", blurb: "Supporters who keep the gum trees watered." },
 ];
 
 /**
@@ -142,6 +146,74 @@ export const BADGES: Record<string, BadgeDefinition> = {
     symbol: "star",
     priority: 790,
     family: "events",
+  },
+
+  // Founding Patrons — supporter badges, granted by pledge, shown forever.
+  patron_joey: {
+    id: "patron_joey",
+    name: "Joey Patron",
+    description: "$2 Joey tier contributor during Koala's 2026 Founding Patron drive.",
+    rarity: "common",
+    kind: "badge",
+    symbol: "leaf",
+    priority: 580,
+    family: "patrons",
+    tooltipFooter: "Founding Patron drive",
+  },
+  patron_bilby: {
+    id: "patron_bilby",
+    name: "Bilby Patron",
+    description: "$10 Bilby tier contributor during Koala's 2026 Founding Patron drive.",
+    rarity: "uncommon",
+    kind: "badge",
+    symbol: "compass",
+    priority: 620,
+    family: "patrons",
+    tooltipFooter: "Founding Patron drive",
+  },
+  patron_quokka: {
+    id: "patron_quokka",
+    name: "Quokka Patron",
+    description: "$25 Quokka tier contributor during Koala's 2026 Founding Patron drive.",
+    rarity: "rare",
+    kind: "badge",
+    symbol: "star",
+    priority: 660,
+    family: "patrons",
+    tooltipFooter: "Founding Patron drive",
+  },
+  patron_wombat: {
+    id: "patron_wombat",
+    name: "Wombat Patron",
+    description: "$60 Wombat tier contributor during Koala's 2026 Founding Patron drive.",
+    rarity: "epic",
+    kind: "badge",
+    symbol: "tile",
+    priority: 700,
+    family: "patrons",
+    tooltipFooter: "Founding Patron drive",
+  },
+  patron_guardian: {
+    id: "patron_guardian",
+    name: "Gum Guardian",
+    description: "$150 Gum Guardian tier contributor during Koala's 2026 Founding Patron drive.",
+    rarity: "legendary",
+    kind: "badge",
+    symbol: "crown",
+    priority: 830,
+    family: "patrons",
+    tooltipFooter: "Founding Patron drive · 1 of 20",
+  },
+  patron_sponsor: {
+    id: "patron_sponsor",
+    name: "Sleigh Sponsor",
+    description: "$500 Sleigh Sponsor tier contributor during Koala's 2026 Founding Patron drive.",
+    rarity: "legendary",
+    kind: "badge",
+    symbol: "bolt",
+    priority: 850,
+    family: "patrons",
+    tooltipFooter: "Founding Patron drive · 1 of 3",
   },
 
   // ----------------------------------------------------------------- badges

@@ -235,6 +235,8 @@ export async function POST(
         handle: user.handle,
         avatarUrl: user.avatarUrl,
         countryCode: user.countryCode,
+        highestBadgeId: user.highestBadgeId ?? undefined,
+        isFoundingPlayer: user.isFoundingPlayer ?? undefined,
       },
       text,
       badge,

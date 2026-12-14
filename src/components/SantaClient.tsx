@@ -113,6 +113,7 @@ export function SantaClient({
                 @{row.handle}
               </span>
               {row.countryCode && <CountryFlag code={row.countryCode} size={13} />}
+              {row.patronBadgeId && <BadgeMedal badgeId={row.patronBadgeId} size={17} />}
               {isMine && (
                 <span className="shrink-0 rounded-full bg-gold/20 px-1.5 py-px text-[9.5px] font-bold text-gold-ink">
                   You

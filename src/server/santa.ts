@@ -356,6 +356,7 @@ export async function getSantaLeaderboard(limit = 50): Promise<SantaLeaderboardR
           avatarUrl: g.playerOne.avatarUrl,
           countryCode: g.playerOne.countryCode,
           botId: g.playerOne.botId ?? null,
+          highestBadgeId: g.playerOne.highestBadgeId ?? null,
           score: g.playerOne.score,
         },
         playerTwo: {
@@ -365,6 +366,7 @@ export async function getSantaLeaderboard(limit = 50): Promise<SantaLeaderboardR
           avatarUrl: g.playerTwo.avatarUrl,
           countryCode: g.playerTwo.countryCode,
           botId: g.playerTwo.botId ?? null,
+          highestBadgeId: g.playerTwo.highestBadgeId ?? null,
           score: g.playerTwo.score,
         },
       }));

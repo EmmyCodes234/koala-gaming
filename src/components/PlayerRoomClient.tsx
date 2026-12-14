@@ -25,6 +25,8 @@ import { useAuth } from "./AuthProvider";
 import { ClockPill } from "./ClockPill";
 import { GameRevisionWatcher, convexRealtimeEnabled } from "./ConvexRealtime";
 import { CountryFlag } from "./CountryFlag";
+import { BadgeMedal } from "./badges/BadgeMedal";
+import { FoundingBadge } from "./badges/FoundingBadge";
 import { SeatNameLine } from "./SeatNameLine";
 import { GameInfoStrip } from "./GameInfoStrip";
 import { GhostBoardTile, LiveGameBoard } from "./LiveGameBoard";
@@ -2226,8 +2228,10 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                     </p>
                     {game.playerChat.map((c) => (
                       <div key={c.id} className="rounded-[10px] bg-surface-2 px-3 py-2 text-xs">
-                        <span className="font-bold text-ink">{c.sender}: </span>
-                        <span className="text-ink-2">{c.text}</span>
+                        <span className="font-bold text-ink">{c.sender}</span>
+                        {c.isFoundingPlayer && <FoundingBadge size={14} />}
+                        {c.highestBadgeId && <BadgeMedal badgeId={c.highestBadgeId} size={14} />}
+                        <span className="text-ink-2">: {c.text}</span>
                       </div>
                     ))}
                   </div>
@@ -3314,6 +3318,10 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                               <div className="flex items-center gap-1.5">
                                 <PlayerAvatar src={c.avatarUrl} name={c.sender} size={18} />
                                 <span className="font-bold text-ink">{c.sender}</span>
+                                {c.isFoundingPlayer && <FoundingBadge size={14} />}
+                                {c.highestBadgeId && (
+                                  <BadgeMedal badgeId={c.highestBadgeId} size={14} />
+                                )}
                               </div>
                               <span className="text-[11px] text-muted-2">{c.time}</span>
                             </div>

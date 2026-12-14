@@ -23,6 +23,7 @@ import {
   type UserAchievement,
 } from "@/lib/achievements";
 import { BadgesPanel } from "./badges/BadgesPanel";
+import { BadgeMedal } from "./badges/BadgeMedal";
 import { FoundingBadge } from "./badges/FoundingBadge";
 import { TrophyCase } from "./badges/TrophyCase";
 import { CountryFlag } from "./CountryFlag";
@@ -113,6 +114,12 @@ export function PlayerProfileView({
     sanitizeAchievements(achievements).some(
       (achievement) => achievement.badgeId === "founding_player",
     );
+  const patronBadge = sanitizeAchievements(achievements)
+    .filter((achievement) => BADGES[achievement.badgeId]?.family === "patrons")
+    .sort(
+      (a, b) =>
+        (BADGES[b.badgeId]?.priority ?? 0) - (BADGES[a.badgeId]?.priority ?? 0),
+    )[0];
 
   const activityInfo = describePlayerActivity(activity ?? null);
   const headerStatus = activity
@@ -189,6 +196,19 @@ export function PlayerProfileView({
                 <p className="text-sm text-ink-3">{profileUser.bio}</p>
               </div>
             ) : null
+          )}
+
+          {patronBadge && BADGES[patronBadge.badgeId] && (
+            <div className="mt-3 flex items-center gap-2">
+              <BadgeMedal
+                badgeId={patronBadge.badgeId}
+                size={26}
+                earnedAt={patronBadge.earnedAt}
+              />
+              <span className="text-[13px] text-ink-2">
+                {BADGES[patronBadge.badgeId].description}
+              </span>
+            </div>
           )}
         </div>
 

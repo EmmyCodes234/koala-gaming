@@ -49,6 +49,8 @@ export async function POST(req: NextRequest) {
     handle: user.handle,
     avatarUrl: user.avatarUrl,
     countryCode: user.countryCode,
+    highestBadgeId: user.highestBadgeId ?? undefined,
+    isFoundingPlayer: user.isFoundingPlayer ?? undefined,
     text,
   });
   return NextResponse.json({ message: msg });

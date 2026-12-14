@@ -5,6 +5,8 @@ import type { LobbyChatMessage } from "@/server/chatStore";
 import { openPlayersDrawer } from "../AppShell";
 import { useAuth } from "../AuthProvider";
 import { CountryFlag } from "../CountryFlag";
+import { BadgeMedal } from "../badges/BadgeMedal";
+import { FoundingBadge } from "../badges/FoundingBadge";
 import { PlayerAvatar } from "../PlayerAvatar";
 
 export function LobbySocialCard({
@@ -108,6 +110,8 @@ export function LobbySocialCard({
                   <div className="flex items-center gap-1.5">
                     <span className="min-w-0 break-words font-bold text-ink">@{c.handle}</span>
                     <CountryFlag code={c.countryCode} size={12} />
+                    {c.isFoundingPlayer && <FoundingBadge size={15} />}
+                    {c.highestBadgeId && <BadgeMedal badgeId={c.highestBadgeId} size={15} />}
                     <span className="ml-auto shrink-0 text-[10px] text-muted-2">{c.time}</span>
                   </div>
                   <p className="mt-0.5 break-words text-ink-2">{c.text}</p>

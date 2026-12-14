@@ -28,6 +28,8 @@ import { ErrorBanner, LexiconBadge, Panel } from "../lobby/LobbyBits";
 import { CountryFlag } from "../CountryFlag";
 import { PlayerAvatar } from "../PlayerAvatar";
 import { NavKoalaLogo3D, TrophyTileIcon } from "../ScrabbleIcons";
+import { BadgeMedal } from "../badges/BadgeMedal";
+import { FoundingBadge } from "../badges/FoundingBadge";
 import { DirectorPanel } from "./DirectorPanel";
 import { ResultSheetModal } from "./ResultSheetModal";
 
@@ -340,6 +342,10 @@ function TableLedgerRow({
                 {seat?.countryCode && (
                   <CountryFlag code={seat.countryCode} className="h-3 w-4 shrink-0" />
                 )}
+                {seat?.isFoundingPlayer && <FoundingBadge size={16} />}
+                {seat?.highestBadgeId && (
+                  <BadgeMedal badgeId={seat.highestBadgeId} size={16} />
+                )}
                 {won && (
                   <span className="shrink-0 rounded-full bg-gold/15 px-1.5 py-px text-[10px] font-bold text-gold-ink">
                     Won
@@ -479,6 +485,10 @@ function StandingsList({
                           code={row.entry.countryCode}
                           className="h-3 w-4 shrink-0"
                         />
+                      )}
+                      {row.entry.isFoundingPlayer && <FoundingBadge size={17} />}
+                      {row.entry.highestBadgeId && (
+                        <BadgeMedal badgeId={row.entry.highestBadgeId} size={17} />
                       )}
                     </div>
                     <div className="text-[11px] text-muted">

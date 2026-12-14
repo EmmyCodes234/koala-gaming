@@ -531,6 +531,15 @@ function PropScene({ prop, goldId }: { prop: Prop; goldId: string }) {
   }
 }
 
+const PATRON_ART: Record<string, string> = {
+  patron_joey: "/badges/patron-joey.png",
+  patron_bilby: "/badges/patron-bilby.png",
+  patron_quokka: "/badges/patron-quokka.png",
+  patron_wombat: "/badges/patron-wombat.png",
+  patron_guardian: "/badges/patron-guardian.png",
+  patron_sponsor: "/badges/patron-sponsor.png",
+};
+
 export function BadgeArt({
   badgeId,
   size = 40,
@@ -540,6 +549,19 @@ export function BadgeArt({
   size?: number;
   className?: string;
 }) {
+  const patronSrc = PATRON_ART[badgeId];
+  if (patronSrc) {
+    return (
+      <img
+        src={patronSrc}
+        alt=""
+        width={size}
+        height={size}
+        loading="lazy"
+        className={`shrink-0 rounded-full object-contain ${className}`}
+      />
+    );
+  }
   const badge = badgeDefinition(badgeId);
   const scene = SCENES[badgeId];
   const uid = useId().replace(/:/g, "");
