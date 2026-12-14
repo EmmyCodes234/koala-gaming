@@ -187,27 +187,17 @@ export const MoveLogList = memo(function MoveLogList({
                     isOvertime
                       ? "text-crimson-ink"
                       : m.kind === "play"
-                        ? "text-sky-ink"
+                        ? "text-ink"
                         : "text-ink-2"
                   }`}
                 >
                   {m.hookedWord}
                 </span>
-                {isBingoPlay ? (
-                  <svg
-                    width="13"
-                    height="13"
-                    viewBox="0 0 24 24"
-                    fill="#E91E5A"
-                    aria-label="Bingo"
-                    className="shrink-0"
-                  >
-                    <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
-                  </svg>
-                ) : (
-                  m.points >= 50 && (
-                    <StarSquareIcon size={13} className="shrink-0 self-center text-gold-ink" />
-                  )
+                {(isBingoPlay || m.points >= 50) && (
+                  <StarSquareIcon
+                    size={isBingoPlay ? 15 : 13}
+                    className="shrink-0 self-center text-gold-ink"
+                  />
                 )}
                 <ChallengeVerdict challenged={m.challenged} result={m.challengeResult} />
               </div>
