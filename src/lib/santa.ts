@@ -220,6 +220,167 @@ export function santaLadderState(winsDays: number, doorsOpened: number): {
   });
 }
 
+export interface SantaLeaderboardGameSeat {
+  userId?: string | null;
+  handle?: string | null;
+  name?: string | null;
+  avatarUrl?: string | null;
+  countryCode?: string | null;
+  botId?: string | null;
+  score?: number | null;
+}
+
+export interface SantaLeaderboardGame {
+  seriesId: string;
+  winnerIndex?: 0 | 1 | "draw" | null;
+  playerOne?: SantaLeaderboardGameSeat | null;
+  playerTwo?: SantaLeaderboardGameSeat | null;
+}
+
+export interface SantaLeaderboardRow {
+  rank: number;
+  userId: string;
+  handle: string;
+  name: string;
+  avatarUrl: string;
+  countryCode: string;
+  seriesWon: number;
+  doorsOpened: number;
+  wins: number;
+  santaWins: number;
+  draws: number;
+  margin: number;
+  gamesPlayed: number;
+}
+
+/**
+ * Public Santa leaderboard. Ranking (the announced named-bot prize order):
+ * series taken, then total wins over Santa, then win/loss difference,
+ * then total point margin. Pure aggregation over finished series games.
+ */
+export function buildSantaLeaderboard(
+  games: readonly SantaLeaderboardGame[],
+  limit = 50,
+): SantaLeaderboardRow[] {
+  interface DayBucket { wins: number; santaWins: number; draws: number; done: number }
+  interface Agg {
+    userId: string;
+    handle: string;
+    name: string;
+    avatarUrl: string;
+    countryCode: string;
+    days: Map<string, DayBucket>;
+    wins: number;
+    santaWins: number;
+    draws: number;
+    margin: number;
+    gamesPlayed: number;
+  }
+  const byUser = new Map<string, Agg>();
+
+  for (const game of games) {
+    if (!isSantaSeriesId(game.seriesId)) continue;
+    const dayKey = santaDayFromSeriesId(game.seriesId);
+    if (!dayKey) continue;
+    const seats = [game.playerOne ?? null, game.playerTwo ?? null];
+    const santaSeatIdx = seats.findIndex((s) => s?.botId === SANTA_BOT_ID);
+    const humanSeatIdx = santaSeatIdx === 0 ? 1 : 0;
+    const human = seats[humanSeatIdx];
+    const santa = seats[santaSeatIdx];
+    if (!human || human.botId === SANTA_BOT_ID) continue;
+    const userId =
+      human.userId ?? game.seriesId.split(":")[1] ?? "";
+    if (!userId) continue;
+
+    let agg = byUser.get(userId);
+    if (!agg) {
+      agg = {
+        userId,
+        handle: human.handle ?? userId,
+        name: human.name ?? human.handle ?? userId,
+        avatarUrl: human.avatarUrl ?? "",
+        countryCode: human.countryCode ?? "",
+        days: new Map(),
+        wins: 0,
+        santaWins: 0,
+        draws: 0,
+        margin: 0,
+        gamesPlayed: 0,
+      };
+      byUser.set(userId, agg);
+    }
+    // Freshest profile snapshot wins.
+    if (human.handle) agg.handle = human.handle;
+    if (human.name) agg.name = human.name;
+    if (human.avatarUrl) agg.avatarUrl = human.avatarUrl;
+    if (human.countryCode) agg.countryCode = human.countryCode;
+
+    let day = agg.days.get(dayKey);
+    if (!day) {
+      day = { wins: 0, santaWins: 0, draws: 0, done: 0 };
+      agg.days.set(dayKey, day);
+    }
+    day.done += 1;
+    agg.gamesPlayed += 1;
+    agg.margin += (human.score ?? 0) - (santa?.score ?? 0);
+    if (game.winnerIndex === humanSeatIdx) {
+      day.wins += 1;
+      agg.wins += 1;
+    } else if (game.winnerIndex === "draw") {
+      day.draws += 1;
+      agg.draws += 1;
+    } else {
+      day.santaWins += 1;
+      agg.santaWins += 1;
+    }
+  }
+
+  const rows: SantaLeaderboardRow[] = [...byUser.values()].map((agg) => {
+    let seriesWon = 0;
+    for (const day of agg.days.values()) {
+      if (
+        santaSeriesProgress({
+          gamesPlayed: day.done,
+          userWins: day.wins,
+          santaWins: day.santaWins,
+          draws: day.draws,
+        }).won
+      ) {
+        seriesWon += 1;
+      }
+    }
+    return {
+      rank: 0,
+      userId: agg.userId,
+      handle: agg.handle,
+      name: agg.name,
+      avatarUrl: agg.avatarUrl,
+      countryCode: agg.countryCode,
+      seriesWon,
+      doorsOpened: agg.days.size,
+      wins: agg.wins,
+      santaWins: agg.santaWins,
+      draws: agg.draws,
+      margin: agg.margin,
+      gamesPlayed: agg.gamesPlayed,
+    };
+  });
+
+  rows.sort(
+    (a, b) =>
+      b.seriesWon - a.seriesWon ||
+      b.wins - a.wins ||
+      b.wins - b.santaWins - (a.wins - a.santaWins) ||
+      b.margin - a.margin ||
+      a.handle.localeCompare(b.handle),
+  );
+  const limited = rows.slice(0, Math.max(0, limit));
+  limited.forEach((row, idx) => {
+    row.rank = idx + 1;
+  });
+  return limited;
+}
+
 /** Doors still to open, used for the "you can still reach X" line. */
 export function santaReachableReward(winsDays: number, doorsOpened: number): SantaReward | null {
   const state = santaLadderState(winsDays, doorsOpened);

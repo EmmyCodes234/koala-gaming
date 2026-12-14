@@ -111,6 +111,43 @@ export const listArena = query({
   },
 });
 
+/** Done Santa's Twelve Doors series games (projected) for the public leaderboard. */
+export const listSantaSeriesDone = query({
+  args: { serverKey: v.string() },
+  handler: async (ctx, args) => {
+    assertServerKey(args.serverKey);
+    const rows = await ctx.db
+      .query("games")
+      .withIndex("by_status", (q) => q.eq("status", "done"))
+      .order("desc")
+      .take(2000);
+    const seat = (p: any) =>
+      p
+        ? {
+            userId: p.userId ?? null,
+            handle: p.handle ?? null,
+            name: p.name ?? null,
+            avatarUrl: p.avatarUrl ?? null,
+            countryCode: p.countryCode ?? null,
+            botId: p.botId ?? null,
+            score: typeof p.score === "number" ? p.score : 0,
+          }
+        : null;
+    const out: Array<Record<string, unknown>> = [];
+    for (const row of rows) {
+      const d: any = row.data;
+      if (typeof d?.seriesId !== "string" || !d.seriesId.startsWith("santa:")) continue;
+      out.push({
+        seriesId: d.seriesId,
+        winnerIndex: d.winnerIndex ?? null,
+        playerOne: seat(d.playerOne),
+        playerTwo: seat(d.playerTwo),
+      });
+    }
+    return out;
+  },
+});
+
 export const listLive = query({
   args: { serverKey: v.string() },
   handler: async (ctx, args) => {

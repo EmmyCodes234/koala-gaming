@@ -131,6 +131,58 @@ test("the reward ladder unlocks in order and tracks doors separately", async () 
   assert.equal(santa.santaReachableReward(12, 12), null);
 });
 
+test("buildSantaLeaderboard ranks by series taken, then wins, difference, margin", async () => {
+  const santa = await loadSanta();
+  const seat = (userId, botId, score) => ({
+    userId,
+    handle: userId.toLowerCase(),
+    name: userId,
+    avatarUrl: "",
+    countryCode: "NG",
+    botId,
+    score,
+  });
+  const game = (userId, dayKey, humanWon, humanScore, santaScore) => ({
+    seriesId: `santa:${userId}:${dayKey}`,
+    winnerIndex: humanWon ? 0 : 1,
+    playerOne: seat(userId, null, humanScore),
+    playerTwo: seat("bot_santa", "santa", santaScore),
+  });
+
+  const games = [
+    // Ana: takes 2 series (3-0, 3-1), margin +100
+    game("ana", "2026-12-14", true, 400, 350),
+    game("ana", "2026-12-14", true, 410, 360),
+    game("ana", "2026-12-14", true, 420, 370),
+    game("ana", "2026-12-15", true, 380, 370),
+    game("ana", "2026-12-15", false, 300, 400),
+    game("ana", "2026-12-15", true, 390, 380),
+    game("ana", "2026-12-15", true, 395, 385),
+    // Ben: takes 1 series (3-2) with more total wins (3) — series still ranks Ana first.
+    game("ben", "2026-12-14", true, 500, 200),
+    game("ben", "2026-12-14", false, 200, 500),
+    game("ben", "2026-12-14", true, 500, 200),
+    game("ben", "2026-12-14", false, 200, 500),
+    game("ben", "2026-12-14", true, 500, 200),
+    // Cy: no series taken, but a huge single-game margin — must rank below both.
+    game("cy", "2026-12-14", true, 650, 100),
+    game("cy", "2026-12-14", false, 100, 650),
+    game("cy", "2026-12-15", false, 150, 450),
+  ];
+
+  const rows = santa.buildSantaLeaderboard(games);
+  assert.deepEqual(
+    rows.map((r) => r.handle),
+    ["ana", "ben", "cy"],
+  );
+  assert.equal(rows[0].seriesWon, 2);
+  assert.equal(rows[0].wins, 6);
+  assert.equal(rows[0].margin, 80); // (50+50+50) + (10-100+10+10)
+  assert.equal(rows[1].seriesWon, 1);
+  assert.equal(rows[2].seriesWon, 0);
+  assert.equal(rows[0].rank, 1);
+});
+
 test("the next door countdown never goes negative", async () => {
   const santa = await loadSanta();
   const ms = santa.msUntilNextUtcDay(new Date("2026-12-18T23:59:59.000Z"));

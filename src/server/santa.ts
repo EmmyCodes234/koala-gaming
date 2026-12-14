@@ -4,6 +4,7 @@ import {
   SANTA_EVENT,
   SANTA_LADDER,
   SANTA_SERIES_TARGET,
+  buildSantaLeaderboard,
   isSantaSeriesId,
   msUntilNextUtcDay,
   santaDayFromSeriesId,
@@ -11,6 +12,8 @@ import {
   santaPhase,
   santaSeriesId,
   santaSeriesProgress,
+  type SantaLeaderboardGame,
+  type SantaLeaderboardRow,
   type SantaPhase,
 } from "@/lib/santa";
 import type { PublicUser } from "./authStore";
@@ -307,6 +310,14 @@ export async function startSantaSeries(user: PublicUser): Promise<SantaStartResu
   }
 
   return { ok: true, gameId: game.id };
+}
+
+export type { SantaLeaderboardRow };
+
+/** Public leaderboard: everyone who has finished games against Santa. */
+export async function getSantaLeaderboard(limit = 50): Promise<SantaLeaderboardRow[]> {
+  const games = await convexQuery<SantaLeaderboardGame[]>(api.games.listSantaSeriesDone, {});
+  return buildSantaLeaderboard(games, limit);
 }
 
 /** Series score helpers for the result screen. */

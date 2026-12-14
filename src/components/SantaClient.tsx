@@ -9,8 +9,10 @@ import {
   SANTA_LADDER,
   santaLadderState,
 } from "@/lib/santa";
-import type { SantaStatus } from "@/server/santa";
+import type { SantaLeaderboardRow, SantaStatus } from "@/server/santa";
 import { AppShell, openAuthModal } from "./AppShell";
+import { useAuth } from "./AuthProvider";
+import { CountryFlag } from "./CountryFlag";
 import { PlayerAvatar } from "./PlayerAvatar";
 import { BadgeMedal } from "./badges/BadgeMedal";
 import { ErrorBanner, PageHeader, Panel } from "./lobby/LobbyBits";
@@ -38,6 +40,23 @@ export function SantaClient({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState<number | null>(null);
+  const { user } = useAuth();
+  const [leaderboard, setLeaderboard] = useState<SantaLeaderboardRow[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/santa/leaderboard", { cache: "no-store" })
+      .then(async (res) =>
+        res.ok ? ((await res.json()) as { leaderboard?: SantaLeaderboardRow[] }) : null,
+      )
+      .then((data) => {
+        if (!cancelled && data?.leaderboard) setLeaderboard(data.leaderboard);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     setNow(Date.now());
@@ -53,6 +72,77 @@ export function SantaClient({
     () => santaLadderState(status.winningDays, status.doorsOpened),
     [status.winningDays, status.doorsOpened],
   );
+
+  const myLeaderboardRow = user
+    ? leaderboard.find((row) => row.userId === user.id)
+    : undefined;
+  const visibleLeaderboard = leaderboard.slice(0, 25);
+  const myRowBeyond = myLeaderboardRow && myLeaderboardRow.rank > 25 ? myLeaderboardRow : null;
+
+  const renderLeaderboardRow = (row: SantaLeaderboardRow) => {
+    const isMine = Boolean(user && row.userId === user.id);
+    const rankClass =
+      row.rank === 1
+        ? "bg-gold text-[#201806]"
+        : row.rank === 2
+          ? "bg-[#dcdcdc] text-[#333333]"
+          : row.rank === 3
+            ? "bg-[#e3a76f] text-[#3a2110]"
+            : "";
+    return (
+      <div
+        key={row.userId}
+        className={`grid grid-cols-[34px_minmax(0,1fr)_64px_72px_84px] items-center gap-2 px-4 py-2.5 ${
+          isMine ? "bg-gold/[0.08]" : ""
+        }`}
+      >
+        <span
+          className={
+            rankClass
+              ? `flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-extrabold tabular-nums ${rankClass}`
+              : "w-6 text-center text-[12.5px] font-semibold tabular-nums text-muted"
+          }
+        >
+          {row.rank}
+        </span>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <PlayerAvatar src={row.avatarUrl} name={row.name} size={32} />
+          <div className="min-w-0 leading-tight">
+            <div className="flex items-center gap-1.5">
+              <span title={row.name} className="truncate text-[13.5px] font-semibold text-ink">
+                {row.name}
+              </span>
+              {row.countryCode && <CountryFlag code={row.countryCode} size={13} />}
+              {isMine && (
+                <span className="shrink-0 rounded-full bg-gold/20 px-1.5 py-px text-[9.5px] font-bold text-gold-ink">
+                  You
+                </span>
+              )}
+            </div>
+            <div className="truncate text-[11px] text-muted">@{row.handle}</div>
+          </div>
+        </div>
+        <span className="text-[13px] font-bold tabular-nums text-ink">
+          {row.seriesWon}
+          <span className="font-medium text-muted">/12</span>
+        </span>
+        <span className="text-[12.5px] font-medium tabular-nums text-ink-2">
+          {row.wins}–{row.santaWins}
+        </span>
+        <span
+          className={`justify-self-end rounded-full px-2.5 py-[3px] text-[12px] font-bold tabular-nums ${
+            row.margin > 0
+              ? "bg-emerald/15 text-emerald-ink"
+              : row.margin < 0
+                ? "bg-crimson/15 text-crimson-ink"
+                : "bg-wash text-muted"
+          }`}
+        >
+          {row.margin > 0 ? `+${row.margin}` : row.margin}
+        </span>
+      </div>
+    );
+  };
 
   const openDoor = async () => {
     if (!signedIn) {
@@ -229,6 +319,46 @@ export function SantaClient({
             <div className="mt-1 text-[18px] leading-none font-bold tabular-nums text-ink">{countdown}</div>
           </Panel>
         </div>
+
+        <section className="mt-6">
+          <Panel className="overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-[#eecf7d] to-[#dfa92e] px-4 py-3">
+              <h2 className="text-[15px] font-bold text-[#2a1e05]">Santa leaderboard</h2>
+              <span className="text-[11px] font-bold tracking-[0.14em] text-[#5c470e] uppercase">
+                Top spot becomes a Koala bot
+              </span>
+            </div>
+            {leaderboard.length === 0 ? (
+              <p className="px-4 py-5 text-[13px] text-muted">
+                No doors taken yet. Be the first name on Santa&apos;s list.
+              </p>
+            ) : (
+              <div className="divide-y divide-line">
+                <div className="grid grid-cols-[34px_minmax(0,1fr)_64px_72px_84px] items-center gap-2 px-4 py-2 text-[10.5px] font-semibold tracking-[0.1em] text-muted-2 uppercase">
+                  <span>#</span>
+                  <span>Player</span>
+                  <span>Series</span>
+                  <span>vs Santa</span>
+                  <span className="text-right">Margin</span>
+                </div>
+                {visibleLeaderboard.map(renderLeaderboardRow)}
+                {myRowBeyond && (
+                  <>
+                    <div className="bg-rail/60 px-4 py-1.5 text-[10.5px] font-bold tracking-[0.12em] text-muted-2 uppercase">
+                      Your place
+                    </div>
+                    {renderLeaderboardRow(myRowBeyond)}
+                  </>
+                )}
+              </div>
+            )}
+          </Panel>
+          <p className="mt-2.5 text-[11.5px] leading-relaxed text-muted">
+            Series taken decide first place. Ties: wins against Santa, then win/loss
+            difference, then point margin. The leader on Christmas night becomes a
+            permanent Koala bot named after them.
+          </p>
+        </section>
 
         <section className="mt-6">
           <div className="mb-3 flex items-center justify-between gap-3">
