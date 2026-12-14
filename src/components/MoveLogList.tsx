@@ -59,7 +59,12 @@ export const MoveLogList = memo(function MoveLogList({
   const lastRowRef = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
     if (!autoScroll || (analyzing && curPly !== null)) return;
-    lastRowRef.current?.scrollIntoView({ block: "nearest" });
+    const el = lastRowRef.current;
+    if (!el) return;
+    let node: HTMLElement | null = el.parentElement;
+    while (node && node.scrollHeight <= node.clientHeight + 1) node = node.parentElement;
+    if (node) node.scrollTop = node.scrollHeight;
+    else el.scrollIntoView({ block: "nearest" });
   }, [moves.length, autoScroll, analyzing, curPly]);
 
   if (moves.length === 0) {

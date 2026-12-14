@@ -828,7 +828,9 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
       const max = game?.moves.length ?? 0;
       setViewPly(Math.max(0, Math.min(ply, max)));
       requestAnimationFrame(() => {
-        boardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+        if (window.innerWidth < 1024) {
+          boardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
       });
     },
     [game?.moves.length],
@@ -855,6 +857,15 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
   }
 
   const totalMoves = game.moves.length;
+  const bingoCounts = [0, 0];
+  let biggestPlay: { word: string; points: number } | null = null;
+  for (const mv of game.moves) {
+    if (mv.kind !== "play") continue;
+    if ((mv.tilesPlaced?.length ?? 0) === 7) bingoCounts[mv.playerIndex] += 1;
+    if (!biggestPlay || mv.points > biggestPlay.points) {
+      biggestPlay = { word: mv.word, points: mv.points };
+    }
+  }
   const curPly = viewPly === null ? totalMoves : viewPly;
   const postGameAnalysis = game.status === "done" && analyzing;
   const handleShowKoachMoment = (moment: KoachKeyMoment) => {
@@ -889,8 +900,8 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
       : {};
   const bestCompareMode = compareActive?.mode === "best";
   const centerWidthClass = compareActive
-    ? "lg:w-[min(100%,calc(100dvh-212px))]"
-    : "lg:w-[min(100%,calc(100dvh-168px))]";
+    ? "lg:w-[min(100%,calc(100dvh-330px))]"
+    : "lg:w-[min(100%,calc(100dvh-300px))]";
   const stepFirst = () => setViewPly(0);
   const stepPrev = () => setViewPly(Math.max(0, curPly - 1));
   const stepNext = () => {
@@ -969,6 +980,10 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                           <div className="flex min-w-0 items-center gap-1.5 font-bold text-ink">
                             <span className="break-words">{pl.name}</span>
                             <CountryFlag code={pl.countryCode} size={13} />
+                            {pl.isFoundingPlayer && <FoundingBadge size={16} />}
+                            {pl.highestBadgeId && (
+                              <BadgeMedal badgeId={pl.highestBadgeId} size={16} />
+                            )}
                           </div>
                           <div className="text-[11px] tabular-nums text-muted">
                             Rating {pl.rating}
@@ -978,6 +993,34 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                       <span className="shrink-0 tabular-nums font-extrabold text-ink">{score}</span>
                     </div>
                   ))}
+
+                  <div className="rounded-[11px] border border-line bg-surface-2 p-3">
+                    <div className="text-[10.5px] font-bold tracking-[0.12em] text-muted-2 uppercase">
+                      Game facts
+                    </div>
+                    <div className="mt-2 space-y-1.5 text-[12px] tabular-nums text-ink-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span>Turns played</span>
+                        <strong className="text-ink">{totalMoves}</strong>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span>Bingos</span>
+                        <strong className="text-ink">
+                          {bingoCounts[0]} – {bingoCounts[1]}
+                        </strong>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span>Biggest play</span>
+                        <strong className="min-w-0 truncate text-ink">
+                          {biggestPlay ? `${biggestPlay.word} (${biggestPlay.points})` : "—"}
+                        </strong>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span>Watching now</span>
+                        <strong className="text-ink">{game.viewerCount}</strong>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               ) : (
                 <div className="flex min-h-0 flex-1 flex-col justify-between p-3">
