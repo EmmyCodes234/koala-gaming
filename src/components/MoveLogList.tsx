@@ -145,6 +145,7 @@ export const MoveLogList = memo(function MoveLogList({
         const isActive = analyzing && curPly === idx + 1;
         const isOvertime = m.kind === "overtime";
         const isNegative = m.points < 0;
+        const isBingoPlay = (m.tilesPlaced?.length ?? 0) === 7;
         return (
           <button
             key={`${m.turn}-${m.kind}-${idx}`}
@@ -155,7 +156,7 @@ export const MoveLogList = memo(function MoveLogList({
               if (!interactive || !onSelectMove) return;
               onSelectMove(idx + 1);
             }}
-            className={`flex w-full items-center justify-between gap-2.5 rounded-[10px] px-2.5 py-2.5 text-left text-[12px] transition ${
+            className={`flex w-full items-center gap-3 rounded-[10px] px-3 py-2.5 text-left transition ${
               isActive
                 ? "bg-wash ring-1 ring-line-strong"
                 : interactive
@@ -163,58 +164,68 @@ export const MoveLogList = memo(function MoveLogList({
                   : "cursor-default hover:bg-surface-3"
             }`}
           >
-            <div className="flex min-w-0 flex-1 items-center gap-2.5">
-              <PlayerAvatar src={m.avatarUrl} name={m.playerName} size={28} />
-              <div className="min-w-0 flex-1">
-                <div className="flex min-w-0 items-baseline gap-x-1.5">
-                  {isOvertime ? (
-                    <span className="shrink-0 font-mono text-[11px] font-bold text-crimson-ink">
-                      {formatClock(m.clockSecAfter, overtimeMaxSec)}
-                    </span>
-                  ) : (
-                    <span className="w-8 shrink-0 font-mono text-[11px] font-bold text-muted">
-                      {m.coord}
-                    </span>
-                  )}
-                  <span
-                    title={m.hookedWord}
-                    className={`min-w-0 truncate font-extrabold ${
-                      isOvertime ? "text-crimson-ink" : "text-ink"
-                    }`}
-                  >
-                    {m.hookedWord}
-                  </span>
-                  {m.points >= 50 && (
-                    <StarSquareIcon size={11} className="shrink-0 self-center text-gold-ink" />
-                  )}
-                  <ChallengeVerdict challenged={m.challenged} result={m.challengeResult} />
-                </div>
-                {detailed && (
-                  <div className="mt-0.5 flex min-w-0 items-center gap-x-2 overflow-hidden text-[10px] text-muted-2">
-                    {showPlayerName && (
-                      <span className="shrink-0 font-semibold text-muted">{m.playerName}</span>
-                    )}
-                    {!isOvertime && (
-                      <span className="shrink-0 whitespace-nowrap tabular-nums">
-                        {formatClock(m.clockSecAfter, overtimeMaxSec)}
-                      </span>
-                    )}
-                    {m.rackStr && <span className="min-w-0 truncate font-mono tracking-wide">{rackNotation(m)}</span>}
+            <PlayerAvatar src={m.avatarUrl} name={m.playerName} size={40} />
+            <div className="w-[54px] shrink-0 leading-tight">
+              {isOvertime ? (
+                <span className="text-[12.5px] font-bold tabular-nums text-crimson-ink">
+                  {formatClock(m.clockSecAfter, overtimeMaxSec)}
+                </span>
+              ) : (
+                <>
+                  <div className="text-[13px] font-bold tabular-nums text-ink">{m.coord}</div>
+                  <div className="text-[11.5px] tabular-nums text-muted">
+                    {formatClock(m.clockSecAfter, overtimeMaxSec)}
                   </div>
-                )}
-              </div>
+                </>
+              )}
             </div>
-
-            <div className="shrink-0 text-right tabular-nums">
+            <div className="min-w-0 flex-1 leading-tight">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <span
+                  title={m.hookedWord}
+                  className={`min-w-0 truncate text-[15px] font-bold ${
+                    isOvertime
+                      ? "text-crimson-ink"
+                      : m.kind === "play"
+                        ? "text-sky-ink"
+                        : "text-ink-2"
+                  }`}
+                >
+                  {m.hookedWord}
+                </span>
+                {isBingoPlay ? (
+                  <svg
+                    width="13"
+                    height="13"
+                    viewBox="0 0 24 24"
+                    fill="#E91E5A"
+                    aria-label="Bingo"
+                    className="shrink-0"
+                  >
+                    <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+                  </svg>
+                ) : (
+                  m.points >= 50 && (
+                    <StarSquareIcon size={13} className="shrink-0 self-center text-gold-ink" />
+                  )
+                )}
+                <ChallengeVerdict challenged={m.challenged} result={m.challengeResult} />
+              </div>
+              {detailed && m.rackStr && (
+                <div className="mt-0.5 truncate text-[11.5px] tracking-[0.08em] text-muted">
+                  {rackNotation(m)}
+                </div>
+              )}
+            </div>
+            <div className="shrink-0 text-right leading-tight tabular-nums">
               <div
-                className={`whitespace-nowrap text-[10.5px] font-bold ${
-                  isNegative ? "text-crimson-ink" : "text-emerald-ink"
+                className={`text-[12px] font-medium whitespace-nowrap ${
+                  isNegative ? "text-crimson-ink" : "text-muted"
                 }`}
               >
-                <span className="mr-1 text-muted-2">{m.prevScore}</span>
                 {isNegative ? `-${Math.abs(m.points)}` : `+${m.points}`}
               </div>
-              <div className="text-xs font-extrabold text-ink">{m.totalScore}</div>
+              <div className="text-[15px] font-extrabold text-ink">{m.totalScore}</div>
             </div>
           </button>
         );
