@@ -61,10 +61,22 @@ export const MoveLogList = memo(function MoveLogList({
     if (!autoScroll || (analyzing && curPly !== null)) return;
     const el = lastRowRef.current;
     if (!el) return;
+    // Scroll only a genuinely scrollable ancestor (the log container). Never
+    // walk up to the document: while the log is still short, every ancestor
+    // up to <html> looks "not scrollable", and setting the document's
+    // scrollTop yanks the whole page to the bottom on every move (mobile).
     let node: HTMLElement | null = el.parentElement;
-    while (node && node.scrollHeight <= node.clientHeight + 1) node = node.parentElement;
-    if (node) node.scrollTop = node.scrollHeight;
-    else el.scrollIntoView({ block: "nearest" });
+    while (node && node !== document.body && node !== document.documentElement) {
+      const overflowY = getComputedStyle(node).overflowY;
+      if (
+        (overflowY === "auto" || overflowY === "scroll") &&
+        node.scrollHeight > node.clientHeight + 1
+      ) {
+        node.scrollTop = node.scrollHeight;
+        return;
+      }
+      node = node.parentElement;
+    }
   }, [moves.length, autoScroll, analyzing, curPly]);
 
   if (moves.length === 0) {
