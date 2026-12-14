@@ -144,6 +144,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
   }, [game]);
   const [mobileTab, setMobileTab] = useState<"crowd" | "moves" | "bag">("crowd");
   const [detailedLog, setDetailedLog] = useState(true);
+  const [spreadSeat, setSpreadSeat] = useState<number | null>(null);
   const [unreadCrowd, setUnreadCrowd] = useState(false);
   const [mutedHandles, setMutedHandles] = useState<string[]>([]);
   const [viewerListOpen, setViewerListOpen] = useState(true);
@@ -1963,17 +1964,15 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                   game.status === "live" &&
                   !viewState.isHistorical;
                 const thinking = active && game.isBotThinking;
-                const visibleMoves = viewState.isHistorical
-                  ? game.moves.slice(0, viewState.ply ?? game.moves.length)
-                  : game.moves;
-                let lastDelta: number | null = null;
-                for (let i = visibleMoves.length - 1; i >= 0; i--) {
-                  const mv = visibleMoves[i];
-                  if (mv.playerIndex === seatIdx && mv.points !== 0) {
-                    lastDelta = mv.points;
-                    break;
-                  }
-                }
+                const spread =
+                  score - (seatIdx === 0 ? viewState.p2Score : viewState.p1Score);
+                const spreadText =
+                  spread === 0
+                    ? "Level"
+                    : spread > 0
+                      ? `Spread +${spread}`
+                      : `Spread −${Math.abs(spread)}`;
+                const spreadOpen = spreadSeat === seatIdx;
                 return (
                   <div
                     key={`${pl.handle}-${seatIdx}`}
@@ -2026,22 +2025,27 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                       )}
                     </div>
                     <div className="mt-2 grid grid-cols-2 gap-2 text-center">
-                      <div
-                        className={`relative flex h-9 items-center justify-center rounded-[9px] text-base font-extrabold text-ink tabular-nums ${
+                      <button
+                        type="button"
+                        onClick={() => setSpreadSeat((s) => (s === seatIdx ? null : seatIdx))}
+                        aria-label={`${pl.name} score ${score}. ${spreadText}`}
+                        aria-expanded={spreadOpen}
+                        className={`group relative flex h-9 w-full cursor-pointer items-center justify-center rounded-[9px] text-base font-extrabold text-ink tabular-nums shadow-sm ring-1 ring-black/10 transition hover:ring-2 hover:ring-gold-ink/70 focus-visible:ring-2 focus-visible:ring-gold-ink focus-visible:outline-none ${
                           seatIdx === 0 ? "bg-emerald" : "bg-sky"
                         }`}
                       >
-                        {lastDelta !== null && (
-                          <span
-                            title={`Last move: ${lastDelta > 0 ? "+" : ""}${lastDelta}`}
-                            className="absolute -top-2 left-1 z-10 rounded-full bg-surface px-1.5 py-px text-[9px] font-extrabold tabular-nums text-ink shadow-sm ring-1 ring-line"
-                          >
-                            {lastDelta > 0 ? "+" : ""}
-                            {lastDelta}
-                          </span>
-                        )}
+                        <span
+                          aria-hidden
+                          className={`pointer-events-none absolute -top-7 left-1/2 z-20 -translate-x-1/2 rounded-full bg-[#2a1e05] px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap text-[#eecf7d] tabular-nums shadow-md transition ${
+                            spreadOpen
+                              ? "opacity-100"
+                              : "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
+                          }`}
+                        >
+                          {spreadText}
+                        </span>
                         {score}
-                      </div>
+                      </button>
                       <ClockPill
                         clockSec={pl.clockSec}
                         minutesPerSide={game.minutesPerSide}

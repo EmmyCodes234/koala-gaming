@@ -184,6 +184,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   );
   const wasMyTurnRef = useRef(false);
   const [detailedLog, setDetailedLog] = useState(true);
+  const [spreadSeat, setSpreadSeat] = useState<number | null>(null);
   const [chatText, setChatText] = useState("");
   const [unreadChat, setUnreadChat] = useState(false);
   const [notes, setNotes] = useState("");
@@ -2347,14 +2348,15 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 const scoreTone = isSelf
                   ? "bg-emerald/15 text-emerald-ink"
                   : "bg-sky/15 text-sky-ink";
-                let lastDelta: number | null = null;
-                for (let i = game.moves.length - 1; i >= 0; i--) {
-                  const mv = game.moves[i];
-                  if (mv.playerIndex === seat && mv.points !== 0) {
-                    lastDelta = mv.points;
-                    break;
-                  }
-                }
+                const spread =
+                  score - (seat === 0 ? game.playerTwo.score : game.playerOne.score);
+                const spreadText =
+                  spread === 0
+                    ? "Level"
+                    : spread > 0
+                      ? `Spread +${spread}`
+                      : `Spread −${Math.abs(spread)}`;
+                const spreadOpen = spreadSeat === seat;
                 return (
                   <div
                     key={`mhud-${seat}`}
@@ -2390,20 +2392,25 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                       </div>
                     </div>
                     <div className="mt-2 grid grid-cols-2 gap-1.5 text-center">
-                      <div
-                        className={`relative flex h-7 items-center justify-center rounded-[7px] text-sm font-extrabold tabular-nums ${scoreTone}`}
+                      <button
+                        type="button"
+                        onClick={() => setSpreadSeat((s) => (s === seat ? null : seat))}
+                        aria-label={`${pl.name} score ${score}. ${spreadText}`}
+                        aria-expanded={spreadOpen}
+                        className={`group relative flex h-7 w-full cursor-pointer items-center justify-center rounded-[7px] text-sm font-extrabold tabular-nums ring-1 ring-black/10 transition hover:ring-2 hover:ring-gold-ink/70 focus-visible:ring-2 focus-visible:ring-gold-ink focus-visible:outline-none ${scoreTone}`}
                       >
-                        {lastDelta !== null && (
-                          <span
-                            title={`Last move: ${lastDelta > 0 ? "+" : ""}${lastDelta}`}
-                            className="absolute -top-2 left-1 z-10 rounded-full bg-surface px-1.5 py-px text-[9px] font-extrabold tabular-nums text-ink shadow-sm ring-1 ring-line"
-                          >
-                            {lastDelta > 0 ? "+" : ""}
-                            {lastDelta}
-                          </span>
-                        )}
+                        <span
+                          aria-hidden
+                          className={`pointer-events-none absolute -top-6 left-1/2 z-20 -translate-x-1/2 rounded-full bg-[#2a1e05] px-1.5 py-0.5 text-[9.5px] font-extrabold whitespace-nowrap text-[#eecf7d] tabular-nums shadow-md transition ${
+                            spreadOpen
+                              ? "opacity-100"
+                              : "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
+                          }`}
+                        >
+                          {spreadText}
+                        </span>
                         {score}
-                      </div>
+                      </button>
                       <ClockPill
                         clockSec={pl.clockSec}
                         minutesPerSide={game.minutesPerSide}
@@ -3573,14 +3580,15 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 const scoreTone = isSelf
                   ? "bg-emerald/15 text-emerald-ink"
                   : "bg-sky/15 text-sky-ink";
-                let lastDelta: number | null = null;
-                for (let i = game.moves.length - 1; i >= 0; i--) {
-                  const mv = game.moves[i];
-                  if (mv.playerIndex === seat && mv.points !== 0) {
-                    lastDelta = mv.points;
-                    break;
-                  }
-                }
+                const spread =
+                  score - (seat === 0 ? game.playerTwo.score : game.playerOne.score);
+                const spreadText =
+                  spread === 0
+                    ? "Level"
+                    : spread > 0
+                      ? `Spread +${spread}`
+                      : `Spread −${Math.abs(spread)}`;
+                const spreadOpen = spreadSeat === seat;
                 return (
                   <div
                     key={`dhud-${seat}`}
@@ -3642,18 +3650,25 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                     </div>
 
                     <div className="mt-2 grid grid-cols-2 gap-2 text-center">
-                      <div className={`relative flex h-9 items-center justify-center rounded-[9px] text-base font-extrabold tabular-nums ${scoreTone}`}>
-                        {lastDelta !== null && (
-                          <span
-                            title={`Last move: ${lastDelta > 0 ? "+" : ""}${lastDelta}`}
-                            className="absolute -top-2 left-1 z-10 rounded-full bg-surface px-1.5 py-px text-[9px] font-extrabold tabular-nums text-ink shadow-sm ring-1 ring-line"
-                          >
-                            {lastDelta > 0 ? "+" : ""}
-                            {lastDelta}
-                          </span>
-                        )}
+                      <button
+                        type="button"
+                        onClick={() => setSpreadSeat((s) => (s === seat ? null : seat))}
+                        aria-label={`${pl.name} score ${score}. ${spreadText}`}
+                        aria-expanded={spreadOpen}
+                        className={`group relative flex h-9 w-full cursor-pointer items-center justify-center rounded-[9px] text-base font-extrabold tabular-nums shadow-sm ring-1 ring-black/10 transition hover:ring-2 hover:ring-gold-ink/70 focus-visible:ring-2 focus-visible:ring-gold-ink focus-visible:outline-none ${scoreTone}`}
+                      >
+                        <span
+                          aria-hidden
+                          className={`pointer-events-none absolute -top-7 left-1/2 z-20 -translate-x-1/2 rounded-full bg-[#2a1e05] px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap text-[#eecf7d] tabular-nums shadow-md transition ${
+                            spreadOpen
+                              ? "opacity-100"
+                              : "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
+                          }`}
+                        >
+                          {spreadText}
+                        </span>
                         {score}
-                      </div>
+                      </button>
                       <ClockPill
                         clockSec={pl.clockSec}
                         minutesPerSide={game.minutesPerSide}
