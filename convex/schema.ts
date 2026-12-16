@@ -56,6 +56,21 @@ export default defineSchema({
     .index("by_playerTwoUserId_and_status", ["playerTwoUserId", "status"])
     .index("by_updatedAt", ["updatedAt"]),
 
+  /**
+   * Tiny projection of finished Santa's Twelve Doors games so the public
+   * leaderboard never has to scan full game blobs (board + moves + chat).
+   */
+  santaResults: defineTable({
+    gameId: v.string(),
+    seriesId: v.string(),
+    winnerIndex: v.optional(v.any()),
+    playerOne: v.any(),
+    playerTwo: v.any(),
+    updatedAt: v.number(),
+  })
+    .index("by_gameId", ["gameId"])
+    .index("by_seriesId", ["seriesId"]),
+
   seeks: defineTable({
     data: v.any(),
     id: v.string(),

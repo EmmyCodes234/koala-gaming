@@ -1,3 +1,4 @@
+import { internal } from "./_generated/api";
 import { internalMutation, mutation, query } from "./_generated/server";
 import { v } from "convex/values";
 import { assertServerKey, clean } from "./lib/guards";
@@ -23,6 +24,51 @@ function indexedRow(game: AnyGame) {
     updatedAt: typeof game.updatedAt === "number" ? game.updatedAt : Date.now(),
     createdAt: typeof game.createdAt === "number" ? game.createdAt : Date.now(),
   };
+}
+
+/**
+ * Compact seat projection for the Santa leaderboard. Kept separate from the
+ * full game blob so refreshing the public board reads ~300 bytes per game
+ * instead of the whole board + move log + chat (~28 KB per game).
+ */
+function santaSeat(p: any) {
+  return p
+    ? {
+        userId: p.userId ?? null,
+        handle: p.handle ?? null,
+        name: p.name ?? null,
+        avatarUrl: p.avatarUrl ?? null,
+        countryCode: p.countryCode ?? null,
+        botId: p.botId ?? null,
+        highestBadgeId: p.highestBadgeId ?? null,
+        score: typeof p.score === "number" ? p.score : 0,
+      }
+    : null;
+}
+
+function santaSummary(game: AnyGame) {
+  const seriesId = game.seriesId;
+  if (typeof seriesId !== "string" || !seriesId.startsWith("santa:")) return null;
+  if (game.status !== "done") return null;
+  return {
+    gameId: String(game.id),
+    seriesId,
+    ...(game.winnerIndex !== undefined ? { winnerIndex: clean(game.winnerIndex) } : {}),
+    playerOne: clean(santaSeat(game.playerOne)),
+    playerTwo: clean(santaSeat(game.playerTwo)),
+    updatedAt: typeof game.updatedAt === "number" ? game.updatedAt : Date.now(),
+  };
+}
+
+async function upsertSantaSummary(ctx: { db: any }, game: AnyGame) {
+  const summary = santaSummary(game);
+  if (!summary) return;
+  const existing = await ctx.db
+    .query("santaResults")
+    .withIndex("by_gameId", (q: any) => q.eq("gameId", summary.gameId))
+    .unique();
+  if (existing) await ctx.db.replace(existing._id, summary);
+  else await ctx.db.insert("santaResults", summary);
 }
 
 /** All games (bounded). Server-only; used by the migration and stats paths. */
@@ -111,41 +157,55 @@ export const listArena = query({
   },
 });
 
-/** Done Santa's Twelve Doors series games (projected) for the public leaderboard. */
+/**
+ * Done Santa's Twelve Doors series games for the public leaderboard.
+ * Reads the compact `santaResults` projection, never full game blobs.
+ */
 export const listSantaSeriesDone = query({
   args: { serverKey: v.string() },
   handler: async (ctx, args) => {
     assertServerKey(args.serverKey);
-    const rows = await ctx.db
+    const rows = await ctx.db.query("santaResults").withIndex("by_seriesId").take(2000);
+    return rows.map((r) => ({
+      seriesId: r.seriesId,
+      winnerIndex: r.winnerIndex ?? null,
+      playerOne: r.playerOne ?? null,
+      playerTwo: r.playerTwo ?? null,
+    }));
+  },
+});
+
+/**
+ * One-time backfill: project existing finished Santa games into `santaResults`.
+ * Paginated (250 done games per batch, ~7 MB) so no single execution comes
+ * near Convex's 16 MB read cap; batches chain themselves through the scheduler.
+ */
+export const backfillSantaResults = internalMutation({
+  args: { cursor: v.optional(v.union(v.string(), v.null())) },
+  handler: async (ctx, args) => {
+    const page = await ctx.db
       .query("games")
       .withIndex("by_status", (q) => q.eq("status", "done"))
       .order("desc")
-      .take(2000);
-    const seat = (p: any) =>
-      p
-        ? {
-            userId: p.userId ?? null,
-            handle: p.handle ?? null,
-            name: p.name ?? null,
-            avatarUrl: p.avatarUrl ?? null,
-            countryCode: p.countryCode ?? null,
-            botId: p.botId ?? null,
-            highestBadgeId: p.highestBadgeId ?? null,
-            score: typeof p.score === "number" ? p.score : 0,
-          }
-        : null;
-    const out: Array<Record<string, unknown>> = [];
-    for (const row of rows) {
-      const d: any = row.data;
-      if (typeof d?.seriesId !== "string" || !d.seriesId.startsWith("santa:")) continue;
-      out.push({
-        seriesId: d.seriesId,
-        winnerIndex: d.winnerIndex ?? null,
-        playerOne: seat(d.playerOne),
-        playerTwo: seat(d.playerTwo),
+      .paginate({ numItems: 250, cursor: args.cursor ?? null });
+    let inserted = 0;
+    for (const row of page.page) {
+      const summary = santaSummary(row.data as AnyGame);
+      if (!summary) continue;
+      const existing = await ctx.db
+        .query("santaResults")
+        .withIndex("by_gameId", (q) => q.eq("gameId", summary.gameId))
+        .unique();
+      if (existing) continue;
+      await ctx.db.insert("santaResults", summary);
+      inserted += 1;
+    }
+    if (!page.isDone) {
+      await ctx.scheduler.runAfter(0, internal.games.backfillSantaResults, {
+        cursor: page.continueCursor,
       });
     }
-    return out;
+    return { inserted, isDone: page.isDone };
   },
 });
 
@@ -416,6 +476,7 @@ export const put = mutation({
     }
     if (existing) await ctx.db.replace(existing._id, row);
     else await ctx.db.insert("games", row);
+    await upsertSantaSummary(ctx, game);
     return null;
   },
 });
@@ -548,6 +609,7 @@ export const putMany = mutation({
         .unique();
       if (existing) await ctx.db.replace(existing._id, row);
       else await ctx.db.insert("games", row);
+      await upsertSantaSummary(ctx, game);
     }
     return null;
   },
@@ -563,6 +625,11 @@ export const remove = mutation({
         .withIndex("by_public_id", (q) => q.eq("id", id))
         .unique();
       if (existing) await ctx.db.delete(existing._id);
+      const summary = await ctx.db
+        .query("santaResults")
+        .withIndex("by_gameId", (q) => q.eq("gameId", id))
+        .unique();
+      if (summary) await ctx.db.delete(summary._id);
     }
     return null;
   },
