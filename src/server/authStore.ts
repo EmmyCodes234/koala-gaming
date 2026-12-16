@@ -105,6 +105,7 @@ const RESERVED_HANDLES = new Set([
   "moderator",
   "guest",
   "pebble",
+  "baloney",
   "dozey",
   "bramble",
   "gumleaf",

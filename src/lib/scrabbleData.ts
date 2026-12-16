@@ -41,6 +41,17 @@ export const KOALA_BOTS = [
     blurb: "Your first friendly opponent. Plays honest words, misses the fancy stuff, and is genuinely happy to lose.",
   },
   {
+    id: "baloney",
+    name: "Baloney",
+    handle: "BaloneyBot",
+    rating: 1100,
+    countryCode: "AU",
+    avatarUrl: "/avatars/bot-baloney.jpg",
+    color: "#A96A35",
+    tag: "Bluffer",
+    blurb: "Plays proper Scrabble, then occasionally invents a word and plays it with total conviction. Five-point challenge only — challenge at your own risk.",
+  },
+  {
     id: "dozey",
     name: "Dozey",
     handle: "DozeyBot",

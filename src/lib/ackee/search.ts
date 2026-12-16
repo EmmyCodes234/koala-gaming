@@ -1,7 +1,19 @@
-import { AckeeCandidateMove, LETTER_SCORES, TILE_BAG_DISTRIBUTION, TilePlacement } from "./constants";
+import {
+  AckeeCandidateMove,
+  BINGO_BONUS,
+  LETTER_SCORES,
+  MULTIPLIER_GRID,
+  SQ_2L,
+  SQ_2W,
+  SQ_3L,
+  SQ_3W,
+  SQ_START,
+  TILE_BAG_DISTRIBUTION,
+  TilePlacement,
+} from "./constants";
 import type { Board } from "./board";
 import type { KwgLexicon } from "./kwg";
-import { KwgMoveGenerator } from "./movegen";
+import { buildHookedWord, KwgMoveGenerator } from "./movegen";
 import {
   AsymmetricDeadZoneEvaluator,
   Evaluator,
@@ -294,6 +306,9 @@ export function estimateBotThinkMs(params: {
   } else if (botId === "pebble") {
     minMs = 1400;
     maxMs = 2600;
+  } else if (botId === "baloney") {
+    minMs = 1800;
+    maxMs = 3200;
   } else if (botId === "dozey") {
     minMs = 1600;
     maxMs = 3000;
@@ -722,11 +737,224 @@ function choosePebbleMove(
   return { kind: "play", move: picked };
 }
 
+/** Baloney's honest play: Dozey-family judgment, slightly flatter picks, bingos usually taken. */
+function chooseBaloneyLegalMove(scored: BotScoredMove[]): BotScoredMove {
+  const pool = scored.filter((move) => move.word.length >= 3).slice(0, 10);
+  if (pool.length === 0) return scored[0];
+
+  const bingo = pool.find((move) => move.isBingo);
+  if (bingo && Math.random() < 0.7) return bingo;
+
+  const weights = [0.36, 0.22, 0.14, 0.1, 0.07, 0.05, 0.03, 0.02, 0.01];
+  const roll = Math.random();
+  let cumulative = 0;
+  let picked = pool[0];
+  for (let i = 0; i < pool.length; i++) {
+    cumulative += weights[i] ?? 0;
+    if (roll <= cumulative) {
+      picked = pool[i];
+      break;
+    }
+  }
+
+  const badLeave = (move: BotScoredMove) =>
+    (move.leave.includes("Q") && !move.leave.includes("U")) ||
+    (move.leave.length >= 4 && !/[AEIOU]/.test(move.leave)) ||
+    (move.leave.length >= 4 && !/[BCDFGHJKLMNPQRSTVWXYZ?]/.test(move.leave));
+  const safe = pool.slice(0, 5).find((move) => !badLeave(move));
+  return safe ?? picked;
+}
+
+function scorePlacement(
+  board: Board,
+  tilesPlaced: TilePlacement[],
+  isHorizontal: boolean,
+): { score: number; mainWord: string; mainLength: number; crossWords: string[] } {
+  const after = applyTiles(board, tilesPlaced);
+  const placedIdx = new Set(tilesPlaced.map((t) => t.r * 15 + t.c));
+  const collectRun = (r: number, c: number, horiz: boolean) => {
+    let sr = r;
+    let sc = c;
+    while (true) {
+      const pr = horiz ? sr : sr - 1;
+      const pc = horiz ? sc - 1 : sc;
+      if (pr < 0 || pc < 0 || pr > 14 || pc > 14 || !after.grid[pr * 15 + pc]) break;
+      sr = pr;
+      sc = pc;
+    }
+    const cells: Array<{ r: number; c: number }> = [];
+    let cr = sr;
+    let cc = sc;
+    while (cr >= 0 && cr < 15 && cc >= 0 && cc < 15 && after.grid[cr * 15 + cc]) {
+      cells.push({ r: cr, c: cc });
+      if (horiz) cc++;
+      else cr++;
+    }
+    return cells;
+  };
+  const wordOf = (cells: Array<{ r: number; c: number }>) =>
+    cells.map(({ r, c }) => after.grid[r * 15 + c]!.letter.toUpperCase()).join("");
+  const scoreRun = (cells: Array<{ r: number; c: number }>) => {
+    let sum = 0;
+    let mult = 1;
+    for (const { r, c } of cells) {
+      const idx = r * 15 + c;
+      let v = after.grid[idx]!.score;
+      if (placedIdx.has(idx)) {
+        const q = MULTIPLIER_GRID[idx];
+        if (q === SQ_2L) v *= 2;
+        else if (q === SQ_3L) v *= 3;
+        else if (q === SQ_2W || q === SQ_START) mult *= 2;
+        else if (q === SQ_3W) mult *= 3;
+      }
+      sum += v;
+    }
+    return sum * mult;
+  };
+  const first = tilesPlaced[0];
+  const mainCells = collectRun(first.r, first.c, isHorizontal);
+  const crossWords: string[] = [];
+  let crossScore = 0;
+  for (const t of tilesPlaced) {
+    const cells = collectRun(t.r, t.c, !isHorizontal);
+    if (cells.length >= 2) {
+      crossWords.push(wordOf(cells));
+      crossScore += scoreRun(cells);
+    }
+  }
+  let score = scoreRun(mainCells) + crossScore;
+  if (tilesPlaced.length === 7) score += BINGO_BONUS;
+  return { score, mainWord: wordOf(mainCells), mainLength: mainCells.length, crossWords };
+}
+
+const PHONY_COMMON_BIGRAMS = new Set([
+  "TH", "ER", "IN", "ED", "AN", "RE", "ON", "AT", "EN", "ND", "TI", "ES", "OR",
+  "TE", "OF", "IS", "IT", "AL", "AR", "ST", "TO", "NT", "NG", "SE", "HA", "AS",
+  "OU", "EA", "CO", "DE", "LE", "LI", "LO", "RA", "RI", "RO", "RU", "SA", "TA",
+]);
+
+/**
+ * Build a believable phony by mutating one tile of a strong legal move:
+ * the main word must NOT be in the dictionary, every cross-word must be,
+ * and the fake must still score like a tempting play. Candidates are
+ * ranked by believability (common bigrams, word-like endings, vowel
+ * balance) so the bluff reads like a word a strong player would swear by.
+ */
+function tryBuildPhony(
+  board: Board,
+  baseMove: AckeeCandidateMove,
+  botRack: string[],
+  kwg: KwgLexicon,
+): AckeeCandidateMove | null {
+  const usedCounts = new Map<string, number>();
+  for (const tp of baseMove.tilesPlaced) {
+    const t = tp.isBlank ? "?" : tp.letter.toUpperCase();
+    usedCounts.set(t, (usedCounts.get(t) ?? 0) + 1);
+  }
+  const spare = new Map<string, number>();
+  for (const ch of botRack) {
+    const t = ch.toUpperCase();
+    spare.set(t, (spare.get(t) ?? 0) + 1);
+  }
+  for (const [t, c] of usedCounts) {
+    const left = (spare.get(t) ?? 0) - c;
+    if (left > 0) spare.set(t, left);
+    else spare.delete(t);
+  }
+  const spareLetters = [...spare.keys()];
+
+  let best: { move: AckeeCandidateMove; believability: number; score: number } | null = null;
+  const consider = (tiles: TilePlacement[]) => {
+    const { score, mainWord, mainLength, crossWords } = scorePlacement(
+      board,
+      tiles,
+      baseMove.isHorizontal,
+    );
+    if (mainLength < 4) return;
+    if (kwg.contains(mainWord)) return;
+    if (!crossWords.every((w) => kwg.contains(w))) return;
+    if (score < 24 || score < baseMove.score - 10) return;
+    if (!/[AEIOU]/.test(mainWord)) return;
+    if (/(.)\1\1/.test(mainWord)) return;
+    let believability = score;
+    for (let i = 0; i < mainWord.length - 1; i++) {
+      if (PHONY_COMMON_BIGRAMS.has(mainWord.slice(i, i + 2))) believability += 3;
+    }
+    if (/(ED|ING|ER|EST|ES|S)$/.test(mainWord)) believability += 4;
+    const vowels = (mainWord.match(/[AEIOU]/g) ?? []).length;
+    if (vowels >= 1 && vowels <= Math.ceil(mainWord.length / 2)) believability += 3;
+    if (mainWord.includes("Q") && !mainWord.includes("U")) believability -= 2;
+    const move: AckeeCandidateMove = {
+      ...baseMove,
+      tilesPlaced: tiles,
+      word: mainWord,
+      hookedWord: buildHookedWord(
+        board,
+        baseMove.startRow,
+        baseMove.startCol,
+        baseMove.isHorizontal,
+        mainLength,
+        tiles,
+      ),
+      score,
+      key: `${baseMove.key}|phony`,
+    };
+    if (
+      !best ||
+      believability > best.believability ||
+      (believability === best.believability && score > best.score)
+    ) {
+      best = { move, believability, score };
+    }
+  };
+
+  // Permutation mutations: swap the letters of two placed tiles. Needs no
+  // spare rack tiles, so it covers racks where the legal move uses all 7.
+  for (let i = 0; i < baseMove.tilesPlaced.length; i++) {
+    for (let j = i + 1; j < baseMove.tilesPlaced.length; j++) {
+      const a = baseMove.tilesPlaced[i];
+      const b = baseMove.tilesPlaced[j];
+      if (a.letter.toUpperCase() === b.letter.toUpperCase() && a.isBlank === b.isBlank) continue;
+      consider(
+        baseMove.tilesPlaced.map((t, k) =>
+          k === i ? { ...b, r: a.r, c: a.c } : k === j ? { ...a, r: b.r, c: b.c } : t,
+        ),
+      );
+    }
+  }
+
+  baseMove.tilesPlaced.forEach((tp, idx) => {
+    for (const spareLetter of spareLetters) {
+      if (spareLetter === "?") {
+        for (let code = 65; code <= 90; code++) {
+          const letter = String.fromCharCode(code);
+          if (letter === tp.letter.toUpperCase()) continue;
+          consider(
+            baseMove.tilesPlaced.map((t, i) =>
+              i === idx ? { ...t, letter, isBlank: true } : t,
+            ),
+          );
+        }
+      } else {
+        if (spareLetter === tp.letter.toUpperCase()) continue;
+        consider(
+          baseMove.tilesPlaced.map((t, i) =>
+            i === idx ? { ...t, letter: spareLetter, isBlank: false } : t,
+          ),
+        );
+      }
+    }
+  });
+
+  return best?.move ?? null;
+}
+
 /**
  * Ackee bot decision runner.
  *
  * Each tier has a distinct brain:
  * - Pebble: friendly beginner — honest top words, flatter picks, bingos waved away, no endgame solve.
+ * - Baloney: strong bluffer — Dozey-grade legal play plus rare, highly believable phonies (5-point challenge only; enforced by callers).
  * - Dozey: improved club casual — top words with occasional human-shaped mistakes.
  * - Bramble: tight club player — leave equity, lane blocking, floater danger.
  * - Gumleaf: tournament player — KLV leaves, bingo awareness, sampled replies.
@@ -745,6 +973,13 @@ export function chooseAckeeBotMove(params: {
   deadlineMs?: number;
   /** Arena-only demon: perfect information and a much wider search. */
   arenaDemon?: boolean;
+  /** Baloney only: server-computed bluff pacing so phonies stay rare, capped and state-dependent. */
+  bluffContext?: {
+    ply: number;
+    phoniesPlayed: number;
+    turnsSincePhony: number;
+    lastPhonyCaught: boolean;
+  };
 }): BotDecision {
   const {
     botId,
@@ -757,6 +992,7 @@ export function chooseAckeeBotMove(params: {
     scoreSpread,
     deadlineMs = 1200,
     arenaDemon = false,
+    bluffContext,
   } = params;
   const deadline = performance.now() + deadlineMs;
 
@@ -839,6 +1075,28 @@ export function chooseAckeeBotMove(params: {
 
   if (botId === "pebble") {
     return choosePebbleMove(scored, bag, botRack);
+  }
+
+  if (botId === "baloney") {
+    const legal = chooseBaloneyLegalMove(scored);
+    const ctx = bluffContext;
+    if (
+      ctx &&
+      ctx.ply >= 5 &&
+      bag.length > 6 &&
+      ctx.phoniesPlayed < 4 &&
+      ctx.turnsSincePhony >= 2
+    ) {
+      let chance = ctx.ply < 10 ? 0.15 : 0.22;
+      if (scoreSpread < -80) chance += 0.1;
+      else if (scoreSpread > 60) chance += 0.08;
+      if (ctx.lastPhonyCaught && ctx.turnsSincePhony <= 3) chance *= 0.4;
+      if (Math.random() < chance) {
+        const phony = tryBuildPhony(board, legal, botRack, kwg);
+        if (phony) return { kind: "play", move: phony };
+      }
+    }
+    return { kind: "play", move: legal };
   }
 
   const fdi = new FloaterDangerEvaluator();

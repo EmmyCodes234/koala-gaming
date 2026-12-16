@@ -821,6 +821,32 @@ async function applyBotMoveInternal(game: StoredGameRecord): Promise<StoredGameR
               ? 260
               : 70;
 
+  // Baloney bluff pacing: recount his past phonies from history (a played
+  // word outside the dictionary) so bluffs stay capped and state-dependent.
+  let bluffContext: Parameters<typeof chooseAckeeBotMove>[0]["bluffContext"];
+  if (mover.botId === "baloney") {
+    const botPlayMoves = game.moves.filter(
+      (m) => m.kind === "play" && m.playerIndex === activeSeatIdx,
+    );
+    let phoniesPlayed = 0;
+    let turnsSincePhony = 99;
+    let lastPhonyCaught = false;
+    botPlayMoves.forEach((m, i) => {
+      const w = (m.word ?? "").toUpperCase().split(" ")[0];
+      if (w.length >= 2 && !kwg.contains(w)) {
+        phoniesPlayed += 1;
+        turnsSincePhony = botPlayMoves.length - 1 - i;
+        lastPhonyCaught = m.challenged === true && m.challengeResult === "upheld";
+      }
+    });
+    bluffContext = {
+      ply: game.moves.length,
+      phoniesPlayed,
+      turnsSincePhony,
+      lastPhonyCaught,
+    };
+  }
+
   const decision = chooseAckeeBotMove({
     botId: mover.botId,
     board: ackeeBoard,
@@ -832,6 +858,7 @@ async function applyBotMoveInternal(game: StoredGameRecord): Promise<StoredGameR
     scoreSpread: mover.score - opp.score,
     deadlineMs,
     arenaDemon: game.mode === "arena" && mover.botId === "santa",
+    bluffContext,
   });
 
   const next = {

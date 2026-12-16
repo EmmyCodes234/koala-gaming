@@ -87,6 +87,17 @@ export async function POST(req: NextRequest) {
   const rule = isChallengeRule(body.challengeRule) ? body.challengeRule : "void";
   const mode = body.mode === "friend" ? "friend" : body.mode === "quick" ? "quick" : "bot";
   const botId = typeof body.botId === "string" ? body.botId : "bramble";
+
+  // Baloney only ever plays under 5-point challenge — his whole character
+  // is bluffing, and the mode is what makes the bluffing (and challenging
+  // it) real. Enforced server-side so API clients can't sneak him into
+  // other rules.
+  if (botId === "baloney" && mode === "bot" && rule !== "five") {
+    return NextResponse.json(
+      { error: "Baloney only plays under 5-point challenge." },
+      { status: 400 },
+    );
+  }
   const wantRated = user.isGuest ? false : body.rated !== false;
 
   if (user.isGuest && body.rated === true && mode !== "bot") {
