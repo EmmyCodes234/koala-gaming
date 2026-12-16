@@ -675,30 +675,47 @@ function choosePebbleMove(
     if (tiles.length > 0) return { kind: "swap", tiles };
   }
 
-  const pool = scored.filter((move) => move.word.length >= 3).slice(0, 10);
+  // Pick by raw score only (a beginner chases points, not leave equity),
+  // from a deep pool with geometric weights, plus an occasional whim pick.
+  // Measured predecessors: v1 (top-10 equity pool) averaged 8.5 regret and
+  // took 81% of bingos; v2 (top-18 score pool) 12.1 regret, 69% bingos —
+  // multiple bingo placements crowd the top of the score pool, so bingos
+  // are now explicitly waved at below. Target ~20+ regret, ~25% bingo take.
+  const byScore = [...scored]
+    .sort((a, b) => b.score - a.score)
+    .filter((move) => move.word.length >= 2);
+  const pool = byScore.slice(0, 30);
   if (pool.length === 0) return { kind: "play", move: scored[0] };
 
-  const bingoIdx = pool.findIndex((move) => move.isBingo);
-  if (bingoIdx >= 0 && bingoIdx <= 2 && Math.random() < 0.35) {
-    return { kind: "play", move: pool[bingoIdx] };
+  let picked: BotScoredMove;
+  if (Math.random() < 0.12) {
+    const eligible = byScore.filter(
+      (move) => move.score >= Math.max(8, byScore[0].score * 0.55),
+    );
+    picked = eligible[Math.floor(Math.random() * eligible.length)] ?? pool[0];
+  } else {
+    const raw = pool.map((_, i) => Math.pow(0.9, i));
+    const total = raw.reduce((a, b) => a + b, 0);
+    let roll = Math.random() * total;
+    picked = pool[pool.length - 1];
+    for (let i = 0; i < pool.length; i++) {
+      roll -= raw[i];
+      if (roll <= 0) {
+        picked = pool[i];
+        break;
+      }
+    }
   }
 
-  const weights = [0.3, 0.22, 0.16, 0.11, 0.08, 0.05, 0.04, 0.02, 0.01, 0.01];
-  const roll = Math.random();
-  let cumulative = 0;
-  let picked = pool[0];
-  for (let i = 0; i < pool.length; i++) {
-    cumulative += weights[i] ?? 0;
-    if (roll <= cumulative) {
-      picked = pool[i];
-      break;
-    }
+  if (picked.isBingo && Math.random() < 0.65) {
+    const alt = pool.find((move) => !move.isBingo);
+    if (alt) picked = alt;
   }
 
   const disastrous = (move: BotScoredMove) =>
     (move.leave.includes("Q") && !move.leave.includes("U")) ||
     (move.leave.length >= 5 && !/[AEIOU]/.test(move.leave));
-  if (disastrous(picked) && Math.random() < 0.5) {
+  if (disastrous(picked) && Math.random() < 0.15) {
     const safe = pool.slice(0, 3).find((move) => !disastrous(move));
     if (safe) picked = safe;
   }
