@@ -33,7 +33,7 @@ const SECTIONS = [
     bullets: [
       "Strictly prohibited during live human games: anagram solvers, word-finder tools, dictionary lookups during rated play, board analyzers, browser extensions that calculate plays, or automated play scripts.",
       "Account sharing, rating manipulation (win-trading, intentional stalling, sandbagging, or orchestrating forfeits across alternate accounts), and clock-abuse exploits are prohibited.",
-      "Solo games against house Koala bots (Dozey, Bramble, Gumleaf, and Dropbear) and post-match analysis tools are intended for practice and study; post-game review tools may only be used after a game has concluded.",
+      "Solo games against house Koala bots (Pebble, Dozey, Bramble, Gumleaf, and Dropbear) and post-match analysis tools are intended for practice and study; post-game review tools may only be used after a game has concluded.",
       "We reserve the right to void suspicious matches, adjust affected ratings, remove entries from head-to-head or rating records, or suspend accounts that violate fair-play standards.",
     ],
   },

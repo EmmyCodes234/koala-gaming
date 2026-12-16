@@ -136,7 +136,15 @@ export async function POST(req: NextRequest) {
     }
     const rating = pickRating(user, dict, mins);
     const autoBot =
-      rating >= 2000 ? "dropbear" : rating >= 1700 ? "gumleaf" : rating >= 1300 ? "bramble" : "dozey";
+      rating >= 2000
+        ? "dropbear"
+        : rating >= 1700
+          ? "gumleaf"
+          : rating >= 1300
+            ? "bramble"
+            : rating >= 1000
+              ? "dozey"
+              : "pebble";
     let game: StoredGameRecord;
     try {
       game = await createGameRecord({

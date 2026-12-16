@@ -291,6 +291,9 @@ export function estimateBotThinkMs(params: {
       minMs = 4500;
       maxMs = 7500;
     }
+  } else if (botId === "pebble") {
+    minMs = 1400;
+    maxMs = 2600;
   } else if (botId === "dozey") {
     minMs = 1600;
     maxMs = 3000;
@@ -653,9 +656,60 @@ function chooseDozeyMove(scored: BotScoredMove[]): BotDecision {
 }
 
 /**
+ * Pebble: the beginner's first opponent. Plays honest, legal words drawn
+ * from the top of the scored list with a flatter (more forgiving) random
+ * pick than Dozey, usually waves at an available bingo instead of taking
+ * it, and occasionally asks for fresh tiles on a hopeless rack. No lane
+ * blocking, no endgame solving — beatable, but never silly.
+ */
+function choosePebbleMove(
+  scored: BotScoredMove[],
+  bag: string[],
+  botRack: string[],
+): BotDecision {
+  const best = scored[0];
+  if (bag.length >= 7 && best.score < 16 && Math.random() < 0.35) {
+    const consonants = botRack.filter((t) => !/[AEIOU?]/.test(t));
+    const pool = consonants.length >= 2 ? consonants : [...botRack];
+    const tiles = pool.slice(0, Math.min(3, pool.length));
+    if (tiles.length > 0) return { kind: "swap", tiles };
+  }
+
+  const pool = scored.filter((move) => move.word.length >= 3).slice(0, 10);
+  if (pool.length === 0) return { kind: "play", move: scored[0] };
+
+  const bingoIdx = pool.findIndex((move) => move.isBingo);
+  if (bingoIdx >= 0 && bingoIdx <= 2 && Math.random() < 0.35) {
+    return { kind: "play", move: pool[bingoIdx] };
+  }
+
+  const weights = [0.3, 0.22, 0.16, 0.11, 0.08, 0.05, 0.04, 0.02, 0.01, 0.01];
+  const roll = Math.random();
+  let cumulative = 0;
+  let picked = pool[0];
+  for (let i = 0; i < pool.length; i++) {
+    cumulative += weights[i] ?? 0;
+    if (roll <= cumulative) {
+      picked = pool[i];
+      break;
+    }
+  }
+
+  const disastrous = (move: BotScoredMove) =>
+    (move.leave.includes("Q") && !move.leave.includes("U")) ||
+    (move.leave.length >= 5 && !/[AEIOU]/.test(move.leave));
+  if (disastrous(picked) && Math.random() < 0.5) {
+    const safe = pool.slice(0, 3).find((move) => !disastrous(move));
+    if (safe) picked = safe;
+  }
+  return { kind: "play", move: picked };
+}
+
+/**
  * Ackee bot decision runner.
  *
  * Each tier has a distinct brain:
+ * - Pebble: friendly beginner — honest top words, flatter picks, bingos waved away, no endgame solve.
  * - Dozey: improved club casual — top words with occasional human-shaped mistakes.
  * - Bramble: tight club player — leave equity, lane blocking, floater danger.
  * - Gumleaf: tournament player — KLV leaves, bingo awareness, sampled replies.
@@ -764,6 +818,10 @@ export function chooseAckeeBotMove(params: {
 
   if (botId === "dozey") {
     return chooseDozeyMove(scored);
+  }
+
+  if (botId === "pebble") {
+    return choosePebbleMove(scored, bag, botRack);
   }
 
   const fdi = new FloaterDangerEvaluator();

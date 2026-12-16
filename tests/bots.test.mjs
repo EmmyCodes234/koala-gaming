@@ -83,7 +83,7 @@ test("every bot produces a legal opening play, and Dropbear finds the bingo", as
   const bag = bagWithout(rack, constants.TILE_BAG_DISTRIBUTION);
   const oppRack = ["C", "D", "L", "N", "O", "O", "P"];
 
-  for (const botId of ["dozey", "bramble", "gumleaf", "dropbear", "santa"]) {
+  for (const botId of ["pebble", "dozey", "bramble", "gumleaf", "dropbear", "santa"]) {
     const decision = search.chooseAckeeBotMove({
       botId,
       board: new Board(),

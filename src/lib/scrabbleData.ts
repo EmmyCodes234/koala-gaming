@@ -30,6 +30,17 @@ BONUS_MAP["7,7"] = "STAR";
 
 export const KOALA_BOTS = [
   {
+    id: "pebble",
+    name: "Pebble",
+    handle: "PebbleBot",
+    rating: 900,
+    countryCode: "AU",
+    avatarUrl: "/avatars/bot-pebble.jpg",
+    color: "#C9A227",
+    tag: "Beginner",
+    blurb: "Your first friendly opponent. Plays honest words, misses the fancy stuff, and is genuinely happy to lose.",
+  },
+  {
     id: "dozey",
     name: "Dozey",
     handle: "DozeyBot",
@@ -89,5 +100,9 @@ export const KOALA_BOTS = [
 export type KoalaBot = (typeof KOALA_BOTS)[number];
 
 export function getBotById(botId?: string | null): KoalaBot {
-  return KOALA_BOTS.find((b) => b.id === botId) ?? KOALA_BOTS[1];
+  return (
+    KOALA_BOTS.find((b) => b.id === botId) ??
+    KOALA_BOTS.find((b) => b.id === "dozey") ??
+    KOALA_BOTS[0]
+  );
 }

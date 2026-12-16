@@ -784,7 +784,7 @@ async function applyBotMoveInternal(game: StoredGameRecord): Promise<StoredGameR
   }
 
   const kwg = getKwgLexicon(game.dictionary);
-  const withKlv = mover.botId !== "dozey";
+  const withKlv = mover.botId !== "dozey" && mover.botId !== "pebble";
   const evaluator = getAckeeEvaluator(game.dictionary, withKlv);
   const ackeeBoard = Board.fromRecord(game.board);
 
@@ -794,7 +794,7 @@ async function applyBotMoveInternal(game: StoredGameRecord): Promise<StoredGameR
   const now = Date.now();
   const elapsedSec = game.botThinkStartedAt
     ? Math.max(1, Math.round((now - game.botThinkStartedAt) / 1000))
-    : mover.botId === "dozey"
+    : mover.botId === "dozey" || mover.botId === "pebble"
       ? 2
       : 4;
   const clockAfter = Math.max(5, mover.clockSec - elapsedSec);
