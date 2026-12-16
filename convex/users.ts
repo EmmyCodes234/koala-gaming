@@ -206,6 +206,37 @@ export const listRegistered = query({
   },
 });
 
+/** Global player counts for ops/announcements (registered humans vs guests). */
+export const countRegistered = query({
+  args: {},
+  handler: async (ctx) => {
+    const rows = await ctx.db.query("users").collect();
+    const now = Date.now();
+    const isHuman = (r: (typeof rows)[number]) => {
+      const d = r.data as AnyUser;
+      const handle = String(d.handle ?? "").toLowerCase();
+      return d.isGuest !== true && !handle.startsWith("guest_");
+    };
+    const humans = rows.filter(isHuman);
+    const activeWithin = (ms: number) =>
+      humans.filter((r) => now - (r.lastSeenAt ?? 0) < ms).length;
+    return {
+      totalRows: rows.length,
+      registered: humans.length,
+      guests: rows.length - humans.length,
+      onlineNow: activeWithin(5 * 60_000),
+      active24h: activeWithin(24 * 3600_000),
+      active7d: activeWithin(7 * 24 * 3600_000),
+      foundingPlayers: humans.filter((r) =>
+        Array.isArray((r.data as AnyUser).achievements) &&
+        ((r.data as AnyUser).achievements as Array<{ badgeId?: string }>).some(
+          (a) => a.badgeId === "founding_player",
+        ),
+      ).length,
+    };
+  },
+});
+
 /**
  * Handle/name search across ALL registered users (bounded scan of the most
  * recent 500 by lastSeenAt), relevance-scored: exact handle > handle prefix >
