@@ -946,7 +946,8 @@ function tryBuildPhony(
     }
   });
 
-  return best?.move ?? null;
+  const getBest = () => best;
+  return getBest()?.move ?? null;
 }
 
 /**
