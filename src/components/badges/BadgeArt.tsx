@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { badgeDefinition } from "@/lib/achievements";
+import { PATRON_TIERS } from "@/lib/patrons";
 
 /**
  * Bespoke Koala badge art. Every badge is a small scene on the shared token
@@ -531,14 +532,9 @@ function PropScene({ prop, goldId }: { prop: Prop; goldId: string }) {
   }
 }
 
-const PATRON_ART: Record<string, string> = {
-  patron_joey: "/badges/patron-joey.png",
-  patron_bilby: "/badges/patron-bilby.png",
-  patron_quokka: "/badges/patron-quokka.png",
-  patron_wombat: "/badges/patron-wombat.png",
-  patron_guardian: "/badges/patron-guardian.png",
-  patron_sponsor: "/badges/patron-sponsor.png",
-};
+const PATRON_ART: Record<string, string> = Object.fromEntries(
+  PATRON_TIERS.map((tier) => [tier.badgeId, tier.badgeArt]),
+);
 
 export function BadgeArt({
   badgeId,

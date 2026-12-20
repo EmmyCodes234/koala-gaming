@@ -1,3 +1,5 @@
+import { PATRON_TIERS } from "./patrons";
+
 export type BadgeRarity = "common" | "uncommon" | "rare" | "epic" | "legendary";
 export type BadgeKind = "trophy" | "badge";
 export type BadgeSymbol =
@@ -81,6 +83,27 @@ export const BADGE_FAMILIES: { id: BadgeFamily; label: string; blurb: string }[]
 ];
 
 /**
+ * Founding Patron badges come from the shared donate-page catalog so the
+ * thresholds, names and gift lines never drift between the two surfaces.
+ */
+const PATRON_BADGES: Record<string, BadgeDefinition> = Object.fromEntries(
+  PATRON_TIERS.map((tier) => [
+    tier.badgeId,
+    {
+      id: tier.badgeId,
+      name: tier.name,
+      description: tier.description,
+      thresholdLabel: tier.thresholdLabel,
+      rarity: tier.rarity,
+      kind: "badge",
+      symbol: tier.symbol,
+      priority: tier.priority,
+      family: "patrons",
+    } satisfies BadgeDefinition,
+  ]),
+);
+
+/**
  * One catalog for both kinds. Trophies are placements in an event; badges are
  * anything a player does on their own. Keep trophy priorities above every
  * badge so the HUD keeps showing trophies.
@@ -150,73 +173,8 @@ export const BADGES: Record<string, BadgeDefinition> = {
     family: "events",
   },
 
-  // Founding Patrons — supporter badges, granted by pledge, shown forever.
-  patron_joey: {
-    id: "patron_joey",
-    name: "Joey Tier",
-    description: "Gave ₦2,000+ during Koala's 2026 Founding Patron Drive.",
-    thresholdLabel: "₦2,000+",
-    rarity: "common",
-    kind: "badge",
-    symbol: "leaf",
-    priority: 580,
-    family: "patrons",
-  },
-  patron_bilby: {
-    id: "patron_bilby",
-    name: "Bilby Tier",
-    description: "Gave ₦10,000+ during Koala's 2026 Founding Patron Drive.",
-    thresholdLabel: "₦10,000+",
-    rarity: "uncommon",
-    kind: "badge",
-    symbol: "compass",
-    priority: 620,
-    family: "patrons",
-  },
-  patron_quokka: {
-    id: "patron_quokka",
-    name: "Quokka Tier",
-    description: "Gave ₦25,000+ during Koala's 2026 Founding Patron Drive.",
-    thresholdLabel: "₦25,000+",
-    rarity: "rare",
-    kind: "badge",
-    symbol: "star",
-    priority: 660,
-    family: "patrons",
-  },
-  patron_wombat: {
-    id: "patron_wombat",
-    name: "Wombat Tier",
-    description: "Gave ₦50,000+ during Koala's 2026 Founding Patron Drive.",
-    thresholdLabel: "₦50,000+",
-    rarity: "epic",
-    kind: "badge",
-    symbol: "tile",
-    priority: 700,
-    family: "patrons",
-  },
-  patron_guardian: {
-    id: "patron_guardian",
-    name: "Guardian Tier",
-    description: "Gave ₦150,000+ during Koala's 2026 Founding Patron Drive.",
-    thresholdLabel: "₦150,000+",
-    rarity: "legendary",
-    kind: "badge",
-    symbol: "crown",
-    priority: 830,
-    family: "patrons",
-  },
-  patron_sponsor: {
-    id: "patron_sponsor",
-    name: "Sponsor Tier",
-    description: "Gave ₦500,000+ during Koala's 2026 Founding Patron Drive.",
-    thresholdLabel: "₦500,000+",
-    rarity: "legendary",
-    kind: "badge",
-    symbol: "bolt",
-    priority: 850,
-    family: "patrons",
-  },
+  // Founding Patrons — supporter badges, granted by gift, shown forever.
+  ...PATRON_BADGES,
 
   // ----------------------------------------------------------------- badges
   // First steps

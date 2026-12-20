@@ -30,18 +30,21 @@ export function KoalaFooter() {
           <Link href="/blog" className="transition hover:text-[#9B7BFF]">
             Blog
           </Link>
+          <Link href="/donate" className="transition hover:text-[#FFD200]">
+            Donate
+          </Link>
           <Link href="/team" className="transition hover:text-[#00C896]">
             Team
           </Link>
           <Link href="/watch" className="transition hover:text-[#0084FF]">
             Watch live
           </Link>
-          <a href="#features" className="transition hover:text-[#00C896]">
+          <Link href="/#features" className="transition hover:text-[#00C896]">
             Features
-          </a>
-          <a href="#board" className="transition hover:text-[#FF8A00]">
+          </Link>
+          <Link href="/#board" className="transition hover:text-[#FF8A00]">
             Board
-          </a>
+          </Link>
           <Link href="/terms" className="text-[#555555] transition hover:text-[#111111]">
             Terms
           </Link>

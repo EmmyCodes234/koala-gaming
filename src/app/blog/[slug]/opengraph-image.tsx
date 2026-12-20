@@ -8,6 +8,7 @@ export const contentType = "image/png";
 const TILE_LETTERS = ["A", "S", "H", "E", "D"];
 const PHONY_TILES = ["Z", "A", "T"];
 const MILESTONE_TILES = ["1", "1", "6"];
+const PATRON_TILES = ["F", "R", "E", "E"];
 
 export default async function BlogOpenGraphImage({
   params,
@@ -22,6 +23,7 @@ export default async function BlogOpenGraphImage({
   const author = post?.meta.author.name ?? "Koala";
   const isPhony = slug === "everyone-has-played-a-phony";
   const isMilestone = slug === "116-players-and-47-ghosts";
+  const isPatron = slug === "keep-koala-free";
 
   return new ImageResponse(
     (
@@ -112,17 +114,26 @@ export default async function BlogOpenGraphImage({
           }}
         >
           <div style={{ fontSize: 168, fontWeight: 900, letterSpacing: -8, lineHeight: 1 }}>
-            {isPhony ? "26" : isMilestone ? "116" : "41%"}
+            {isPhony ? "26" : isMilestone ? "116" : isPatron ? "6" : "41%"}
           </div>
           <div style={{ fontSize: 20, fontWeight: 700, color: "#8A7A1F", marginTop: 6 }}>
             {isPhony
               ? "caught phonies — CANOLAO was not a word"
               : isMilestone
                 ? "players in week one — and 47 ghosts"
-                : "have no hooks at all"}
+                : isPatron
+                  ? "tiers — unlimited patrons, zero power-ups"
+                  : "have no hooks at all"}
           </div>
           <div style={{ display: "flex", gap: 8, marginTop: 26 }}>
-            {(isPhony ? PHONY_TILES : isMilestone ? MILESTONE_TILES : TILE_LETTERS).map((letter) => (
+            {(isPhony
+              ? PHONY_TILES
+              : isMilestone
+                ? MILESTONE_TILES
+                : isPatron
+                  ? PATRON_TILES
+                  : TILE_LETTERS
+            ).map((letter) => (
               <div
                 key={letter}
                 style={{

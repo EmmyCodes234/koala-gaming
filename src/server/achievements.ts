@@ -4,6 +4,7 @@ import {
   sanitizeAchievements,
   type UserAchievement,
 } from "@/lib/achievements";
+import { PATRON_DRIVE_EVENT_ID, patronTierByBadgeId } from "@/lib/patrons";
 import type { StoredUser } from "./authStore";
 import { convexMutation, convexQuery } from "./convex";
 
@@ -54,4 +55,52 @@ export async function awardAchievements(
     },
   });
   return next;
+}
+
+/**
+ * Grants the patron badge for a confirmed gift. Patron badges replace lower
+ * patron badges rather than stacking, and a later smaller gift never
+ * downgrades an existing higher tier.
+ */
+export async function awardPatronTier(
+  userId: string,
+  badgeId: string,
+  detail?: string,
+): Promise<{ granted: boolean }> {
+  const tier = patronTierByBadgeId(badgeId);
+  if (!tier) return { granted: false };
+  const user = await convexQuery<StoredUser | null>(api.users.getPrivate, { id: userId });
+  if (!user) return { granted: false };
+
+  const existing = sanitizeAchievements(user.achievements);
+  const existingPatrons = existing.filter((entry) => patronTierByBadgeId(entry.badgeId));
+  const highestExistingPriority = existingPatrons.reduce(
+    (max, entry) => Math.max(max, patronTierByBadgeId(entry.badgeId)?.priority ?? 0),
+    0,
+  );
+  const alreadyHasExact = existingPatrons.some(
+    (entry) => entry.badgeId === tier.badgeId && entry.eventId === PATRON_DRIVE_EVENT_ID,
+  );
+  if (alreadyHasExact || tier.priority < highestExistingPriority) {
+    return { granted: false };
+  }
+
+  const next: UserAchievement[] = [
+    ...existing.filter((entry) => !patronTierByBadgeId(entry.badgeId)),
+    {
+      badgeId: tier.badgeId,
+      earnedAt: Date.now(),
+      eventId: PATRON_DRIVE_EVENT_ID,
+      ...(detail ? { detail } : {}),
+    },
+  ];
+
+  await convexMutation(api.users.update, {
+    id: userId,
+    patch: {
+      achievements: next,
+      highestBadgeId: highestBadgeId(next),
+    },
+  });
+  return { granted: true };
 }

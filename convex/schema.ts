@@ -71,6 +71,28 @@ export default defineSchema({
     .index("by_gameId", ["gameId"])
     .index("by_seriesId", ["seriesId"]),
 
+  /**
+   * Founding Patron Drive gifts confirmed by the Bachs webhook. Private
+   * bookkeeping only — never exposed by a public query, so patron identities
+   * are not disclosed anywhere on the site.
+   */
+  donations: defineTable({
+    eventId: v.string(),
+    checkoutId: v.optional(v.string()),
+    reference: v.optional(v.string()),
+    userId: v.string(),
+    amountNgn: v.number(),
+    /** Amount the donor actually paid, in `currency`. */
+    paidAmount: v.optional(v.number()),
+    tierId: v.optional(v.string()),
+    currency: v.string(),
+    badgeGranted: v.boolean(),
+    createdAt: v.number(),
+  })
+    .index("by_eventId", ["eventId"])
+    .index("by_userId", ["userId"])
+    .index("by_createdAt", ["createdAt"]),
+
   seeks: defineTable({
     data: v.any(),
     id: v.string(),
