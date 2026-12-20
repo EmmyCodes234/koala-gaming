@@ -128,7 +128,7 @@ function sanitizeAmountInput(raw: string, decimals: number): string {
 const inputClass =
   "w-full min-w-0 bg-transparent text-[15px] font-semibold tabular-nums text-[#111111] outline-none placeholder:text-[#a39a8b]";
 
-export function DonatePageClient() {
+export function DonatePageClient({ suggestedCurrency = "NGN" }: { suggestedCurrency?: string }) {
   const { user, authLoaded, setAuthUser, refreshAuth } = useAuth();
 
   const [pageState, setPageState] = useState<PageState>("idle");
@@ -136,7 +136,9 @@ export function DonatePageClient() {
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [customAmount, setCustomAmount] = useState("");
-  const [currencyCode, setCurrencyCode] = useState("NGN");
+  const [currencyCode, setCurrencyCode] = useState(() =>
+    patronCurrency(suggestedCurrency) ? suggestedCurrency : "NGN",
+  );
   const [authOpen, setAuthOpen] = useState(false);
   const [authTab, setAuthTab] = useState<"signin" | "signup">("signup");
   const pendingRef = useRef<PendingAction | null>(null);
@@ -166,6 +168,14 @@ export function DonatePageClient() {
     setCustomAmount("");
     setError(null);
   };
+
+  // Region default may be a currency outside the short picker list (GBP, CAD,
+  // AUD, EUR); keep it visible as the selected chip instead of hiding it.
+  const pickerCurrencies = SELECTABLE_PATRON_CURRENCIES.some(
+    (entry) => entry.code === currency.code,
+  )
+    ? SELECTABLE_PATRON_CURRENCIES
+    : [currency, ...SELECTABLE_PATRON_CURRENCIES];
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -520,7 +530,7 @@ export function DonatePageClient() {
               role="group"
               aria-label="Display currency"
             >
-              {SELECTABLE_PATRON_CURRENCIES.map((entry) => {
+              {pickerCurrencies.map((entry) => {
                 const selected = entry.code === currency.code;
                 return (
                   <button

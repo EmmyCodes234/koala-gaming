@@ -174,6 +174,31 @@ test("multi-currency catalog covers African mobile money, international cards an
   // The CFA franc zones span many countries, so they get a CFA badge, not one flag.
   assert.equal(patrons.patronCurrency("XAF").flagCountry, undefined);
   assert.equal(patrons.patronCurrency("XOF").flagCountry, undefined);
+
+  // Region-based default currency: Liberia pays in US dollars, never naira.
+  assert.equal(patrons.suggestedCurrencyForCountry("LR"), "USD");
+  assert.equal(patrons.suggestedCurrencyForCountry("ng"), "NGN");
+  assert.equal(patrons.suggestedCurrencyForCountry("GH"), "GHS");
+  assert.equal(patrons.suggestedCurrencyForCountry("KE"), "KES");
+  assert.equal(patrons.suggestedCurrencyForCountry("TZ"), "TZS");
+  assert.equal(patrons.suggestedCurrencyForCountry("UG"), "UGX");
+  assert.equal(patrons.suggestedCurrencyForCountry("RW"), "RWF");
+  assert.equal(patrons.suggestedCurrencyForCountry("MW"), "MWK");
+  assert.equal(patrons.suggestedCurrencyForCountry("ZM"), "ZMW");
+  assert.equal(patrons.suggestedCurrencyForCountry("CM"), "XAF");
+  assert.equal(patrons.suggestedCurrencyForCountry("SN"), "XOF");
+  assert.equal(patrons.suggestedCurrencyForCountry("US"), "USD");
+  assert.equal(patrons.suggestedCurrencyForCountry("GB"), "GBP");
+  assert.equal(patrons.suggestedCurrencyForCountry("DE"), "EUR");
+  assert.equal(patrons.suggestedCurrencyForCountry("CA"), "CAD");
+  assert.equal(patrons.suggestedCurrencyForCountry("AU"), "AUD");
+  // Unmapped countries get USD, not naira; unknown/missing codes keep NGN.
+  assert.equal(patrons.suggestedCurrencyForCountry("IN"), "USD");
+  assert.equal(patrons.suggestedCurrencyForCountry("ZW"), "USD");
+  assert.equal(patrons.suggestedCurrencyForCountry("XX"), "NGN");
+  assert.equal(patrons.suggestedCurrencyForCountry("T1"), "NGN");
+  assert.equal(patrons.suggestedCurrencyForCountry(""), "NGN");
+  assert.equal(patrons.suggestedCurrencyForCountry(null), "NGN");
   assert.equal(patrons.localAmountForNgn(25_000, "GHS"), 220);
   assert.equal(patrons.localAmountForNgn(25_000, "KES"), 2400);
   assert.equal(patrons.localAmountForNgn(25_000, "USD"), 18);

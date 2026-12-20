@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { DonatePageClient } from "@/components/DonatePageClient";
+import { suggestedCurrencyForCountry } from "@/lib/patrons";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://koalas.lol";
 
@@ -34,7 +36,15 @@ export const metadata: Metadata = {
   },
 };
 
-export default function DonatePage() {
+export default async function DonatePage() {
+  // Cloudflare sets cf-ipcountry on every request to the origin, so a donor in
+  // Liberia opens on USD, Ghana on cedi, Kenya on shillings, and so on. The
+  // visitor can still switch currency on the page.
+  const requestHeaders = await headers();
+  const suggestedCurrency = suggestedCurrencyForCountry(
+    requestHeaders.get("cf-ipcountry") ?? requestHeaders.get("x-country-code"),
+  );
+
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "WebPage",
@@ -50,7 +60,7 @@ export default function DonatePage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <DonatePageClient />
+      <DonatePageClient suggestedCurrency={suggestedCurrency} />
     </>
   );
 }

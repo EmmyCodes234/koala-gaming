@@ -385,6 +385,79 @@ export function patronCurrency(code: string | null | undefined): PatronCurrency 
   return code ? CURRENCY_BY_CODE.get(code.trim().toUpperCase()) : undefined;
 }
 
+/**
+ * ISO country code -> the currency Bachs can actually collect there. Countries
+ * outside this map fall back to USD (international card), never naira, so a
+ * donor in Liberia (US dollars) or anywhere else isn't shown a naira price.
+ */
+const COUNTRY_CURRENCY: Record<string, string> = {
+  NG: "NGN",
+  GH: "GHS",
+  KE: "KES",
+  TZ: "TZS",
+  UG: "UGX",
+  RW: "RWF",
+  MW: "MWK",
+  ZM: "ZMW",
+  // CEMAC (Central African CFA)
+  CM: "XAF",
+  GA: "XAF",
+  CG: "XAF",
+  TD: "XAF",
+  CF: "XAF",
+  GQ: "XAF",
+  // UEMOA (West African CFA)
+  SN: "XOF",
+  CI: "XOF",
+  ML: "XOF",
+  BF: "XOF",
+  BJ: "XOF",
+  TG: "XOF",
+  NE: "XOF",
+  GW: "XOF",
+  US: "USD",
+  LR: "USD",
+  GB: "GBP",
+  CA: "CAD",
+  AU: "AUD",
+  // Eurozone
+  DE: "EUR",
+  FR: "EUR",
+  ES: "EUR",
+  IT: "EUR",
+  NL: "EUR",
+  BE: "EUR",
+  IE: "EUR",
+  PT: "EUR",
+  AT: "EUR",
+  FI: "EUR",
+  GR: "EUR",
+  LU: "EUR",
+  CY: "EUR",
+  MT: "EUR",
+  EE: "EUR",
+  LV: "EUR",
+  LT: "EUR",
+  SK: "EUR",
+  SI: "EUR",
+  HR: "EUR",
+};
+
+/**
+ * Currency to preselect for a visitor, from their country (Cloudflare's
+ * `cf-ipcountry` header). Unknown countries get USD rather than naira.
+ */
+export function suggestedCurrencyForCountry(countryCode: string | null | undefined): string {
+  const country = (countryCode ?? "").trim().toUpperCase();
+  if (!country) return "NGN";
+  const mapped = COUNTRY_CURRENCY[country];
+  if (mapped) return mapped;
+  // Cloudflare sends "XX" for unknown and "T1" for Tor; keep the canonical
+  // naira default there rather than guessing a dollar price.
+  if (/^[A-Z]{2}$/.test(country) && country !== "XX") return "USD";
+  return "NGN";
+}
+
 /** Currencies offered directly in the donate-page selector. */
 export const SELECTABLE_PATRON_CURRENCIES: PatronCurrency[] = PATRON_CURRENCIES.filter(
   (entry) => entry.group !== "international" || entry.code === "USD",
