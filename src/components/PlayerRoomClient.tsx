@@ -14,7 +14,16 @@ import { isKoachEligibleGame, type KoachAnalysis, type KoachKeyMoment } from "@/
 import { KOALA_BOTS, VOWELS } from "@/lib/scrabbleData";
 import { isSantaSeriesId, SANTA_SERIES_TARGET } from "@/lib/santa";
 import { tileStyleClassName } from "@/lib/preferences";
-import { alphagramRack, groupAlphabetical, rackStrToTiles } from "@/lib/rack";
+import {
+  alphagramRack,
+  buildRackSlots,
+  compactRack,
+  fillRackSlot,
+  groupAlphabetical,
+  rackStrToTiles,
+  reorderRackSlots,
+  shuffleRackSlots,
+} from "@/lib/rack";
 import { playGameSound, playTactileCue } from "@/lib/soundEffects";
 import { useKoalaPreferences } from "@/lib/useKoalaPreferences";
 import { useKoachBoardCompare } from "@/lib/useKoachBoardCompare";
@@ -70,6 +79,30 @@ type PlayerLike = {
   rating?: number;
   botId?: string;
 };
+
+type DraftedTile = {
+  r: number;
+  c: number;
+  letter: string;
+  points: number;
+  isBlank: boolean;
+  tileId: string;
+  /** Rack slot this tile left, so the hole stays put for the whole turn. */
+  slot: number;
+};
+
+function draftedToRackTile(entry: {
+  tileId: string;
+  letter: string;
+  points: number;
+  isBlank: boolean;
+}): RackTile {
+  return {
+    id: entry.tileId,
+    letter: entry.isBlank ? "?" : entry.letter,
+    points: entry.isBlank ? 0 : entry.points,
+  };
+}
 
 function applySavedRackOrder(gameId: string, rack: RackTile[]): RackTile[] {
   try {
@@ -146,9 +179,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   const [inviteCopied, setInviteCopied] = useState(false);
   const [authGateMsg, setAuthGateMsg] = useState<string | null>(null);
   const [localRack, setLocalRack] = useState<RackTile[]>([]);
-  const [drafted, setDrafted] = useState<
-    { r: number; c: number; letter: string; points: number; isBlank: boolean; tileId: string }[]
-  >([]);
+  const [drafted, setDrafted] = useState<DraftedTile[]>([]);
   const [selectedRackId, setSelectedRackId] = useState<string | null>(null);
   const [aimCell, setAimCell] = useState<{ r: number; c: number; dir: "H" | "V" } | null>(null);
 
@@ -802,9 +833,11 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
       .catch(() => {});
   }, [game?.id, game?.status, game?.turnCount, game?.overtimeMaxSec, pausedForReady, activeSeatObj, activeClockSec, gameId]);
 
-  // Local active clock countdown (100ms below 10s; paused during initial ready handshake)
+  // Local active clock countdown (100ms below 10s; paused during initial ready
+  // handshake and while a move is in flight, since the server charges time at
+  // the moment it receives the request, not when its response arrives).
   useEffect(() => {
-    if (!game || game.status !== "live" || pausedForReady) return;
+    if (!game || game.status !== "live" || pausedForReady || submitting) return;
     const step = useFastClockTick ? 0.1 : 1;
     const ms = useFastClockTick ? 100 : 1000;
     const t = setInterval(() => {
@@ -830,7 +863,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
       });
     }, ms);
     return () => clearInterval(t);
-  }, [game?.status, game?.turnIndex, pausedForReady, useFastClockTick]);
+  }, [game?.status, game?.turnIndex, pausedForReady, useFastClockTick, submitting]);
 
   // Close Options menu on outside click + Escape closes open modals
   useEffect(() => {
@@ -974,9 +1007,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   draftedRef.current = drafted;
   const localRackRef = useRef(localRack);
   localRackRef.current = localRack;
-  const premoveBackupRef = useRef<
-    Record<string, { r: number; c: number; letter: string; points: number; isBlank: boolean; tileId: string }>
-  >({});
+  const premoveBackupRef = useRef<Record<string, DraftedTile>>({});
   const boardRef = useRef<HTMLDivElement>(null);
   const prevBoardRef = useRef<BoardMap>({});
   const aimClickRef = useRef<{ r: number; c: number; clicks: number }>({ r: -1, c: -1, clicks: 0 });
@@ -1124,12 +1155,8 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     setAimCell(null);
     if (drafted.length === 0) return;
     playTactileCue("tick");
-    const restored: RackTile[] = drafted.map((d) => ({
-      id: d.tileId,
-      letter: d.isBlank ? "?" : d.letter,
-      points: d.isBlank ? 0 : d.points,
-    }));
-    setLocalRack((prev) => alphagramRack([...prev, ...restored]));
+    // Put every tile back in its own slot instead of re-sorting the rack.
+    setLocalRack((prev) => compactRack(buildRackSlots(prev, drafted)));
     setDrafted([]);
     setNotice(null);
   }, [drafted]);
@@ -1140,17 +1167,12 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
       if (idx === -1) return;
       const removed = drafted[idx];
       playTactileCue("tick");
-      setDrafted((prev) => prev.filter((_, i) => i !== idx));
       setLocalRack((prev) =>
-        alphagramRack([
-          ...prev,
-          {
-            id: removed.tileId,
-            letter: removed.isBlank ? "?" : removed.letter,
-            points: removed.isBlank ? 0 : removed.points,
-          },
-        ]),
+        compactRack(
+          fillRackSlot(buildRackSlots(prev, drafted), removed.slot, draftedToRackTile(removed)),
+        ),
       );
+      setDrafted((prev) => prev.filter((_, i) => i !== idx));
       setAimCell((prev) => ({ r, c, dir: prev?.dir ?? "H" }));
     },
     [drafted],
@@ -1158,16 +1180,9 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
 
   const handleShuffle = useCallback(() => {
     playTactileCue("tile");
-    setLocalRack((prev) => {
-      // Fisher-Yates keeps the shuffle fair for short racks.
-      const next = [...prev];
-      for (let i = next.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [next[i], next[j]] = [next[j], next[i]];
-      }
-      return next;
-    });
-  }, []);
+    // Shuffle the tiles among the occupied slots; holes stay where they are.
+    setLocalRack((prev) => shuffleRackSlots(buildRackSlots(prev, drafted)));
+  }, [drafted]);
 
   const advanceAimFrom = useCallback(
     (r: number, c: number, dir: "H" | "V") => {
@@ -1199,17 +1214,21 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
       playTactileCue("tile");
       const isBlank = tile.letter === "?";
       const letter = (chosenLetter ?? tile.letter).toUpperCase();
+      const slot = Math.max(
+        0,
+        buildRackSlots(localRack, drafted).findIndex((entry) => entry?.id === tile.id),
+      );
       setLocalRack((prev) => prev.filter((t) => t.id !== tile.id));
       setDrafted((prev) => [
         ...prev,
-        { r, c, letter, points: isBlank ? 0 : tile.points, isBlank, tileId: tile.id },
+        { r, c, letter, points: isBlank ? 0 : tile.points, isBlank, tileId: tile.id, slot },
       ]);
       setSelectedRackId(null);
       if (advanceAim) {
         setAimCell(advanceAimFrom(r, c, dir));
       }
     },
-    [canDraft, isCellOccupied, advanceAimFrom],
+    [canDraft, isCellOccupied, advanceAimFrom, localRack, drafted],
   );
 
   const handleCellClick = useCallback(
@@ -1279,14 +1298,9 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   );
 
   const handleReorderRack = useCallback((sourceIdx: number, targetIdx: number) => {
-    setLocalRack((prev) => {
-      const next = [...prev];
-      const [moved] = next.splice(sourceIdx, 1);
-      next.splice(targetIdx, 0, moved);
-      return next;
-    });
+    setLocalRack((prev) => reorderRackSlots(buildRackSlots(prev, drafted), sourceIdx, targetIdx));
     playTactileCue("tile");
-  }, []);
+  }, [drafted]);
 
   // Thumb reordering: HTML5 drag-and-drop does not fire on touch devices, so
   // rack tiles use pointer events (touch/pen) with a small movement threshold.
@@ -1459,17 +1473,12 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
         if (drafted.length === 0) return;
         const last = drafted[drafted.length - 1];
         playTactileCue("tick");
-        setDrafted((prev) => prev.slice(0, -1));
         setLocalRack((prev) =>
-          alphagramRack([
-            ...prev,
-            {
-              id: last.tileId,
-              letter: last.isBlank ? "?" : last.letter,
-              points: last.isBlank ? 0 : last.points,
-            },
-          ]),
+          compactRack(
+            fillRackSlot(buildRackSlots(prev, drafted), last.slot, draftedToRackTile(last)),
+          ),
         );
+        setDrafted((prev) => prev.slice(0, -1));
         setAimCell((prev) => ({ r: last.r, c: last.c, dir: prev?.dir ?? "H" }));
         return;
       }
@@ -2073,7 +2082,9 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   const centerWidthClass = compareActive
     ? "lg:w-[min(100%,calc(100dvh-224px))]"
     : "lg:w-[min(100%,calc(100dvh-180px))]";
-  const displayedRack = replayState ? replayState.rackTiles : localRack;
+  const displayedRack: (RackTile | null)[] = replayState
+    ? replayState.rackTiles
+    : buildRackSlots(localRack, drafted);
   const displayedP1Score = replayState ? replayState.p1Score : game.playerOne.score;
   const displayedP2Score = replayState ? replayState.p2Score : game.playerTwo.score;
   const orderedHudSeats: {
@@ -2576,7 +2587,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               </button>
 
               <div
-                className="flex min-w-0 flex-1 items-center justify-center gap-1 sm:gap-1.5"
+                className="grid min-w-0 flex-1 grid-cols-7 justify-items-center gap-1 sm:gap-1.5"
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={(e) => {
                   const draftKey = e.dataTransfer.getData("koala-draft-key");
@@ -2587,6 +2598,15 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 }}
               >
                 {displayedRack.map((tile, idx) => {
+                  if (!tile) {
+                    return (
+                      <span
+                        key={`rack-hole-${idx}`}
+                        aria-hidden="true"
+                        className="aspect-square w-full max-w-[44px] rounded-[10px] bg-wash/70"
+                      />
+                    );
+                  }
                   const selected = tile.id === selectedRackId;
                   const dragging = rackDrag?.id === tile.id;
                   const dropTarget = !!rackDrag && rackDrag.id !== tile.id && rackDrag.over === idx;
@@ -2642,7 +2662,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                       title="Drag to reorder"
                       className={`${tileStyleClassName(
                         prefs.tileStyle,
-                      )} relative flex aspect-square flex-1 max-w-[44px] select-none cursor-pointer items-center justify-center rounded-[10px] transition duration-150 ${
+                      )} relative flex aspect-square w-full max-w-[44px] select-none cursor-pointer items-center justify-center rounded-[10px] transition duration-150 ${
                         dragging
                           ? "z-10 scale-105 opacity-90 ring-2 ring-gold"
                           : dropTarget
