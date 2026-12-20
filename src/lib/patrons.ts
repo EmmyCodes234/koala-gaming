@@ -458,6 +458,46 @@ export function suggestedCurrencyForCountry(countryCode: string | null | undefin
   return "NGN";
 }
 
+/**
+ * Bachs corridors to offer for a fiat currency, passed as
+ * `payment_method_types`. Returns null when we must not restrict: Bachs
+ * refuses a restriction containing only `USD_CARD`, and with crypto in the
+ * list it opens crypto first, so card currencies are left to Bachs.
+ */
+export function paymentMethodTypesForCurrency(currencyCode: string): string[] | null {
+  const code = currencyCode.trim().toUpperCase();
+  switch (code) {
+    case "NGN":
+      return ["NGN_CARD", "NGN_BANK_TRANSFER", "NGN_OPAY"];
+    case "USD":
+    case "GBP":
+    case "EUR":
+    case "CAD":
+    case "AUD":
+      return null;
+    case "GHS":
+      return ["MOMO_GHS"];
+    case "KES":
+      return ["MOMO_KES"];
+    case "TZS":
+      return ["MOMO_TZS"];
+    case "UGX":
+      return ["MOMO_UGX"];
+    case "RWF":
+      return ["MOMO_RWF"];
+    case "MWK":
+      return ["MOMO_MWK"];
+    case "ZMW":
+      return ["MOMO_ZMW"];
+    case "XAF":
+      return ["MOMO_XAF"];
+    case "XOF":
+      return ["MOMO_XOF"];
+    default:
+      return null;
+  }
+}
+
 /** Currencies offered directly in the donate-page selector. */
 export const SELECTABLE_PATRON_CURRENCIES: PatronCurrency[] = PATRON_CURRENCIES.filter(
   (entry) => entry.group !== "international" || entry.code === "USD",
@@ -513,15 +553,22 @@ export function patronTierForLocalAmount(
 }
 
 /**
- * Locked local prices passed to Bachs as `pricing.currency_options` when a
- * checkout is priced in naira, so the hosted currency picker shows the same
- * rounded local prices as the donate page.
+ * Locked local prices passed to Bachs as `pricing.currency_options`, for every
+ * currency except the checkout's primary one, so the hosted currency picker
+ * shows the same rounded prices as the donate page.
  */
-export function currencyOptionsForNgn(amountNgn: number): Record<string, string> {
+export function currencyOptionsForNgn(
+  amountNgn: number,
+  primaryCurrency: string = "NGN",
+): Record<string, string> {
+  const primary = primaryCurrency.trim().toUpperCase();
   const options: Record<string, string> = {};
   for (const currency of PATRON_CURRENCIES) {
-    if (currency.code === "NGN") continue;
-    options[currency.code] = localAmountForNgn(amountNgn, currency.code).toFixed(2);
+    if (currency.code === primary) continue;
+    options[currency.code] =
+      currency.code === "NGN"
+        ? amountNgn.toFixed(2)
+        : localAmountForNgn(amountNgn, currency.code).toFixed(2);
   }
   return options;
 }

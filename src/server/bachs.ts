@@ -1,5 +1,10 @@
 import crypto from "node:crypto";
-import { currencyOptionsForNgn, patronCurrency } from "@/lib/patrons";
+import {
+  currencyOptionsForNgn,
+  localAmountForNgn,
+  patronCurrency,
+  paymentMethodTypesForCurrency,
+} from "@/lib/patrons";
 
 /**
  * Bachs payments helpers: webhook signature verification and hosted checkout
@@ -112,6 +117,8 @@ export interface BachsCheckoutInput {
    * overrides the rounded currency option for that currency.
    */
   exactLocalAmount?: number;
+  /** "crypto" opens a crypto-only checkout; otherwise the fiat corridor is pinned. */
+  payWith?: "fiat" | "crypto";
 }
 
 export interface BachsCheckoutSession {
@@ -123,32 +130,40 @@ export interface BachsCheckoutSession {
 /**
  * Build the checkout-sessions request body. Exported for tests.
  *
- * The price is always anchored in naira so the tier thresholds stay canonical.
- * `currency_options` locks the rounded local price for every supported
- * currency (mobile money across Africa plus international card currencies),
- * so what the donate page shows is what Bachs charges, and Adaptive Pricing
- * can still offer the donor's local currency automatically.
+ * The gift's value is always anchored in naira (metadata `amountNgn`, tier
+ * thresholds), but the Bachs session is *priced* in the currency the donor
+ * picked. That matters: Bachs only lets a USD card charge a checkout priced in
+ * USD (or converted from a USD base), and a naira-priced session restricted to
+ * `USD_CARD` is rejected as having no payable method. Currency options keep
+ * the other currencies at our rounded local prices.
  */
 export function buildBachsCheckoutPayload(input: BachsCheckoutInput): Record<string, unknown> {
-  const options = currencyOptionsForNgn(input.amountNgn);
+  const cryptoOnly = input.payWith === "crypto";
   const billing = input.billingCurrency?.trim().toUpperCase() ?? "";
-  const billingCurrency = billing && billing !== "NGN" ? patronCurrency(billing) : undefined;
-  if (billingCurrency) {
-    if (
-      typeof input.exactLocalAmount === "number" &&
-      Number.isFinite(input.exactLocalAmount) &&
-      input.exactLocalAmount > 0
-    ) {
-      options[billingCurrency.code] = input.exactLocalAmount.toFixed(2);
-    }
-  }
+  const selected = billing ? patronCurrency(billing) : undefined;
+  const primary = cryptoOnly ? patronCurrency("NGN")! : (selected ?? patronCurrency("NGN")!);
+
+  const amountLocal = cryptoOnly
+    ? input.amountNgn
+    : primary.code === "NGN"
+      ? input.amountNgn
+      : typeof input.exactLocalAmount === "number" &&
+          Number.isFinite(input.exactLocalAmount) &&
+          input.exactLocalAmount > 0
+        ? input.exactLocalAmount
+        : localAmountForNgn(input.amountNgn, primary.code);
+
+  const methodTypes = cryptoOnly
+    ? ["CRYPTO"]
+    : paymentMethodTypesForCurrency(primary.code);
 
   const body: Record<string, unknown> = {
     pricing: {
-      currency: "NGN",
-      amount: input.amountNgn.toFixed(2),
-      currency_options: options,
+      currency: primary.code,
+      amount: amountLocal.toFixed(2),
+      currency_options: currencyOptionsForNgn(input.amountNgn, primary.code),
     },
+    ...(methodTypes ? { payment_method_types: methodTypes } : {}),
     success_url: input.successUrl,
     cancel_url: input.cancelUrl,
     reference: input.reference,
@@ -161,10 +176,6 @@ export function buildBachsCheckoutPayload(input: BachsCheckoutInput): Record<str
       amountNgn: String(Math.round(input.amountNgn)),
     },
   };
-
-  if (billingCurrency) {
-    body.billing_currency = billingCurrency.code;
-  }
 
   if (input.email) {
     body.customer = {

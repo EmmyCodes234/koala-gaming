@@ -175,6 +175,17 @@ test("multi-currency catalog covers African mobile money, international cards an
   assert.equal(patrons.patronCurrency("XAF").flagCountry, undefined);
   assert.equal(patrons.patronCurrency("XOF").flagCountry, undefined);
 
+  for (const code of ["GHS", "KES", "TZS", "UGX", "RWF", "MWK", "ZMW", "XAF", "XOF"]) {
+    assert.deepEqual(patrons.paymentMethodTypesForCurrency(code), [`MOMO_${code}`]);
+  }
+  assert.equal(patrons.paymentMethodTypesForCurrency("USD"), null);
+  assert.equal(patrons.paymentMethodTypesForCurrency("eur"), null);
+  assert.deepEqual(patrons.paymentMethodTypesForCurrency("NGN"), [
+    "NGN_CARD",
+    "NGN_BANK_TRANSFER",
+    "NGN_OPAY",
+  ]);
+
   // Region-based default currency: Liberia pays in US dollars, never naira.
   assert.equal(patrons.suggestedCurrencyForCountry("LR"), "USD");
   assert.equal(patrons.suggestedCurrencyForCountry("ng"), "NGN");
@@ -285,7 +296,7 @@ test("resolvePatronPayment trusts actual naira and locked/metadata-backed local 
   assert.equal(patrons.resolvePatronPayment({ currency: "GHS", paidAmount: NaN }), null);
 });
 
-test("buildBachsCheckoutPayload anchors in NGN with locked local currency options", () => {
+test("buildBachsCheckoutPayload prices in the donor's currency with locked options", () => {
   const base = {
     amountNgn: 25_000,
     userId: "u1",
@@ -307,10 +318,36 @@ test("buildBachsCheckoutPayload anchors in NGN with locked local currency option
   assert.ok(!("NGN" in pricing.currency_options), "primary currency is not repeated");
   assert.equal(ngn.billing_currency, undefined);
   assert.equal(ngn.metadata.amountNgn, "25000");
+  assert.deepEqual(ngn.payment_method_types, ["NGN_CARD", "NGN_BANK_TRANSFER", "NGN_OPAY"]);
 
+  // A local currency becomes the session's price currency so its mobile money
+  // corridor is payable, while the naira anchor stays in the options/metadata.
   const ghs = bachs.buildBachsCheckoutPayload({ ...base, billingCurrency: "GHS" });
-  assert.equal(ghs.billing_currency, "GHS");
-  assert.equal(ghs.pricing.currency_options.GHS, "220.00");
+  assert.equal(ghs.pricing.currency, "GHS");
+  assert.equal(ghs.pricing.amount, "220.00");
+  assert.equal(ghs.pricing.currency_options.NGN, "25000.00");
+  assert.equal(ghs.pricing.currency_options.USD, "18.00");
+  assert.ok(!("GHS" in ghs.pricing.currency_options));
+  assert.equal(ghs.billing_currency, undefined);
+  assert.deepEqual(ghs.payment_method_types, ["MOMO_GHS"]);
+
+  // A USD gift is priced in USD; Bachs decides which card/crypto methods show
+  // (a USD_CARD-only restriction is refused by Bachs, and adding crypto makes
+  // crypto the default, so we never restrict card currencies).
+  const usd = bachs.buildBachsCheckoutPayload({ ...base, billingCurrency: "USD" });
+  assert.equal(usd.pricing.currency, "USD");
+  assert.equal(usd.pricing.amount, "18.00");
+  assert.equal(usd.pricing.currency_options.NGN, "25000.00");
+  assert.equal(usd.payment_method_types, undefined);
+
+  // Crypto is only offered when the donor deliberately chooses it.
+  const cryptoCheckout = bachs.buildBachsCheckoutPayload({
+    ...base,
+    billingCurrency: "USD",
+    payWith: "crypto",
+  });
+  assert.deepEqual(cryptoCheckout.payment_method_types, ["CRYPTO"]);
+  assert.equal(cryptoCheckout.pricing.currency, "NGN");
 
   // Custom local amount keeps the exact typed amount for the selected currency.
   const custom = bachs.buildBachsCheckoutPayload({
@@ -320,15 +357,16 @@ test("buildBachsCheckoutPayload anchors in NGN with locked local currency option
     billingCurrency: "GHS",
     exactLocalAmount: 21,
   });
-  assert.equal(custom.pricing.amount, "2415.00");
-  assert.equal(custom.pricing.currency_options.GHS, "21.00");
-  assert.equal(custom.billing_currency, "GHS");
+  assert.equal(custom.pricing.currency, "GHS");
+  assert.equal(custom.pricing.amount, "21.00");
+  assert.equal(custom.pricing.currency_options.NGN, "2415.00");
 
-  // Naira selection lets Adaptive Pricing choose the opening currency.
+  // Naira selection stays on the naira price.
   const explicitNgn = bachs.buildBachsCheckoutPayload({ ...base, billingCurrency: "NGN" });
-  assert.equal(explicitNgn.billing_currency, undefined);
+  assert.equal(explicitNgn.pricing.currency, "NGN");
+  assert.equal(explicitNgn.pricing.amount, "25000.00");
 
   // Unknown billing currency is ignored rather than sent to Bachs.
   const bogus = bachs.buildBachsCheckoutPayload({ ...base, billingCurrency: "XYZ" });
-  assert.equal(bogus.billing_currency, undefined);
+  assert.equal(bogus.pricing.currency, "NGN");
 });
