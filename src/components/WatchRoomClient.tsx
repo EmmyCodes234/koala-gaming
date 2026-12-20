@@ -689,19 +689,16 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
     return humanSeats[0]?.index ?? 0;
   }, [viewingSeat, humanSeats, koachSeat]);
 
-  useEffect(() => {
-    // Load the post-game read as soon as the game ends so the Koach moment is
-    // ready before the viewer has to ask for it.
+  const loadKoach = useCallback(() => {
     if (!game || game.status !== "done" || !koachEligible) return;
-    const key = `${resolvedGameId}:${activeKoachSeat}`;
-    if (koachFetchedRef.current === key || koachBySeat[activeKoachSeat]) return;
-    koachFetchedRef.current = key;
+    const seat = activeKoachSeat;
+    koachFetchedRef.current = `${resolvedGameId}:${seat}`;
     setKoachLoading(true);
     setKoachError(null);
     void fetch(`/api/games/${encodeURIComponent(resolvedGameId)}/koach`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ seat: activeKoachSeat }),
+      body: JSON.stringify({ seat }),
     })
       .then(async (res) => {
         const data = (await res.json().catch(() => ({}))) as {
@@ -716,7 +713,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
           return;
         }
         if (data.eligible && data.analysis) {
-          setKoachBySeat((prev) => ({ ...prev, [activeKoachSeat]: data.analysis! }));
+          setKoachBySeat((prev) => ({ ...prev, [seat]: data.analysis! }));
           if (typeof data.savedLeaksCount === "number" && data.savedLeaksCount > 0) {
             setKoachLeaksSaved(data.savedLeaksCount);
           }
@@ -728,7 +725,16 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
         setKoachError("Koach could not reach the server.");
       })
       .finally(() => setKoachLoading(false));
-  }, [game, koachEligible, resolvedGameId, activeKoachSeat, koachBySeat]);
+  }, [game, koachEligible, resolvedGameId, activeKoachSeat]);
+
+  useEffect(() => {
+    // Load the post-game read as soon as the game ends so the Koach moment is
+    // ready before the viewer has to ask for it.
+    if (!game || game.status !== "done" || !koachEligible) return;
+    const key = `${resolvedGameId}:${activeKoachSeat}`;
+    if (koachFetchedRef.current === key || koachBySeat[activeKoachSeat]) return;
+    loadKoach();
+  }, [game, koachEligible, resolvedGameId, activeKoachSeat, koachBySeat, loadKoach]);
 
   const handleSelectCandidate = useCallback((idx: number) => {
     closeKoachCompare();
@@ -920,15 +926,10 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
           <aside className="hidden flex-col gap-3.5 lg:col-span-3 lg:flex lg:min-h-0 lg:overflow-y-auto lg:pr-1">
             <Link
               href="/watch"
-              className="flex shrink-0 items-center justify-between rounded-[16px] border border-line bg-surface px-4 py-3 text-[12.5px] font-bold text-ink transition hover:bg-surface-3"
+              className="inline-flex shrink-0 items-center gap-2 px-1 py-0.5 text-[12.5px] font-bold text-ink-2 transition hover:text-ink"
             >
-              <span className="inline-flex items-center gap-2">
-                <ArrowTileIcon size={15} direction="left" />
-                <span>Back to watch</span>
-              </span>
-              <span className="flex h-6 w-6 items-center justify-center rounded-[8px] bg-gold text-[#181715]">
-                <KoalaIcon size={13} />
-              </span>
+              <ArrowTileIcon size={15} direction="left" />
+              <span>Back to watch</span>
             </Link>
 
             {!postGameAnalysis && (
@@ -995,9 +996,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                   ))}
 
                   <div className="rounded-[11px] border border-line bg-surface-2 p-3">
-                    <div className="text-[10.5px] font-bold tracking-[0.12em] text-muted-2 uppercase">
-                      Game facts
-                    </div>
+                    <div className="text-[11px] font-bold text-muted-2">This game</div>
                     <div className="mt-2 space-y-1.5 text-[12px] tabular-nums text-ink-2">
                       <div className="flex items-center justify-between gap-2">
                         <span>Turns played</span>
@@ -1066,11 +1065,8 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                           ))}
                         </div>
                       ) : (
-                        <p className="text-muted-2">No signed-in spectators listed.</p>
+                        <p className="text-muted-2">No one signed in is watching yet.</p>
                       )}
-                      <p className="mt-1 text-[11px] text-faint">
-                        {game.viewerCount} browser{game.viewerCount === 1 ? "" : "s"} connected
-                      </p>
                     </div>
                   )}
 
@@ -1082,7 +1078,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                     {visibleCrowd.length === 0 ? (
                       <p className="rounded-[10px] bg-surface-2 p-3 text-center text-xs text-muted">
                         {game.crowdComments.length === 0
-                          ? "No comments yet — start the conversation."
+                          ? "No comments yet. Say something."
                           : "All comments are muted. Clear mutes above to see them."}
                       </p>
                     ) : (
@@ -1109,7 +1105,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                         type="text"
                         value={commentText}
                         onChange={(e) => setCommentText(e.target.value)}
-                        placeholder="Drop a live comment..."
+                        placeholder="Say something…"
                         className="min-w-0 flex-1 rounded-[10px] border border-line-strong bg-rail px-3 py-2 text-xs text-ink focus:border-gold focus:outline-none"
                       />
                       {commentText.trim() && (
@@ -1213,7 +1209,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                         </>
                       ) : (
                         <span>
-                          {idx === 0 ? "1st" : "2nd"} · {pl.rating}
+                          {idx === 0 ? "1st" : "2nd"} &middot; rating {pl.rating}
                         </span>
                       )}
                     </div>
@@ -1285,16 +1281,12 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
               const rawActiveRack = seatIdx === 0 ? viewState.p1Rack : viewState.p2Rack;
               const canShowLiveRacks = prefs.showArenaRacks;
               const activeRack = game.status === "done" || canShowLiveRacks ? rawActiveRack : [];
-              const isThinking = !viewState.isHistorical && game.status === "live" && game.isBotThinking;
               const tileClass = tileStyleClassName(prefs.tileStyle);
               return (
                 <div className={`mt-2 flex w-full max-w-[540px] flex-col items-center gap-1.5 ${centerWidthClass}`}>
                   <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center text-[11px]">
                     <PlayerAvatar src={activePlayer.avatarUrl} name={activePlayer.name} size={18} />
                     <span className="font-bold text-ink">{activePlayer.name}&apos;s rack</span>
-                    {isThinking && (
-                      <span className="font-bold text-gold-ink">Thinking…</span>
-                    )}
                     {game.status !== "done" && (
                       <button
                         type="button"
@@ -1314,9 +1306,9 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                           "Empty rack"
                         ) : (
                           <>
-                            Racks hidden by preference ·{" "}
+                            Racks are hidden.{" "}
                             <Link href="/settings" className="font-bold text-gold-ink hover:underline">
-                              Settings
+                              Show them in Settings
                             </Link>
                           </>
                         )}
@@ -1399,6 +1391,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                       onShowMoment={handleShowPostGameMoment}
                       savedLeaksCount={koachLeaksSaved}
                       canDrill={!currentUser?.isGuest && !!currentUser}
+                      onRetry={loadKoach}
                     />
                   </div>
                 )}
@@ -1515,6 +1508,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                   onShowMoment={handleShowPostGameMoment}
                   savedLeaksCount={koachLeaksSaved}
                   canDrill={!currentUser?.isGuest && !!currentUser}
+                  onRetry={loadKoach}
                 />
               </div>
             )}
@@ -1700,7 +1694,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                             ))}
                           </div>
                         ) : (
-                          <p className="text-muted-2">No signed-in spectators listed.</p>
+                          <p className="text-muted-2">No one signed in is watching yet.</p>
                         )}
                       </div>
                     )}
@@ -1711,7 +1705,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                       {visibleCrowd.length === 0 ? (
                         <p className="rounded-[10px] bg-surface-2 p-3 text-center text-xs text-muted">
                           {game.crowdComments.length === 0
-                            ? "No comments yet — join the discussion below."
+                            ? "No comments yet."
                             : "All comments are muted. Clear mutes above to see them."}
                         </p>
                       ) : (
@@ -1737,7 +1731,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                           type="text"
                           value={commentText}
                           onChange={(e) => setCommentText(e.target.value)}
-                          placeholder="Drop a live comment..."
+                          placeholder="Say something…"
                           className="min-w-0 flex-1 rounded-[10px] border border-line-strong bg-rail px-3.5 py-2 text-xs text-ink placeholder:text-muted-2 focus:border-gold focus:outline-none"
                         />
                         {commentText.trim() && (
@@ -1789,7 +1783,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                           onClick={() => setDetailedLog((v) => !v)}
                           className="cursor-pointer text-sky-ink hover:underline"
                         >
-                          {detailedLog ? "Detailed" : "Compact"}
+                          {detailedLog ? "Hide details" : "Show details"}
                         </button>
                       </div>
                     </div>
@@ -1844,7 +1838,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                     onClick={() => setDetailedLog((v) => !v)}
                     className="cursor-pointer text-sky-ink hover:underline"
                   >
-                    {detailedLog ? "Detailed" : "Compact"}
+                    {detailedLog ? "Hide details" : "Show details"}
                   </button>
                 </div>
               </div>
@@ -1879,7 +1873,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                 <span className="text-xs font-bold tabular-nums text-ink">
                   {bagDisplay.count} tiles in bag
                 </span>
-                <span className="text-[11px] font-medium text-muted">A–Z</span>
+                <span className="text-[11px] font-medium text-muted">By letter</span>
               </div>
               <div className="mt-2 grid grid-cols-6 gap-1">
                 {bagDisplay.groups.map((grp) => (

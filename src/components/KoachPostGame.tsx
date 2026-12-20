@@ -23,6 +23,7 @@ export function KoachPostGame({
   onShowMoment,
   savedLeaksCount = 0,
   canDrill = true,
+  onRetry,
 }: {
   gameId: string;
   analysis: KoachAnalysis | null;
@@ -35,6 +36,7 @@ export function KoachPostGame({
   onShowMoment: (moment: KoachKeyMoment) => void;
   savedLeaksCount?: number;
   canDrill?: boolean;
+  onRetry?: () => void;
 }) {
   if (!eligible) return null;
 
@@ -67,11 +69,20 @@ export function KoachPostGame({
     return (
       <div className="mt-3 flex w-full max-w-[540px] items-start gap-2.5 rounded-[16px] border border-line bg-surface px-4 py-3.5 lg:w-[min(100%,calc(100dvh-180px))]">
         <KoachMark />
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <div className="text-[10.5px] font-extrabold uppercase tracking-[0.16em] text-gold-ink">
             Koach
           </div>
           <p className="mt-1 text-[12px] leading-relaxed text-ink-2">{error}</p>
+          {onRetry ? (
+            <button
+              type="button"
+              onClick={onRetry}
+              className="koala-btn-slate mt-2 cursor-pointer rounded-[8px] px-3 py-1 text-[11px] font-bold"
+            >
+              Try again
+            </button>
+          ) : null}
         </div>
       </div>
     );
