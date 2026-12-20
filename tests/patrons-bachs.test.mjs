@@ -166,6 +166,14 @@ test("multi-currency catalog covers African mobile money, international cards an
       }
     }
   }
+  for (const currency of patrons.PATRON_CURRENCIES) {
+    if (currency.flagCountry !== undefined) {
+      assert.match(currency.flagCountry, /^[A-Z]{2}$/, `${currency.code} flag code`);
+    }
+  }
+  // The CFA franc zones span many countries, so they get a CFA badge, not one flag.
+  assert.equal(patrons.patronCurrency("XAF").flagCountry, undefined);
+  assert.equal(patrons.patronCurrency("XOF").flagCountry, undefined);
   assert.equal(patrons.localAmountForNgn(25_000, "GHS"), 220);
   assert.equal(patrons.localAmountForNgn(25_000, "KES"), 2400);
   assert.equal(patrons.localAmountForNgn(25_000, "USD"), 18);

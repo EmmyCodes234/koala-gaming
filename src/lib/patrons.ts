@@ -175,6 +175,11 @@ export interface PatronCurrency {
   methods: string;
   /** Short label for the donate-page currency chips. */
   chip: string;
+  /**
+   * ISO country code for the round flag shown in the currency picker. Omitted
+   * for the CFA franc zones, which span many countries and get a CFA badge.
+   */
+  flagCountry?: string;
   group: PatronCurrencyGroup;
 }
 
@@ -189,6 +194,7 @@ export const PATRON_CURRENCIES: PatronCurrency[] = [
     decimals: 0,
     methods: "Card, bank transfer, or OPay",
     chip: "₦ NGN",
+    flagCountry: "NG",
     group: "default",
   },
   {
@@ -201,6 +207,7 @@ export const PATRON_CURRENCIES: PatronCurrency[] = [
     decimals: 0,
     methods: "Mobile money — MTN MoMo, Telecel, AirtelTigo",
     chip: "GH₵ GHS",
+    flagCountry: "GH",
     group: "africa",
   },
   {
@@ -213,6 +220,7 @@ export const PATRON_CURRENCIES: PatronCurrency[] = [
     decimals: 0,
     methods: "Mobile money — M-Pesa, Airtel Money, T-Kash",
     chip: "KSh KES",
+    flagCountry: "KE",
     group: "africa",
   },
   {
@@ -225,6 +233,7 @@ export const PATRON_CURRENCIES: PatronCurrency[] = [
     decimals: 0,
     methods: "Mobile money — M-Pesa, Tigo Pesa, Airtel Money",
     chip: "TSh TZS",
+    flagCountry: "TZ",
     group: "africa",
   },
   {
@@ -237,6 +246,7 @@ export const PATRON_CURRENCIES: PatronCurrency[] = [
     decimals: 0,
     methods: "Mobile money — MTN MoMo, Airtel Money",
     chip: "USh UGX",
+    flagCountry: "UG",
     group: "africa",
   },
   {
@@ -249,6 +259,7 @@ export const PATRON_CURRENCIES: PatronCurrency[] = [
     decimals: 0,
     methods: "Mobile money — MTN MoMo, Airtel Money",
     chip: "FRw RWF",
+    flagCountry: "RW",
     group: "africa",
   },
   {
@@ -261,6 +272,7 @@ export const PATRON_CURRENCIES: PatronCurrency[] = [
     decimals: 0,
     methods: "Mobile money — TNM Mpamba, Airtel Money",
     chip: "MK MWK",
+    flagCountry: "MW",
     group: "africa",
   },
   {
@@ -273,6 +285,7 @@ export const PATRON_CURRENCIES: PatronCurrency[] = [
     decimals: 0,
     methods: "Mobile money — MTN MoMo, Airtel Money, Zamtel",
     chip: "ZK ZMW",
+    flagCountry: "ZM",
     group: "africa",
   },
   {
@@ -309,6 +322,7 @@ export const PATRON_CURRENCIES: PatronCurrency[] = [
     decimals: 2,
     methods: "Card (Visa, Mastercard, Apple Pay, Google Pay) and crypto",
     chip: "$ USD",
+    flagCountry: "US",
     group: "international",
   },
   {
@@ -321,6 +335,7 @@ export const PATRON_CURRENCIES: PatronCurrency[] = [
     decimals: 2,
     methods: "Card",
     chip: "£ GBP",
+    flagCountry: "GB",
     group: "international",
   },
   {
@@ -333,6 +348,7 @@ export const PATRON_CURRENCIES: PatronCurrency[] = [
     decimals: 2,
     methods: "Card",
     chip: "€ EUR",
+    flagCountry: "EU",
     group: "international",
   },
   {
@@ -345,6 +361,7 @@ export const PATRON_CURRENCIES: PatronCurrency[] = [
     decimals: 2,
     methods: "Card",
     chip: "C$ CAD",
+    flagCountry: "CA",
     group: "international",
   },
   {
@@ -357,6 +374,7 @@ export const PATRON_CURRENCIES: PatronCurrency[] = [
     decimals: 2,
     methods: "Card",
     chip: "A$ AUD",
+    flagCountry: "AU",
     group: "international",
   },
 ];

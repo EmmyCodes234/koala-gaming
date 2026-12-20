@@ -88,3 +88,51 @@ export function CountryFlag({
     />
   );
 }
+
+/**
+ * Circular flag for compact pickers and chips. Falls back to the country code
+ * in a round badge if the flag image cannot load.
+ */
+export function RoundFlag({
+  code,
+  label,
+  size = 16,
+  className = "",
+}: {
+  code: string;
+  label?: string;
+  size?: number;
+  className?: string;
+}) {
+  const [imgErr, setImgErr] = useState(false);
+  const cc = code.toUpperCase();
+  useEffect(() => {
+    setImgErr(false);
+  }, [cc]);
+  const name = label ?? getCountryName(cc);
+
+  return (
+    <span
+      title={name}
+      className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface-3 ring-1 ring-line-strong ${className}`}
+      style={{ width: size, height: size }}
+    >
+      {imgErr ? (
+        <span aria-label={name} role="img" className="text-[7px] font-extrabold uppercase text-ink">
+          {cc}
+        </span>
+      ) : (
+        <img
+          src={`https://flagcdn.com/w80/${cc.toLowerCase()}.png`}
+          alt={name}
+          width={size}
+          height={size}
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          onError={() => setImgErr(true)}
+          className="h-full w-full object-cover"
+        />
+      )}
+    </span>
+  );
+}

@@ -20,6 +20,7 @@ import {
 } from "@/lib/patrons";
 import { AuthModal } from "./AuthModal";
 import { useAuth } from "./AuthProvider";
+import { RoundFlag } from "./CountryFlag";
 import { KoalaFooter } from "./KoalaFooter";
 import { MarketingHeader } from "./blog/MarketingHeader";
 import { ArrowTileIcon } from "./ScrabbleIcons";
@@ -527,13 +528,24 @@ export function DonatePageClient() {
                     type="button"
                     aria-pressed={selected}
                     onClick={() => handleCurrencyChange(entry.code)}
-                    className={`cursor-pointer rounded-full border px-3 py-1.5 text-[12px] font-bold tabular-nums transition active:scale-[0.98] ${
+                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border py-1 pl-1 pr-2.5 text-[12px] font-bold tabular-nums transition active:scale-[0.98] ${
                       selected
                         ? "border-[#111111] bg-[#111111] text-white"
                         : "border-[#E4DED1] bg-white text-[#444444] hover:border-[#111111]"
                     }`}
                   >
-                    {entry.chip}
+                    {entry.flagCountry ? (
+                      <RoundFlag code={entry.flagCountry} label={entry.name} size={18} />
+                    ) : (
+                      <span
+                        aria-hidden="true"
+                        title={entry.name}
+                        className="inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full bg-[#FFF8E3] text-[6.5px] font-extrabold tracking-[0.02em] text-[#8a5a00] ring-1 ring-[#E8D9A8]"
+                      >
+                        CFA
+                      </span>
+                    )}
+                    <span>{entry.chip}</span>
                   </button>
                 );
               })}
