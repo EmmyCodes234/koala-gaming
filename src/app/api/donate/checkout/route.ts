@@ -61,7 +61,9 @@ export async function POST(req: NextRequest) {
       amountNgn?: unknown;
       currency?: unknown;
       amountLocal?: unknown;
+      payWith?: unknown;
     };
+    const payWith = body.payWith === "crypto" ? "crypto" : "fiat";
 
     const currency =
       typeof body.currency === "string" && body.currency.trim()
@@ -147,6 +149,7 @@ export async function POST(req: NextRequest) {
       fullName: user.fullName,
       billingCurrency: currency.code === "NGN" ? undefined : currency.code,
       exactLocalAmount,
+      payWith,
       reference: `patron_${crypto.randomUUID()}`,
       // Bachs appends ?checkout_id=... to the success URL; the donate page
       // treats a checkout_id query param as the post-payment thank-you state.
@@ -161,6 +164,7 @@ export async function POST(req: NextRequest) {
       tierId: tier.id,
       currency: currency.code,
       localAmount,
+      payWith,
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "unknown error";

@@ -32,3 +32,6 @@ AUDIT.md
 .DS_Store
 .vscode/
 .idea/
+
+# agent skills installed locally (large asset bundle)
+.agents/
