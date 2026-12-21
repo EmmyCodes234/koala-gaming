@@ -2145,7 +2145,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
       <div className="h-full overflow-y-auto lg:overflow-hidden">
         <main className="mx-auto grid w-full max-w-[1280px] grid-cols-1 gap-4 p-4 lg:h-full lg:min-h-0 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] lg:gap-5 lg:p-5">
           {/* ================= LEFT COLUMN (Desktop): Back + Players/Chat/Notes ================= */}
-          <aside className="hidden flex-col gap-3 lg:col-span-3 lg:flex lg:min-h-0">
+          <aside className="hidden flex-col gap-3 lg:col-span-3 lg:flex lg:min-h-0 lg:overflow-y-auto">
             <Link
               href={
                 game.tournamentMeta
@@ -2307,21 +2307,53 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
             </div>
             )}
 
-            {game.status === "done" && analyzing && (
-              <AnalyzerCard
-                candidates={analysisCandidates}
-                loading={analysisLoading}
-                hoveredIdx={hoveredCandIdx}
-                pinnedIdx={pinnedCandIdx}
-                playedMove={playedMove}
-                deepMode={deepAnalysis}
-                simIterations={analysisMeta.simIterations}
-                endgameSolved={analysisMeta.endgameSolved}
-                onToggleDeep={() => setDeepAnalysis((v) => !v)}
-                onHover={handleCandHover}
-                onSelect={handleCandSelect}
+            {/* Post-game analysis lives in the (otherwise empty) left rail on
+                desktop so it is visible without scrolling past the board. */}
+            <div className="order-first flex shrink-0 flex-col gap-3">
+            {game.status === "done" && !analyzing && (
+              <KoachPostGame
+                gameId={game.id}
+                analysis={koachBySeat[activeKoachSeat] ?? null}
+                loading={koachLoading}
+                error={koachError}
+                eligible={koachEligible}
+                onShowMoment={handleShowPostGameMoment}
+                savedLeaksCount={koachLeaksSaved}
               />
             )}
+
+            {game.status === "done" && analyzing && (
+              <>
+                <AnalyzerCard
+                  candidates={analysisCandidates}
+                  loading={analysisLoading}
+                  hoveredIdx={hoveredCandIdx}
+                  pinnedIdx={pinnedCandIdx}
+                  playedMove={playedMove}
+                  deepMode={deepAnalysis}
+                  simIterations={analysisMeta.simIterations}
+                  endgameSolved={analysisMeta.endgameSolved}
+                  onToggleDeep={() => setDeepAnalysis((v) => !v)}
+                  onHover={handleCandHover}
+                  onSelect={handleCandSelect}
+                />
+                <KoachCard
+                  gameId={game.id}
+                  analysis={koachBySeat[activeKoachSeat] ?? null}
+                  loading={koachLoading}
+                  error={koachError}
+                  eligible={koachEligible}
+                  onJumpToPly={jumpToPly}
+                  onShowMoment={handleShowKoachMoment}
+                  activePly={viewPly ?? totalMoves}
+                  activeMomentPly={compareActive?.moment.ply ?? null}
+                  comparing={Boolean(compareActive)}
+                  savedLeaksCount={koachLeaksSaved}
+                  canDrillLeaks={!currentUser?.isGuest && !!currentUser}
+                />
+              </>
+            )}
+            </div>
           </aside>
 
           {/* ================= CENTER COLUMN: Mobile Top HUD -> Board -> Rack -> Action Bar ================= */}
@@ -2773,15 +2805,17 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   }
                 />
                 {!analyzing && (
-                  <KoachPostGame
-                    gameId={game.id}
-                    analysis={koachBySeat[activeKoachSeat] ?? null}
-                    loading={koachLoading}
-                    error={koachError}
-                    eligible={koachEligible}
-                    onShowMoment={handleShowPostGameMoment}
-                    savedLeaksCount={koachLeaksSaved}
-                  />
+                  <div className="flex w-full justify-center lg:hidden">
+                    <KoachPostGame
+                      gameId={game.id}
+                      analysis={koachBySeat[activeKoachSeat] ?? null}
+                      loading={koachLoading}
+                      error={koachError}
+                      eligible={koachEligible}
+                      onShowMoment={handleShowPostGameMoment}
+                      savedLeaksCount={koachLeaksSaved}
+                    />
+                  </div>
                 )}
                 {currentUser?.isGuest && (
                   <div className="mt-2 flex w-full max-w-[540px] flex-col gap-2 rounded-[12px] border border-line bg-rail px-4 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between lg:w-[min(100%,calc(100dvh-180px))]">
@@ -3058,25 +3092,6 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
 
           {/* ================= RIGHT COLUMN (Desktop) + MOBILE BELOW-BOARD DECK ================= */}
           <aside className="flex flex-col gap-2.5 lg:col-span-3 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
-            {postGameAnalysis && (
-              <div className="hidden shrink-0 lg:order-1 lg:block">
-                <KoachCard
-                  gameId={game.id}
-                  analysis={koachBySeat[activeKoachSeat] ?? null}
-                  loading={koachLoading}
-                  error={koachError}
-                  eligible={koachEligible}
-                  onJumpToPly={jumpToPly}
-                  onShowMoment={handleShowKoachMoment}
-                  activePly={viewPly ?? totalMoves}
-                  activeMomentPly={compareActive?.moment.ply ?? null}
-                  comparing={Boolean(compareActive)}
-                  savedLeaksCount={koachLeaksSaved}
-                  canDrillLeaks={!currentUser?.isGuest && !!currentUser}
-                />
-              </div>
-            )}
-
             {!postGameAnalysis && (
             <div className="hidden shrink-0 lg:order-1 lg:block">
               <GameInfoStrip
