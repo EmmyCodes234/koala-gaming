@@ -135,7 +135,10 @@ export interface TournamentEntry {
   realName?: string;
   avatarUrl: string;
   countryCode: string;
+  /** Rating at signup. Used for divisions and seeding, so it stays fixed. */
   rating: number;
+  /** Latest rating from the player's profile, refreshed as rated games finish. */
+  currentRating?: number;
   /** Badge snapshot at join: shown beside the name in tables/standings. */
   highestBadgeId?: string;
   isFoundingPlayer?: boolean;

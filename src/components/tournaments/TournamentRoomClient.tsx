@@ -159,11 +159,13 @@ function SeatInline({
   score,
   winner,
   align = "left",
+  liveRating,
 }: {
   seat?: TableSeat;
   score?: number;
   winner?: boolean;
   align?: "left" | "right";
+  liveRating?: number;
 }) {
   return (
     <div
@@ -196,7 +198,13 @@ function SeatInline({
           )}
         </div>
         <div className="text-[11px] tabular-nums text-muted">
-          {seat ? `@${seat.handle} · ${seat.rating}` : "Waiting for a player"}
+          {seat
+            ? `@${seat.handle} · ${
+                liveRating !== undefined && liveRating !== seat.rating
+                  ? `${liveRating} (${liveRating > seat.rating ? "+" : ""}${liveRating - seat.rating})`
+                  : seat.rating
+              }`
+            : "Waiting for a player"}
         </div>
       </div>
       {typeof score === "number" && (
@@ -1338,7 +1346,10 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                                       )}
                                     </div>
                                     <div className="text-[11px] tabular-nums break-all text-muted">
-                                      @{e.handle} · {e.rating}
+                                      @{e.handle} ·{" "}
+                                      {e.currentRating !== undefined && e.currentRating !== e.rating
+                                        ? `${e.currentRating} (${e.currentRating > e.rating ? "+" : ""}${e.currentRating - e.rating})`
+                                        : e.rating}
                                     </div>
                                   </div>
                                   <span
@@ -1534,7 +1545,11 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                     </div>
 
                     <div className="mt-3.5 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:items-center sm:gap-4">
-                      <SeatInline seat={room.myTable.seats[0]} align="left" />
+                      <SeatInline
+                        seat={room.myTable.seats[0]}
+                        align="left"
+                        liveRating={entryByUserId.get(room.myTable.seats[0]?.userId ?? "")?.currentRating}
+                      />
                       <div className="flex items-center justify-center gap-2 sm:flex-col sm:gap-0.5">
                         <span className="text-[11px] font-medium text-muted">
                           Table {room.myTable.tableNumber}
@@ -1546,7 +1561,11 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                           </span>
                         )}
                       </div>
-                      <SeatInline seat={room.myTable.seats[1]} align="right" />
+                      <SeatInline
+                        seat={room.myTable.seats[1]}
+                        align="right"
+                        liveRating={entryByUserId.get(room.myTable.seats[1]?.userId ?? "")?.currentRating}
+                      />
                     </div>
 
                     <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">

@@ -151,6 +151,36 @@ export const getRoomBundle = query({
   },
 });
 
+/**
+ * Current profile ratings for every entrant, keyed by user id. Used when
+ * standings are recomputed so the room can show a live rating next to the
+ * fixed signup rating without re-reading users on every room view.
+ */
+export const getEntryRatings = query({
+  args: { serverKey: v.string(), tournamentId: v.string() },
+  handler: async (ctx, args) => {
+    assertServerKey(args.serverKey);
+    const entries = await ctx.db
+      .query("tournamentEntries")
+      .withIndex("by_tournamentId", (q) => q.eq("tournamentId", args.tournamentId))
+      .take(200);
+    const ratings: Record<string, unknown> = {};
+    const seen = new Set<string>();
+    for (const row of entries) {
+      const userId = (row.data as { userId?: string }).userId;
+      if (!userId || seen.has(userId)) continue;
+      seen.add(userId);
+      const user = await ctx.db
+        .query("users")
+        .withIndex("by_public_id", (q) => q.eq("id", userId))
+        .unique();
+      const userRatings = (user?.data as { ratings?: unknown } | undefined)?.ratings;
+      if (userRatings) ratings[userId] = userRatings;
+    }
+    return ratings;
+  },
+});
+
 export const listUserEntries = query({
   args: { serverKey: v.string(), userId: v.string() },
   handler: async (ctx, args) => {

@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { api } from "../../convex/_generated/api";
-import { isChallengeRule, type ChallengeRule } from "@/lib/gameFormat";
+import { getRatingBucket, isChallengeRule, type ChallengeRule } from "@/lib/gameFormat";
 import {
   buildChooserOptions,
   buildPairingPreview,
@@ -2023,8 +2023,31 @@ async function recomputeAndSaveStandings(tournamentId: string): Promise<void> {
   });
   if (!bundle) return;
   const recomputed = recomputeEntriesFromTables(bundle.entries, bundle.tables);
+
+  // Keep the signup rating for seeding, but carry the live rating alongside it
+  // so a rated event's room never shows a stale number after games.
+  let liveRatings: Record<string, Record<string, number>> = {};
+  try {
+    liveRatings = await convexQuery<Record<string, Record<string, number>>>(
+      api.tournaments.getEntryRatings,
+      { tournamentId },
+    );
+  } catch {
+    // Rating refresh is cosmetic; never block standings on it.
+  }
+  const bucket = getRatingBucket(
+    bundle.tournament.rules.dictionary,
+    bundle.tournament.rules.minutesPerSide,
+  );
+
   for (const e of recomputed) {
-    await convexMutation(api.tournaments.putEntry, { entry: e });
+    const live = liveRatings[e.userId]?.[bucket];
+    await convexMutation(api.tournaments.putEntry, {
+      entry:
+        typeof live === "number" && Number.isFinite(live)
+          ? { ...e, currentRating: live }
+          : e,
+    });
   }
   for (const round of bundle.rounds) {
     const rTables = bundle.tables.filter((t) => t.roundNumber === round.roundNumber);
