@@ -860,6 +860,21 @@ export function DirectorPanel({
           ) : (
             /* Manual tap-to-pair editor (Flow D5) */
             <div className="mt-4 space-y-4">
+              <p className="text-[12.5px] text-muted">
+                Tap two players to make a table, or tap one and choose Bye.
+                {pickedUserId ? (
+                  <>
+                    {" "}
+                    <button
+                      type="button"
+                      onClick={() => setPickedUserId(null)}
+                      className="cursor-pointer font-bold text-gold-ink underline underline-offset-2"
+                    >
+                      Pairing @{entryById.get(pickedUserId)?.handle} &mdash; cancel
+                    </button>
+                  </>
+                ) : null}
+              </p>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <div className="text-[12.5px] font-bold text-ink-2">
@@ -873,6 +888,7 @@ export function DirectorPanel({
                       >
                         <button
                           type="button"
+                          aria-pressed={pickedUserId === e.userId}
                           onClick={() => handleManualPick(e.userId)}
                           className={`flex-1 cursor-pointer text-left font-bold ${
                             pickedUserId === e.userId ? "text-gold-ink" : "text-ink"
@@ -925,7 +941,7 @@ export function DirectorPanel({
                               }
                               className="cursor-pointer text-[11px] font-semibold text-muted hover:text-ink"
                             >
-                              Swap 1st
+                              Swap seats
                             </button>
                             <button
                               type="button"
@@ -956,7 +972,7 @@ export function DirectorPanel({
                 </div>
               </div>
 
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   disabled={busy || unplacedEntries.length > 0}
@@ -978,6 +994,12 @@ export function DirectorPanel({
                 >
                   Publish draw
                 </button>
+                {unplacedEntries.length > 0 ? (
+                  <span className="text-[12px] text-muted">
+                    {unplacedEntries.length} player{unplacedEntries.length === 1 ? "" : "s"} still
+                    unplaced
+                  </span>
+                ) : null}
                 <button
                   type="button"
                   onClick={() => setManualMode(false)}
@@ -994,7 +1016,7 @@ export function DirectorPanel({
 
       {/* More tools — Woogles outline-button grid */}
       <section>
-        <div className="mb-2 text-[11px] font-bold tracking-[0.16em] text-muted-2 uppercase">
+        <div className="mb-2 text-[12px] font-bold text-muted-2">
           More tools
         </div>
         <div className="flex flex-wrap gap-2">

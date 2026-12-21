@@ -436,7 +436,7 @@ function StandingsList({
         </p>
       )}
       <div className="divide-y divide-line">
-        <div className="grid grid-cols-[minmax(0,1fr)_36px_36px_64px] items-center gap-2 border-b border-line px-4 py-2 text-[11px] font-semibold tracking-[0.12em] text-muted-2 uppercase">
+        <div className="grid grid-cols-[minmax(0,1fr)_36px_36px_64px] items-center gap-2 border-b border-line px-4 py-2 text-[11.5px] font-semibold text-muted-2">
           <span>Player</span>
           <span className="text-center">W</span>
           <span className="text-center">L</span>
@@ -1279,9 +1279,12 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                     );
                     return (
                       <div key={div.id}>
-                        <div className="border-b border-[#d9b45c] bg-gradient-to-r from-[#eecf7d] to-[#dfa92e] px-4 py-2.5 text-[13px] font-bold text-[#2a1e05]">
-                          {div.name} ({members.length})
-                        </div>
+                    <div className="border-b border-line bg-surface-2 px-4 py-2.5 text-[13.5px] font-bold text-ink">
+                      {div.name}
+                      <span className="ml-2 text-[11.5px] font-semibold tabular-nums text-muted-2">
+                        {members.length}
+                      </span>
+                    </div>
                         {members.length === 0 ? (
                           <p className="px-4 py-3 text-[12px] text-muted">No players yet.</p>
                         ) : (
@@ -1712,8 +1715,13 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                     </span>
                   )}
                 </button>
-                <div className="flex flex-1 items-center justify-center bg-gradient-to-r from-[#e9c96e] via-[#f3dfa4] to-[#e9c96e] text-[19px] font-extrabold tabular-nums whitespace-nowrap text-[#2a1e05]">
-                  Round {shownRound}
+                <div className="flex flex-1 flex-col items-center justify-center bg-surface-2 px-2 text-center">
+                  <span className="text-[16px] leading-none font-extrabold tabular-nums text-ink">
+                    Round {shownRound}
+                  </span>
+                  <span className="mt-1 text-[10.5px] font-semibold text-muted-2">
+                    {shownRoundTables.length} table{shownRoundTables.length === 1 ? "" : "s"}
+                  </span>
                 </div>
                 <button
                   type="button"
@@ -1738,11 +1746,6 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
           {/* Right Summary Rail: About this night & round ledger */}
           <aside className="order-3 min-h-0 space-y-5 lg:h-full lg:overflow-y-auto lg:pr-0.5">
             <section className="overflow-hidden rounded-[10px] border border-line bg-surface shadow-[0_12px_32px_rgba(6,18,12,0.35)]">
-              <img
-                src="/tournaments/host-koala.jpg"
-                alt=""
-                className="h-28 w-full object-cover object-[50%_30%]"
-              />
               <div className="px-5 py-4">
                 <div className="flex items-center gap-2">
                   <span
@@ -1882,6 +1885,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                   <button
                     key={c.id}
                     type="button"
+                    aria-pressed={disputeCategory === c.id}
                     onClick={() => setDisputeCategory(c.id)}
                     className={`min-h-[38px] cursor-pointer rounded-[8px] border px-3 text-[12px] font-bold ${
                       disputeCategory === c.id
