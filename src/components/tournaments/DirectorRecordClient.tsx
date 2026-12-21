@@ -99,13 +99,13 @@ export function DirectorRecordClient({ handle }: { handle: string }) {
                 </div>
               </div>
               <div>
-                <div className="text-[11px] font-bold text-muted">Avg fill</div>
+                <div className="text-[11px] font-bold text-muted">Average fill</div>
                 <div className="mt-0.5 text-[18px] font-bold tabular-nums text-ink">
                   {record.eventsRun > 0 ? `${record.averageFillPct}%` : "—"}
                 </div>
               </div>
               <div>
-                <div className="text-[11px] font-bold text-muted">Edits · Disputes</div>
+                <div className="text-[11px] font-bold text-muted">Corrections · Disputes</div>
                 <div className="mt-0.5 text-[18px] font-bold tabular-nums text-ink">
                   {record.correctionsCount} · {record.disputesCount}
                 </div>

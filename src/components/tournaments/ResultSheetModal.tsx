@@ -322,7 +322,7 @@ export function ResultSheetModal({
                           }
                           className="min-h-[40px] cursor-pointer rounded-[8px] border border-line bg-surface px-2 text-[12px] font-bold text-ink hover:bg-surface-3"
                         >
-                          Forfeit win @{s1?.handle ?? "P1"}
+                          @{s1?.handle ?? "P1"} wins by forfeit
                         </button>
                         <button
                           type="button"
@@ -336,7 +336,7 @@ export function ResultSheetModal({
                           }
                           className="min-h-[40px] cursor-pointer rounded-[8px] border border-line bg-surface px-2 text-[12px] font-bold text-ink hover:bg-surface-3"
                         >
-                          Forfeit win @{s2?.handle ?? "P2"}
+                          @{s2?.handle ?? "P2"} wins by forfeit
                         </button>
                         <button
                           type="button"

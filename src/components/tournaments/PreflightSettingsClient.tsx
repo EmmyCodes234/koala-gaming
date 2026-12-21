@@ -146,8 +146,8 @@ export function PreflightSettingsClient({ slug }: { slug: string }) {
         </div>
 
         <PageHeader
-          title="Preflight settings"
-          description="Edit pre-event rules and schedule. Locked rows show when they locked."
+          title="Event settings"
+          description="Change the schedule, rules and divisions. Rows lock once the event starts."
         />
 
         <ErrorBanner message={error} onDismiss={() => setError(null)} />
@@ -159,6 +159,7 @@ export function PreflightSettingsClient({ slug }: { slug: string }) {
 
         <Panel className="space-y-5 p-5 sm:p-6">
           <section id="when" className="space-y-3">
+            <h2 className="text-[15px] font-bold text-ink">Event details</h2>
             <div className="flex items-center justify-between">
               <label className="text-[13px] font-bold text-ink">Name</label>
               {locks?.name.locked && (
@@ -185,6 +186,7 @@ export function PreflightSettingsClient({ slug }: { slug: string }) {
           </section>
 
           <section id="where" className="grid grid-cols-1 gap-4 border-t border-line pt-4 sm:grid-cols-2">
+            <h2 className="text-[15px] font-bold text-ink sm:col-span-2">Where and who can see it</h2>
             <div>
               <div className="flex items-center justify-between">
                 <span className="text-[13px] font-bold text-ink">Where</span>
@@ -250,12 +252,10 @@ export function PreflightSettingsClient({ slug }: { slug: string }) {
           </section>
 
           <section id="format" className="border-t border-line pt-4">
-            <div className="flex items-center justify-between">
-              <span className="text-[13px] font-bold text-ink">Format &amp; rounds</span>
-              {locks?.format.locked && (
-                <span className="text-[11px] text-muted">{locks.format.reason}</span>
-              )}
-            </div>
+            <h2 className="text-[15px] font-bold text-ink">Format and rounds</h2>
+            {locks?.format.locked && (
+              <p className="mt-1 text-[11.5px] text-muted">{locks.format.reason}</p>
+            )}
             <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <select
                 disabled={locks?.format.locked}
@@ -294,12 +294,10 @@ export function PreflightSettingsClient({ slug }: { slug: string }) {
           </section>
 
           <section id="rules" className="border-t border-line pt-4">
-            <div className="flex items-center justify-between">
-              <span className="text-[13px] font-bold text-ink">Rules</span>
-              {locks?.rules.locked && (
-                <span className="text-[11px] text-muted">{locks.rules.reason}</span>
-              )}
-            </div>
+            <h2 className="text-[15px] font-bold text-ink">Rules</h2>
+            {locks?.rules.locked && (
+              <p className="mt-1 text-[11.5px] text-muted">{locks.rules.reason}</p>
+            )}
             <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
               <select
                 disabled={locks?.rules.locked}
