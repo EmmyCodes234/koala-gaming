@@ -7,7 +7,10 @@ import {
   SANTA_DAYS,
   SANTA_EVENT,
   SANTA_LADDER,
+  SANTA_PODIUM,
+  SANTA_PODIUM_PRIZES,
   santaLadderState,
+  santaPodiumRows,
 } from "@/lib/santa";
 import type { SantaLeaderboardRow, SantaStatus } from "@/server/santa";
 import { AppShell, openAuthModal } from "./AppShell";
@@ -96,6 +99,13 @@ export function SantaClient({
     : undefined;
   const visibleLeaderboard = leaderboard.slice(0, 25);
   const myRowBeyond = myLeaderboardRow && myLeaderboardRow.rank > 25 ? myLeaderboardRow : null;
+  const podium = santaPodiumRows(leaderboard);
+  const placeChips = [
+    "bg-gold text-[#201806]",
+    "bg-[#dcdcdc] text-[#333333]",
+    "bg-[#e3a76f] text-[#3a2110]",
+  ] as const;
+  const placeLabels = ["1st", "2nd", "3rd"] as const;
 
   const renderLeaderboardRow = (row: SantaLeaderboardRow) => {
     const isMine = Boolean(user && row.userId === user.id);
@@ -252,12 +262,12 @@ export function SantaClient({
             {scoreVisible && today ? (
               <div className="flex items-center gap-5 tabular-nums">
                 <div className="text-center">
-                  <div className="text-[11px] font-bold tracking-[0.1em] text-muted uppercase">You</div>
+                  <div className="text-[11px] font-bold text-muted">You</div>
                   <div className="mt-0.5 text-[22px] leading-none font-bold text-ink">{today.wins}</div>
                 </div>
                 <div className="h-8 w-px bg-line" />
                 <div className="text-center">
-                  <div className="text-[11px] font-bold tracking-[0.1em] text-muted uppercase">Santa</div>
+                  <div className="text-[11px] font-bold text-muted">Santa</div>
                   <div className="mt-0.5 text-[22px] leading-none font-bold text-ink">
                     {today.santaWins}
                   </div>
@@ -343,11 +353,65 @@ export function SantaClient({
         </div>
 
         <section className="mt-6">
+          <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+            <h2 className="text-[15px] font-bold text-ink">The podium</h2>
+            <span className="text-[11.5px] font-semibold text-muted">
+              Locks 26 December, 00:00 UTC
+            </span>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {placeLabels.map((label, idx) => {
+              const row = podium[idx];
+              return (
+                <div
+                  key={label}
+                  className={`rounded-[16px] border p-4 ${
+                    idx === 0 ? "border-gold/45 bg-gold/[0.07]" : "border-line bg-surface"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={`flex h-7 w-7 items-center justify-center rounded-full text-[11.5px] font-extrabold tabular-nums ${placeChips[idx]}`}
+                    >
+                      {idx + 1}
+                    </span>
+                    <span className="text-[11px] font-semibold text-muted">{label}</span>
+                  </div>
+                  {row ? (
+                    <>
+                      <div className="mt-3 flex min-w-0 items-center gap-2">
+                        <PlayerAvatar src={row.avatarUrl} name={row.name} size={30} />
+                        <span className="min-w-0 text-[14px] font-bold break-all text-ink">
+                          @{row.handle}
+                        </span>
+                        {row.countryCode && <CountryFlag code={row.countryCode} size={13} />}
+                      </div>
+                      <div className="mt-1.5 text-[11.5px] font-medium tabular-nums text-muted">
+                        {row.seriesWon} series &middot; {row.wins}–{row.santaWins} vs Santa
+                      </div>
+                    </>
+                  ) : (
+                    <div className="mt-3 text-[13px] font-semibold text-muted">Open</div>
+                  )}
+                  <div className="mt-2.5 text-[11.5px] leading-snug font-semibold text-gold-ink">
+                    {SANTA_PODIUM_PRIZES[idx]}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <p className="mt-2.5 text-[11.5px] leading-relaxed text-muted">
+            Three names go in the record. To qualify, open at least {SANTA_PODIUM.minDoors} doors
+            or play {SANTA_PODIUM.minGames} games. Places use the leaderboard order below.
+          </p>
+        </section>
+
+        <section className="mt-6">
           <Panel className="overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-[#eecf7d] to-[#dfa92e] px-4 py-3">
-              <h2 className="text-[15px] font-bold text-[#2a1e05]">Santa leaderboard</h2>
-              <span className="text-[11px] font-bold tracking-[0.14em] text-[#5c470e] uppercase">
-                Top spot becomes a Koala bot
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
+              <h2 className="text-[14px] font-bold text-ink">Santa leaderboard</h2>
+              <span className="text-[11.5px] font-semibold text-muted">
+                Three names go in the record
               </span>
             </div>
             {leaderboardLoading && leaderboard.length === 0 ? (
@@ -358,7 +422,7 @@ export function SantaClient({
               </p>
             ) : (
               <div className="divide-y divide-line">
-                <div className="grid grid-cols-[34px_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2 text-[10.5px] font-semibold tracking-[0.1em] text-muted-2 uppercase">
+                <div className="grid grid-cols-[34px_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2 text-[11px] font-semibold text-muted-2">
                   <span>#</span>
                   <span>Player</span>
                   <span className="text-right">Series taken</span>
@@ -366,7 +430,7 @@ export function SantaClient({
                 {visibleLeaderboard.map(renderLeaderboardRow)}
                 {myRowBeyond && (
                   <>
-                    <div className="bg-rail/60 px-4 py-1.5 text-[10.5px] font-bold tracking-[0.12em] text-muted-2 uppercase">
+                    <div className="bg-rail/60 px-4 py-1.5 text-[11px] font-bold text-muted-2">
                       Your place
                     </div>
                     {renderLeaderboardRow(myRowBeyond)}
@@ -378,7 +442,7 @@ export function SantaClient({
           <p className="mt-2.5 text-[11.5px] leading-relaxed text-muted">
             Series taken decide first place. Ties: wins against Santa, then win/loss
             difference, then point margin. The leader on Christmas night becomes a
-            permanent Koala bot named after them.
+            permanent Koala bot named after them, and second and third take home trophies.
           </p>
         </section>
 

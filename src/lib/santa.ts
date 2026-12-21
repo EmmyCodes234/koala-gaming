@@ -222,6 +222,42 @@ export function santaLadderState(winsDays: number, doorsOpened: number): {
   });
 }
 
+/**
+ * End-of-event podium: three names in the record after the last door, ranked
+ * by the same order as the leaderboard (series taken, wins, difference,
+ * margin). Qualify by showing up or by grinding, so one lucky game cannot
+ * take a place.
+ */
+export const SANTA_PODIUM = {
+  places: 3,
+  minDoors: 3,
+  minGames: 10,
+  /** Podium locks at the end of the last door (Christmas Day, UTC). */
+  locksOn: "2026-12-26",
+} as const;
+
+export const SANTA_PODIUM_PRIZES: readonly [string, string, string] = [
+  "A permanent Koala bot named after you",
+  "Santa's Twelve Doors runner-up trophy",
+  "Santa's Twelve Doors third-place trophy",
+] as const;
+
+export function santaPodiumEligible(row: {
+  doorsOpened: number;
+  gamesPlayed: number;
+}): boolean {
+  return (
+    row.doorsOpened >= SANTA_PODIUM.minDoors || row.gamesPlayed >= SANTA_PODIUM.minGames
+  );
+}
+
+/** Top three eligible rows, in leaderboard order (the input is already ranked). */
+export function santaPodiumRows(
+  rows: readonly SantaLeaderboardRow[],
+): SantaLeaderboardRow[] {
+  return rows.filter(santaPodiumEligible).slice(0, SANTA_PODIUM.places);
+}
+
 export interface SantaLeaderboardGameSeat {
   userId?: string | null;
   handle?: string | null;

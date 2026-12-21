@@ -130,6 +130,26 @@ export const BADGES: Record<string, BadgeDefinition> = {
     priority: 950,
     family: "events",
   },
+  santa_runner_up: {
+    id: "santa_runner_up",
+    name: "Santa's Runner-up",
+    description: "Finished second in Santa's Twelve Doors.",
+    rarity: "epic",
+    kind: "trophy",
+    symbol: "star",
+    priority: 900,
+    family: "events",
+  },
+  santa_third_place: {
+    id: "santa_third_place",
+    name: "Third at the Doors",
+    description: "Finished third in Santa's Twelve Doors.",
+    rarity: "rare",
+    kind: "trophy",
+    symbol: "tile",
+    priority: 860,
+    family: "events",
+  },
 
   // Santa's Twelve Doors — event badges earned by the Santa hook, not a metric.
   santa_nice_list: {

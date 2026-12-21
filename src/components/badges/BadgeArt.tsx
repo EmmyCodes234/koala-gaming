@@ -59,6 +59,8 @@ interface Scene {
 const SCENES: Record<string, Scene> = {
   santa_slayer: { mood: "fierce", accessory: "santaHat", prop: "brokenTile" },
   santa_legend: { mood: "proud", accessory: "leafCrown", prop: "blossomGold" },
+  santa_runner_up: { mood: "proud", accessory: "antlers", prop: "scroll" },
+  santa_third_place: { mood: "happy", accessory: "santaHat", prop: "rack2" },
   santa_nice_list: { mood: "happy", accessory: "santaHat", prop: "scroll" },
   santa_reindeer: { mood: "surprised", accessory: "antlers", prop: "rack2", redNose: true },
   santa_twelve_days: { mood: "happy", accessory: "none", prop: "doorArch" },
