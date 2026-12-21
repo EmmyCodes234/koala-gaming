@@ -169,8 +169,8 @@ export function ReportClient({ slug }: { slug: string }) {
         </div>
 
         <PageHeader
-          title={`${t.name} · Report`}
-          description={`${formatEventStateWord(t.status)} · ${formatTournamentSummaryLine(t)}`}
+          title={t.name}
+          description={`Report \u00b7 ${formatEventStateWord(t.status)} \u00b7 ${formatTournamentSummaryLine(t)}`}
           action={
             <div className="flex flex-wrap items-center gap-2">
               {canSendResults && (
@@ -268,7 +268,7 @@ export function ReportClient({ slug }: { slug: string }) {
                 onClick={() => void sendDestination("tsh")}
                 className="min-h-[44px] cursor-pointer rounded-[10px] border border-line bg-rail px-4 text-left text-[13px] font-bold text-ink hover:bg-surface-3 disabled:opacity-50"
               >
-                NASPA tournament file (TSH)
+                Download TSH file
               </button>
               <button
                 type="button"
@@ -276,7 +276,7 @@ export function ReportClient({ slug }: { slug: string }) {
                 onClick={() => void sendDestination("tou")}
                 className="min-h-[44px] cursor-pointer rounded-[10px] border border-line bg-rail px-4 text-left text-[13px] font-bold text-ink hover:bg-surface-3 disabled:opacity-50"
               >
-                TOU file
+                Download TOU file
               </button>
               <button
                 type="button"
@@ -284,7 +284,7 @@ export function ReportClient({ slug }: { slug: string }) {
                 onClick={() => void sendDestination("csv")}
                 className="min-h-[44px] cursor-pointer rounded-[10px] border border-line bg-rail px-4 text-left text-[13px] font-bold text-ink hover:bg-surface-3 disabled:opacity-50"
               >
-                Spreadsheet (CSV)
+                Download CSV
               </button>
               <button
                 type="button"
@@ -320,6 +320,13 @@ export function ReportClient({ slug }: { slug: string }) {
                   </Panel>
                 ) : (
                   <Panel className="divide-y divide-line">
+                    <div className="flex items-center justify-between gap-2 px-4 py-2 text-[11px] font-semibold text-muted-2 sm:px-5">
+                      <span>Player</span>
+                      <span className="flex items-center gap-4">
+                        <span>W–L</span>
+                        <span className="w-16 text-right">Spread</span>
+                      </span>
+                    </div>
                     {divRows.map((row) => (
                       <div
                         key={row.entry.userId}

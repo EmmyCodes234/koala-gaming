@@ -1104,7 +1104,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
             <NavKoalaLogo3D size={34} />
             Koala.
           </Link>
-          <nav className="flex items-center gap-5 text-[12px] font-semibold tracking-[0.14em] uppercase">
+          <nav className="flex items-center gap-5 text-[12.5px] font-semibold">
             <Link href="/play" className="hidden text-[#d8cfba] transition hover:text-white sm:inline">
               Play
             </Link>
@@ -1144,7 +1144,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
               </span>
               <div className="min-w-0 leading-tight">
                 <div
-                  className={`text-[11px] font-bold tracking-[0.18em] uppercase ${
+                  className={`text-[11.5px] font-bold ${
                     bannerKind === "champion" ? "text-[#8a6d1c]" : "text-[#f2c14e]"
                   }`}
                 >
@@ -1232,7 +1232,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
           <aside className="order-2 flex min-h-0 min-w-0 flex-col lg:order-1 lg:h-full">
             <section className="flex min-h-0 flex-col overflow-hidden rounded-[10px] border border-line bg-surface shadow-[0_12px_32px_rgba(6,18,12,0.35)] lg:h-full">
               <div className="shrink-0 border-b border-line px-4 py-2">
-                <Link href="/tournaments" className="text-[11px] font-bold tracking-[0.16em] text-muted uppercase transition hover:text-ink">
+                <Link href="/tournaments" className="text-[12px] font-semibold text-muted transition hover:text-ink">
                   ‹ All tournaments
                 </Link>
               </div>
@@ -1250,7 +1250,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                     role="tab"
                     aria-selected={leftTab === tab.id}
                     onClick={() => setLeftTab(tab.id)}
-                    className={`flex-1 cursor-pointer rounded-full py-2 text-[11.5px] font-bold tracking-[0.14em] uppercase transition ${
+                    className={`flex-1 cursor-pointer rounded-full py-2 text-[12px] font-bold transition ${
                       leftTab === tab.id
                         ? "bg-gold text-[#201806] shadow-sm"
                         : "text-muted hover:text-ink"
@@ -1266,7 +1266,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                 <div className="min-h-0 flex-1 overflow-y-auto max-lg:max-h-[380px]">
                   <div className="flex items-center justify-between gap-2 px-4 py-2.5">
                     <span className="truncate text-[13px] font-semibold text-ink">{t.name}</span>
-                    <span className="shrink-0 text-[11px] font-semibold tracking-[0.12em] text-muted-2 uppercase">
+                    <span className="shrink-0 text-[11.5px] font-semibold text-muted-2">
                       {activePlayersCount} players
                     </span>
                   </div>
@@ -1345,7 +1345,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
               ) : (
                 <div className="flex min-h-0 flex-1 flex-col">
                   <div className="flex shrink-0 items-center justify-between px-4 py-2.5">
-                    <span className="text-[11px] font-bold tracking-wide text-muted-2 uppercase">
+                    <span className="text-[12px] font-bold text-muted-2">
                       Room feed
                     </span>
                     {room.feed.length > 8 && (
@@ -1458,7 +1458,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                     role="tab"
                     aria-selected={activeTab === tab.id}
                     onClick={() => setTabChoice(tab.id as "tables" | "standings" | "run")}
-                    className={`cursor-pointer rounded-full px-4 py-2 text-[12px] font-bold tracking-[0.14em] uppercase transition ${
+                    className={`cursor-pointer rounded-full px-4 py-2 text-[12.5px] font-bold transition ${
                       activeTab === tab.id
                         ? "bg-gold text-[#201806] shadow-sm"
                         : "text-muted hover:text-ink"
@@ -1655,7 +1655,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                   </Panel>
                 ) : (
                   <div>
-                    <div className="grid grid-cols-[minmax(0,1fr)_54px_50px_88px] items-center gap-2.5 border-b border-line px-4 py-2.5 text-[12px] font-semibold tracking-[0.14em] text-muted-2 uppercase">
+                    <div className="grid grid-cols-[minmax(0,1fr)_54px_50px_88px] items-center gap-2.5 border-b border-line px-4 py-2.5 text-[11.5px] font-semibold text-muted-2">
                       <span>Players</span>
                       <span className="text-center">W/L</span>
                       <span className="text-right">Score</span>
@@ -1763,7 +1763,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                     @{t.hostHandle}
                   </Link>
                 </div>
-                <div className="mt-5 text-[11px] font-semibold tracking-[0.18em] text-muted-2 uppercase">
+                <div className="mt-5 text-[12px] font-semibold text-muted-2">
                   About this night
                 </div>
                 {t.description ? (

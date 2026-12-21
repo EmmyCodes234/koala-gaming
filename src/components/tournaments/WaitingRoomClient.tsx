@@ -366,19 +366,19 @@ export function WaitingRoomClient({
               </span>
             </div>
 
-            <p aria-live="polite" className="mt-2.5 text-[13px] text-[#d8cfba]">
-              {table.status === "recorded"
-                ? `Table ${table.tableNumber}. Result recorded.`
-                : table.status === "live"
-                  ? `Table ${table.tableNumber}. Game is live. Opening board…`
-                  : table.status === "held"
-                    ? `Table ${table.tableNumber}. Hold active${table.hold ? ` (${table.hold.byName})` : ""}.`
-                    : table.status === "set"
-                      ? `Table ${table.tableNumber}. Both seats ready. Starting now.`
-                      : mySeat?.seatedAt && oppSeat
-                        ? `Table ${table.tableNumber}. You are seated. Waiting for ${oppSeat.name}${isSeatOnline(oppSeat, now) ? " (at the table)" : ""}.`
-                        : `Table ${table.tableNumber}. Take your seat when ready.`}
-            </p>
+                <div className="text-[14px] font-semibold text-[#f8f4e8]">
+                  {table.status === "recorded"
+                    ? "Result recorded."
+                    : table.status === "live"
+                      ? "Game is live. Opening board…"
+                      : table.status === "held"
+                        ? `Hold active${table.hold ? ` (${table.hold.byName})` : ""}.`
+                        : table.status === "set"
+                          ? "Both seats ready. Starting now."
+                          : mySeat?.seatedAt && oppSeat
+                            ? `You are seated. Waiting for ${oppSeat.name}${isSeatOnline(oppSeat, now) ? " (at the table)" : ""}.`
+                            : "Take your seat when ready."}
+                </div>
 
             <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <SeatSlot
@@ -431,7 +431,7 @@ export function WaitingRoomClient({
                     onClick={() => void sendAction("hold")}
                     className="mt-3 min-h-[42px] cursor-pointer rounded-[10px] border border-white/15 bg-white/10 px-4 text-[13px] font-semibold text-[#f8f4e8] transition hover:bg-white/15"
                   >
-                    Not yet (hold 2m)
+                    Hold 2 minutes
                   </button>
                 )}
               </div>
@@ -505,7 +505,7 @@ export function WaitingRoomClient({
                           onClick={() => void sendAction("hold")}
                           className="min-h-[44px] cursor-pointer rounded-[10px] border border-white/15 bg-white/10 px-4 text-[13px] font-semibold text-[#f8f4e8] transition hover:bg-white/15"
                         >
-                          Not yet
+                          Hold 2 minutes
                         </button>
                       )}
                       <button
