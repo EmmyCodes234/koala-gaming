@@ -2164,7 +2164,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               </span>
               <span className="text-[11px] font-semibold text-muted-2">
                 {game.tournamentMeta
-                  ? `R${game.tournamentMeta.roundNumber} · T${game.tournamentMeta.tableNumber}`
+                  ? `Round ${game.tournamentMeta.roundNumber} · Table ${game.tournamentMeta.tableNumber}`
                   : game.dictionary}
               </span>
             </Link>

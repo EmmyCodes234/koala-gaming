@@ -78,17 +78,16 @@ function SeatSlot({
             </span>
           </div>
           {isYou && !seated && onTakeSeat && (
-            <button
-              type="button"
-              onClick={onTakeSeat}
-              className="koala-btn-amber mt-3 min-h-[44px] cursor-pointer rounded-[10px] px-5 text-[13px] font-extrabold"
-            >
-              Take your seat
-            </button>
+            <span className="mt-2 text-[12px] font-semibold text-[#f5d77a]">
+              You can take this seat below.
+            </span>
           )}
         </>
       ) : (
-        <div className="text-[13px] text-[#cdbf9b]">Open seat</div>
+        <>
+          <div className="text-[13px] font-semibold text-[#f8f4e8]">Open seat</div>
+          <div className="mt-0.5 text-[12px] text-[#cdbf9b]">Waiting for a player</div>
+        </>
       )}
     </div>
   );
@@ -310,7 +309,7 @@ export function WaitingRoomClient({
             &larr; Back to {tournament.name}
           </Link>
           <span className="tabular-nums">
-            Round {table.roundNumber} · Table {table.tableNumber}
+            Round {table.roundNumber}
             {lookerCount > 0 ? ` · ${lookerCount} looking on` : ""}
           </span>
         </div>
@@ -377,7 +376,9 @@ export function WaitingRoomClient({
                           ? "Both seats ready. Starting now."
                           : mySeat?.seatedAt && oppSeat
                             ? `You are seated. Waiting for ${oppSeat.name}${isSeatOnline(oppSeat, now) ? " (at the table)" : ""}.`
-                            : "Take your seat when ready."}
+                            : mySeat?.seatedAt
+                              ? "You are seated. Waiting for an opponent."
+                              : "Take your seat when ready."}
                 </div>
 
             <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
