@@ -917,6 +917,15 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
   };
   const stepLive = () => setViewPly(null);
 
+  const signedInWatchers = game.activeViewers?.length ?? 0;
+  const guestWatchers = Math.max(0, game.viewerCount - signedInWatchers);
+  const backTarget = game.tournamentMeta
+    ? {
+        href: `/tournaments/${game.tournamentMeta.slug}`,
+        label: `Back to ${game.tournamentMeta.name}`,
+      }
+    : { href: "/watch", label: "Back to watch" };
+
   return (
     <AppShell active="watch" compact lockDesktopHeight focus>
       {realtimeWatcher}
@@ -925,11 +934,11 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
           {/* ================= LEFT COLUMN (Desktop): Back + Players/Crowd Chat + Bottom Analyzer Card ================= */}
           <aside className="hidden flex-col gap-3.5 lg:col-span-3 lg:flex lg:min-h-0 lg:overflow-y-auto lg:pr-1">
             <Link
-              href="/watch"
+              href={backTarget.href}
               className="inline-flex shrink-0 items-center gap-2 px-1 py-0.5 text-[12.5px] font-bold text-ink-2 transition hover:text-ink"
             >
               <ArrowTileIcon size={15} direction="left" />
-              <span>Back to watch</span>
+              <span>{backTarget.label}</span>
             </Link>
 
             {!postGameAnalysis && (
@@ -1063,9 +1072,18 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                               {v.name}
                             </button>
                           ))}
+                          {guestWatchers > 0 && (
+                            <span className="inline-flex items-center rounded-full bg-rail px-2 py-0.5 text-[11px] font-semibold text-muted-2">
+                              +{guestWatchers} guest{guestWatchers === 1 ? "" : "s"}
+                            </span>
+                          )}
                         </div>
+                      ) : guestWatchers > 0 ? (
+                        <p className="text-muted-2">
+                          {guestWatchers} watching as guest{guestWatchers === 1 ? "" : "s"}.
+                        </p>
                       ) : (
-                        <p className="text-muted-2">No one signed in is watching yet.</p>
+                        <p className="text-muted-2">No one is watching yet.</p>
                       )}
                     </div>
                   )}
@@ -1167,6 +1185,16 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
 
           {/* ================= CENTER COLUMN: Mobile Top HUD + 15x15 Board + Racks Beneath + Simple << < > >> Bar ================= */}
           <section className="flex min-h-0 flex-col items-center justify-start lg:col-span-6 lg:min-h-0 lg:justify-start lg:overflow-y-auto">
+            <div className="mb-1 flex w-full max-w-[540px] lg:hidden">
+              <Link
+                href={backTarget.href}
+                className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-ink-3 transition hover:text-ink"
+              >
+                <ArrowTileIcon size={14} direction="left" />
+                {backTarget.label}
+              </Link>
+            </div>
+
             {/* Mobile Top Score HUDs */}
             <div className="mb-2 grid w-full max-w-[540px] grid-cols-2 gap-2 tabular-nums lg:hidden">
               {[
@@ -1692,9 +1720,18 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                                 {v.name}
                               </button>
                             ))}
+                            {guestWatchers > 0 && (
+                              <span className="inline-flex items-center rounded-full bg-rail px-2 py-0.5 text-[11px] font-semibold text-muted-2">
+                                +{guestWatchers} guest{guestWatchers === 1 ? "" : "s"}
+                              </span>
+                            )}
                           </div>
+                        ) : guestWatchers > 0 ? (
+                          <p className="text-muted-2">
+                            {guestWatchers} watching as guest{guestWatchers === 1 ? "" : "s"}.
+                          </p>
                         ) : (
-                          <p className="text-muted-2">No one signed in is watching yet.</p>
+                          <p className="text-muted-2">No one is watching yet.</p>
                         )}
                       </div>
                     )}

@@ -1773,7 +1773,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
             )}
           </section>
 
-          {/* Right Summary Rail: About this night & round ledger */}
+          {/* Right Summary Rail: About this event & round ledger */}
           <aside className="order-3 min-h-0 space-y-5 lg:h-full lg:overflow-y-auto lg:pr-0.5">
             <section className="overflow-hidden rounded-[10px] border border-line bg-surface shadow-[0_12px_32px_rgba(6,18,12,0.35)]">
               <div className="px-5 py-4">
@@ -1797,7 +1797,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                   </Link>
                 </div>
                 <div className="mt-5 text-[12px] font-semibold text-muted-2">
-                  About this night
+                  About this event
                 </div>
                 {t.description ? (
                   <div className="mt-2 text-[13.5px] leading-relaxed whitespace-pre-line text-ink-2">
