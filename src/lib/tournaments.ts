@@ -421,7 +421,7 @@ export interface NextUpItem {
 }
 
 export function formatStandingRank(rank: number, tied: boolean): string {
-  return tied ? `${rank} (tied)` : String(rank);
+  return tied ? `${rank}=` : String(rank);
 }
 
 export function intentLabel(intent: PairingIntent): string {
@@ -514,7 +514,7 @@ export function isSeatOnline(seat: TableSeat | undefined, now = Date.now()): boo
  * 4. Seed asc
  * 5. Handle asc
  *
- * Rows with identical points and spread display as `N (tied)` and include a
+ * Rows with identical points and spread display as `N=` and include a
  * clear tiebreak explanation line for the tap-to-expand player card.
  */
 export function computeStandings(

@@ -35,6 +35,7 @@ interface CreateBody {
   capacity?: number;
   dictionary?: DictionaryName;
   minutesPerSide?: number;
+  overtimeMaxSec?: number;
   challengeRule?: ChallengeRule;
   allowLookers?: boolean;
   allowTableTalk?: boolean;

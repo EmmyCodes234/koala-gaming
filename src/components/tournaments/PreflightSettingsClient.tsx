@@ -35,6 +35,7 @@ export function PreflightSettingsClient({ slug }: { slug: string }) {
   const [rated, setRated] = useState(true);
   const [dictionary, setDictionary] = useState<DictionaryName>("CSW24");
   const [minutesPerSide, setMinutesPerSide] = useState(10);
+  const [overtimeMinutes, setOvertimeMinutes] = useState(5);
   const [challengeRule, setChallengeRule] = useState<ChallengeRule>("double");
   const [confirmName, setConfirmName] = useState("");
   const [cancelReason, setCancelReason] = useState("");
@@ -59,6 +60,7 @@ export function PreflightSettingsClient({ slug }: { slug: string }) {
       setRated(t.rated);
       setDictionary(t.rules.dictionary);
       setMinutesPerSide(t.rules.minutesPerSide);
+      setOvertimeMinutes(Math.round((t.rules.overtimeMaxSec ?? 300) / 60));
       setChallengeRule(t.rules.challengeRule);
       if (dirRes.ok) {
         const dirData = (await dirRes.json()) as { locks?: TournamentFieldLocks };
@@ -298,7 +300,7 @@ export function PreflightSettingsClient({ slug }: { slug: string }) {
             {locks?.rules.locked && (
               <p className="mt-1 text-[11.5px] text-muted">{locks.rules.reason}</p>
             )}
-            <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-4">
               <select
                 disabled={locks?.rules.locked}
                 value={dictionary}
@@ -319,6 +321,18 @@ export function PreflightSettingsClient({ slug }: { slug: string }) {
                 <option value={10}>10 min</option>
                 <option value={15}>15 min</option>
                 <option value={25}>25 min</option>
+              </select>
+              <select
+                aria-label="Overtime"
+                disabled={locks?.rules.locked}
+                value={overtimeMinutes}
+                onChange={(e) => setOvertimeMinutes(Number(e.target.value))}
+                className="min-h-[42px] rounded-[10px] border border-line-strong bg-rail px-3 text-[13px] font-semibold text-ink disabled:opacity-60"
+              >
+                <option value={1}>1 min overtime</option>
+                <option value={3}>3 min overtime</option>
+                <option value={5}>5 min overtime</option>
+                <option value={10}>10 min overtime</option>
               </select>
               <select
                 disabled={locks?.rules.locked}
@@ -462,6 +476,7 @@ export function PreflightSettingsClient({ slug }: { slug: string }) {
                     rated,
                     dictionary,
                     minutesPerSide,
+                    overtimeMaxSec: overtimeMinutes * 60,
                     challengeRule,
                   },
                 })

@@ -329,6 +329,7 @@ export async function createTournament(
     capacity?: number;
     dictionary?: DictionaryName;
     minutesPerSide?: number;
+    overtimeMaxSec?: number;
     challengeRule?: ChallengeRule;
     allowLookers?: boolean;
     allowTableTalk?: boolean;
@@ -372,6 +373,10 @@ export async function createTournament(
   const challengeRule: ChallengeRule = isChallengeRule(input.challengeRule)
     ? input.challengeRule
     : "double";
+  const overtimeMaxSec =
+    typeof input.overtimeMaxSec === "number" && Number.isFinite(input.overtimeMaxSec)
+      ? Math.max(60, Math.min(1800, Math.round(input.overtimeMaxSec)))
+      : 300;
 
   const id = `trn_${now}_${crypto.randomBytes(3).toString("hex")}`;
   const slug = makeSlug(name);
@@ -410,7 +415,7 @@ export async function createTournament(
       dictionary,
       minutesPerSide,
       incrementSec: 0,
-      overtimeMaxSec: 300,
+      overtimeMaxSec,
       challengeRule,
       allowLookers: input.allowLookers ?? true,
       allowTableTalk: input.allowTableTalk ?? false,
@@ -1581,6 +1586,7 @@ export async function cloneTournamentFromPast(
     capacity: source.capacity,
     dictionary: source.rules.dictionary,
     minutesPerSide: source.rules.minutesPerSide,
+    overtimeMaxSec: source.rules.overtimeMaxSec,
     challengeRule: source.rules.challengeRule,
     allowLookers: source.rules.allowLookers,
     allowTableTalk: source.rules.allowTableTalk,
@@ -2368,6 +2374,7 @@ export async function directorEventControl(input: {
     rated: boolean;
     dictionary: DictionaryName;
     minutesPerSide: number;
+    overtimeMaxSec: number;
     challengeRule: ChallengeRule;
   }>;
 }): Promise<
@@ -2533,6 +2540,9 @@ export async function directorEventControl(input: {
       }
       if (s.minutesPerSide !== undefined) {
         next.rules.minutesPerSide = Math.max(3, Math.min(45, Math.round(s.minutesPerSide)));
+      }
+      if (s.overtimeMaxSec !== undefined && Number.isFinite(s.overtimeMaxSec)) {
+        next.rules.overtimeMaxSec = Math.max(60, Math.min(1800, Math.round(s.overtimeMaxSec)));
       }
       if (s.challengeRule && isChallengeRule(s.challengeRule)) {
         next.rules.challengeRule = s.challengeRule;
@@ -2976,6 +2986,7 @@ export async function createNextSeriesOccurrence(
     capacity: source.capacity,
     dictionary: source.rules.dictionary,
     minutesPerSide: source.rules.minutesPerSide,
+    overtimeMaxSec: source.rules.overtimeMaxSec,
     challengeRule: source.rules.challengeRule,
     allowLookers: source.rules.allowLookers,
     allowTableTalk: source.rules.allowTableTalk,

@@ -56,7 +56,7 @@ function makeEntry(id, seed, overrides = {}) {
   };
 }
 
-test("computeStandings sorts by points/spread/wins/seed and formats ties as 'N (tied)'", async () => {
+test("computeStandings sorts by points/spread/wins/seed and formats ties as 'N='", async () => {
   const trn = await loadBundle("src/lib/tournaments.ts");
   const entries = [
     makeEntry("ana", 1, { wins: 2, losses: 0, points: 2, spread: 90 }),
@@ -68,8 +68,8 @@ test("computeStandings sorts by points/spread/wins/seed and formats ties as 'N (
   const rows = trn.computeStandings(entries);
   assert.equal(rows.length, 4);
   assert.equal(trn.formatStandingRank(rows[0].rank, rows[0].tied), "1");
-  assert.equal(trn.formatStandingRank(rows[1].rank, rows[1].tied), "2 (tied)");
-  assert.equal(trn.formatStandingRank(rows[2].rank, rows[2].tied), "2 (tied)");
+  assert.equal(trn.formatStandingRank(rows[1].rank, rows[1].tied), "2=");
+  assert.equal(trn.formatStandingRank(rows[2].rank, rows[2].tied), "2=");
   assert.equal(trn.formatStandingRank(rows[3].rank, rows[3].tied), "4");
   assert.match(rows[1].tiebreakNote, /Tied on points & spread/);
 });

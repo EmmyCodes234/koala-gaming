@@ -10,6 +10,7 @@ import {
   formatSpread,
   formatStandingRank,
   formatTournamentSummaryLine,
+  recomputeEntriesFromTables,
   type StandingRow,
   type TableDispute,
   type TournamentEntry,
@@ -458,12 +459,12 @@ function StandingsList({
                   <span
                     className={
                       row.rank === 1
-                        ? "flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gold text-[11px] font-extrabold tabular-nums text-[#201806]"
+                        ? "flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-gold px-1 text-[11px] font-extrabold tabular-nums text-[#201806]"
                         : row.rank === 2
-                          ? "flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#dcdcdc] text-[11px] font-extrabold tabular-nums text-[#333333]"
+                          ? "flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-[#dcdcdc] px-1 text-[11px] font-extrabold tabular-nums text-[#333333]"
                           : row.rank === 3
-                            ? "flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#e3a76f] text-[11px] font-extrabold tabular-nums text-[#3a2110]"
-                            : "w-6 shrink-0 text-center text-[12.5px] font-semibold tabular-nums text-muted"
+                            ? "flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-[#e3a76f] px-1 text-[11px] font-extrabold tabular-nums text-[#3a2110]"
+                            : "min-w-6 shrink-0 px-1 text-center text-[12.5px] font-semibold tabular-nums text-muted"
                     }
                   >
                     {formatStandingRank(row.rank, row.tied)}
@@ -727,6 +728,20 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
       ...room.tables.map((tbl) => tbl.roundNumber),
     );
   }, [room, t]);
+
+  // Round-scoped standings: browsing back rebuilds entries from the recorded
+  // results up to that round, so the same stepper drives pairings and standings.
+  const standingsForShownRound = useMemo(() => {
+    if (!room) return [];
+    const browsingPast = viewRound !== null && t && shownRound < t.currentRound;
+    const entries = browsingPast
+      ? recomputeEntriesFromTables(
+          room.entries,
+          room.tables.filter((tbl) => tbl.roundNumber <= shownRound),
+        )
+      : room.entries;
+    return entries;
+  }, [room, t, viewRound, shownRound]);
 
   const entryByUserId = useMemo(
     () => new Map<string, TournamentEntry>((room?.entries ?? []).map((e) => [e.userId, e])),
@@ -1582,14 +1597,28 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
               />
             ) : activeTab === "standings" ? (
               <section>
+                {viewRound !== null && shownRound < t.currentRound && (
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-[12px] font-medium text-gold-ink">
+                    <span>Standings after round {shownRound}, from recorded results</span>
+                    <button
+                      type="button"
+                      onClick={() => setViewRound(null)}
+                      className="cursor-pointer underline underline-offset-4 hover:text-ink"
+                    >
+                      Back to now
+                    </button>
+                  </div>
+                )}
                 <StandingsList
                   rows={
                     t.divisions.length > 1
                       ? computeStandings(
-                          room.entries,
+                          standingsForShownRound,
                           selectedDivisionId ?? t.divisions[0].id,
                         )
-                      : room.standings
+                      : viewRound !== null && shownRound < t.currentRound
+                        ? computeStandings(standingsForShownRound)
+                        : room.standings
                   }
                   viewerUserId={user?.id}
                   isComplete={t.status === "final" || t.status === "archived"}

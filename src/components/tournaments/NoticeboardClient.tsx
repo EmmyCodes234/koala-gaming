@@ -130,6 +130,7 @@ export function CreateEventSheet({
   const [rated, setRated] = useState(true);
   const [dictionary, setDictionary] = useState<DictionaryName>("CSW24");
   const [minutesPerSide, setMinutesPerSide] = useState(10);
+  const [overtimeMinutes, setOvertimeMinutes] = useState(5);
   const [challengeRule, setChallengeRule] = useState<ChallengeRule>("double");
   const [recurrence, setRecurrence] = useState<"none" | "weekly" | "biweekly" | "monthly">("none");
   const [showRulesEdit, setShowRulesEdit] = useState(false);
@@ -150,6 +151,7 @@ export function CreateEventSheet({
         if (data.rules) {
           setDictionary(data.rules.dictionary);
           setMinutesPerSide(data.rules.minutesPerSide);
+          setOvertimeMinutes(Math.round((data.rules.overtimeMaxSec ?? 300) / 60));
           setChallengeRule(data.rules.challengeRule);
           setIntent(data.rules.defaultIntent);
           setWhere(data.rules.defaultWhere);
@@ -180,6 +182,7 @@ export function CreateEventSheet({
           rules: {
             dictionary,
             minutesPerSide,
+            overtimeMaxSec: overtimeMinutes * 60,
             challengeRule,
             defaultIntent: intent,
             defaultWhere: where,
@@ -249,6 +252,7 @@ export function CreateEventSheet({
           rated,
           dictionary,
           minutesPerSide,
+          overtimeMaxSec: overtimeMinutes * 60,
           challengeRule,
           recurrence,
           publishNow,
@@ -445,6 +449,7 @@ export function CreateEventSheet({
                   : challengeRule === "five"
                     ? "5-point challenge"
                     : "Void challenge"}{" "}
+                · {overtimeMinutes} min overtime{" "}
                 {kind !== "arena" ? `· ${totalRounds} rounds` : "· 60 min floor"} · up to {capacity} players
               </div>
             </div>
@@ -458,7 +463,7 @@ export function CreateEventSheet({
           </div>
 
           {showRulesEdit && (
-            <div className="mt-4 grid grid-cols-1 gap-3 pt-1 sm:grid-cols-4">
+            <div className="mt-4 grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2 lg:grid-cols-5">
               <div>
                 <div className="text-[12px] font-bold text-muted">Lexicon</div>
                 <div className="mt-1 flex gap-1.5">
@@ -523,6 +528,27 @@ export function CreateEventSheet({
                       }`}
                     >
                       {c.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <div className="text-[12px] font-bold text-muted">Overtime</div>
+                <div className="mt-1 flex gap-1.5">
+                  {[1, 3, 5, 10].map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      aria-pressed={overtimeMinutes === m}
+                      onClick={() => setOvertimeMinutes(m)}
+                      className={`min-h-[40px] flex-1 cursor-pointer rounded-[8px] border text-[12.5px] font-bold ${
+                        overtimeMinutes === m
+                          ? "border-gold bg-surface-3 text-ink"
+                          : "border-line bg-surface text-muted"
+                      }`}
+                    >
+                      {m}
                     </button>
                   ))}
                 </div>
