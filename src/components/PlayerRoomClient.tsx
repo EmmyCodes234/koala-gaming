@@ -3051,7 +3051,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
           {/* ================= RIGHT COLUMN (Desktop) + MOBILE BELOW-BOARD DECK ================= */}
           <aside className="flex flex-col gap-2.5 lg:col-span-3 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
             {postGameAnalysis && (
-              <div className="hidden shrink-0 lg:block">
+              <div className="hidden shrink-0 lg:order-1 lg:block">
                 <KoachCard
                   gameId={game.id}
                   analysis={koachBySeat[activeKoachSeat] ?? null}
@@ -3070,7 +3070,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
             )}
 
             {!postGameAnalysis && (
-            <div className="hidden shrink-0 lg:block">
+            <div className="hidden shrink-0 lg:order-1 lg:block">
               <GameInfoStrip
                 dictionary={game.dictionary}
                 minutesPerSide={game.minutesPerSide}
@@ -3390,7 +3390,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
 
             {/* Desktop: Detailed Turn Log (Woogles Hooked Notation + Rack + Clock) */}
             {!postGameAnalysis && (
-            <div className="hidden min-h-[260px] flex-1 flex-col rounded-[14px] border border-line bg-surface lg:flex">
+            <div className="hidden min-h-[180px] flex-1 flex-col rounded-[14px] border border-line bg-surface lg:order-3 lg:flex">
               <div className="flex shrink-0 items-center justify-between border-b border-line px-4 py-2.5">
                 <span className="text-xs font-bold text-ink">
                   {analyzing && replayState ? `Turn ${replayState.ply} of ${totalMoves}` : `Turn ${game.turnCount}`}
@@ -3402,7 +3402,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                     onClick={() => setDetailedLog((v) => !v)}
                     className="cursor-pointer text-sky-ink hover:underline"
                   >
-                    {detailedLog ? "Detailed" : "Compact"}
+                    {detailedLog ? "Hide details" : "Show details"}
                   </button>
                 </div>
               </div>
@@ -3431,7 +3431,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
 
             {/* Desktop: Unseen Tile Bag Tracker */}
             {!postGameAnalysis && (
-            <div className="hidden shrink-0 rounded-[14px] border border-line bg-surface p-3.5 lg:block">
+            <div className="hidden shrink-0 rounded-[14px] border border-line bg-surface p-3.5 lg:order-4 lg:block">
               <div className="flex items-center justify-between gap-2">
                 <span className="min-w-0 truncate text-xs font-bold tabular-nums text-ink">
                   {game.status === "done"
@@ -3524,7 +3524,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               (seriesStats.totalGames > 0 ||
                 Boolean(game.seriesId) ||
                 (game.seriesGameNumber ?? 1) > 1) && (
-                <div className="hidden shrink-0 rounded-[16px] border border-line bg-rail px-4 py-3 text-xs tabular-nums lg:block">
+                <div className="hidden shrink-0 rounded-[16px] border border-line bg-rail px-4 py-3 text-xs tabular-nums lg:order-2 lg:block">
                   <div className="flex items-center justify-between text-[11px] font-semibold text-muted-2">
                     <span>
                       {game.seriesId || (game.seriesGameNumber ?? 1) > 1
@@ -3560,7 +3560,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               )}
 
             {postGameAnalysis ? (
-              <div className="hidden shrink-0 grid-cols-2 gap-2 tabular-nums lg:grid">
+              <div className="hidden shrink-0 grid-cols-2 gap-2 tabular-nums lg:order-2 lg:grid">
                 {orderedHudSeats.map(({ seat, player: pl, score, isSelf }) => (
                   <div
                     key={`post-${seat}`}
@@ -3592,7 +3592,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 ))}
               </div>
             ) : (
-            <div className="hidden shrink-0 space-y-2 tabular-nums lg:block">
+            <div className="hidden shrink-0 space-y-2 tabular-nums lg:order-2 lg:block">
               {orderedHudSeats.map(({ seat, player: pl, score, isSelf, turnOrderLabel }) => {
                 const isTurn = game.status === "live" && game.turnIndex === seat;
                 const activeBorder = isSelf
