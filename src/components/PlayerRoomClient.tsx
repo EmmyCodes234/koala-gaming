@@ -198,7 +198,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   const [confirmResign, setConfirmResign] = useState(false);
   const [rackDrag, setRackDrag] = useState<{ id: string; from: number; over: number } | null>(null);
 
-  const [leftTab, setLeftTab] = useState<"players" | "chat" | "notes">("chat");
+  const [leftTab, setLeftTab] = useState<"players" | "chat" | "notes">("players");
   const [mobileTab, setMobileTab] = useState<"moves" | "chat" | "notes">("moves");
   const [bagView, setBagView] = useState<"alpha" | "counts" | "hidden">("alpha");
   const [boardFlipped, setBoardFlipped] = useState(false);
@@ -2143,7 +2143,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     <AppShell active="play" compact lockDesktopHeight focus>
       {realtimeWatcher}
       <div className="h-full overflow-y-auto lg:overflow-hidden">
-        <main className="mx-auto grid w-full max-w-[1280px] grid-cols-1 gap-4 p-4 lg:h-full lg:grid-cols-12 lg:gap-5 lg:p-5">
+        <main className="mx-auto grid w-full max-w-[1280px] grid-cols-1 gap-4 p-4 lg:h-full lg:min-h-0 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] lg:gap-5 lg:p-5">
           {/* ================= LEFT COLUMN (Desktop): Back + Players/Chat/Notes ================= */}
           <aside className="hidden flex-col gap-3 lg:col-span-3 lg:flex lg:min-h-0">
             <Link
@@ -2238,6 +2238,14 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                     <p className="text-[11px] text-muted-2">
                       Private table chat. Spectators cannot see this feed.
                     </p>
+                    {game.playerChat.length === 0 ? (
+                      <div className="rounded-[10px] border border-dashed border-line-strong bg-surface-2 px-3 py-4 text-center">
+                        <p className="text-xs font-bold text-ink">No messages yet.</p>
+                        <p className="mt-0.5 text-[11px] text-muted-2">
+                          Say hello to {oppPlayer.name} below.
+                        </p>
+                      </div>
+                    ) : null}
                     {game.playerChat.map((c) => (
                       <div key={c.id} className="rounded-[10px] bg-surface-2 px-3 py-2 text-xs">
                         <span className="font-bold text-ink">{c.sender}</span>
@@ -2317,7 +2325,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
           </aside>
 
           {/* ================= CENTER COLUMN: Mobile Top HUD -> Board -> Rack -> Action Bar ================= */}
-          <section className="flex flex-col items-center justify-start lg:col-span-6 lg:min-h-0 lg:justify-center">
+          <section className="flex min-h-0 flex-col items-center justify-start lg:col-span-6 lg:min-h-0 lg:justify-start lg:overflow-y-auto">
             {(isOffline || syncDegraded) && (
               <div className="mb-2 flex w-full max-w-[540px] items-center justify-center gap-2 rounded-[10px] border border-crimson/40 bg-crimson/15 px-3 py-1.5 text-center text-[11px] font-bold text-crimson-ink lg:w-[min(100%,calc(100dvh-180px))]">
                 <span className="h-2 w-2 animate-pulse rounded-full bg-crimson" />

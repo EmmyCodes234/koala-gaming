@@ -921,7 +921,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
     <AppShell active="watch" compact lockDesktopHeight focus>
       {realtimeWatcher}
       <div className="h-full overflow-y-auto pb-16 lg:overflow-hidden lg:pb-0">
-        <main className="mx-auto grid w-full max-w-[1280px] grid-cols-1 gap-4 p-4 lg:h-full lg:grid-cols-12 lg:gap-5 lg:p-5">
+        <main className="mx-auto grid w-full max-w-[1280px] grid-cols-1 gap-4 p-4 lg:h-full lg:min-h-0 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] lg:gap-5 lg:p-5">
           {/* ================= LEFT COLUMN (Desktop): Back + Players/Crowd Chat + Bottom Analyzer Card ================= */}
           <aside className="hidden flex-col gap-3.5 lg:col-span-3 lg:flex lg:min-h-0 lg:overflow-y-auto lg:pr-1">
             <Link
@@ -1166,7 +1166,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
           </aside>
 
           {/* ================= CENTER COLUMN: Mobile Top HUD + 15x15 Board + Racks Beneath + Simple << < > >> Bar ================= */}
-          <section className="flex flex-col items-center justify-start lg:col-span-6 lg:min-h-0 lg:justify-center">
+          <section className="flex min-h-0 flex-col items-center justify-start lg:col-span-6 lg:min-h-0 lg:justify-start lg:overflow-y-auto">
             {/* Mobile Top Score HUDs */}
             <div className="mb-2 grid w-full max-w-[540px] grid-cols-2 gap-2 tabular-nums lg:hidden">
               {[
