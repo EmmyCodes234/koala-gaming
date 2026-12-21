@@ -228,8 +228,12 @@ export function DirectorPanel({
       {/* Attention first — problems outrank everything else */}
       {attentionTables.length > 0 && (
         <Panel className="divide-y divide-line overflow-hidden">
-          <div className="bg-gradient-to-r from-[#eecf7d] to-[#dfa92e] px-4 py-3 text-[15px] font-bold text-[#2a1e05]">
-            Needs attention · {attentionTables.length}
+          <div className="flex items-center gap-2 border-b border-line bg-surface-2 px-4 py-3 text-[14px] font-bold text-ink">
+            <span className="h-2 w-2 rounded-full bg-gold" aria-hidden="true" />
+            Needs attention
+            <span className="ml-0.5 rounded-full bg-gold/20 px-2 py-0.5 text-[11.5px] tabular-nums text-gold-ink">
+              {attentionTables.length}
+            </span>
           </div>
           {attentionTables.map((tbl) => (
             <div
@@ -332,8 +336,11 @@ export function DirectorPanel({
           );
           return (
             <div key={div.id}>
-              <div className="bg-gradient-to-r from-[#eecf7d] to-[#dfa92e] px-4 py-3 text-[15px] font-bold text-[#2a1e05]">
-                {div.name} entrants
+              <div className="flex items-center justify-between gap-2 border-b border-line bg-surface-2 px-4 py-2.5 text-[13.5px] font-bold text-ink">
+                <span>{div.name}</span>
+                <span className="text-[11.5px] font-semibold tabular-nums text-muted-2">
+                  {members.length} entrants
+                </span>
               </div>
               {members.length === 0 ? (
                 <p className="px-4 py-3 text-[12.5px] text-muted">No players yet.</p>
@@ -356,9 +363,11 @@ export function DirectorPanel({
 
       {/* 5-Row Director Run Sheet (Section 8.4 — no 18-button toolbox) */}
       <Panel className="divide-y divide-line overflow-hidden">
-        <div className="flex items-center justify-between bg-gradient-to-r from-[#eecf7d] to-[#dfa92e] px-4 py-3">
-          <span className="text-[15px] font-semibold text-ink">Run sheet</span>
-          <span className="text-[12px] font-medium text-muted capitalize">{myRole}</span>
+        <div className="flex items-center justify-between border-b border-line bg-surface-2 px-4 py-3">
+          <span className="text-[14px] font-bold text-ink">Run sheet</span>
+          <span className="rounded-full bg-wash px-2 py-0.5 text-[11px] font-bold text-ink-3 capitalize">
+            {myRole}
+          </span>
         </div>
 
         {/* Row 1: Entries */}
@@ -567,13 +576,13 @@ export function DirectorPanel({
       {/* Pairing Chooser + Draw Preview + Manual Pairing (Flows D2–D5, F2) */}
       {chooserOpen && bundle?.pairing && (
         <Panel className="overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-[#eecf7d] to-[#dfa92e] px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface-2 px-4 py-3">
             <div>
-              <h3 className="text-[15px] font-bold text-[#2a1e05]">
+              <h3 className="text-[14px] font-bold text-ink">
                 Pair round {bundle.pairing.roundNumber}
               </h3>
               {bundle.pairing.pendingTablesCount > 0 && (
-                <p className="mt-0.5 text-[12px] font-medium text-[#5c470e]">
+                <p className="mt-0.5 text-[12px] text-muted">
                   {bundle.pairing.pendingTablesCount} table
                   {bundle.pairing.pendingTablesCount === 1 ? "" : "s"} still playing. Their
                   results will count when posted.
@@ -583,7 +592,7 @@ export function DirectorPanel({
             <button
               type="button"
               onClick={() => setChooserOpen(false)}
-              className="min-h-[36px] cursor-pointer rounded-[6px] border border-[#2a1e05]/30 bg-white/40 px-3 text-[12px] font-bold whitespace-nowrap text-[#2a1e05] transition hover:bg-white/70"
+              className="min-h-[36px] cursor-pointer rounded-[6px] border border-line bg-surface px-3 text-[12px] font-bold whitespace-nowrap text-ink transition hover:bg-surface-3"
             >
               Close
             </button>
@@ -597,6 +606,7 @@ export function DirectorPanel({
                   <button
                     key={opt.intent}
                     type="button"
+                    aria-pressed={selectedIntent === opt.intent}
                     disabled={opt.disabled}
                     onClick={() => {
                       setSelectedIntent(opt.intent);

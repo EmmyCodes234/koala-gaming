@@ -297,7 +297,7 @@ export function CreateEventSheet({
         <div>
           <h2 className="text-[17px] font-bold text-ink">Set the table</h2>
           <p className="mt-0.5 text-[12.5px] text-muted">
-            One sheet. Ready to publish or tune inline.
+            Name it, tune the rules, publish when ready.
           </p>
         </div>
         <button
@@ -341,6 +341,7 @@ export function CreateEventSheet({
                   <button
                     key={opt.mins}
                     type="button"
+                    aria-pressed={startsInMins === opt.mins}
                     onClick={() => setStartsInMins(opt.mins)}
                     className={`min-h-[38px] cursor-pointer rounded-[8px] border px-2.5 text-[12px] font-bold transition ${
                       startsInMins === opt.mins
@@ -367,6 +368,7 @@ export function CreateEventSheet({
                   <button
                     key={w.id}
                     type="button"
+                    aria-pressed={where === w.id}
                     onClick={() => setWhere(w.id)}
                     className={`min-h-[38px] cursor-pointer rounded-[8px] border px-2.5 text-[12px] font-bold transition ${
                       where === w.id
@@ -392,6 +394,7 @@ export function CreateEventSheet({
                   <button
                     key={v.id}
                     type="button"
+                    aria-pressed={visibility === v.id}
                     onClick={() => setVisibility(v.id)}
                     className={`min-h-[38px] cursor-pointer rounded-[8px] border px-2.5 text-[12px] font-bold transition ${
                       visibility === v.id
@@ -414,6 +417,7 @@ export function CreateEventSheet({
               <button
                 key={card.id}
                 type="button"
+                aria-pressed={intent === card.id}
                 onClick={() => chooseIntent(card.id)}
                 className={`min-h-[44px] cursor-pointer rounded-[10px] border px-3.5 py-2.5 text-left transition ${
                   intent === card.id
@@ -462,6 +466,7 @@ export function CreateEventSheet({
                     <button
                       key={d}
                       type="button"
+                      aria-pressed={dictionary === d}
                       onClick={() => setDictionary(d)}
                       className={`min-h-[40px] flex-1 cursor-pointer rounded-[8px] border text-[12.5px] font-bold ${
                         dictionary === d
@@ -482,6 +487,7 @@ export function CreateEventSheet({
                     <button
                       key={m}
                       type="button"
+                      aria-pressed={minutesPerSide === m}
                       onClick={() => setMinutesPerSide(m)}
                       className={`min-h-[40px] flex-1 cursor-pointer rounded-[8px] border text-[12.5px] font-bold ${
                         minutesPerSide === m
@@ -508,6 +514,7 @@ export function CreateEventSheet({
                     <button
                       key={c.id}
                       type="button"
+                      aria-pressed={challengeRule === c.id}
                       onClick={() => setChallengeRule(c.id)}
                       className={`min-h-[40px] flex-1 cursor-pointer rounded-[8px] border text-[12px] font-bold ${
                         challengeRule === c.id
@@ -531,6 +538,7 @@ export function CreateEventSheet({
                         <button
                           key={cap}
                           type="button"
+                          aria-pressed={capacity === cap}
                           onClick={() => setCapacity(cap)}
                           className={`min-h-[40px] flex-1 cursor-pointer rounded-[8px] border text-[12.5px] font-bold ${
                             capacity === cap
@@ -545,6 +553,7 @@ export function CreateEventSheet({
                         <button
                           key={r}
                           type="button"
+                          aria-pressed={totalRounds === r}
                           onClick={() => setTotalRounds(r)}
                           className={`min-h-[40px] flex-1 cursor-pointer rounded-[8px] border text-[12.5px] font-bold ${
                             totalRounds === r
