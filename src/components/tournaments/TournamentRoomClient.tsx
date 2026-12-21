@@ -184,7 +184,7 @@ function SeatInline({
           }`}
         >
           <span
-            className={`truncate text-[13.5px] font-semibold ${
+            className={`text-[13.5px] font-semibold break-words ${
               winner ? "text-ink" : "text-ink-2"
             }`}
           >
@@ -281,8 +281,8 @@ function TableLedgerRow({
             : ""
       }`}
     >
-      <div className="flex items-center justify-between gap-2 text-[11.5px]">
-        <div className="flex shrink-0 items-center gap-2.5 whitespace-nowrap">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11.5px]">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
           <span className="font-semibold tabular-nums text-ink-2">
             Table {table.tableNumber}
           </span>
@@ -297,7 +297,7 @@ function TableLedgerRow({
           )}
         </div>
 
-        <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
+        <div className="flex flex-wrap items-center gap-2">
           {showDirectorEdit && onOpenScoreSheet && (
             <button
               type="button"
@@ -316,74 +316,17 @@ function TableLedgerRow({
                 type="button"
                 aria-label={`Something's wrong on Table ${table.tableNumber}`}
                 onClick={() => onOpenDispute(table)}
-                className="cursor-pointer text-[11.5px] font-medium text-muted hover:text-crimson-ink"
+                className="cursor-pointer text-[11.5px] font-medium whitespace-nowrap text-muted hover:text-crimson-ink"
               >
                 Something&apos;s wrong
               </button>
             )}
 
-        </div>
-      </div>
-
-      <div className="mt-1.5 grid grid-cols-[minmax(0,1fr)_54px_50px_88px] items-center gap-2.5">
-        <div className="min-w-0">
-          {[s1, s2].map((seat, idx) => {
-            const won = idx === 0 ? winnerSeat === 0 : winnerSeat === 1;
-            return (
-              <div key={idx} className="flex items-center gap-1.5 leading-[1.4]">
-                <span
-                  title={seat ? seat.name : undefined}
-                  className={`truncate text-[15px] font-semibold ${
-                    won ? "text-ink" : "text-ink-2"
-                  }`}
-                >
-                  {seat ? seat.name : "Open seat"}
-                </span>
-                {seat?.countryCode && (
-                  <CountryFlag code={seat.countryCode} className="h-3 w-4 shrink-0" />
-                )}
-                {seat?.isFoundingPlayer && <FoundingBadge size={16} />}
-                {seat?.highestBadgeId && (
-                  <BadgeMedal badgeId={seat.highestBadgeId} size={16} />
-                )}
-                {won && (
-                  <span className="shrink-0 rounded-full bg-gold/15 px-1.5 py-px text-[10px] font-bold text-gold-ink">
-                    Won
-                  </span>
-                )}
-                {slip && slip.firstSeat === idx && (
-                  <span className="shrink-0 rounded-full bg-emerald/15 px-1.5 py-px text-[10px] font-bold text-emerald-ink">
-                    1st
-                  </span>
-                )}
-              </div>
-            );
-          })}
-          {!slip && (
-            <div className="mt-0.5 text-[11px] font-medium text-muted">
-              {meta.label}
-              {table.lookers.length > 0 ? ` · ${table.lookers.length} looking on` : ""}
-            </div>
-          )}
-        </div>
-        <div className="flex flex-col gap-[3px] text-center text-[14px] font-medium tabular-nums text-ink-2">
-          <span>{entry1 ? `(${entry1.wins}–${entry1.losses})` : ""}</span>
-          <span>{entry2 ? `(${entry2.wins}–${entry2.losses})` : ""}</span>
-        </div>
-        <div className="flex flex-col gap-[3px] text-right text-[15px] font-medium tabular-nums">
-          <span className={winnerSeat === 0 ? "font-extrabold text-gold-ink" : "text-ink-2"}>
-            {slip?.p1Score ?? ""}
-          </span>
-          <span className={winnerSeat === 1 ? "font-extrabold text-gold-ink" : "text-ink-2"}>
-            {slip?.p2Score ?? ""}
-          </span>
-        </div>
-        <div className="flex flex-col items-end gap-1">
           {slip && table.gameId && (
             <Link
               href={`/watch/${table.gameId}?analyze=1`}
               onClick={() => playTactileCue("tick")}
-              className="rounded-[5px] border border-gold-ink/50 px-3 py-[5px] text-[12px] font-semibold whitespace-nowrap text-gold-ink transition hover:bg-gold/10"
+              className="rounded-[5px] border border-gold-ink/50 px-2.5 py-[5px] text-[11.5px] font-semibold whitespace-nowrap text-gold-ink transition hover:bg-gold/10"
             >
               Analyze
             </Link>
@@ -391,12 +334,66 @@ function TableLedgerRow({
           <Link
             href={href}
             onClick={() => playTactileCue("tick")}
-            className="text-[12px] font-semibold whitespace-nowrap text-gold-ink underline-offset-4 hover:underline"
+            className="text-[11.5px] font-semibold whitespace-nowrap text-gold-ink underline-offset-4 hover:underline"
           >
             {isMine ? "Open table" : "Look on"} &rsaquo;
           </Link>
         </div>
       </div>
+
+      <div className="mt-1.5 space-y-1">
+        {[s1, s2].map((seat, idx) => {
+          const won = idx === 0 ? winnerSeat === 0 : winnerSeat === 1;
+          const entry = idx === 0 ? entry1 : entry2;
+          const score = idx === 0 ? slip?.p1Score : slip?.p2Score;
+          return (
+            <div key={idx} className="flex items-start gap-1.5 leading-[1.35]">
+              <span
+                title={seat ? seat.name : undefined}
+                className={`min-w-0 flex-1 text-[15px] font-semibold break-words ${
+                  won ? "text-ink" : "text-ink-2"
+                }`}
+              >
+                {seat ? seat.name : "Open seat"}
+              </span>
+              {seat?.countryCode && (
+                <CountryFlag code={seat.countryCode} className="mt-1 h-3 w-4 shrink-0" />
+              )}
+              {seat?.isFoundingPlayer && <FoundingBadge size={16} />}
+              {seat?.highestBadgeId && <BadgeMedal badgeId={seat.highestBadgeId} size={16} />}
+              {won && (
+                <span className="shrink-0 rounded-full bg-gold/15 px-1.5 py-px text-[10px] font-bold text-gold-ink">
+                  Won
+                </span>
+              )}
+              {slip && slip.firstSeat === idx && (
+                <span className="shrink-0 rounded-full bg-emerald/15 px-1.5 py-px text-[10px] font-bold text-emerald-ink">
+                  1st
+                </span>
+              )}
+              {entry && (
+                <span className="shrink-0 text-[13px] tabular-nums text-muted">
+                  ({entry.wins}–{entry.losses})
+                </span>
+              )}
+              {score !== undefined && score !== null && (
+                <span
+                  className={`w-9 shrink-0 text-right text-[15px] tabular-nums ${
+                    won ? "font-extrabold text-gold-ink" : "font-medium text-ink-2"
+                  }`}
+                >
+                  {score}
+                </span>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {!slip && table.lookers.length > 0 && (
+        <div className="mt-1 text-[11px] font-medium text-muted">
+          {table.lookers.length} looking on
+        </div>
+      )}
     </div>
   );
 }
@@ -436,10 +433,11 @@ function StandingsList({
         </p>
       )}
       <div className="divide-y divide-line">
-        <div className="grid grid-cols-[minmax(0,1fr)_36px_36px_64px] items-center gap-2 border-b border-line px-4 py-2 text-[11.5px] font-semibold text-muted-2">
+        <div className="grid grid-cols-[minmax(0,1fr)_46px_56px] items-center gap-2 border-b border-line px-4 py-2 text-[11.5px] font-semibold text-muted-2 sm:grid-cols-[minmax(0,1fr)_36px_36px_64px]">
           <span>Player</span>
-          <span className="text-center">W</span>
-          <span className="text-center">L</span>
+          <span className="text-center sm:hidden">W–L</span>
+          <span className="hidden text-center sm:block">W</span>
+          <span className="hidden text-center sm:block">L</span>
           <span className="text-right">Spread</span>
         </div>
         {rows.map((row) => {
@@ -454,7 +452,7 @@ function StandingsList({
                     cur === row.entry.userId ? null : row.entry.userId,
                   )
                 }
-                className="grid w-full min-h-[54px] cursor-pointer grid-cols-[minmax(0,1fr)_36px_36px_64px] items-center gap-2 px-4 py-2 text-left transition hover:bg-surface-2"
+                className="grid w-full min-h-[54px] cursor-pointer grid-cols-[minmax(0,1fr)_46px_56px] items-center gap-2 px-4 py-2 text-left transition hover:bg-surface-2 sm:grid-cols-[minmax(0,1fr)_36px_36px_64px]"
               >
                 <div className="flex min-w-0 items-center gap-2.5">
                   <span
@@ -477,7 +475,7 @@ function StandingsList({
                   />
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
-                      <span title={row.entry.name} className="truncate text-[15px] font-semibold text-ink">
+                      <span title={row.entry.name} className="min-w-0 text-[15px] font-semibold break-words text-ink">
                         {row.entry.name}
                       </span>
                       {row.entry.countryCode && (
@@ -497,15 +495,18 @@ function StandingsList({
                   </div>
                 </div>
 
-                <span className="text-center text-[14.5px] font-medium tabular-nums text-ink-2">
+                <span className="text-center text-[13.5px] font-medium tabular-nums text-ink-2 sm:hidden">
+                  {row.entry.wins}–{row.entry.losses}
+                </span>
+                <span className="hidden text-center text-[14.5px] font-medium tabular-nums text-ink-2 sm:block">
                   {row.entry.wins}
                 </span>
-                <span className="text-center text-[14.5px] font-medium tabular-nums text-ink-2">
+                <span className="hidden text-center text-[14.5px] font-medium tabular-nums text-ink-2 sm:block">
                   {row.entry.losses}
                 </span>
 
                 <span
-                  className={`justify-self-end rounded-full px-2.5 py-[3px] text-right text-[13px] font-bold tabular-nums ${
+                  className={`justify-self-end rounded-full px-2 py-[3px] text-right text-[12.5px] font-bold tabular-nums sm:px-2.5 sm:text-[13px] ${
                     row.entry.spread > 0
                       ? "bg-emerald/15 text-emerald-ink"
                       : row.entry.spread < 0
@@ -1265,7 +1266,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
               {leftTab === "players" ? (
                 <div className="min-h-0 flex-1 overflow-y-auto max-lg:max-h-[380px]">
                   <div className="flex items-center justify-between gap-2 px-4 py-2.5">
-                    <span className="truncate text-[13px] font-semibold text-ink">{t.name}</span>
+                    <span className="text-[13px] font-semibold break-words text-ink">{t.name}</span>
                     <span className="shrink-0 text-[11.5px] font-semibold text-muted-2">
                       {activePlayersCount} players
                     </span>
@@ -1314,14 +1315,14 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                                   <PlayerAvatar src={e.avatarUrl} name={e.name} size={32} />
                                   <div className="min-w-0 flex-1 leading-tight">
                                     <div className="flex items-center gap-1.5">
-                                      <span title={e.name} className="truncate text-[14px] font-semibold text-ink">
+                                      <span title={e.name} className="text-[14px] font-semibold break-words text-ink">
                                         {e.name}
                                       </span>
                                       {e.countryCode && (
                                         <CountryFlag code={e.countryCode} className="h-3 w-4 shrink-0" />
                                       )}
                                     </div>
-                                    <div className="truncate text-[11px] tabular-nums text-muted">
+                                    <div className="text-[11px] tabular-nums break-all text-muted">
                                       @{e.handle} · {e.rating}
                                     </div>
                                   </div>
