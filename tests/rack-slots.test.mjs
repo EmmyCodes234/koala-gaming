@@ -107,6 +107,29 @@ test("shuffleRackSlots permutes tiles among occupied slots only", () => {
   );
 });
 
+test("restoreRackSlots brings every drafted tile home in slot order", () => {
+  const rack = mk("AWEIN");
+  const drafted = [
+    { tileId: "U4", slot: 4 },
+    { tileId: "R3", slot: 3 },
+  ];
+  const bySlot = {
+    U4: { id: "U4", letter: "U", points: 1 },
+    R3: { id: "R3", letter: "R", points: 1 },
+  };
+  const restored = rackLib.restoreRackSlots(rack, drafted, (entry) => bySlot[entry.tileId]);
+  assert.deepEqual(restored.map((t) => t.letter), ["A", "W", "E", "R", "U", "I", "N"]);
+
+  // No drafted tiles: the rack is returned untouched, in its own order.
+  const untouched = mk("ZEBRA");
+  assert.deepEqual(
+    rackLib.restoreRackSlots(untouched, [], () => {
+      throw new Error("no drafts to restore");
+    }),
+    untouched,
+  );
+});
+
 test("out-of-range and colliding slots still produce a full rack", () => {
   const slots = rackLib.buildRackSlots(mk("ABCDE"), [
     { tileId: "X", slot: 99 },

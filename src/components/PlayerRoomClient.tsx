@@ -22,6 +22,7 @@ import {
   groupAlphabetical,
   rackStrToTiles,
   reorderRackSlots,
+  restoreRackSlots,
   shuffleRackSlots,
 } from "@/lib/rack";
 import { playGameSound, playTactileCue } from "@/lib/soundEffects";
@@ -1156,7 +1157,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     if (drafted.length === 0) return;
     playTactileCue("tick");
     // Put every tile back in its own slot instead of re-sorting the rack.
-    setLocalRack((prev) => compactRack(buildRackSlots(prev, drafted)));
+    setLocalRack((prev) => restoreRackSlots(prev, drafted, draftedToRackTile));
     setDrafted([]);
     setNotice(null);
   }, [drafted]);

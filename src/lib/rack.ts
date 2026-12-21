@@ -87,6 +87,22 @@ export function compactRack<T>(slots: readonly (T | null)[]): T[] {
 }
 
 /**
+ * Put every drafted tile back in its own slot (recall all). Unlike compacting
+ * the slots, this never loses a tile that is out on the board.
+ */
+export function restoreRackSlots<T extends { id: string }, D extends RackDraftSlot>(
+  rack: readonly T[],
+  drafted: readonly D[],
+  tileFor: (entry: D) => T,
+): T[] {
+  let slots = buildRackSlots(rack, drafted);
+  for (const entry of drafted) {
+    slots = fillRackSlot(slots, entry.slot, tileFor(entry));
+  }
+  return compactRack(slots);
+}
+
+/**
  * Move one tile within the occupied slots. Holes never move, so a reorder
  * cannot make the rest of the rack jump.
  */
