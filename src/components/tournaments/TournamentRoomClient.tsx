@@ -265,16 +265,18 @@ function TableLedgerRow({
     );
   }
 
-  const href =
-    table.status === "live" && table.gameId
-      ? `/watch/${table.gameId}`
-      : `/tournaments/${slug}/table/${table.tableNumber}`;
-
   const isPlayerOnTable = Boolean(
     viewerUserId &&
       (table.playerOneUserId === viewerUserId ||
         table.playerTwoUserId === viewerUserId),
   );
+
+  const href =
+    table.status === "live" && table.gameId
+      ? isPlayerOnTable
+        ? `/game/${table.gameId}`
+        : `/watch/${table.gameId}`
+      : `/tournaments/${slug}/table/${table.tableNumber}`;
 
   const winnerSeat = slip?.winnerSeat;
   const entry1 = s1 ? entryByUserId?.get(s1.userId) : undefined;
@@ -345,7 +347,7 @@ function TableLedgerRow({
             onClick={() => playTactileCue("tick")}
             className="text-[11.5px] font-semibold whitespace-nowrap text-gold-ink underline-offset-4 hover:underline"
           >
-            {isMine ? "Open table" : "Look on"} &rsaquo;
+            {isPlayerOnTable ? "Play" : isMine ? "Open table" : "Look on"} &rsaquo;
           </Link>
         </div>
       </div>
@@ -652,21 +654,25 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
   const [viewRound, setViewRound] = useState<number | null>(null);
   const [leftTab, setLeftTab] = useState<"players" | "room">("players");
   const [copiedLink, setCopiedLink] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
       const res = await fetch(`/api/tournaments/${slug}`, { cache: "no-store" });
       if (!res.ok) {
         if (res.status === 404) setError("Tournament not found.");
+        else setLoadFailed(true);
         return;
       }
       const data = (await res.json()) as TournamentRoomSnapshot;
       setRoom(data);
+      setLoadFailed(false);
       if (data.tournament.status === "draft" && data.isCrew) {
         setDirectorMode(true);
       }
     } catch {
-      // Keep last known snapshot.
+      // Keep last known snapshot but say we're out of touch.
+      setLoadFailed(true);
     } finally {
       setLoading(false);
     }
@@ -874,16 +880,31 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
       <AppShell active="tournaments" focus>
         <div className="mx-auto w-full max-w-[920px] px-5 pt-8 sm:px-8">
           <Panel className="p-6">
-            <h1 className="text-[18px] font-bold text-ink">Tournament not found</h1>
+            <h1 className="text-[18px] font-bold text-ink">
+              {loadFailed ? "Can't reach the server" : "Tournament not found"}
+            </h1>
             <p className="mt-1 text-[13px] text-muted">
-              This event link may have expired or been removed.
+              {loadFailed
+                ? "The room didn't load. Check your connection and try again."
+                : "This event link may have expired or been removed."}
             </p>
-            <Link
-              href="/tournaments"
-              className="koala-btn-amber mt-4 inline-flex min-h-[44px] items-center rounded-[10px] px-5 text-[13px] font-extrabold"
-            >
-              Back to noticeboard
-            </Link>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {loadFailed ? (
+                <button
+                  type="button"
+                  onClick={() => void refresh()}
+                  className="koala-btn-amber inline-flex min-h-[44px] cursor-pointer items-center rounded-[10px] px-5 text-[13px] font-extrabold"
+                >
+                  Try again
+                </button>
+              ) : null}
+              <Link
+                href="/tournaments"
+                className="inline-flex min-h-[44px] items-center rounded-[10px] border border-line bg-surface px-5 text-[13px] font-bold text-ink transition hover:bg-surface-2"
+              >
+                Back to noticeboard
+              </Link>
+            </div>
           </Panel>
         </div>
       </AppShell>

@@ -65,6 +65,7 @@ export function DirectorPanel({
   const [manualPairs, setManualPairs] = useState<Array<{ p1UserId: string; p2UserId: string }>>([]);
   const [manualByeUserId, setManualByeUserId] = useState<string | null>(null);
   const [pickedUserId, setPickedUserId] = useState<string | null>(null);
+  const [finishArmed, setFinishArmed] = useState(false);
 
   const [activeTool, setActiveTool] = useState<
     "add_player" | "crew" | "door" | "announce" | "audit" | null
@@ -491,10 +492,21 @@ export function DirectorPanel({
               {canPairOrManage && (t.status === "live" || t.status === "paused") && (
                 <button
                   type="button"
-                  onClick={onFinish}
-                  className="min-h-[38px] cursor-pointer rounded-[6px] border border-gold-ink/40 px-3.5 text-[12.5px] font-semibold whitespace-nowrap text-gold-ink transition hover:bg-gold/10"
+                  onClick={() => {
+                    if (!finishArmed) {
+                      setFinishArmed(true);
+                      return;
+                    }
+                    setFinishArmed(false);
+                    onFinish();
+                  }}
+                  className={`min-h-[38px] cursor-pointer rounded-[6px] border px-3.5 text-[12.5px] font-semibold whitespace-nowrap transition ${
+                    finishArmed
+                      ? "border-crimson/50 bg-crimson/10 text-crimson-ink hover:bg-crimson/20"
+                      : "border-gold-ink/40 text-gold-ink hover:bg-gold/10"
+                  }`}
                 >
-                  Finish event
+                  {finishArmed ? "Confirm finish" : "Finish event"}
                 </button>
               )}
               {canPairOrManage && t.status === "final" && (

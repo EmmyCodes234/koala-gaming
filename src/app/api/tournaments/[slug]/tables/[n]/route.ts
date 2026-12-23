@@ -15,7 +15,9 @@ export async function GET(
   context: { params: Promise<{ slug: string; n: string }> },
 ) {
   const ip = getClientIp(req);
-  const limited = rateLimit(`trn_tbl_get::${ip}`, 300, 60_000);
+  const user = await getCurrentUser();
+  const sessionKey = user?.id ?? `ip:${ip}`;
+  const limited = rateLimit(`trn_tbl_get::${sessionKey}`, 300, 60_000);
   if (!limited.allowed) {
     return NextResponse.json({ error: "Too many requests." }, { status: 429 });
   }
@@ -25,8 +27,6 @@ export async function GET(
     return NextResponse.json({ error: "Invalid table number." }, { status: 400 });
   }
 
-  const user = await getCurrentUser();
-  const sessionKey = user?.id ?? `ip:${ip}`;
   const snap = await getWaitingRoom(slug, tableNumber, user?.id, sessionKey);
   if (!snap) {
     return NextResponse.json({ error: "Table not found." }, { status: 404 });
@@ -46,7 +46,9 @@ export async function POST(
     return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
   }
   const ip = getClientIp(req);
-  const limited = rateLimit(`trn_tbl_act::${ip}`, 180, 60_000);
+  const user = await getCurrentUser();
+  const sessionKey = user?.id ?? `ip:${ip}`;
+  const limited = rateLimit(`trn_tbl_act::${sessionKey}`, 300, 60_000);
   if (!limited.allowed) {
     return NextResponse.json({ error: "Too many requests." }, { status: 429 });
   }
@@ -80,8 +82,6 @@ export async function POST(
     return NextResponse.json({ error: "Invalid table action." }, { status: 400 });
   }
 
-  const user = await getCurrentUser();
-  const sessionKey = user?.id ?? `ip:${ip}`;
   const res = await performTableAction({
     slug,
     tableNumber,

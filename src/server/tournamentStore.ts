@@ -670,6 +670,20 @@ export async function withdrawFromTournament(
   const entry = bundle.entries.find((e) => e.userId === user.id);
   if (!entry) return { ok: false, error: "You are not entered in this event." };
 
+  const openTable = bundle.tables.find(
+    (t) =>
+      t.roundNumber === tournament.currentRound &&
+      (t.playerOneUserId === user.id || t.playerTwoUserId === user.id) &&
+      t.status !== "recorded",
+  );
+  if (openTable) {
+    return {
+      ok: false,
+      error:
+        "Finish your current round first, or ask a director to forfeit your table.",
+    };
+  }
+
   await convexMutation(api.tournaments.putEntry, {
     entry: { ...entry, status: "withdrawn" },
   });
@@ -907,6 +921,19 @@ export async function finishTournament(
   });
   if (bundle?.tables.some((t) => t.status === "disputed")) {
     return { ok: false, error: "Resolve open disputes before finishing." };
+  }
+  if (tournament.status === "final" || tournament.status === "archived") {
+    return { ok: false, error: "This event is already finished." };
+  }
+  const unrecorded =
+    bundle?.tables.filter(
+      (t) => t.roundNumber === tournament.currentRound && t.status !== "recorded",
+    ) ?? [];
+  if (unrecorded.length > 0) {
+    return {
+      ok: false,
+      error: `${unrecorded.length} table${unrecorded.length === 1 ? "" : "s"} still unrecorded. Post, forfeit or void them first.`,
+    };
   }
 
   const nextStatus = tournament.rated ? "final" : "archived";
@@ -2004,10 +2031,17 @@ export async function repairUnstartedRound(
   });
   if (!bundle) return { ok: false, error: "Event not found.", status: 404 };
   const roundTables = bundle.tables.filter((t) => t.roundNumber === tournament.currentRound);
-  if (roundTables.some((t) => t.status === "live" || (t.status === "recorded" && !t.isBye))) {
+  if (
+    roundTables.some(
+      (t) =>
+        t.status === "live" ||
+        t.status === "disputed" ||
+        (t.status === "recorded" && !t.isBye),
+    )
+  ) {
     return {
       ok: false,
-      error: "Cannot re-pair after a game has started or recorded.",
+      error: "Cannot re-pair after a game has started, recorded or been disputed.",
       status: 409,
     };
   }

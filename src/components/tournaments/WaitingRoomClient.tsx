@@ -106,6 +106,7 @@ export function WaitingRoomClient({
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [pendingOfflineCount, setPendingOfflineCount] = useState(0);
   const [now, setNow] = useState(Date.now());
   const autoSeatedRef = useRef(false);
@@ -136,13 +137,16 @@ export function WaitingRoomClient({
       });
       if (!res.ok) {
         if (res.status === 404) setError("Table not found.");
+        else setLoadFailed(true);
         return;
       }
       const data = (await res.json()) as WaitingRoomSnapshot;
       setSnap(data);
+      setLoadFailed(false);
       setNow(Date.now());
     } catch {
-      // Keep last known snapshot.
+      // Keep last known snapshot, but don't pretend we're connected.
+      setLoadFailed(true);
     } finally {
       setLoading(false);
     }
@@ -239,7 +243,8 @@ export function WaitingRoomClient({
       setNow(Date.now());
     }, 250);
 
-    const beatMs = tbl.status === "set" ? 800 : 10_000;
+    const autoDeal = snap.tournament.where !== "in_person";
+    const beatMs = tbl.status === "set" && autoDeal ? 800 : 10_000;
     const beat = window.setInterval(() => {
       if (snap.mySeatIndex !== null) void sendAction("heartbeat");
       else void sendAction("look_on");
@@ -266,13 +271,31 @@ export function WaitingRoomClient({
       <AppShell active="tournaments">
         <div className="mx-auto w-full max-w-[680px] px-5 pt-8 sm:px-8">
           <Panel className="p-6">
-            <h1 className="text-[18px] font-bold text-ink">Table not found</h1>
-            <Link
-              href={`/tournaments/${slug}`}
-              className="koala-btn-amber mt-4 inline-flex min-h-[44px] items-center rounded-[10px] px-5 text-[13px] font-extrabold"
-            >
-              Back to room
-            </Link>
+            <h1 className="text-[18px] font-bold text-ink">
+              {loadFailed ? "Can't reach the table" : "Table not found"}
+            </h1>
+            <p className="mt-1 text-[13px] text-muted">
+              {loadFailed
+                ? "The table didn't load. Check your connection and try again."
+                : "This table may have moved or the link is wrong."}
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {loadFailed ? (
+                <button
+                  type="button"
+                  onClick={() => void fetchSnapshot()}
+                  className="koala-btn-amber inline-flex min-h-[44px] cursor-pointer items-center rounded-[10px] px-5 text-[13px] font-extrabold"
+                >
+                  Try again
+                </button>
+              ) : null}
+              <Link
+                href={`/tournaments/${slug}`}
+                className="inline-flex min-h-[44px] items-center rounded-[10px] border border-line bg-surface px-5 text-[13px] font-bold text-ink transition hover:bg-surface-2"
+              >
+                Back to room
+              </Link>
+            </div>
           </Panel>
         </div>
       </AppShell>

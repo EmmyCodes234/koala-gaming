@@ -17,12 +17,12 @@ export async function GET(
   context: { params: Promise<{ slug: string }> },
 ) {
   const ip = getClientIp(req);
-  const limited = rateLimit(`trn_room::${ip}`, 240, 60_000);
+  const user = await getCurrentUser();
+  const limited = rateLimit(`trn_room::${user?.id ?? `ip:${ip}`}`, 240, 60_000);
   if (!limited.allowed) {
     return NextResponse.json({ error: "Too many requests." }, { status: 429 });
   }
   const { slug } = await context.params;
-  const user = await getCurrentUser();
   const room = await getTournamentRoom(slug, user?.id);
   if (!room) {
     return NextResponse.json({ error: "Tournament not found." }, { status: 404 });
@@ -86,7 +86,10 @@ export async function POST(
 
   if (body.action === "publish") {
     const res = await publishTournament(slug, user);
-    if (!res.ok) return NextResponse.json({ error: res.error }, { status: 403 });
+    if (!res.ok) {
+      const status = /only the host|only a director|can publish/i.test(res.error) ? 403 : 409;
+      return NextResponse.json({ error: res.error }, { status });
+    }
     return NextResponse.json({ ok: true, tournament: res.tournament }, { headers: { "Cache-Control": "no-store" } });
   }
 
@@ -101,7 +104,10 @@ export async function POST(
 
   if (body.action === "finish") {
     const res = await finishTournament(slug, user);
-    if (!res.ok) return NextResponse.json({ error: res.error }, { status: 403 });
+    if (!res.ok) {
+      const status = /only the host|only a director|can finish/i.test(res.error) ? 403 : 409;
+      return NextResponse.json({ error: res.error }, { status });
+    }
     return NextResponse.json({ ok: true, tournament: res.tournament }, { headers: { "Cache-Control": "no-store" } });
   }
 

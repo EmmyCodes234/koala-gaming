@@ -4,18 +4,23 @@ import { assertServerKey, clean } from "./lib/guards";
 
 type AnyRecord = Record<string, unknown>;
 
-async function bumpTournamentRevision(ctx: MutationCtx, tournamentId: string, now: number): Promise<void> {
+/**
+ * Child writes (entries, rounds, tables, feed) keep the room's realtime
+ * fingerprint fresh through `updatedAt`, but must never bump `revision`:
+ * that is the optimistic-concurrency token for tournament-level actions
+ * (pause, finish, settings), so a heartbeat bumping it makes every director
+ * action fail with OCC_CONFLICT mid-round.
+ */
+async function touchTournament(ctx: MutationCtx, tournamentId: string, now: number): Promise<void> {
   const row = await ctx.db
     .query("tournaments")
     .withIndex("by_public_id", (q) => q.eq("id", tournamentId))
     .unique();
   if (!row) return;
   const data = row.data as AnyRecord;
-  const nextRevision = (typeof row.revision === "number" ? row.revision : 0) + 1;
   await ctx.db.patch(row._id, {
-    revision: nextRevision,
     updatedAt: now,
-    data: clean({ ...data, revision: nextRevision, updatedAt: now }),
+    data: clean({ ...data, updatedAt: now }),
   });
 }
 
@@ -120,8 +125,8 @@ export const getRoomBundle = query({
       .unique();
     if (!tournament) return null;
 
-    // Safety caps, sized far beyond a real one-day event (128 players × 9
-    // rounds ≈ 600 tables). Hitting one is reported, never silent.
+    // Safety caps, sized far beyond a real one-day event (128 players Ã— 9
+    // rounds â‰ˆ 600 tables). Hitting one is reported, never silent.
     const ENTRY_LIMIT = 500;
     const ROUND_LIMIT = 100;
     const TABLE_LIMIT = 2000;
@@ -324,7 +329,7 @@ export const putEntry = mutation({
     } else {
       await ctx.db.insert("tournamentEntries", row);
     }
-    await bumpTournamentRevision(ctx, String(e.tournamentId), now);
+    await touchTournament(ctx, String(e.tournamentId), now);
     return payload;
   },
 });
@@ -356,7 +361,7 @@ export const putRound = mutation({
     } else {
       await ctx.db.insert("tournamentRounds", row);
     }
-    await bumpTournamentRevision(ctx, String(r.tournamentId), now);
+    await touchTournament(ctx, String(r.tournamentId), now);
     return payload;
   },
 });
@@ -399,7 +404,7 @@ export const putTable = mutation({
     } else {
       await ctx.db.insert("tournamentTables", row);
     }
-    await bumpTournamentRevision(ctx, String(tbl.tournamentId), now);
+    await touchTournament(ctx, String(tbl.tournamentId), now);
     return payload;
   },
 });
@@ -419,7 +424,7 @@ export const appendFeed = mutation({
       tournamentId: String(item.tournamentId),
       createdAt: now,
     });
-    await bumpTournamentRevision(ctx, String(item.tournamentId), Date.now());
+    await touchTournament(ctx, String(item.tournamentId), Date.now());
     return item;
   },
 });
@@ -513,7 +518,7 @@ export const deleteRoundTables = mutation({
     if (round) {
       await ctx.db.delete(round._id);
     }
-    await bumpTournamentRevision(ctx, args.tournamentId, Date.now());
+    await touchTournament(ctx, args.tournamentId, Date.now());
     return { deletedTables: tables.length };
   },
 });
@@ -566,3 +571,4 @@ export const archiveExpiredRatedInternal = internalMutation({
     return { archived };
   },
 });
+

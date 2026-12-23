@@ -104,7 +104,7 @@ export function ResultSheetModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 backdrop-blur-[1px] sm:items-center"
+      className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-[1px] sm:items-center"
       onClick={onClose}
     >
       <div
@@ -114,7 +114,7 @@ export function ResultSheetModal({
         className="w-full max-w-[460px]"
         onClick={(e) => e.stopPropagation()}
       >
-        <Panel className="p-5 sm:p-6">
+        <Panel className="max-h-[calc(100dvh-1rem)] overflow-y-auto p-5 sm:p-6">
           <div className="flex items-start justify-between gap-2">
             <div>
               <h3 className="text-[17px] font-bold text-ink">
@@ -163,6 +163,16 @@ export function ResultSheetModal({
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
+                  if (p1Score.trim() === "" || p2Score.trim() === "") {
+                    setError("Enter both scores before posting the result.");
+                    return;
+                  }
+                  const n1 = Number(p1Score);
+                  const n2 = Number(p2Score);
+                  if (!Number.isFinite(n1) || !Number.isFinite(n2) || n1 < 0 || n2 < 0) {
+                    setError("Scores must be zero or a positive number.");
+                    return;
+                  }
                   void submit({
                     action:
                       table.status === "disputed"
@@ -170,8 +180,8 @@ export function ResultSheetModal({
                         : isEdit
                           ? "amend_result"
                           : "post_result",
-                    p1Score: Number(p1Score),
-                    p2Score: Number(p2Score),
+                    p1Score: n1,
+                    p2Score: n2,
                     firstSeat,
                     reason,
                   });
