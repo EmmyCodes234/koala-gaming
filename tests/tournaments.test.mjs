@@ -340,6 +340,69 @@ test("buildPairingPreview simulates the full remaining schedule matrix", async (
   }
 });
 
+test("buildPairingPreview is division-aware: no cross-division pairs, one bye per odd division", async () => {
+  const trn = await loadBundle("src/lib/tournaments.ts");
+  // Division 1: 3 players (odd -> 1 bye). Division 2: 5 players (odd -> 1 bye).
+  const entries = [
+    makeEntry("ana", 1, { divisionId: "div_1" }),
+    makeEntry("ben", 2, { divisionId: "div_1" }),
+    makeEntry("cy", 3, { divisionId: "div_1" }),
+    makeEntry("dee", 4, { divisionId: "div_2" }),
+    makeEntry("eli", 5, { divisionId: "div_2" }),
+    makeEntry("fay", 6, { divisionId: "div_2" }),
+    makeEntry("gus", 7, { divisionId: "div_2" }),
+    makeEntry("hal", 8, { divisionId: "div_2" }),
+  ];
+  const divisionOf = new Map(entries.map((e) => [e.userId, e.divisionId]));
+  const preview = trn.buildPairingPreview({
+    entries,
+    previousTables: [],
+    roundNumber: 1,
+    intent: "similar_records",
+    allowRepeat: true,
+    divisions: [
+      { id: "div_1", name: "Division 1" },
+      { id: "div_2", name: "Division 2" },
+    ],
+  });
+  for (const tbl of preview.tables) {
+    assert.equal(divisionOf.get(tbl.p1UserId), tbl.divisionId);
+    assert.equal(divisionOf.get(tbl.p2UserId), tbl.divisionId);
+  }
+  // 3 players in div_1 -> 1 table + 1 bye; 5 in div_2 -> 2 tables + 1 bye.
+  assert.equal(preview.tables.length, 3);
+  assert.equal(preview.byeUsers.length, 2);
+  assert.deepEqual(
+    preview.byeUsers.map((b) => b.divisionId).sort(),
+    ["div_1", "div_2"],
+  );
+  // Every player is placed exactly once across tables + byes.
+  const placed = [
+    ...preview.tables.flatMap((tbl) => [tbl.p1UserId, tbl.p2UserId]),
+    ...preview.byeUsers.map((b) => b.userId),
+  ].sort();
+  assert.deepEqual(placed, entries.map((e) => e.userId).sort());
+  // The published draw uses the same helper, so it cannot diverge.
+  const published = trn.pairRoundDivisionAware({
+    entries,
+    previousTables: [],
+    roundNumber: 1,
+    intent: "similar_records",
+    divisions: [
+      { id: "div_1" },
+      { id: "div_2" },
+    ],
+  });
+  assert.deepEqual(
+    published.pairings.map((p) => [p.p1.userId, p.p2.userId, p.divisionId]),
+    preview.tables.map((tbl) => [tbl.p1UserId, tbl.p2UserId, tbl.divisionId]),
+  );
+  assert.deepEqual(
+    published.byeEntries.map((e) => e.userId),
+    preview.byeUsers.map((b) => b.userId),
+  );
+});
+
 test("recomputeEntriesFromTables derives canonical standings across amendments and voids", async () => {
   const trn = await loadBundle("src/lib/tournaments.ts");
   const entries = [

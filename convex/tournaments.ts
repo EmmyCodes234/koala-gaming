@@ -301,8 +301,24 @@ export const putTournament = mutation({
   },
 });
 
+export const getEntryById = query({
+  args: { serverKey: v.string(), id: v.string() },
+  handler: async (ctx, args) => {
+    assertServerKey(args.serverKey);
+    const row = await ctx.db
+      .query("tournamentEntries")
+      .withIndex("by_public_id", (q) => q.eq("id", args.id))
+      .unique();
+    return row?.data ?? null;
+  },
+});
+
 export const putEntry = mutation({
-  args: { serverKey: v.string(), entry: v.any() },
+  args: {
+    serverKey: v.string(),
+    entry: v.any(),
+    expectedUpdatedAt: v.optional(v.number()),
+  },
   handler: async (ctx, args) => {
     assertServerKey(args.serverKey);
     const e = args.entry as AnyRecord;
@@ -315,6 +331,13 @@ export const putEntry = mutation({
       .query("tournamentEntries")
       .withIndex("by_public_id", (q) => q.eq("id", e.id as string))
       .unique();
+    if (
+      args.expectedUpdatedAt !== undefined &&
+      existing &&
+      existing.updatedAt !== args.expectedUpdatedAt
+    ) {
+      throw new Error("OCC_CONFLICT");
+    }
     const row = {
       data: payload,
       id: String(e.id),
@@ -335,7 +358,11 @@ export const putEntry = mutation({
 });
 
 export const putRound = mutation({
-  args: { serverKey: v.string(), round: v.any() },
+  args: {
+    serverKey: v.string(),
+    round: v.any(),
+    expectedUpdatedAt: v.optional(v.number()),
+  },
   handler: async (ctx, args) => {
     assertServerKey(args.serverKey);
     const r = args.round as AnyRecord;
@@ -348,6 +375,13 @@ export const putRound = mutation({
       .query("tournamentRounds")
       .withIndex("by_public_id", (q) => q.eq("id", r.id as string))
       .unique();
+    if (
+      args.expectedUpdatedAt !== undefined &&
+      existing &&
+      existing.updatedAt !== args.expectedUpdatedAt
+    ) {
+      throw new Error("OCC_CONFLICT");
+    }
     const row = {
       data: payload,
       id: String(r.id),
@@ -487,6 +521,411 @@ export const putTable = mutation({
       await ctx.db.insert("tournamentTables", row);
     }
     await touchTournament(ctx, String(tbl.tournamentId), now);
+    return payload;
+  },
+});
+
+/**
+ * Narrow writes for hot, concurrent paths.
+ *
+ * Whole-document `putTable`/`putEntry` from a stale snapshot loses a
+ * concurrent writer's change in the same field group (the other player's
+ * seat, a standings recompute, a check-in). The mutations below read the
+ * current row inside the transaction and either merge only the caller's
+ * owned fields (`patchTable`/`patchEntry`) or recompute the table lifecycle
+ * from current state (seat/hold/nudge/presence), so two players acting at
+ * once can never erase each other.
+ */
+
+async function loadTableRow(ctx: MutationCtx, tableId: string) {
+  return await ctx.db
+    .query("tournamentTables")
+    .withIndex("by_public_id", (q) => q.eq("id", tableId))
+    .unique();
+}
+type TableRow = NonNullable<Awaited<ReturnType<typeof loadTableRow>>>;
+
+async function replaceTableRow(
+  ctx: MutationCtx,
+  row: TableRow,
+  data: AnyRecord,
+  now: number,
+): Promise<AnyRecord> {
+  const payload = clean({ ...data, updatedAt: now });
+  await ctx.db.replace(row._id, {
+    data: payload,
+    id: String(data.id ?? row.id),
+    tournamentId: String(data.tournamentId ?? row.tournamentId),
+    roundNumber: typeof data.roundNumber === "number" ? data.roundNumber : row.roundNumber,
+    tableNumber: typeof data.tableNumber === "number" ? data.tableNumber : row.tableNumber,
+    status: String(data.status ?? row.status),
+    ...(typeof data.playerOneUserId === "string" ? { playerOneUserId: data.playerOneUserId } : {}),
+    ...(typeof data.playerTwoUserId === "string" ? { playerTwoUserId: data.playerTwoUserId } : {}),
+    ...(typeof data.gameId === "string" ? { gameId: data.gameId } : {}),
+    updatedAt: now,
+  });
+  return payload;
+}
+
+function cloneSeats(data: AnyRecord): AnyRecord[] {
+  const seats = data.seats as AnyRecord[] | undefined;
+  return Array.isArray(seats) ? seats.map((s) => ({ ...s })) : [];
+}
+
+export const patchTable = mutation({
+  args: {
+    serverKey: v.string(),
+    tableId: v.string(),
+    patch: v.any(),
+    expectedUpdatedAt: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    assertServerKey(args.serverKey);
+    const row = await loadTableRow(ctx, args.tableId);
+    if (!row) throw new Error("TABLE_NOT_FOUND");
+    if (
+      args.expectedUpdatedAt !== undefined &&
+      row.updatedAt !== args.expectedUpdatedAt
+    ) {
+      throw new Error("OCC_CONFLICT");
+    }
+    const safePatch = { ...((args.patch as AnyRecord) ?? {}) };
+    delete safePatch.id;
+    delete safePatch.tournamentId;
+    const now = Date.now();
+    const payload = await replaceTableRow(
+      ctx,
+      row,
+      { ...((row.data as AnyRecord) ?? {}), ...safePatch },
+      now,
+    );
+    await touchTournament(ctx, row.tournamentId, now);
+    return payload;
+  },
+});
+
+export const patchEntry = mutation({
+  args: {
+    serverKey: v.string(),
+    entryId: v.string(),
+    patch: v.any(),
+    expectedUpdatedAt: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    assertServerKey(args.serverKey);
+    const existing = await ctx.db
+      .query("tournamentEntries")
+      .withIndex("by_public_id", (q) => q.eq("id", args.entryId))
+      .unique();
+    if (!existing) throw new Error("ENTRY_NOT_FOUND");
+    if (
+      args.expectedUpdatedAt !== undefined &&
+      existing.updatedAt !== args.expectedUpdatedAt
+    ) {
+      throw new Error("OCC_CONFLICT");
+    }
+    const safePatch = { ...((args.patch as AnyRecord) ?? {}) };
+    delete safePatch.id;
+    delete safePatch.tournamentId;
+    const now = Date.now();
+    const merged = { ...((existing.data as AnyRecord) ?? {}), ...safePatch };
+    const payload = clean({ ...merged, updatedAt: now });
+    await ctx.db.replace(existing._id, {
+      data: payload,
+      id: String(merged.id ?? existing.id),
+      tournamentId: String(merged.tournamentId ?? existing.tournamentId),
+      userId: String(merged.userId ?? existing.userId),
+      status: String(merged.status ?? existing.status),
+      divisionId: String(merged.divisionId ?? existing.divisionId),
+      updatedAt: now,
+    });
+    await touchTournament(ctx, String(merged.tournamentId ?? existing.tournamentId), now);
+    return payload;
+  },
+});
+
+/**
+ * Hold expiry, stale-looker pruning and (optionally) one seat's presence —
+ * recomputed from the current row so concurrent polls never clobber seats.
+ * Presence-only updates skip the tournament touch to avoid churning the
+ * room fingerprint on every heartbeat.
+ */
+export const applyTableLifecycle = mutation({
+  args: {
+    serverKey: v.string(),
+    tableId: v.string(),
+    now: v.number(),
+    dealMs: v.number(),
+    presenceMs: v.number(),
+    seatIndexToTouch: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    assertServerKey(args.serverKey);
+    const row = await loadTableRow(ctx, args.tableId);
+    if (!row) throw new Error("TABLE_NOT_FOUND");
+    const data = { ...((row.data as AnyRecord) ?? {}) };
+    let changed = false;
+    let lifecycleChanged = false;
+
+    const hold = data.hold as AnyRecord | undefined;
+    if (hold && typeof hold.expiresAt === "number" && args.now >= hold.expiresAt) {
+      delete data.hold;
+      const seats = cloneSeats(data);
+      const bothSeated =
+        seats.length >= 2 && Boolean(seats[0]?.seatedAt) && Boolean(seats[1]?.seatedAt);
+      if (bothSeated) {
+        data.status = "set";
+        data.dealCountdownEndsAt = args.now + args.dealMs;
+      } else if (seats.some((s) => Boolean(s.seatedAt))) {
+        data.status = "half_seated";
+      } else {
+        data.status = "waiting";
+      }
+      changed = true;
+      lifecycleChanged = true;
+    }
+
+    const lookers = (data.lookers as AnyRecord[] | undefined) ?? [];
+    const freshLookers = lookers.filter(
+      (l) => args.now - (typeof l.lastSeenAt === "number" ? l.lastSeenAt : 0) <= args.presenceMs,
+    );
+    if (freshLookers.length !== lookers.length) {
+      data.lookers = freshLookers;
+      changed = true;
+    }
+
+    if (
+      args.seatIndexToTouch !== undefined &&
+      (data.status === "waiting" ||
+        data.status === "half_seated" ||
+        data.status === "set" ||
+        data.status === "held")
+    ) {
+      const seats = cloneSeats(data);
+      const seat = seats[args.seatIndexToTouch];
+      if (seat && (!seat.lastSeenAt || args.now - (seat.lastSeenAt as number) > 10_000)) {
+        seat.lastSeenAt = args.now;
+        data.seats = seats;
+        changed = true;
+      }
+    }
+
+    if (!changed) return clean({ ...data, updatedAt: row.updatedAt });
+    const payload = await replaceTableRow(ctx, row, data, args.now);
+    if (lifecycleChanged) await touchTournament(ctx, row.tournamentId, args.now);
+    return payload;
+  },
+});
+
+export const setSeatSeated = mutation({
+  args: {
+    serverKey: v.string(),
+    tableId: v.string(),
+    seatIndex: v.number(),
+    seated: v.boolean(),
+    now: v.number(),
+    dealMs: v.number(),
+  },
+  handler: async (ctx, args) => {
+    assertServerKey(args.serverKey);
+    const row = await loadTableRow(ctx, args.tableId);
+    if (!row) throw new Error("TABLE_NOT_FOUND");
+    const data = { ...((row.data as AnyRecord) ?? {}) };
+    if (data.status === "live" || data.status === "recorded") {
+      return { ok: true as const, changed: false, table: clean(data) };
+    }
+    const seats = cloneSeats(data);
+    const mySeat = seats[args.seatIndex];
+    if (!mySeat) return { ok: false as const, reason: "seat_missing", table: clean(data) };
+
+    if (args.seated) {
+      mySeat.seatedAt = mySeat.seatedAt ?? args.now;
+      mySeat.lastSeenAt = args.now;
+      const hold = data.hold as AnyRecord | undefined;
+      const holdActive =
+        data.status === "held" &&
+        hold &&
+        typeof hold.expiresAt === "number" &&
+        args.now < hold.expiresAt;
+      const bothSeated =
+        seats.length >= 2 && Boolean(seats[0]?.seatedAt) && Boolean(seats[1]?.seatedAt);
+      const nextStatus = holdActive ? "held" : bothSeated ? "set" : "half_seated";
+      data.status = nextStatus;
+      data.dealCountdownEndsAt =
+        nextStatus === "set"
+          ? ((data.dealCountdownEndsAt as number | undefined) ?? args.now + args.dealMs)
+          : undefined;
+    } else {
+      mySeat.seatedAt = undefined;
+      mySeat.lastSeenAt = args.now;
+      const otherSeated = seats.some((s, idx) => idx !== args.seatIndex && Boolean(s.seatedAt));
+      data.status = otherSeated ? "half_seated" : "waiting";
+      data.dealCountdownEndsAt = undefined;
+      delete data.hold;
+    }
+    data.seats = seats;
+    const payload = await replaceTableRow(ctx, row, data, args.now);
+    await touchTournament(ctx, row.tournamentId, args.now);
+    return { ok: true as const, changed: true, table: payload };
+  },
+});
+
+export const placeTableHold = mutation({
+  args: {
+    serverKey: v.string(),
+    tableId: v.string(),
+    seatIndex: v.number(),
+    userId: v.string(),
+    handle: v.string(),
+    name: v.string(),
+    now: v.number(),
+    holdMs: v.number(),
+  },
+  handler: async (ctx, args) => {
+    assertServerKey(args.serverKey);
+    const row = await loadTableRow(ctx, args.tableId);
+    if (!row) throw new Error("TABLE_NOT_FOUND");
+    const data = { ...((row.data as AnyRecord) ?? {}) };
+    if (data.status === "live" || data.status === "recorded") {
+      return { ok: false as const, reason: "table_closed", table: clean(data) };
+    }
+    const seats = cloneSeats(data);
+    const mySeat = seats[args.seatIndex];
+    if (!mySeat) return { ok: false as const, reason: "seat_missing", table: clean(data) };
+    if (mySeat.holdUsed) return { ok: false as const, reason: "hold_used", table: clean(data) };
+    mySeat.holdUsed = true;
+    mySeat.lastSeenAt = args.now;
+    data.seats = seats;
+    data.status = "held";
+    data.dealCountdownEndsAt = undefined;
+    data.hold = {
+      byUserId: args.userId,
+      byHandle: args.handle,
+      byName: args.name,
+      startedAt: args.now,
+      expiresAt: args.now + args.holdMs,
+    };
+    const payload = await replaceTableRow(ctx, row, data, args.now);
+    await touchTournament(ctx, row.tournamentId, args.now);
+    return { ok: true as const, changed: true, table: payload };
+  },
+});
+
+export const appendTableNudge = mutation({
+  args: {
+    serverKey: v.string(),
+    tableId: v.string(),
+    fromUserId: v.string(),
+    toUserId: v.string(),
+    now: v.number(),
+    cooldownMs: v.number(),
+  },
+  handler: async (ctx, args) => {
+    assertServerKey(args.serverKey);
+    const row = await loadTableRow(ctx, args.tableId);
+    if (!row) throw new Error("TABLE_NOT_FOUND");
+    const data = { ...((row.data as AnyRecord) ?? {}) };
+    const nudges = [...(((data.nudges as AnyRecord[] | undefined) ?? []).map((n) => ({ ...n })))];
+    const last = nudges
+      .filter((n) => n.fromUserId === args.fromUserId)
+      .sort((a, b) => (b.sentAt as number) - (a.sentAt as number))[0];
+    if (last && args.now - (last.sentAt as number) < args.cooldownMs) {
+      return { ok: false as const, reason: "cooldown", table: clean(data) };
+    }
+    nudges.push({ fromUserId: args.fromUserId, toUserId: args.toUserId, sentAt: args.now });
+    data.nudges = nudges;
+    const payload = await replaceTableRow(ctx, row, data, args.now);
+    await touchTournament(ctx, row.tournamentId, args.now);
+    return { ok: true as const, changed: true, table: payload };
+  },
+});
+
+export const escalateTable = mutation({
+  args: {
+    serverKey: v.string(),
+    tableId: v.string(),
+    reason: v.string(),
+    now: v.number(),
+  },
+  handler: async (ctx, args) => {
+    assertServerKey(args.serverKey);
+    const row = await loadTableRow(ctx, args.tableId);
+    if (!row) throw new Error("TABLE_NOT_FOUND");
+    const data = { ...((row.data as AnyRecord) ?? {}) };
+    if (data.escalatedAt) return { ok: true as const, changed: false, table: clean(data) };
+    data.escalatedAt = args.now;
+    data.escalatedReason = args.reason;
+    const payload = await replaceTableRow(ctx, row, data, args.now);
+    await touchTournament(ctx, row.tournamentId, args.now);
+    return { ok: true as const, changed: true, table: payload };
+  },
+});
+
+export const touchTableLooker = mutation({
+  args: {
+    serverKey: v.string(),
+    tableId: v.string(),
+    sessionKey: v.string(),
+    userId: v.optional(v.string()),
+    handle: v.optional(v.string()),
+    name: v.optional(v.string()),
+    addLooker: v.boolean(),
+    now: v.number(),
+    presenceMs: v.number(),
+  },
+  handler: async (ctx, args) => {
+    assertServerKey(args.serverKey);
+    const row = await loadTableRow(ctx, args.tableId);
+    if (!row) throw new Error("TABLE_NOT_FOUND");
+    const data = { ...((row.data as AnyRecord) ?? {}) };
+    const lookers = ((data.lookers as AnyRecord[] | undefined) ?? [])
+      .filter(
+        (l) =>
+          l.sessionKey !== args.sessionKey &&
+          args.now - (typeof l.lastSeenAt === "number" ? l.lastSeenAt : 0) <= args.presenceMs,
+      )
+      .map((l) => ({ ...l }));
+    if (args.addLooker) {
+      lookers.push({
+        userId: args.userId,
+        handle: args.handle,
+        name: args.name,
+        sessionKey: args.sessionKey,
+        lastSeenAt: args.now,
+      });
+    }
+    data.lookers = lookers;
+    const payload = await replaceTableRow(ctx, row, data, args.now);
+    return payload;
+  },
+});
+
+/** Director seats a player (or everyone) — recomputed from the current row. */
+export const seatTableByCrew = mutation({
+  args: {
+    serverKey: v.string(),
+    tableId: v.string(),
+    targetUserId: v.optional(v.string()),
+    now: v.number(),
+    dealMs: v.number(),
+  },
+  handler: async (ctx, args) => {
+    assertServerKey(args.serverKey);
+    const row = await loadTableRow(ctx, args.tableId);
+    if (!row) throw new Error("TABLE_NOT_FOUND");
+    const data = { ...((row.data as AnyRecord) ?? {}) };
+    const seats = cloneSeats(data).map((s) =>
+      !args.targetUserId || s.userId === args.targetUserId
+        ? { ...s, seatedAt: s.seatedAt ?? args.now, lastSeenAt: args.now }
+        : s,
+    );
+    const bothSeated =
+      seats.length >= 2 && Boolean(seats[0]?.seatedAt) && Boolean(seats[1]?.seatedAt);
+    data.seats = seats;
+    data.status = bothSeated ? "set" : "half_seated";
+    if (bothSeated) data.dealCountdownEndsAt = args.now + args.dealMs;
+    const payload = await replaceTableRow(ctx, row, data, args.now);
+    await touchTournament(ctx, row.tournamentId, args.now);
     return payload;
   },
 });

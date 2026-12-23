@@ -63,7 +63,7 @@ export function DirectorPanel({
   const [now, setNow] = useState(() => Date.now());
   const [manualMode, setManualMode] = useState(false);
   const [manualPairs, setManualPairs] = useState<Array<{ p1UserId: string; p2UserId: string }>>([]);
-  const [manualByeUserId, setManualByeUserId] = useState<string | null>(null);
+  const [manualByeUserIds, setManualByeUserIds] = useState<string[]>([]);
   const [pickedUserId, setPickedUserId] = useState<string | null>(null);
   const [finishArmed, setFinishArmed] = useState(false);
 
@@ -166,7 +166,13 @@ export function DirectorPanel({
           p2UserId: tbl.p2UserId,
         })),
       );
-      setManualByeUserId(preview.byeUser?.userId ?? null);
+      setManualByeUserIds(
+        preview.byeUsers?.length
+          ? preview.byeUsers.map((b) => b.userId)
+          : preview.byeUser
+            ? [preview.byeUser.userId]
+            : [],
+      );
     }
     setPickedUserId(null);
     setManualMode(true);
@@ -198,7 +204,7 @@ export function DirectorPanel({
     placedIds.add(p.p1UserId);
     placedIds.add(p.p2UserId);
   }
-  if (manualByeUserId) placedIds.add(manualByeUserId);
+  for (const id of manualByeUserIds) placedIds.add(id);
   const unplacedEntries = (bundle?.pairing?.activeEntries ?? []).filter(
     (e) => !placedIds.has(e.userId),
   );
@@ -668,7 +674,13 @@ export function DirectorPanel({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="text-[13px] font-bold text-ink">
                     Preview: {bundle.pairing.preview.tables.length} tables
-                    {bundle.pairing.preview.byeUser ? " · 1 bye" : ""}
+                    {(bundle.pairing.preview.byeUsers?.length ?? 0) > 0
+                      ? ` · ${bundle.pairing.preview.byeUsers.length} ${
+                          bundle.pairing.preview.byeUsers.length === 1 ? "bye" : "byes"
+                        }`
+                      : bundle.pairing.preview.byeUser
+                        ? " · 1 bye"
+                        : ""}
                     {bundle.pairing.preview.repeats.length > 0
                       ? ` · ${bundle.pairing.preview.repeats.length} repeat`
                       : ""}
@@ -689,8 +701,12 @@ export function DirectorPanel({
                       className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] bg-surface px-3 py-2"
                     >
                       <span>
-                        Table {tbl.tableNumber} · @{tbl.p1Handle} ({tbl.p1Firsts} 1st) vs @
-                        {tbl.p2Handle} ({tbl.p2Firsts} 1st)
+                        Table {tbl.tableNumber}
+                        {t.divisions.length > 1 && tbl.divisionId
+                          ? ` · ${t.divisions.find((d) => d.id === tbl.divisionId)?.name ?? ""}`
+                          : ""}{" "}
+                        · @{tbl.p1Handle} ({tbl.p1Firsts} 1st) vs @{tbl.p2Handle} ({tbl.p2Firsts}{" "}
+                        1st)
                       </span>
                       {tbl.isRepeat && (
                         <span className="font-bold text-gold-ink">
@@ -699,11 +715,19 @@ export function DirectorPanel({
                       )}
                     </div>
                   ))}
-                  {bundle.pairing.preview.byeUser && (
-                    <div className="rounded-[8px] bg-surface px-3 py-2 text-muted">
-                      Sitting out: @{bundle.pairing.preview.byeUser.handle} (+1 pt)
+                  {(bundle.pairing.preview.byeUsers?.length
+                    ? bundle.pairing.preview.byeUsers
+                    : bundle.pairing.preview.byeUser
+                      ? [bundle.pairing.preview.byeUser]
+                      : []
+                  ).map((bye) => (
+                    <div
+                      key={bye.userId}
+                      className="rounded-[8px] bg-surface px-3 py-2 text-muted"
+                    >
+                      Sitting out: @{bye.handle} (+1 pt)
                     </div>
-                  )}
+                  ))}
                 </div>
 
                 {bundle.pairing.preview.scheduleRounds.length > 1 &&
@@ -911,7 +935,9 @@ export function DirectorPanel({
                         <button
                           type="button"
                           onClick={() => {
-                            setManualByeUserId(e.userId);
+                            setManualByeUserIds((prev) =>
+                              prev.includes(e.userId) ? prev : [...prev, e.userId],
+                            );
                             setPickedUserId(null);
                           }}
                           className="cursor-pointer rounded-[6px] border border-line bg-surface px-2 py-0.5 text-[11px] font-semibold text-muted hover:text-ink"
@@ -968,18 +994,23 @@ export function DirectorPanel({
                         </div>
                       );
                     })}
-                    {manualByeUserId && (
-                      <div className="flex items-center justify-between rounded-[8px] border border-line bg-rail px-3 py-2 text-[12.5px]">
-                        <span>Bye · @{entryById.get(manualByeUserId)?.handle}</span>
+                    {manualByeUserIds.map((byeId) => (
+                      <div
+                        key={byeId}
+                        className="flex items-center justify-between rounded-[8px] border border-line bg-rail px-3 py-2 text-[12.5px]"
+                      >
+                        <span>Bye · @{entryById.get(byeId)?.handle}</span>
                         <button
                           type="button"
-                          onClick={() => setManualByeUserId(null)}
+                          onClick={() =>
+                            setManualByeUserIds((prev) => prev.filter((id) => id !== byeId))
+                          }
                           className="cursor-pointer text-[11px] font-semibold text-crimson-ink"
                         >
                           Remove
                         </button>
                       </div>
-                    )}
+                    ))}
                   </div>
                 </div>
               </div>
@@ -995,7 +1026,8 @@ export function DirectorPanel({
                       allowRepeat: true,
                       earlyPair: true,
                       manualPairs,
-                      byeUserId: manualByeUserId,
+                      byeUserIds: manualByeUserIds,
+                      byeUserId: manualByeUserIds[0] ?? null,
                     });
                     if (ok) {
                       setManualMode(false);

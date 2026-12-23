@@ -13,7 +13,7 @@ import {
   HOLD_MAX_MS,
   KOALA_DEFAULT_HOUSE_RULES,
   NUDGE_COOLDOWN_MS,
-  pairRoundEntries,
+  pairRoundDivisionAware,
   pickNextUpItem,
   PRESENCE_ONLINE_MS,
   RATED_CORRECTION_WINDOW_MS,
@@ -697,9 +697,9 @@ export async function withdrawFromTournament(
     };
   }
 
-  await convexMutation(api.tournaments.putEntry, {
-    entry: { ...entry, status: "withdrawn" },
-  });
+  await mutateEntry(entry.id, (fresh) =>
+    fresh.status === "removed" ? null : { ...fresh, status: "withdrawn" },
+  );
   // A seat just freed: promote the oldest waitlisted player (registered, so
   // the director still decides whether they play the current round).
   const activeCount = bundle.entries.filter(
@@ -712,9 +712,9 @@ export async function withdrawFromTournament(
           .sort((a, b) => a.joinedAt - b.joinedAt)[0]
       : undefined;
   if (promoted) {
-    await convexMutation(api.tournaments.putEntry, {
-      entry: { ...promoted, status: "registered" },
-    });
+    await mutateEntry(promoted.id, (fresh) =>
+      fresh.status === "waitlisted" ? { ...fresh, status: "registered" } : null,
+    );
     await appendFeedItem(tournament.id, {
       kind: "event_state",
       text: `@${promoted.handle} promoted from the waitlist.`,
@@ -836,6 +836,66 @@ async function resolveTableForSlug(
   return { tournament, table };
 }
 
+function isOccConflict(err: unknown): boolean {
+  return String((err as Error)?.message ?? err).includes("OCC_CONFLICT");
+}
+
+/**
+ * Write a whole-table change guarded by the snapshot's `updatedAt`. On a
+ * conflict, rebuild the same change on the fresh row (so slip versions and
+ * history append to current state, never to a stale snapshot) and retry once.
+ */
+async function putTableWithRetry(
+  firstAttempt: TournamentTable,
+  rebuild: (fresh: TournamentTable) => TournamentTable,
+): Promise<TournamentTable> {
+  try {
+    return await convexMutation<TournamentTable>(api.tournaments.putTable, {
+      table: firstAttempt,
+      expectedUpdatedAt: firstAttempt.updatedAt,
+    });
+  } catch (err) {
+    if (!isOccConflict(err)) throw err;
+    const fresh = await convexQuery<TournamentTable | null>(api.tournaments.getTableById, {
+      id: firstAttempt.id,
+    });
+    if (!fresh) throw err;
+    return await convexMutation<TournamentTable>(api.tournaments.putTable, {
+      table: rebuild(fresh),
+      expectedUpdatedAt: fresh.updatedAt,
+    });
+  }
+}
+
+/**
+ * Apply an entry change to the freshest row, retrying on OCC conflicts.
+ * `transform` returning null means "no change needed on the fresh row".
+ */
+async function mutateEntry(
+  entryId: string,
+  transform: (fresh: TournamentEntry) => TournamentEntry | null,
+): Promise<TournamentEntry | null> {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const fresh = await convexQuery<TournamentEntry | null>(api.tournaments.getEntryById, {
+      id: entryId,
+    });
+    if (!fresh) return null;
+    const next = transform(fresh);
+    if (!next) return fresh;
+    try {
+      return await convexMutation<TournamentEntry>(api.tournaments.putEntry, {
+        entry: next,
+        expectedUpdatedAt: fresh.updatedAt,
+      });
+    } catch (err) {
+      if (!isOccConflict(err)) throw err;
+    }
+  }
+  return await convexQuery<TournamentEntry | null>(api.tournaments.getEntryById, {
+    id: entryId,
+  });
+}
+
 /**
  * Atomically transition a `set` table into a live game when the 3-tile deal
  * countdown hits zero (Flow D8). Uses OCC on `tournamentTables` so concurrent
@@ -934,19 +994,19 @@ async function maybeDealTable(
     },
   });
 
-  const finalTable = await convexMutation<TournamentTable>(api.tournaments.putTable, {
-    table: { ...committed, gameId: game.id },
+  const finalTable = await convexMutation<TournamentTable>(api.tournaments.patchTable, {
+    tableId: committed.id,
+    patch: { gameId: game.id },
   });
 
-  // Update `firsts` balance for player 1 (`F7`).
+  // Update `firsts` balance for player 1 (`F7`) on the fresh entry row, so a
+  // concurrent standings recompute or check-in is never overwritten.
   const bundle = await convexQuery<RawRoomBundle | null>(api.tournaments.getRoomBundle, {
     tournamentId: tournament.id,
   });
   const p1Entry = bundle?.entries.find((e) => e.userId === s1.userId);
   if (p1Entry) {
-    await convexMutation(api.tournaments.putEntry, {
-      entry: { ...p1Entry, firsts: p1Entry.firsts + 1 },
-    });
+    await mutateEntry(p1Entry.id, (fresh) => ({ ...fresh, firsts: fresh.firsts + 1 }));
   }
 
   await appendFeedItem(tournament.id, {
@@ -975,46 +1035,25 @@ export async function getWaitingRoom(
   const mySeatIndex: 0 | 1 | null = isPlayer1 ? 0 : isPlayer2 ? 1 : null;
   const isLooker = mySeatIndex === null;
 
-  // Table lifecycle for persisted tournament tables.
+  // Table lifecycle (hold expiry, stale lookers, my presence) runs inside one
+  // Convex transaction on the current row: two players polling at once can
+  // no longer overwrite each other's seats with a stylistic whole-table write.
   {
-    let changed = false;
-    let nextTable = { ...table, seats: table.seats.map((s) => ({ ...s })) };
-
-    if (nextTable.hold && now >= nextTable.hold.expiresAt) {
-      nextTable.hold = undefined;
-      const bothSeated =
-        nextTable.seats.length >= 2 &&
-        Boolean(nextTable.seats[0]?.seatedAt) &&
-        Boolean(nextTable.seats[1]?.seatedAt);
-      if (bothSeated) {
-        nextTable.status = "set";
-        nextTable.dealCountdownEndsAt = now + DEAL_COUNTDOWN_MS;
-      } else if (nextTable.seats.some((s) => Boolean(s.seatedAt))) {
-        nextTable.status = "half_seated";
-      } else {
-        nextTable.status = "waiting";
-      }
-      changed = true;
-    }
-
-    if (mySeatIndex !== null && viewerUserId) {
-      const seat = nextTable.seats[mySeatIndex];
-      if (seat && (!seat.lastSeenAt || now - seat.lastSeenAt > 10_000)) {
-        seat.lastSeenAt = now;
-        changed = true;
-      }
-    }
-
-    // Prune stale lookers (> 45s).
-    const freshLookers = nextTable.lookers.filter((l) => now - l.lastSeenAt <= PRESENCE_ONLINE_MS);
-    if (freshLookers.length !== nextTable.lookers.length) {
-      nextTable.lookers = freshLookers;
-      changed = true;
-    }
-
-    if (changed) {
-      table = await convexMutation<TournamentTable>(api.tournaments.putTable, {
-        table: nextTable,
+    const mySeat = mySeatIndex !== null ? table.seats[mySeatIndex] : undefined;
+    const seatStale =
+      mySeatIndex !== null &&
+      Boolean(viewerUserId) &&
+      mySeat &&
+      (!mySeat.lastSeenAt || now - mySeat.lastSeenAt > 10_000);
+    const holdExpired = Boolean(table.hold && now >= table.hold.expiresAt);
+    const lookersStale = table.lookers.some((l) => now - l.lastSeenAt > PRESENCE_ONLINE_MS);
+    if (holdExpired || seatStale || lookersStale) {
+      table = await convexMutation<TournamentTable>(api.tournaments.applyTableLifecycle, {
+        tableId: table.id,
+        now,
+        dealMs: DEAL_COUNTDOWN_MS,
+        presenceMs: PRESENCE_ONLINE_MS,
+        seatIndexToTouch: mySeatIndex ?? undefined,
       });
     }
 
@@ -1078,20 +1117,15 @@ export async function performTableAction(input: {
         : null;
 
   if (input.action === "look_on") {
-    const lookers = table.lookers.filter(
-      (l) => l.sessionKey !== input.sessionKey && now - l.lastSeenAt <= PRESENCE_ONLINE_MS,
-    );
-    if (seatIndex === null) {
-      lookers.push({
-        userId: user?.id,
-        handle: user?.handle,
-        name: user?.fullName,
-        sessionKey: input.sessionKey,
-        lastSeenAt: now,
-      });
-    }
-    table = await convexMutation<TournamentTable>(api.tournaments.putTable, {
-      table: { ...table, lookers },
+    table = await convexMutation<TournamentTable>(api.tournaments.touchTableLooker, {
+      tableId: table.id,
+      sessionKey: input.sessionKey,
+      userId: user?.id,
+      handle: user?.handle,
+      name: user?.fullName,
+      addLooker: seatIndex === null,
+      now,
+      presenceMs: PRESENCE_ONLINE_MS,
     });
     const snap = await getWaitingRoom(input.slug, input.tableNumber, user?.id, input.sessionKey, now);
     return { ok: true, snapshot: snap! };
@@ -1119,61 +1153,47 @@ export async function performTableAction(input: {
     return { ok: true, snapshot: snap! };
   }
 
-  if (input.action === "seat") {
-    mySeat.seatedAt = mySeat.seatedAt ?? now;
-    mySeat.lastSeenAt = now;
-    const bothSeated = seats.length >= 2 && Boolean(seats[0]?.seatedAt) && Boolean(seats[1]?.seatedAt);
-    const nextStatus =
-      table.status === "held" && table.hold && now < table.hold.expiresAt
-        ? "held"
-        : bothSeated
-          ? "set"
-          : "half_seated";
-    const dealCountdownEndsAt =
-      nextStatus === "set" ? (table.dealCountdownEndsAt ?? now + DEAL_COUNTDOWN_MS) : undefined;
-
-    table = await convexMutation<TournamentTable>(api.tournaments.putTable, {
-      table: {
-        ...table,
-        seats,
-        status: nextStatus,
-        dealCountdownEndsAt,
-      },
+  if (input.action === "seat" || input.action === "leave_seat") {
+    const res = await convexMutation<{
+      ok: boolean;
+      reason?: string;
+      changed: boolean;
+      table: TournamentTable;
+    }>(api.tournaments.setSeatSeated, {
+      tableId: table.id,
+      seatIndex,
+      seated: input.action === "seat",
+      now,
+      dealMs: DEAL_COUNTDOWN_MS,
     });
-  } else if (input.action === "leave_seat") {
-    mySeat.seatedAt = undefined;
-    mySeat.lastSeenAt = now;
-    const otherSeated = seats.some((s, idx) => idx !== seatIndex && Boolean(s.seatedAt));
-    table = await convexMutation<TournamentTable>(api.tournaments.putTable, {
-      table: {
-        ...table,
-        seats,
-        status: otherSeated ? "half_seated" : "waiting",
-        dealCountdownEndsAt: undefined,
-        hold: undefined,
-      },
-    });
+    if (!res.ok) {
+      return { ok: false, error: "Seat unavailable.", status: 400 };
+    }
+    table = res.table;
   } else if (input.action === "hold") {
     if (mySeat.holdUsed) {
       return { ok: false, error: "You have already used your hold this round.", status: 400 };
     }
-    mySeat.holdUsed = true;
-    mySeat.lastSeenAt = now;
-    table = await convexMutation<TournamentTable>(api.tournaments.putTable, {
-      table: {
-        ...table,
-        seats,
-        status: "held",
-        dealCountdownEndsAt: undefined,
-        hold: {
-          byUserId: user.id,
-          byHandle: user.handle,
-          byName: user.fullName,
-          startedAt: now,
-          expiresAt: now + HOLD_MAX_MS,
-        },
-      },
+    const res = await convexMutation<{
+      ok: boolean;
+      reason?: string;
+      changed: boolean;
+      table: TournamentTable;
+    }>(api.tournaments.placeTableHold, {
+      tableId: table.id,
+      seatIndex,
+      userId: user.id,
+      handle: user.handle,
+      name: user.fullName,
+      now,
+      holdMs: HOLD_MAX_MS,
     });
+    if (!res.ok) {
+      return res.reason === "hold_used"
+        ? { ok: false, error: "You have already used your hold this round.", status: 400 }
+        : { ok: false, error: "This table can no longer be held.", status: 400 };
+    }
+    table = res.table;
     await appendFeedItem(tournament.id, {
       kind: "hold",
       text: `Table ${table.tableNumber} · @${user.handle} asked for a minute.`,
@@ -1190,12 +1210,22 @@ export async function performTableAction(input: {
     if (lastNudge && now - lastNudge.sentAt < NUDGE_COOLDOWN_MS) {
       return { ok: false, error: "Wait a moment before nudging again.", status: 429 };
     }
-    table = await convexMutation<TournamentTable>(api.tournaments.putTable, {
-      table: {
-        ...table,
-        nudges: [...table.nudges, { fromUserId: user.id, toUserId: opp.userId, sentAt: now }],
-      },
+    const nudgeRes = await convexMutation<{
+      ok: boolean;
+      reason?: string;
+      changed: boolean;
+      table: TournamentTable;
+    }>(api.tournaments.appendTableNudge, {
+      tableId: table.id,
+      fromUserId: user.id,
+      toUserId: opp.userId,
+      now,
+      cooldownMs: NUDGE_COOLDOWN_MS,
     });
+    if (!nudgeRes.ok) {
+      return { ok: false, error: "Wait a moment before nudging again.", status: 429 };
+    }
+    table = nudgeRes.table;
     await appendFeedItem(tournament.id, {
       kind: "nudge",
       text: `@${user.handle} nudged @${opp.handle} for Table ${table.tableNumber}.`,
@@ -1204,14 +1234,17 @@ export async function performTableAction(input: {
       roundNumber: table.roundNumber,
     });
   } else if (input.action === "escalate") {
-    if (!table.escalatedAt) {
-      table = await convexMutation<TournamentTable>(api.tournaments.putTable, {
-        table: {
-          ...table,
-          escalatedAt: now,
-          escalatedReason: `Requested by @${user.handle}`,
-        },
-      });
+    const escRes = await convexMutation<{
+      ok: boolean;
+      changed: boolean;
+      table: TournamentTable;
+    }>(api.tournaments.escalateTable, {
+      tableId: table.id,
+      reason: `Requested by @${user.handle}`,
+      now,
+    });
+    table = escRes.table;
+    if (escRes.changed) {
       await appendFeedItem(tournament.id, {
         kind: "director_note",
         text: `Table ${table.tableNumber} asked for a director.`,
@@ -1302,19 +1335,17 @@ export async function recordTournamentGameResult(game: StoredGameRecord): Promis
   });
   if (!filed.ok || filed.duplicate) return;
 
-  // Update both players' entries.
-  const updates: Array<{ userId?: string; myScore: number; oppScore: number; idx: 0 | 1 }> = [
-    { userId: game.playerOne.userId, myScore: p1Score, oppScore: p2Score, idx: 0 },
-    { userId: game.playerTwo.userId, myScore: p2Score, oppScore: p1Score, idx: 1 },
+  // Best word is per-player colour the canonical recompute does not derive;
+  // standings stats themselves are recomputed from the filed slips below, so
+  // there is a single source of truth and no snapshot-increment drift.
+  const players: Array<{ userId?: string; idx: 0 | 1 }> = [
+    { userId: game.playerOne.userId, idx: 0 },
+    { userId: game.playerTwo.userId, idx: 1 },
   ];
-
-  for (const u of updates) {
+  for (const u of players) {
     if (!u.userId) continue;
     const entry = bundle.entries.find((e) => e.userId === u.userId);
     if (!entry) continue;
-    const won = winnerSeat === u.idx;
-    const drew = winnerSeat === "draw";
-    const lost = !won && !drew;
     const myBestMove = game.moves
       .filter(
         (m) =>
@@ -1323,26 +1354,14 @@ export async function recordTournamentGameResult(game: StoredGameRecord): Promis
           !(m.challenged && m.challengeResult === "upheld"),
       )
       .sort((a, b) => b.points - a.points)[0];
-
-    const nextBestWord =
-      myBestMove && (!entry.bestWord || myBestMove.points > entry.bestWord.points)
-        ? { word: myBestMove.word, points: myBestMove.points }
-        : entry.bestWord;
-
-    await convexMutation(api.tournaments.putEntry, {
-      entry: {
-        ...entry,
-        wins: entry.wins + (won ? 1 : 0),
-        losses: entry.losses + (lost ? 1 : 0),
-        draws: entry.draws + (drew ? 1 : 0),
-        points: entry.points + (won ? 1 : drew ? 0.5 : 0),
-        spread: entry.spread + (u.myScore - u.oppScore),
-        gamesPlayed: entry.gamesPlayed + 1,
-        highGame: Math.max(entry.highGame, u.myScore),
-        bestWord: nextBestWord,
-      },
-    });
+    if (!myBestMove) continue;
+    await mutateEntry(entry.id, (fresh) =>
+      !fresh.bestWord || myBestMove.points > fresh.bestWord.points
+        ? { ...fresh, bestWord: { word: myBestMove.word, points: myBestMove.points } }
+        : null,
+    );
   }
+  await recomputeAndSaveStandings(tournamentId);
 
   await appendFeedItem(tournamentId, {
     kind: "score_slip",
@@ -1537,6 +1556,7 @@ export async function previewRoundForDirector(
     previousTables: bundle.tables,
     roundNumber: nextRoundNumber,
     currentIntent: intent,
+    divisions: tournament.divisions,
   });
 
   const preview = buildPairingPreview({
@@ -1549,6 +1569,7 @@ export async function previewRoundForDirector(
       ...options.advanced,
       totalRounds: tournament.totalRounds,
     },
+    divisions: tournament.divisions,
   });
 
   return {
@@ -1571,6 +1592,8 @@ export async function publishCustomRound(
     advanced?: AdvancedPairingOptions;
     manualPairs?: Array<{ p1UserId: string; p2UserId: string }>;
     byeUserId?: string | null;
+    /** One bye per odd division; `byeUserId` kept for older callers. */
+    byeUserIds?: string[];
   },
 ): Promise<
   | { ok: true; round: TournamentRound; tables: TournamentTable[] }
@@ -1614,7 +1637,12 @@ export async function publishCustomRound(
   for (const e of bundle.entries) {
     if (e.status === "registered" || e.status === "checked_in" || e.status === "active") {
       const promoted = e.status === "active" ? e : { ...e, status: "active" as const };
-      if (promoted !== e) await convexMutation(api.tournaments.putEntry, { entry: promoted });
+      if (promoted !== e) {
+        await convexMutation(api.tournaments.patchEntry, {
+          entryId: e.id,
+          patch: { status: "active" },
+        });
+      }
       activeEntries.push(promoted);
     }
   }
@@ -1652,46 +1680,45 @@ export async function publishCustomRound(
       seen.add(p2.userId);
       resolvedPairs.push({ p1, p2, divisionId: p1.divisionId });
     }
-    if (input.byeUserId) {
-      if (seen.has(input.byeUserId)) {
+    const manualByeIds = [
+      ...new Set([
+        ...(input.byeUserIds ?? []),
+        ...(input.byeUserId ? [input.byeUserId] : []),
+      ]),
+    ];
+    for (const byeId of manualByeIds) {
+      if (seen.has(byeId)) {
         return { ok: false, error: "Bye player is already paired.", status: 400 };
       }
-      const b = entryMap.get(input.byeUserId);
-      if (b) {
-        seen.add(b.userId);
-        byeEntries.push(b);
+      const b = entryMap.get(byeId);
+      if (!b) {
+        return { ok: false, error: "Bye player is not in this event.", status: 400 };
       }
+      seen.add(b.userId);
+      byeEntries.push(b);
     }
     if (seen.size !== activeEntries.length) {
       return { ok: false, error: "Place every active player at a table or bye.", status: 400 };
     }
   } else {
-    const divisions =
-      tournament.divisions.length > 0
-        ? tournament.divisions
-        : [{ id: DIVISION_DEFAULT_ID, name: DIVISION_DEFAULT_NAME }];
-    for (const div of divisions) {
-      const divEntries = activeEntries.filter((e) => e.divisionId === div.id);
-      if (divEntries.length === 0) continue;
-      if (divEntries.length === 1) {
-        byeEntries.push(divEntries[0]);
-        continue;
-      }
-      const auto = pairRoundEntries({
-        entries: divEntries,
-        previousTables: bundle.tables.filter((t) => t.divisionId === div.id),
-        roundNumber: nextRoundNumber,
-        intent: input.intent,
-        advanced: {
-          ...input.advanced,
-          totalRounds: tournament.totalRounds,
-        },
-      });
-      for (const pair of auto.pairings) {
-        resolvedPairs.push({ ...pair, divisionId: div.id });
-      }
-      if (auto.byeEntry) byeEntries.push(auto.byeEntry);
-    }
+    // Same division-aware draw the preview shows, so what the director saw
+    // is exactly what gets published.
+    const auto = pairRoundDivisionAware({
+      entries: activeEntries,
+      previousTables: bundle.tables,
+      roundNumber: nextRoundNumber,
+      intent: input.intent,
+      advanced: {
+        ...input.advanced,
+        totalRounds: tournament.totalRounds,
+      },
+      divisions:
+        tournament.divisions.length > 0
+          ? tournament.divisions
+          : [{ id: DIVISION_DEFAULT_ID, name: DIVISION_DEFAULT_NAME }],
+    });
+    resolvedPairs.push(...auto.pairings);
+    byeEntries.push(...auto.byeEntries);
   }
 
   const repeatFound = resolvedPairs.find((p) => {
@@ -1950,27 +1977,51 @@ async function recomputeAndSaveStandings(tournamentId: string): Promise<void> {
     bundle.tournament.rules.minutesPerSide,
   );
 
+  // Patch only the recomputed stats onto each fresh entry row. A concurrent
+  // check-in, withdrawal or division move between the bundle read and this
+  // loop must survive the recompute instead of being overwritten by it.
   for (const e of recomputed) {
     const live = liveRatings[e.userId]?.[bucket];
-    await convexMutation(api.tournaments.putEntry, {
-      entry:
-        typeof live === "number" && Number.isFinite(live)
-          ? { ...e, currentRating: live }
-          : e,
-    });
+    try {
+      await convexMutation(api.tournaments.patchEntry, {
+        entryId: e.id,
+        patch: {
+          wins: e.wins,
+          losses: e.losses,
+          draws: e.draws,
+          points: e.points,
+          spread: e.spread,
+          firsts: e.firsts,
+          byes: e.byes,
+          gamesPlayed: e.gamesPlayed,
+          highGame: e.highGame,
+          ...(typeof live === "number" && Number.isFinite(live)
+            ? { currentRating: live }
+            : {}),
+        },
+      });
+    } catch (err) {
+      console.error("[tournaments] standings patch failed for entry", e.id, err);
+    }
   }
   for (const round of bundle.rounds) {
     const rTables = bundle.tables.filter((t) => t.roundNumber === round.roundNumber);
     const doneCount = rTables.filter((t) => t.status === "recorded").length;
     const allDone = rTables.length > 0 && doneCount === rTables.length;
-    await convexMutation(api.tournaments.putRound, {
-      round: {
-        ...round,
-        totalTables: rTables.length,
-        completedTables: doneCount,
-        status: allDone ? "complete" : "open",
-      },
-    });
+    try {
+      await convexMutation(api.tournaments.putRound, {
+        round: {
+          ...round,
+          totalTables: rTables.length,
+          completedTables: doneCount,
+          status: allDone ? "complete" : "open",
+        },
+        expectedUpdatedAt: round.updatedAt,
+      });
+    } catch (err) {
+      // A live round write raced us; the next recompute will reconcile.
+      if (!isOccConflict(err)) throw err;
+    }
   }
 }
 
@@ -1994,19 +2045,17 @@ export async function flagTableDispute(input: {
     return { ok: false, error: "Archived events require an official correction.", status: 409 };
   }
 
-  await convexMutation(api.tournaments.putTable, {
-    table: {
-      ...table,
-      status: "disputed",
-      dispute: {
-        category: input.category,
-        note: input.note?.trim().slice(0, 200) || undefined,
-        byUserId: input.user.id,
-        byHandle: input.user.handle,
-        createdAt: now,
-      },
+  await putTableWithRetry(table, (fresh) => ({
+    ...fresh,
+    status: "disputed",
+    dispute: {
+      category: input.category,
+      note: input.note?.trim().slice(0, 200) || undefined,
+      byUserId: input.user.id,
+      byHandle: input.user.handle,
+      createdAt: now,
     },
-  });
+  }));
   await appendFeedItem(tournament.id, {
     kind: "amendment",
     text: `Table ${table.tableNumber} flagged by @${input.user.handle} (${input.category.replace("_", " ")}).`,
@@ -2056,19 +2105,11 @@ export async function directorTableControl(input: {
     if (role === "scorekeeper") {
       return { ok: false, error: "Scorekeepers cannot seat players.", status: 403 };
     }
-    const seats = table.seats.map((s) =>
-      !input.targetUserId || s.userId === input.targetUserId
-        ? { ...s, seatedAt: s.seatedAt ?? now, lastSeenAt: now }
-        : { ...s },
-    );
-    const bothSeated = seats.length >= 2 && Boolean(seats[0]?.seatedAt) && Boolean(seats[1]?.seatedAt);
-    const updated = await convexMutation<TournamentTable>(api.tournaments.putTable, {
-      table: {
-        ...table,
-        seats,
-        status: bothSeated ? "set" : "half_seated",
-        ...(bothSeated ? { dealCountdownEndsAt: now + DEAL_COUNTDOWN_MS } : {}),
-      },
+    const updated = await convexMutation<TournamentTable>(api.tournaments.seatTableByCrew, {
+      tableId: table.id,
+      targetUserId: input.targetUserId,
+      now,
+      dealMs: DEAL_COUNTDOWN_MS,
     });
     await appendFeedItem(tournament.id, {
       kind: "table_set",
@@ -2097,31 +2138,33 @@ export async function directorTableControl(input: {
     if (!reason) {
       return { ok: false, error: "A reason is required to void a game.", status: 400 };
     }
-    const slip: ScoreSlip = {
-      version: (table.scoreSlip?.version ?? 0) + 1,
+    const buildSlip = (base: TournamentTable): ScoreSlip => ({
+      version: (base.scoreSlip?.version ?? 0) + 1,
       status: "voided",
       p1Score: 0,
       p2Score: 0,
       winnerSeat: "void",
       spread: 0,
-      firstSeat: table.scoreSlip?.firstSeat ?? 0,
+      firstSeat: base.scoreSlip?.firstSeat ?? 0,
       endReason: `Cancelled game · ${reason}`,
-      gameId: table.gameId,
+      gameId: base.gameId,
       recordedAt: now,
       recordedBy: "crew",
       actorHandle: input.actor.handle,
       reason,
-    };
-    const updated = await convexMutation<TournamentTable>(api.tournaments.putTable, {
-      table: {
-        ...table,
+    });
+    const slip = buildSlip(table);
+    const updated = await putTableWithRetry(table, (fresh) => {
+      const s = buildSlip(fresh);
+      return {
+        ...fresh,
         status: "recorded",
-        scoreSlip: slip,
-        slipsHistory: [...(table.slipsHistory ?? []), slip],
-        dispute: table.dispute
-          ? { ...table.dispute, resolvedAt: now, resolvedByHandle: input.actor.handle, resolutionNote: reason }
+        scoreSlip: s,
+        slipsHistory: [...(fresh.slipsHistory ?? []), s],
+        dispute: fresh.dispute
+          ? { ...fresh.dispute, resolvedAt: now, resolvedByHandle: input.actor.handle, resolutionNote: reason }
           : undefined,
-      },
+      };
     });
     await recomputeAndSaveStandings(tournament.id);
     await appendFeedItem(tournament.id, {
@@ -2138,7 +2181,7 @@ export async function directorTableControl(input: {
       action: "result.voided",
       target: table.id,
       before: table.scoreSlip,
-      after: slip,
+      after: updated.scoreSlip ?? slip,
       reason,
     });
     return { ok: true, table: updated };
@@ -2151,28 +2194,33 @@ export async function directorTableControl(input: {
     const winnerSeat = input.winnerSeat === 1 ? 1 : 0;
     const reason = (input.reason ?? "").trim() || "Forfeit";
     const winner = table.seats[winnerSeat];
-    const slip: ScoreSlip = {
-      version: (table.scoreSlip?.version ?? 0) + 1,
-      status: "recorded",
-      p1Score: winnerSeat === 0 ? 50 : 0,
-      p2Score: winnerSeat === 1 ? 50 : 0,
-      winnerSeat: "forfeit",
-      winnerUserId: winner?.userId,
-      spread: 50,
-      firstSeat: 0,
-      endReason: `Forfeit win for @${winner?.handle ?? "player"}`,
-      recordedAt: now,
-      recordedBy: "crew",
-      actorHandle: input.actor.handle,
-      reason,
-    };
-    const updated = await convexMutation<TournamentTable>(api.tournaments.putTable, {
-      table: {
-        ...table,
+    const buildSlip = (base: TournamentTable): ScoreSlip => {
+      const w = base.seats[winnerSeat] ?? winner;
+      return {
+        version: (base.scoreSlip?.version ?? 0) + 1,
         status: "recorded",
-        scoreSlip: slip,
-        slipsHistory: [...(table.slipsHistory ?? []), slip],
-      },
+        p1Score: winnerSeat === 0 ? 50 : 0,
+        p2Score: winnerSeat === 1 ? 50 : 0,
+        winnerSeat: "forfeit",
+        winnerUserId: w?.userId,
+        spread: 50,
+        firstSeat: 0,
+        endReason: `Forfeit win for @${w?.handle ?? "player"}`,
+        recordedAt: now,
+        recordedBy: "crew",
+        actorHandle: input.actor.handle,
+        reason,
+      };
+    };
+    const slip = buildSlip(table);
+    const updated = await putTableWithRetry(table, (fresh) => {
+      const s = buildSlip(fresh);
+      return {
+        ...fresh,
+        status: "recorded",
+        scoreSlip: s,
+        slipsHistory: [...(fresh.slipsHistory ?? []), s],
+      };
     });
     await recomputeAndSaveStandings(tournament.id);
     await appendFeedItem(tournament.id, {
@@ -2189,7 +2237,7 @@ export async function directorTableControl(input: {
       action: "result.forfeit",
       target: table.id,
       before: table.scoreSlip,
-      after: slip,
+      after: updated.scoreSlip ?? slip,
       reason,
     });
     return { ok: true, table: updated };
@@ -2210,45 +2258,46 @@ export async function directorTableControl(input: {
   const firstSeat: 0 | 1 = input.firstSeat === 1 ? 1 : 0;
   const winnerSeat: 0 | 1 | "draw" =
     p1Score === p2Score ? "draw" : p1Score > p2Score ? 0 : 1;
-  const winnerUserId =
-    winnerSeat === 0
-      ? table.playerOneUserId
-      : winnerSeat === 1
-        ? table.playerTwoUserId
-        : undefined;
 
-  const slip: ScoreSlip = {
-    version: (table.scoreSlip?.version ?? 0) + 1,
+  const buildSlip = (base: TournamentTable): ScoreSlip => ({
+    version: (base.scoreSlip?.version ?? 0) + 1,
     status: isEdit ? "amended" : "recorded",
     p1Score,
     p2Score,
     winnerSeat,
-    winnerUserId,
+    winnerUserId:
+      winnerSeat === 0
+        ? base.playerOneUserId
+        : winnerSeat === 1
+          ? base.playerTwoUserId
+          : undefined,
     spread: Math.abs(p1Score - p2Score),
     firstSeat,
     endReason: isEdit ? `Edited · ${reason}` : "Recorded by crew",
-    gameId: table.gameId,
+    gameId: base.gameId,
     recordedAt: now,
     recordedBy: "crew",
     actorHandle: input.actor.handle,
     reason: reason || undefined,
-  };
+  });
+  const slip = buildSlip(table);
 
-  const updated = await convexMutation<TournamentTable>(api.tournaments.putTable, {
-    table: {
-      ...table,
+  const updated = await putTableWithRetry(table, (fresh) => {
+    const s = buildSlip(fresh);
+    return {
+      ...fresh,
       status: "recorded",
-      scoreSlip: slip,
-      slipsHistory: [...(table.slipsHistory ?? []), slip],
-      dispute: table.dispute
+      scoreSlip: s,
+      slipsHistory: [...(fresh.slipsHistory ?? []), s],
+      dispute: fresh.dispute
         ? {
-            ...table.dispute,
+            ...fresh.dispute,
             resolvedAt: now,
             resolvedByHandle: input.actor.handle,
             resolutionNote: reason || "Resolved",
           }
         : undefined,
-    },
+    };
   });
 
   await recomputeAndSaveStandings(tournament.id);
@@ -2270,7 +2319,7 @@ export async function directorTableControl(input: {
     action: isEdit ? "result.amended" : "result.crew_recorded",
     target: table.id,
     before: table.scoreSlip,
-    after: slip,
+    after: updated.scoreSlip ?? slip,
     reason: reason || undefined,
   });
 
@@ -2415,9 +2464,9 @@ export async function directorEventControl(input: {
       };
     }
     const reason = (input.reason ?? "").trim() || "Removed by director";
-    await convexMutation(api.tournaments.putEntry, {
-      entry: { ...target, status: "removed" },
-    });
+    await mutateEntry(target.id, (fresh) =>
+      fresh.status === "removed" ? null : { ...fresh, status: "removed" },
+    );
     await appendFeedItem(tournament.id, {
       kind: "event_state",
       text: `@${target.handle} removed by @${input.actor.handle}.`,
@@ -2614,8 +2663,9 @@ export async function manageDivisions(input: {
     for (const e of bundle.entries) {
       const nextDiv = assignments[e.userId];
       if (nextDiv && nextDiv !== e.divisionId) {
-        await convexMutation(api.tournaments.putEntry, {
-          entry: { ...e, divisionId: nextDiv },
+        await convexMutation(api.tournaments.patchEntry, {
+          entryId: e.id,
+          patch: { divisionId: nextDiv },
         });
       }
     }
@@ -2657,8 +2707,9 @@ export async function manageDivisions(input: {
         status: 409,
       };
     }
-    await convexMutation(api.tournaments.putEntry, {
-      entry: { ...entry, divisionId: targetDiv.id },
+    await convexMutation(api.tournaments.patchEntry, {
+      entryId: entry.id,
+      patch: { divisionId: targetDiv.id },
     });
     await appendFeedItem(tournament.id, {
       kind: "event_state",
@@ -2775,9 +2826,11 @@ export async function checkInSelf(
   const entry = bundle?.entries.find((e) => e.userId === user.id);
   if (!entry) return { ok: false, error: "Join the event first.", status: 400 };
   if (entry.status === "checked_in" || entry.status === "active") return { ok: true };
-  await convexMutation(api.tournaments.putEntry, {
-    entry: { ...entry, status: "checked_in" },
-  });
+  await mutateEntry(entry.id, (fresh) =>
+    fresh.status === "checked_in" || fresh.status === "active"
+      ? null
+      : { ...fresh, status: "checked_in" },
+  );
   return { ok: true };
 }
 
@@ -2804,19 +2857,21 @@ export async function doorListAction(input: {
   if (input.action === "toggle_here") {
     const entry = bundle.entries.find((e) => e.userId === input.targetUserId);
     if (!entry) return { ok: false, error: "Entry not found.", status: 404 };
-    const nextStatus = entry.status === "checked_in" ? "registered" : "checked_in";
-    await convexMutation(api.tournaments.putEntry, {
-      entry: { ...entry, status: nextStatus },
-    });
+    await mutateEntry(entry.id, (fresh) => ({
+      ...fresh,
+      status: fresh.status === "checked_in" ? "registered" : "checked_in",
+    }));
     return { ok: true };
   }
 
   if (input.action === "no_show") {
     const entry = bundle.entries.find((e) => e.userId === input.targetUserId);
     if (!entry) return { ok: false, error: "Entry not found.", status: 404 };
-    await convexMutation(api.tournaments.putEntry, {
-      entry: { ...entry, status: "no_show" },
-    });
+    await mutateEntry(entry.id, (fresh) =>
+      fresh.status === "withdrawn" || fresh.status === "removed"
+        ? null
+        : { ...fresh, status: "no_show" },
+    );
     await appendFeedItem(tournament.id, {
       kind: "event_state",
       text: `@${entry.handle} marked no-show.`,
@@ -2828,9 +2883,9 @@ export async function doorListAction(input: {
   if (input.action === "close_door") {
     for (const e of bundle.entries) {
       if (e.status === "registered") {
-        await convexMutation(api.tournaments.putEntry, {
-          entry: { ...e, status: "no_show" },
-        });
+        await mutateEntry(e.id, (fresh) =>
+          fresh.status === "registered" ? { ...fresh, status: "no_show" } : null,
+        );
       }
     }
     await appendFeedItem(tournament.id, {
@@ -2848,8 +2903,9 @@ export async function doorListAction(input: {
       if (!user) return { ok: false, error: `Player @${cleanHandle} not found.`, status: 404 };
       const joined = await joinTournament(tournament.slug, user, { midEvent: true });
       if (!joined.ok) return { ok: false, error: joined.error, status: joined.status };
-      await convexMutation(api.tournaments.putEntry, {
-        entry: { ...joined.entry, status: tournament.currentRound > 0 ? "active" : "checked_in" },
+      await convexMutation(api.tournaments.patchEntry, {
+        entryId: joined.entry.id,
+        patch: { status: tournament.currentRound > 0 ? "active" : "checked_in" },
       });
       return { ok: true };
     }
@@ -2991,8 +3047,9 @@ export async function saveExportNamesAndMark(input: {
       const entry = bundle.entries.find((e) => e.userId === uid);
       const clean = raw.trim().slice(0, 64);
       if (entry && clean) {
-        await convexMutation(api.tournaments.putEntry, {
-          entry: { ...entry, realName: clean },
+        await convexMutation(api.tournaments.patchEntry, {
+          entryId: entry.id,
+          patch: { realName: clean },
         });
       }
     }

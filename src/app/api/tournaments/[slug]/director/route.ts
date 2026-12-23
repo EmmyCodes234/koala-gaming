@@ -107,6 +107,7 @@ interface DirectorBody {
   advanced?: AdvancedPairingOptions;
   manualPairs?: Array<{ p1UserId: string; p2UserId: string }>;
   byeUserId?: string | null;
+  byeUserIds?: string[];
   reason?: string;
   message?: string;
   handle?: string;
@@ -158,6 +159,9 @@ export async function POST(
       advanced: body.advanced,
       manualPairs: body.manualPairs,
       byeUserId: body.byeUserId,
+      byeUserIds: Array.isArray(body.byeUserIds)
+        ? body.byeUserIds.filter((id) => typeof id === "string" && id.length > 0).slice(0, 16)
+        : undefined,
     });
     if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status });
     return NextResponse.json(

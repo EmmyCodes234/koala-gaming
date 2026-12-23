@@ -291,6 +291,7 @@ export interface TournamentFieldLocks {
 
 export interface PairingPreviewTable {
   tableNumber: number;
+  divisionId: string;
   p1UserId: string;
   p1Handle: string;
   p1Name: string;
@@ -325,7 +326,10 @@ export interface PairingPreviewResult {
   intent: PairingIntent;
   roundNumber: number;
   tables: PairingPreviewTable[];
+  /** First bye, kept for older callers. Multi-division draws can have several. */
   byeUser: { userId: string; handle: string; name: string } | null;
+  /** Every bye in this draw (one per odd-sized division). */
+  byeUsers: Array<{ userId: string; handle: string; name: string; divisionId: string }>;
   repeats: Array<{ p1Handle: string; p2Handle: string; priorRound: number }>;
   nextRoundPreview: string[];
   /** Remaining-rounds schedule matrix (simulated; higher seed wins each game). */
@@ -974,8 +978,69 @@ export function getFieldLocks(
 }
 
 /**
+ * Division-aware pairing: the one draw used by both the director preview and
+ * the published round. Players are paired only inside their own division,
+ * repeat history is scoped to that division, and each odd-sized division
+ * produces its own bye. Division order follows `divisions` when supplied,
+ * otherwise first appearance by seed; an entry whose division is not listed
+ * still gets its own group instead of being silently dropped.
+ */
+export function pairRoundDivisionAware(input: {
+  entries: readonly TournamentEntry[];
+  previousTables: readonly TournamentTable[];
+  roundNumber: number;
+  intent: PairingIntent;
+  advanced?: AdvancedPairingOptions;
+  divisions?: ReadonlyArray<{ id: string }>;
+}): {
+  pairings: Array<{ p1: TournamentEntry; p2: TournamentEntry; divisionId: string }>;
+  byeEntries: TournamentEntry[];
+} {
+  const active = input.entries.filter(
+    (e) => e.status === "registered" || e.status === "checked_in" || e.status === "active",
+  );
+  const divisionOf = (e: TournamentEntry) => e.divisionId || DIVISION_DEFAULT_ID;
+  const divisionIds: string[] = [];
+  for (const d of input.divisions ?? []) {
+    if (d.id && !divisionIds.includes(d.id)) divisionIds.push(d.id);
+  }
+  for (const e of [...active].sort((a, b) => a.seed - b.seed)) {
+    const id = divisionOf(e);
+    if (!divisionIds.includes(id)) divisionIds.push(id);
+  }
+
+  const pairings: Array<{ p1: TournamentEntry; p2: TournamentEntry; divisionId: string }> = [];
+  const byeEntries: TournamentEntry[] = [];
+  const singleDivision = divisionIds.length <= 1;
+  for (const divisionId of divisionIds) {
+    const divEntries = active.filter((e) => divisionOf(e) === divisionId);
+    if (divEntries.length === 0) continue;
+    if (divEntries.length === 1) {
+      byeEntries.push(divEntries[0]);
+      continue;
+    }
+    const auto = pairRoundEntries({
+      entries: divEntries,
+      // Scoping matters only with several flights; a lone flight keeps every
+      // historical table even if an old row lacks a divisionId.
+      previousTables: singleDivision
+        ? input.previousTables
+        : input.previousTables.filter((t) => t.divisionId === divisionId),
+      roundNumber: input.roundNumber,
+      intent: input.intent,
+      advanced: input.advanced,
+    });
+    for (const pair of auto.pairings) pairings.push({ ...pair, divisionId });
+    if (auto.byeEntry) byeEntries.push(auto.byeEntry);
+  }
+  return { pairings, byeEntries };
+}
+
+/**
  * Flow D2–D4: Build a real preview of the next draw (and a 1-round lookahead)
  * without mutating database state, surfacing any repeats explicitly.
+ * Division-aware: the preview is exactly what publishing the same intent
+ * would create, per division, byes included.
  */
 export function buildPairingPreview(input: {
   entries: readonly TournamentEntry[];
@@ -984,6 +1049,7 @@ export function buildPairingPreview(input: {
   intent: PairingIntent;
   allowRepeat?: boolean;
   advanced?: AdvancedPairingOptions;
+  divisions?: ReadonlyArray<{ id: string; name?: string }>;
 }): PairingPreviewResult {
   const priorRoundMap = new Map<string, number>();
   for (const tbl of input.previousTables) {
@@ -993,12 +1059,13 @@ export function buildPairingPreview(input: {
     }
   }
 
-  const { pairings, byeEntry } = pairRoundEntries({
+  const { pairings, byeEntries } = pairRoundDivisionAware({
     entries: input.entries,
     previousTables: input.previousTables,
     roundNumber: input.roundNumber,
     intent: input.intent,
     advanced: input.advanced,
+    divisions: input.divisions,
   });
 
   const repeats: PairingPreviewResult["repeats"] = [];
@@ -1014,6 +1081,7 @@ export function buildPairingPreview(input: {
     }
     return {
       tableNumber: idx + 1,
+      divisionId: pair.divisionId,
       p1UserId: pair.p1.userId,
       p1Handle: pair.p1.handle,
       p1Name: pair.p1.name,
@@ -1043,14 +1111,14 @@ export function buildPairingPreview(input: {
   );
   const roundsSim: Array<{
     roundNumber: number;
-    pairings: Array<{ p1: TournamentEntry; p2: TournamentEntry }>;
-    bye: TournamentEntry | null;
-  }> = [{ roundNumber: input.roundNumber, pairings, bye: byeEntry }];
+    pairings: Array<{ p1: TournamentEntry; p2: TournamentEntry; divisionId: string }>;
+    byes: TournamentEntry[];
+  }> = [{ roundNumber: input.roundNumber, pairings, byes: byeEntries }];
 
   const applySimRound = (
-    roundPairings: Array<{ p1: TournamentEntry; p2: TournamentEntry }>,
+    roundPairings: Array<{ p1: TournamentEntry; p2: TournamentEntry; divisionId: string }>,
     roundNumber: number,
-    bye: TournamentEntry | null,
+    byes: TournamentEntry[],
   ) => {
     for (const pair of roundPairings) {
       const e1 = simMap.get(pair.p1.userId);
@@ -1066,7 +1134,7 @@ export function buildPairingPreview(input: {
           tournamentId: "sim",
           roundNumber,
           tableNumber: simTables.length + 1,
-          divisionId: DIVISION_DEFAULT_ID,
+          divisionId: pair.divisionId,
           status: "recorded",
           playerOneUserId: pair.p1.userId,
           playerTwoUserId: pair.p2.userId,
@@ -1077,23 +1145,24 @@ export function buildPairingPreview(input: {
         });
       }
     }
-    if (bye) {
+    for (const bye of byes) {
       const eb = simMap.get(bye.userId);
       if (eb) { eb.byes += 1; eb.points += 1; }
     }
   };
 
-  applySimRound(pairings, input.roundNumber, byeEntry);
+  applySimRound(pairings, input.roundNumber, byeEntries);
   for (let r = input.roundNumber + 1; r <= totalRounds; r += 1) {
-    const simulated = pairRoundEntries({
+    const simulated = pairRoundDivisionAware({
       entries: simEntries,
       previousTables: simTables,
       roundNumber: r,
       intent: input.intent,
       advanced: input.advanced,
+      divisions: input.divisions,
     });
-    roundsSim.push({ roundNumber: r, pairings: simulated.pairings, bye: simulated.byeEntry });
-    applySimRound(simulated.pairings, r, simulated.byeEntry);
+    roundsSim.push({ roundNumber: r, pairings: simulated.pairings, byes: simulated.byeEntries });
+    applySimRound(simulated.pairings, r, simulated.byeEntries);
   }
 
   const nextRoundPreview = (roundsSim[1]?.pairings ?? [])
@@ -1126,8 +1195,8 @@ export function buildPairingPreview(input: {
         isRepeat,
       });
     }
-    if (round.bye) {
-      cellByUser.set(round.bye.userId, {
+    for (const bye of round.byes) {
+      cellByUser.set(bye.userId, {
         roundNumber: round.roundNumber,
         opponentHandle: null,
         opponentName: null,
@@ -1173,9 +1242,15 @@ export function buildPairingPreview(input: {
     intent: input.intent,
     roundNumber: input.roundNumber,
     tables,
-    byeUser: byeEntry
-      ? { userId: byeEntry.userId, handle: byeEntry.handle, name: byeEntry.name }
+    byeUser: byeEntries[0]
+      ? { userId: byeEntries[0].userId, handle: byeEntries[0].handle, name: byeEntries[0].name }
       : null,
+    byeUsers: byeEntries.map((e) => ({
+      userId: e.userId,
+      handle: e.handle,
+      name: e.name,
+      divisionId: e.divisionId || DIVISION_DEFAULT_ID,
+    })),
     repeats,
     nextRoundPreview,
     scheduleRounds,
@@ -1191,6 +1266,7 @@ export function buildChooserOptions(input: {
   previousTables: readonly TournamentTable[];
   roundNumber: number;
   currentIntent: PairingIntent;
+  divisions?: ReadonlyArray<{ id: string; name?: string }>;
 }): RoundChooserOption[] {
   const active = input.entries.filter(
     (e) => e.status === "registered" || e.status === "checked_in" || e.status === "active",
@@ -1207,6 +1283,7 @@ export function buildChooserOptions(input: {
       roundNumber: input.roundNumber,
       intent,
       allowRepeat: true,
+      divisions: input.divisions,
     });
     const r1 = p.tables
       .slice(0, 2)
