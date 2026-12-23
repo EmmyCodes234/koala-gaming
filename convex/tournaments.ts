@@ -120,26 +120,33 @@ export const getRoomBundle = query({
       .unique();
     if (!tournament) return null;
 
+    // Safety caps, sized far beyond a real one-day event (128 players × 9
+    // rounds ≈ 600 tables). Hitting one is reported, never silent.
+    const ENTRY_LIMIT = 500;
+    const ROUND_LIMIT = 100;
+    const TABLE_LIMIT = 2000;
+    const FEED_LIMIT = 60;
+
     const entries = await ctx.db
       .query("tournamentEntries")
       .withIndex("by_tournamentId", (q) => q.eq("tournamentId", args.tournamentId))
-      .take(200);
+      .take(ENTRY_LIMIT);
 
     const rounds = await ctx.db
       .query("tournamentRounds")
       .withIndex("by_tournamentId_and_roundNumber", (q) => q.eq("tournamentId", args.tournamentId))
-      .take(40);
+      .take(ROUND_LIMIT);
 
     const tables = await ctx.db
       .query("tournamentTables")
       .withIndex("by_tournamentId_and_roundNumber", (q) => q.eq("tournamentId", args.tournamentId))
-      .take(300);
+      .take(TABLE_LIMIT);
 
     const feed = await ctx.db
       .query("tournamentFeed")
       .withIndex("by_tournamentId_and_createdAt", (q) => q.eq("tournamentId", args.tournamentId))
       .order("desc")
-      .take(60);
+      .take(FEED_LIMIT);
 
     return {
       tournament: tournament.data,
@@ -147,6 +154,11 @@ export const getRoomBundle = query({
       rounds: rounds.map((r) => r.data),
       tables: tables.map((t) => t.data),
       feed: feed.map((f) => f.data).reverse(),
+      truncated: {
+        entries: entries.length >= ENTRY_LIMIT,
+        rounds: rounds.length >= ROUND_LIMIT,
+        tables: tables.length >= TABLE_LIMIT,
+      },
     };
   },
 });

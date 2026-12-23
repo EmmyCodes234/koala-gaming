@@ -27,7 +27,7 @@ import { getBotById, KOALA_BOTS } from "@/lib/scrabbleData";
 import { isSantaSeriesId, santaSeriesProgress } from "@/lib/santa";
 import { DictionaryName, getAckeeEvaluator, getKwgLexicon } from "./ackeePool";
 import type { KoachAnalysis } from "@/lib/koach";
-import { adjustUserRating, getPrivateUserByHandle, getUserById, PublicUser } from "./authStore";
+import { adjustUserRatingBy, getPrivateUserByHandle, getUserById, PublicUser } from "./authStore";
 import { convexMutation, convexQuery } from "./convex";
 import { sendKoalaEmailBackground } from "./email/resend";
 import { buildRematchEmail } from "./email/templates";
@@ -1060,15 +1060,17 @@ async function finalizeRatings(game: StoredGameRecord): Promise<StoredGameRecord
       game.playerTwo.rating,
       game.winnerIndex === 0 ? 1 : game.winnerIndex === "draw" ? 0.5 : 0,
     );
-    const after = Math.max(800, Math.min(2800, Math.round(game.playerOne.rating + rawDelta)));
-    game.p1RatingAfter = after;
-    game.p1RatingDelta = after - game.playerOne.rating;
-    await adjustUserRating(
+    const applied = await adjustUserRatingBy(
       game.playerOne.userId,
       game.dictionary,
       game.minutesPerSide,
-      after,
+      rawDelta,
     );
+    const after =
+      applied ??
+      Math.max(800, Math.min(2800, Math.round(game.playerOne.rating + rawDelta)));
+    game.p1RatingAfter = after;
+    game.p1RatingDelta = after - game.playerOne.rating;
   } else {
     game.p1RatingAfter = game.playerOne.rating;
     game.p1RatingDelta = 0;
@@ -1079,15 +1081,17 @@ async function finalizeRatings(game: StoredGameRecord): Promise<StoredGameRecord
       game.playerOne.rating,
       game.winnerIndex === 1 ? 1 : game.winnerIndex === "draw" ? 0.5 : 0,
     );
-    const after = Math.max(800, Math.min(2800, Math.round(game.playerTwo.rating + rawDelta)));
-    game.p2RatingAfter = after;
-    game.p2RatingDelta = after - game.playerTwo.rating;
-    await adjustUserRating(
+    const applied = await adjustUserRatingBy(
       game.playerTwo.userId,
       game.dictionary,
       game.minutesPerSide,
-      after,
+      rawDelta,
     );
+    const after =
+      applied ??
+      Math.max(800, Math.min(2800, Math.round(game.playerTwo.rating + rawDelta)));
+    game.p2RatingAfter = after;
+    game.p2RatingDelta = after - game.playerTwo.rating;
   } else {
     game.p2RatingAfter = game.playerTwo.rating;
     game.p2RatingDelta = 0;

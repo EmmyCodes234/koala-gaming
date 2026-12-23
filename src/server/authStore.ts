@@ -741,13 +741,34 @@ export async function adjustUserRating(
   dictionary: "CSW24" | "NWL23",
   minutesPerSide: number,
   newRating: number,
-): Promise<void> {
-  await convexMutation(api.users.adjustRating, {
+): Promise<number> {
+  const res = await convexMutation<{ rating: number } | null>(api.users.adjustRating, {
     id: userId,
     dictionary,
     minutesPerSide,
     newRating,
   });
+  return res?.rating ?? newRating;
+}
+
+/**
+ * Apply a rating change to the player's live rating instead of overwriting it
+ * with a number computed from a possibly stale snapshot. Returns the rating
+ * that was written, or null if the player no longer exists.
+ */
+export async function adjustUserRatingBy(
+  userId: string,
+  dictionary: "CSW24" | "NWL23",
+  minutesPerSide: number,
+  delta: number,
+): Promise<number | null> {
+  const res = await convexMutation<{ rating: number } | null>(api.users.adjustRating, {
+    id: userId,
+    dictionary,
+    minutesPerSide,
+    delta,
+  });
+  return res?.rating ?? null;
 }
 
 export async function recordUserForgeResult(

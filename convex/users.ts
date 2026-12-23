@@ -158,7 +158,9 @@ export const adjustRating = mutation({
     id: v.string(),
     dictionary: v.union(v.literal("CSW24"), v.literal("NWL23")),
     minutesPerSide: v.number(),
-    newRating: v.number(),
+    newRating: v.optional(v.number()),
+    /** Preferred: apply a delta to whatever the player's current rating is. */
+    delta: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     assertServerKey(args.serverKey);
@@ -169,7 +171,6 @@ export const adjustRating = mutation({
     if (!row) return null;
     const user = row.data as AnyUser;
     const base = (user.ratings ?? {}) as Record<string, number>;
-    const clamped = Math.max(800, Math.min(2800, Math.round(args.newRating)));
     const bucket =
       args.dictionary === "NWL23"
         ? "nwlRapid"
@@ -178,6 +179,13 @@ export const adjustRating = mutation({
           : args.minutesPerSide <= 12
             ? "cswRapid"
             : "cswRegular";
+    const current = typeof base[bucket] === "number" ? base[bucket] : 1500;
+    // Deltas are applied to the live value so concurrent finishes cannot
+    // overwrite each other; an absolute value is still accepted for callers
+    // that already know the final number.
+    const target = args.delta !== undefined ? current + args.delta : args.newRating;
+    if (target === undefined || !Number.isFinite(target)) return { rating: current };
+    const clamped = Math.max(800, Math.min(2800, Math.round(target)));
     const data = clean({ ...user, ratings: { ...base, [bucket]: clamped } });
     await ctx.db.replace(row._id, {
       data,
@@ -186,7 +194,7 @@ export const adjustRating = mutation({
       email: row.email,
       lastSeenAt: row.lastSeenAt,
     });
-    return data;
+    return { rating: clamped };
   },
 });
 

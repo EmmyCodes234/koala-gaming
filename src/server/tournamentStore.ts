@@ -47,7 +47,7 @@ import {
   type ExportPreflight,
 } from "@/lib/tournamentExport";
 import type { DictionaryName } from "./ackeePool";
-import { getUserByHandle, type PublicUser } from "./authStore";
+import { getUserByHandle, getUserById, type PublicUser } from "./authStore";
 import { convexMutation, convexQuery } from "./convex";
 import {
   createGameRecord,
@@ -61,6 +61,8 @@ interface RawRoomBundle {
   rounds: TournamentRound[];
   tables: TournamentTable[];
   feed: TournamentFeedItem[];
+  /** Set when a read hit its safety cap; write paths must refuse it. */
+  truncated?: { entries: boolean; rounds: boolean; tables: boolean };
 }
 
 export interface NoticeboardSnapshot {
@@ -88,6 +90,8 @@ export interface TournamentRoomSnapshot {
   isCrew: boolean;
   myRole: CrewRole | null;
   champion: StandingRow | null;
+  /** True when a safety cap hid rows; consumers must not treat this as complete. */
+  truncated?: boolean;
 }
 
 export interface WaitingRoomSnapshot {
@@ -551,6 +555,10 @@ export async function getTournamentRoom(
     isCrew: myRole !== null,
     myRole,
     champion,
+    truncated: Boolean(
+      bundle.truncated &&
+        (bundle.truncated.tables || bundle.truncated.entries || bundle.truncated.rounds),
+    ),
   };
 }
 
@@ -993,7 +1001,15 @@ async function maybeDealTable(
     return fresh ?? table;
   }
 
-  const creatorUser: PublicUser = {
+  // Start the game from the players' live ratings, not the rating frozen at
+  // signup: a rated event with several games per player would otherwise
+  // compute every game from the same pre-event number.
+  const [creatorLive, opponentLive] = await Promise.all([
+    s1.userId ? getUserById(s1.userId).catch(() => null) : Promise.resolve(null),
+    s2.userId ? getUserById(s2.userId).catch(() => null) : Promise.resolve(null),
+  ]);
+
+  const creatorUser: PublicUser = creatorLive ?? {
     id: s1.userId,
     handle: s1.handle,
     fullName: s1.name,
@@ -1008,7 +1024,7 @@ async function maybeDealTable(
     },
     online: true,
   };
-  const opponentUser: PublicUser = {
+  const opponentUser: PublicUser = opponentLive ?? {
     id: s2.userId,
     handle: s2.handle,
     fullName: s2.name,
@@ -1349,6 +1365,14 @@ export async function recordTournamentGameResult(game: StoredGameRecord): Promis
     tournamentId,
   });
   if (!bundle) return;
+  if (bundle.truncated?.tables || bundle.truncated?.entries) {
+    console.error(
+      "[tournaments] refusing to file a result from a truncated bundle",
+      tournamentId,
+      bundle.truncated,
+    );
+    return;
+  }
 
   const table = bundle.tables.find((t) => t.id === tableId || t.gameId === game.id);
   if (!table) return;
@@ -2022,6 +2046,16 @@ async function recomputeAndSaveStandings(tournamentId: string): Promise<void> {
     tournamentId,
   });
   if (!bundle) return;
+  if (bundle.truncated?.tables || bundle.truncated?.entries || bundle.truncated?.rounds) {
+    // Never rewrite entries from a partial view: that would zero wins/spread
+    // for every round the cap hid.
+    console.error(
+      "[tournaments] refusing to recompute standings from a truncated bundle",
+      tournamentId,
+      bundle.truncated,
+    );
+    return;
+  }
   const recomputed = recomputeEntriesFromTables(bundle.entries, bundle.tables);
 
   // Keep the signup rating for seeding, but carry the live rating alongside it
@@ -3038,6 +3072,13 @@ export async function getExportBundle(
   if (!room) return { ok: false, error: "Event not found.", status: 404 };
   if (!room.isCrew || room.myRole === "steward") {
     return { ok: false, error: "Crew permission required to export results.", status: 403 };
+  }
+  if (room.truncated) {
+    return {
+      ok: false,
+      error: "This event is too large to export safely right now. Ask the team to page the data.",
+      status: 409,
+    };
   }
   const t = room.tournament;
   const preflight = buildExportPreflight(t, room.entries, room.tables);
