@@ -175,6 +175,8 @@ export interface StoredGameRecord {
   p2RatingBefore?: number;
   p2RatingAfter?: number;
   p2RatingDelta?: number;
+  /** When crew corrections last replaced this game's applied Elo deltas. */
+  ratingsCorrectedAt?: number;
   /** High-entropy invite token for friend/waiting games. */
   inviteToken?: string;
   /** Final outplay awaiting the opponent's challenge window. */

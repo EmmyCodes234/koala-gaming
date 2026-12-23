@@ -49,7 +49,8 @@ import {
   type ExportPreflight,
 } from "@/lib/tournamentExport";
 import type { DictionaryName } from "./ackeePool";
-import { getUserByHandle, getUserById, type PublicUser } from "./authStore";
+import { adjustUserRatingBy, getUserByHandle, getUserById, type PublicUser } from "./authStore";
+import { correctedGameEloDeltas } from "@/lib/elo";
 import { convexMutation, convexQuery } from "./convex";
 import {
   createGameRecord,
@@ -2076,6 +2077,91 @@ export async function flagTableDispute(input: {
   return { ok: true };
 }
 
+/**
+ * Keep live Elo in step with crew corrections to an engine-filed rated game.
+ * Filing applied a delta immediately; amending, voiding or forfeiting that
+ * slip must replace the recorded delta with the corrected outcome's delta
+ * (zero for void/forfeit), netted per player so repeated corrections stay
+ * correct. The corrected deltas are written back onto the game record.
+ * Manual slips with no engine game never applied Elo and are untouched.
+ */
+async function correctGameRatingsForTableCorrection(input: {
+  tournament: TournamentRecord;
+  tableBefore: TournamentTable;
+  actor: PublicUser;
+  role: CrewRole;
+  target: { kind: "void" | "forfeit" } | { kind: "amend"; winnerSeat: 0 | 1 | "draw" };
+  now: number;
+}): Promise<void> {
+  const prev = input.tableBefore.scoreSlip;
+  if (!prev?.gameId) return;
+  if (prev.status !== "recorded" && prev.status !== "amended") return;
+  const game = await convexQuery<StoredGameRecord | null>(api.games.getRaw, {
+    id: prev.gameId,
+  }).catch(() => null);
+  if (!game || !game.rated || !game.ratedFinalized) return;
+
+  const p1Before = game.p1RatingBefore ?? game.playerOne.rating - (game.p1RatingDelta ?? 0);
+  const p2Before = game.p2RatingBefore ?? game.playerTwo.rating - (game.p2RatingDelta ?? 0);
+  const { targetDelta1: target1, targetDelta2: target2, net1, net2 } = correctedGameEloDeltas({
+    p1Before,
+    p2Before,
+    currentDelta1: game.p1RatingDelta ?? 0,
+    currentDelta2: game.p2RatingDelta ?? 0,
+    hasPlays: game.moves.some((m) => m.kind === "play"),
+    outcome: input.target,
+  });
+  if (net1 !== 0 && game.playerOne.userId) {
+    await adjustUserRatingBy(
+      game.playerOne.userId,
+      game.dictionary,
+      game.minutesPerSide,
+      net1,
+    );
+  }
+  if (net2 !== 0 && game.playerTwo.userId) {
+    await adjustUserRatingBy(
+      game.playerTwo.userId,
+      game.dictionary,
+      game.minutesPerSide,
+      net2,
+    );
+  }
+
+  const corrected: StoredGameRecord = {
+    ...game,
+    p1RatingDelta: target1,
+    p2RatingDelta: target2,
+    p1RatingAfter: p1Before + target1,
+    p2RatingAfter: p2Before + target2,
+    ratingsCorrectedAt: input.now,
+    updatedAt: input.now,
+  };
+  try {
+    await convexMutation(api.games.put, {
+      game: corrected,
+      expectedUpdatedAt: game.updatedAt,
+    });
+  } catch (err) {
+    console.error(
+      "[tournaments] ratings corrected but game record update failed",
+      game.id,
+      err,
+    );
+  }
+
+  if (net1 !== 0 || net2 !== 0) {
+    await appendAuditLog(input.tournament.id, {
+      actorUserId: input.actor.id,
+      actorHandle: input.actor.handle,
+      role: input.role,
+      action: "result.ratings_corrected",
+      target: input.tableBefore.id,
+      after: { gameId: game.id, kind: input.target.kind, net: [net1, net2], deltas: [target1, target2] },
+    });
+  }
+}
+
 export async function directorTableControl(input: {
   slug: string;
   tableNumber: number;
@@ -2168,6 +2254,14 @@ export async function directorTableControl(input: {
           : undefined,
       };
     });
+    await correctGameRatingsForTableCorrection({
+      tournament,
+      tableBefore: table,
+      actor: input.actor,
+      role,
+      target: { kind: "void" },
+      now,
+    });
     await recomputeAndSaveStandings(tournament.id);
     await appendFeedItem(tournament.id, {
       kind: "amendment",
@@ -2223,6 +2317,14 @@ export async function directorTableControl(input: {
         scoreSlip: s,
         slipsHistory: [...(fresh.slipsHistory ?? []), s],
       };
+    });
+    await correctGameRatingsForTableCorrection({
+      tournament,
+      tableBefore: table,
+      actor: input.actor,
+      role,
+      target: { kind: "forfeit" },
+      now,
     });
     await recomputeAndSaveStandings(tournament.id);
     await appendFeedItem(tournament.id, {
@@ -2302,6 +2404,14 @@ export async function directorTableControl(input: {
     };
   });
 
+  await correctGameRatingsForTableCorrection({
+    tournament,
+    tableBefore: table,
+    actor: input.actor,
+    role,
+    target: { kind: "amend", winnerSeat },
+    now,
+  });
   await recomputeAndSaveStandings(tournament.id);
   const s1 = table.seats[0];
   const s2 = table.seats[1];

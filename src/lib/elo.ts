@@ -19,6 +19,48 @@ export function eloDelta(
   return Math.round(kFactor * (score - expectedScore(rating, opponent)));
 }
 
+/**
+ * Replacement Elo deltas when crew corrects a finished rated game. The
+ * corrected outcome's deltas (zero for void/forfeit, and for games with no
+ * tile plays) are computed from the pre-game ratings, then netted against
+ * the deltas currently recorded so repeated corrections stay correct.
+ */
+export function correctedGameEloDeltas(input: {
+  p1Before: number;
+  p2Before: number;
+  currentDelta1: number;
+  currentDelta2: number;
+  hasPlays: boolean;
+  outcome: { kind: "void" | "forfeit" } | { kind: "amend"; winnerSeat: 0 | 1 | "draw" };
+}): { targetDelta1: number; targetDelta2: number; net1: number; net2: number } {
+  const clampedDelta = (before: number, raw: number) =>
+    Math.max(800, Math.min(2800, Math.round(before + raw))) - before;
+
+  let targetDelta1 = 0;
+  let targetDelta2 = 0;
+  if (input.outcome.kind === "amend" && input.hasPlays) {
+    const score1: 0 | 0.5 | 1 =
+      input.outcome.winnerSeat === 0 ? 1 : input.outcome.winnerSeat === 1 ? 0 : 0.5;
+    const score2: 0 | 0.5 | 1 =
+      input.outcome.winnerSeat === 1 ? 1 : input.outcome.winnerSeat === 0 ? 0 : 0.5;
+    targetDelta1 = clampedDelta(
+      input.p1Before,
+      eloDelta(input.p1Before, input.p2Before, score1, RATING_K_FACTOR),
+    );
+    targetDelta2 = clampedDelta(
+      input.p2Before,
+      eloDelta(input.p2Before, input.p1Before, score2, RATING_K_FACTOR),
+    );
+  }
+
+  return {
+    targetDelta1,
+    targetDelta2,
+    net1: targetDelta1 - input.currentDelta1,
+    net2: targetDelta2 - input.currentDelta2,
+  };
+}
+
 export function forgePuzzleRating(stars: number): number {
   return 1050 + Math.max(1, Math.min(5, Math.floor(stars))) * 190;
 }
