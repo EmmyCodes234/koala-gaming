@@ -1188,6 +1188,16 @@ function gameSeatsReady(g: StoredGameRecord): boolean {
   return Boolean(g.readySeats?.[0] && g.readySeats?.[1]);
 }
 
+/** True when the player to move has burned their whole overtime allowance. */
+export function isTimeoutExpiredGame(g: StoredGameRecord, now: number): boolean {
+  if (g.status !== "live" || isClockWaitingOnReady(g)) return false;
+  const seat = g.turnIndex === 0 ? g.playerOne : g.playerTwo;
+  if (seat.botId) return false; // bot clocks are managed separately
+  const started = g.turnStartedAt ?? g.updatedAt ?? now;
+  const elapsed = Math.max(0, Math.floor((now - started) / 1000));
+  return seat.clockSec - elapsed <= -getOvertimeMaxSec(g);
+}
+
 /** Read-time check: a player whose overtime allowance has expired loses on time. */
 export async function settleTimeouts(
   games: StoredGameRecord[],
@@ -1196,50 +1206,124 @@ export async function settleTimeouts(
   let mutated = false;
   const out: StoredGameRecord[] = [];
   for (const g of games) {
-    if (g.status !== "live" || isClockWaitingOnReady(g)) {
+    if (!isTimeoutExpiredGame(g, now)) {
       out.push(g);
       continue;
     }
+    mutated = true;
     const seat = g.turnIndex === 0 ? g.playerOne : g.playerTwo;
-    if (seat.botId) {
-      out.push(g); // bot clocks are managed separately
-      continue;
-    }
-    const started = g.turnStartedAt ?? g.updatedAt ?? now;
-    const elapsed = Math.max(0, Math.floor((now - started) / 1000));
     const ot = getOvertimeMaxSec(g);
     const otMin = Math.round(ot / 60);
-    if (seat.clockSec - elapsed <= -ot) {
-      mutated = true;
-      const winnerIndex: 0 | 1 = g.turnIndex === 0 ? 1 : 0;
-      const timedOutName = seat.name;
-      const playerOne = { ...g.playerOne, rack: [...g.playerOne.rack] };
-      const playerTwo = { ...g.playerTwo, rack: [...g.playerTwo.rack] };
-      if (g.turnIndex === 0) playerOne.clockSec = -ot;
-      else playerTwo.clockSec = -ot;
-      out.push(
-        await finalizeRatings({
-          ...g,
-          playerOne,
-          playerTwo,
-          status: "done" as const,
-          winnerIndex,
-          endReason:
-            otMin > 0
-              ? `${timedOutName} timed out after ${otMin}m overtime.`
-              : `${timedOutName} ran out of time.`,
-          updatedAt: now,
-          turnStartedAt: undefined,
-          botThinkUntil: null,
-          botThinkStartedAt: null,
-          lastAutoTickAt: now,
-        }),
-      );
-    } else {
-      out.push(g);
-    }
+    const winnerIndex: 0 | 1 = g.turnIndex === 0 ? 1 : 0;
+    const timedOutName = seat.name;
+    const playerOne = { ...g.playerOne, rack: [...g.playerOne.rack] };
+    const playerTwo = { ...g.playerTwo, rack: [...g.playerTwo.rack] };
+    if (g.turnIndex === 0) playerOne.clockSec = -ot;
+    else playerTwo.clockSec = -ot;
+    out.push(
+      await finalizeRatings({
+        ...g,
+        playerOne,
+        playerTwo,
+        status: "done" as const,
+        winnerIndex,
+        endReason:
+          otMin > 0
+            ? `${timedOutName} timed out after ${otMin}m overtime.`
+            : `${timedOutName} ran out of time.`,
+        updatedAt: now,
+        turnStartedAt: undefined,
+        botThinkUntil: null,
+        botThinkStartedAt: null,
+        lastAutoTickAt: now,
+      }),
+    );
   }
   return { games: out, mutated };
+}
+
+/**
+ * Background timeout settlement for games nobody is looking at. Read-time
+ * settlement (getStoredGameById / check_timeout) covers watched games; a
+ * tournament table where both players walked away would otherwise stay
+ * "live" forever and block the round. Each candidate is re-read fresh under
+ * a per-game lock and written back with OCC, so a last-second move or a
+ * concurrent read-time settle wins instead of double-settling. `putGame`
+ * files the tournament slip for settled tournament games.
+ */
+const gameSettleLocks = new Map<string, Promise<unknown>>();
+function withGameSettleLock<T>(gameId: string, fn: () => Promise<T>): Promise<T> {
+  const prev = gameSettleLocks.get(gameId) ?? Promise.resolve();
+  const run = prev.then(fn, fn);
+  gameSettleLocks.set(
+    gameId,
+    run.then(
+      () => undefined,
+      () => undefined,
+    ),
+  );
+  return run;
+}
+
+export async function sweepExpiredGameTimeouts(
+  now = Date.now(),
+): Promise<{ scanned: number; settled: number }> {
+  const live = await convexQuery<StoredGameRecord[]>(api.games.listLiveForSweep, {});
+  const candidates = live.filter((g) => isTimeoutExpiredGame(g, now));
+  let settled = 0;
+  for (const candidate of candidates) {
+    try {
+      const did = await withGameSettleLock(candidate.id, async () => {
+        const fresh = await getGameById(candidate.id);
+        if (!fresh || !isTimeoutExpiredGame(fresh, Date.now())) return false;
+        const expectedUpdatedAt = fresh.updatedAt;
+        const res = await settleTimeouts([fresh], Date.now());
+        if (!res.mutated) return false;
+        await putGame(res.games[0], expectedUpdatedAt);
+        return true;
+      });
+      if (did) settled += 1;
+    } catch (err) {
+      if (isOccConflict(err)) continue; // a move or read-time settle beat us
+      console.error("[koala] timeout sweep could not settle game", candidate.id, err);
+    }
+  }
+  return { scanned: live.length, settled };
+}
+
+let timeoutSweepTimer: ReturnType<typeof setInterval> | null = null;
+let timeoutSweepInFlight = false;
+
+/** Start the interval sweeper once (called from instrumentation register). */
+export function startTimeoutSweeper(intervalMs = 30_000): void {
+  if (timeoutSweepTimer) return;
+  if (process.env.KOALA_TIMEOUT_SWEEP === "0") return;
+  const tick = async () => {
+    if (timeoutSweepInFlight) return;
+    timeoutSweepInFlight = true;
+    try {
+      const { settled, scanned } = await sweepExpiredGameTimeouts();
+      if (settled > 0) {
+        console.log(`[koala] timeout sweep settled ${settled} game(s) (${scanned} live scanned)`);
+      }
+    } catch (err) {
+      console.error("[koala] timeout sweep failed", err);
+    } finally {
+      timeoutSweepInFlight = false;
+    }
+  };
+  timeoutSweepTimer = setInterval(() => {
+    void tick();
+  }, intervalMs);
+  (timeoutSweepTimer as unknown as { unref?: () => void }).unref?.();
+  void tick();
+}
+
+export function stopTimeoutSweeper(): void {
+  if (timeoutSweepTimer) {
+    clearInterval(timeoutSweepTimer);
+    timeoutSweepTimer = null;
+  }
 }
 
 function multisetSubtract(all: string[], remove: string[]): string[] {

@@ -14,5 +14,19 @@ export async function register() {
       // eslint-disable-next-line no-console
       console.error(`[koala] missing or invalid required environment variables: ${missing.join(", ")}`);
     }
+
+    // Settle games whose clocks expired with nobody watching (abandoned
+    // tournament tables especially). Read-time settlement still covers
+    // watched games; this only fires for games past their overtime cap.
+    const isBuildPhase = process.env.NEXT_PHASE === "phase-production-build";
+    if (!isBuildPhase && process.env.KOALA_TIMEOUT_SWEEP !== "0") {
+      try {
+        const { startTimeoutSweeper } = await import("./server/gameStore");
+        startTimeoutSweeper();
+      } catch (err) {
+        // eslint-disable-next-line no-console
+        console.error("[koala] could not start timeout sweeper", err);
+      }
+    }
   }
 }

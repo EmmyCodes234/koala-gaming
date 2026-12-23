@@ -222,6 +222,24 @@ export const listLive = query({
   },
 });
 
+/**
+ * Oldest live games first, for the Node timeout sweeper. Abandoned games are
+ * the oldest by updatedAt, so they surface first even in a large room where
+ * `listLive`'s 24-row UI cap would hide them.
+ */
+export const listLiveForSweep = query({
+  args: { serverKey: v.string() },
+  handler: async (ctx, args) => {
+    assertServerKey(args.serverKey);
+    const rows = await ctx.db
+      .query("games")
+      .withIndex("by_status_updatedAt", (q) => q.eq("status", "live"))
+      .order("asc")
+      .take(200);
+    return rows.map((r) => r.data);
+  },
+});
+
 export const userStats = query({
   args: { serverKey: v.string(), userId: v.string() },
   handler: async (ctx, args) => {
