@@ -9,6 +9,8 @@ export interface QueuedTournamentAction {
 }
 
 const STORAGE_KEY = "koala_tournament_offline_queue_v1";
+/** A queued action older than this is stale (rounds move on) and is dropped. */
+const MAX_AGE_MS = 10 * 60_000;
 
 export function readOfflineQueue(): QueuedTournamentAction[] {
   if (typeof window === "undefined") return [];
@@ -24,11 +26,13 @@ export function readOfflineQueue(): QueuedTournamentAction[] {
 
 export function enqueueOfflineAction(action: Omit<QueuedTournamentAction, "createdAt">): void {
   if (typeof window === "undefined") return;
-  const current = readOfflineQueue();
-  if (current.some((item) => item.id === action.id)) return;
+  const now = Date.now();
+  const current = readOfflineQueue().filter((item) => now - item.createdAt < MAX_AGE_MS);
+  // Latest payload for the same id wins: an offline correction replaces the
+  // original result instead of being silently ignored as a duplicate.
   const next: QueuedTournamentAction[] = [
-    ...current,
-    { ...action, createdAt: Date.now() },
+    ...current.filter((item) => item.id !== action.id),
+    { ...action, createdAt: now },
   ].slice(-30);
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
@@ -54,18 +58,25 @@ export function clearOfflineAction(id: string): void {
  */
 export async function flushOfflineQueue(): Promise<{
   sent: number;
+  /** Ids that were sent successfully, so callers can react to their own item. */
+  sentIds: string[];
   conflictError: string | null;
 }> {
   if (
     typeof window === "undefined" ||
     (typeof navigator !== "undefined" && navigator.onLine === false)
   ) {
-    return { sent: 0, conflictError: null };
+    return { sent: 0, sentIds: [], conflictError: null };
   }
   const queue = readOfflineQueue();
   let sent = 0;
+  const sentIds: string[] = [];
 
   for (const item of queue) {
+    if (Date.now() - item.createdAt >= MAX_AGE_MS) {
+      clearOfflineAction(item.id);
+      continue;
+    }
     try {
       const res = await fetch(item.url, {
         method: "POST",
@@ -77,13 +88,17 @@ export async function flushOfflineQueue(): Promise<{
         clearOfflineAction(item.id);
         return {
           sent,
+          sentIds,
           conflictError:
             data.error ?? `Conflict replaying "${item.label}". Review the table before retrying.`,
         };
       }
       if (res.ok || res.status === 400 || res.status === 403 || res.status === 404) {
         clearOfflineAction(item.id);
-        if (res.ok) sent += 1;
+        if (res.ok) {
+          sent += 1;
+          sentIds.push(item.id);
+        }
       } else {
         break;
       }
@@ -92,5 +107,5 @@ export async function flushOfflineQueue(): Promise<{
     }
   }
 
-  return { sent, conflictError: null };
+  return { sent, sentIds, conflictError: null };
 }

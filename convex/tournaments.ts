@@ -366,6 +366,88 @@ export const putRound = mutation({
   },
 });
 
+/**
+ * File one finished game onto its tournament table and update the round
+ * counter in the same transaction. Idempotent per (table, game): a retry or a
+ * concurrent finalize sees the recorded slip and does nothing. Returns
+ * `roundComplete` so the caller can finalize the event without racing.
+ */
+export const recordTableResult = mutation({
+  args: {
+    serverKey: v.string(),
+    tableId: v.string(),
+    gameId: v.string(),
+    slip: v.any(),
+    now: v.number(),
+  },
+  handler: async (ctx, args) => {
+    assertServerKey(args.serverKey);
+    const row = await ctx.db
+      .query("tournamentTables")
+      .withIndex("by_public_id", (q) => q.eq("id", args.tableId))
+      .unique();
+    if (!row) return { ok: false as const, reason: "table_missing" };
+
+    const table = row.data as AnyRecord;
+    const existingSlip = table.scoreSlip as AnyRecord | undefined;
+    if (row.status === "recorded" && existingSlip?.gameId === args.gameId) {
+      return { ok: true as const, duplicate: true, roundNumber: row.roundNumber, roundComplete: false };
+    }
+
+    const incoming = args.slip as AnyRecord;
+    const slip = clean({
+      ...incoming,
+      version: (typeof existingSlip?.version === "number" ? existingSlip.version : 0) + 1,
+    });
+    const nextTable = clean({
+      ...table,
+      status: "recorded",
+      gameId: args.gameId,
+      scoreSlip: slip,
+      slipsHistory: [...((table.slipsHistory as unknown[]) ?? []), slip],
+      updatedAt: args.now,
+    });
+    await ctx.db.replace(row._id, {
+      ...row,
+      data: nextTable,
+      status: "recorded",
+      gameId: args.gameId,
+      updatedAt: args.now,
+    });
+
+    const roundRow = await ctx.db
+      .query("tournamentRounds")
+      .withIndex("by_tournamentId_and_roundNumber", (q) =>
+        q.eq("tournamentId", row.tournamentId).eq("roundNumber", row.roundNumber),
+      )
+      .unique();
+    let roundComplete = false;
+    if (roundRow) {
+      const roundTables = await ctx.db
+        .query("tournamentTables")
+        .withIndex("by_tournamentId_and_roundNumber", (q) =>
+          q.eq("tournamentId", row.tournamentId).eq("roundNumber", row.roundNumber),
+        )
+        .take(2000);
+      const completed = roundTables.filter((t) => t.status === "recorded").length;
+      roundComplete = roundTables.length > 0 && completed === roundTables.length;
+      await ctx.db.replace(roundRow._id, {
+        ...roundRow,
+        data: clean({
+          ...(roundRow.data as AnyRecord),
+          completedTables: completed,
+          status: roundComplete ? "complete" : "open",
+          ...(roundComplete ? { completedAt: args.now } : {}),
+        }),
+        status: roundComplete ? "complete" : "open",
+        updatedAt: args.now,
+      });
+    }
+
+    return { ok: true as const, duplicate: false, roundNumber: row.roundNumber, roundComplete };
+  },
+});
+
 export const putTable = mutation({
   args: { serverKey: v.string(), table: v.any(), expectedUpdatedAt: v.optional(v.number()) },
   handler: async (ctx, args) => {

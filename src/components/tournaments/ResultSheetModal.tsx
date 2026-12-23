@@ -54,18 +54,26 @@ export function ResultSheetModal({
 
   useEffect(() => {
     syncOfflineCount();
-    const onOnline = async () => {
-      const { sent, conflictError } = await flushOfflineQueue();
+    const drain = async () => {
+      const { sentIds, conflictError } = await flushOfflineQueue();
       syncOfflineCount();
       if (conflictError) {
         setError(conflictError);
         return;
       }
-      if (sent > 0) onSaved();
+      // Only close the sheet when this table's own result was sent.
+      if (sentIds.includes(`res_${table.id}`)) onSaved();
     };
-    window.addEventListener("online", onOnline);
-    return () => window.removeEventListener("online", onOnline);
-  }, [onSaved, syncOfflineCount]);
+    window.addEventListener("online", drain);
+    if (readOfflineQueue().length > 0) void drain();
+    const timer = window.setInterval(() => {
+      if (readOfflineQueue().length > 0) void drain();
+    }, 15_000);
+    return () => {
+      window.removeEventListener("online", drain);
+      window.clearInterval(timer);
+    };
+  }, [onSaved, syncOfflineCount, table.id]);
 
   const submit = async (
     payload: Record<string, unknown>,

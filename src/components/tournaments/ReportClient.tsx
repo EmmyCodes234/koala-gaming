@@ -222,6 +222,13 @@ export function ReportClient({ slug }: { slug: string }) {
                   Results changed since your last export. Send again?
                 </p>
               )}
+              {exportData.preflight.unrecordedTables > 0 && (
+                <p className="mt-1 text-[12.5px] font-bold text-crimson-ink">
+                  {exportData.preflight.unrecordedTables} table
+                  {exportData.preflight.unrecordedTables === 1 ? "" : "s"} have no result yet. The
+                  file will show 0/0 for them.
+                </p>
+              )}
             </div>
 
             {exportData.preflight.missingRealNames.length > 0 && (

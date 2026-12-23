@@ -20,6 +20,8 @@ export interface ExportPreflight {
   roundCount: number;
   forfeitCount: number;
   voidCount: number;
+  /** Tables without a recorded result: the file will contain 0/0 lines. */
+  unrecordedTables: number;
   missingRealNames: Array<{ userId: string; handle: string; name: string }>;
   flaggedGames: ExportFlaggedItem[];
   changedSinceLastExport: boolean;
@@ -37,7 +39,7 @@ export function foldAscii(input: string): string {
 
 function toLastFirst(name: string): string {
   const clean = foldAscii(name).trim();
-  if (!clean) return "Player";
+  if (!/[A-Za-z]/.test(clean)) return "Player";
   if (clean.includes(",")) return clean;
   const parts = clean.split(/\s+/);
   if (parts.length === 1) return parts[0];
@@ -46,14 +48,37 @@ function toLastFirst(name: string): string {
   return `${last}, ${rest}`;
 }
 
+/**
+ * Entries that belong in an official file: everyone in the division who is not
+ * merely waitlisted, PLUS anyone withdrawn/removed who already played a game.
+ * Dropping a played opponent corrupts every opponent number that references them.
+ */
+function exportableEntries(
+  entries: readonly TournamentEntry[],
+  tables: readonly TournamentTable[],
+  divisionId?: string,
+): TournamentEntry[] {
+  const played = new Set<string>();
+  for (const tbl of tables) {
+    if (tbl.playerOneUserId) played.add(tbl.playerOneUserId);
+    if (tbl.playerTwoUserId) played.add(tbl.playerTwoUserId);
+    if (tbl.byeUserId) played.add(tbl.byeUserId);
+  }
+  return entries.filter(
+    (e) =>
+      (divisionId === undefined || e.divisionId === divisionId) &&
+      e.status !== "waitlisted" &&
+      ((e.status !== "withdrawn" && e.status !== "removed") || played.has(e.userId)),
+  );
+}
+
 export function buildExportPreflight(
   tournament: TournamentRecord,
   entries: readonly TournamentEntry[],
   tables: readonly TournamentTable[],
 ): ExportPreflight {
-  const activeEntries = entries.filter(
-    (e) => e.status !== "withdrawn" && e.status !== "removed" && e.status !== "waitlisted",
-  );
+  const activeEntries = exportableEntries(entries, tables);
+  const unrecordedTables = tables.filter((tbl) => tbl.status !== "recorded").length;
   const missingRealNames = activeEntries
     .filter((e) => !(e.realName ?? "").trim() && !(e.name ?? "").includes(" "))
     .map((e) => ({ userId: e.userId, handle: e.handle, name: e.name }));
@@ -93,6 +118,7 @@ export function buildExportPreflight(
     roundCount: tournament.currentRound,
     forfeitCount,
     voidCount,
+    unrecordedTables,
     missingRealNames,
     flaggedGames,
     changedSinceLastExport,
@@ -101,7 +127,10 @@ export function buildExportPreflight(
 
 function resolveExportName(e: TournamentEntry): string {
   const raw = (e.realName ?? "").trim() || e.name.trim() || e.handle;
-  return foldAscii(raw);
+  const folded = foldAscii(raw).trim();
+  // A name that folds to nothing (or punctuation) would produce a malformed
+  // official line; fall back to the handle instead.
+  return /[A-Za-z]/.test(folded) ? folded : foldAscii(e.handle) || "Player";
 }
 
 /** Generate NASPA TSH `.t` file content per division from canonical score slips. */
@@ -111,15 +140,9 @@ export function generateTshExport(
   tables: readonly TournamentTable[],
   divisionId = DIVISION_DEFAULT_ID,
 ): string {
-  const divEntries = entries
-    .filter(
-      (e) =>
-        e.divisionId === divisionId &&
-        e.status !== "withdrawn" &&
-        e.status !== "removed" &&
-        e.status !== "waitlisted",
-    )
-    .sort((a, b) => a.seed - b.seed);
+  const divEntries = exportableEntries(entries, tables, divisionId).sort(
+    (a, b) => a.seed - b.seed,
+  );
 
   const playerNumById = new Map<string, number>();
   divEntries.forEach((e, idx) => playerNumById.set(e.userId, idx + 1));
@@ -194,15 +217,9 @@ export function generateTouExport(
   const blocks: string[] = [];
 
   for (const div of divisions) {
-    const divEntries = entries
-      .filter(
-        (e) =>
-          e.divisionId === div.id &&
-          e.status !== "withdrawn" &&
-          e.status !== "removed" &&
-          e.status !== "waitlisted",
-      )
-      .sort((a, b) => a.seed - b.seed);
+    const divEntries = exportableEntries(entries, tables, div.id).sort(
+      (a, b) => a.seed - b.seed,
+    );
     if (divEntries.length === 0) continue;
 
     const playerNumById = new Map<string, number>();
@@ -216,7 +233,11 @@ export function generateTouExport(
     blocks.push(`*${foldAscii(div.name)}`);
     blocks.push(`${"".padStart(38, " ")}${highWordScore}`);
 
-    const maxRound = Math.max(tournament.currentRound, 1);
+    const maxRound = Math.max(
+      tournament.currentRound,
+      ...tables.map((t) => t.roundNumber),
+      1,
+    );
     const wideOpp = divEntries.length > 99;
 
     for (const entry of divEntries) {

@@ -118,14 +118,23 @@ export function WaitingRoomClient({
 
   useEffect(() => {
     syncOfflineCount();
-    const onOnline = async () => {
+    const drain = async () => {
       const { sent, conflictError } = await flushOfflineQueue();
       syncOfflineCount();
       if (conflictError) setError(conflictError);
       if (sent > 0) void fetchSnapshotRef.current();
     };
-    window.addEventListener("online", onOnline);
-    return () => window.removeEventListener("online", onOnline);
+    window.addEventListener("online", drain);
+    // Try once on mount and keep retrying while anything is pending: an
+    // `online` event may never fire in this tab.
+    if (readOfflineQueue().length > 0) void drain();
+    const timer = window.setInterval(() => {
+      if (readOfflineQueue().length > 0) void drain();
+    }, 15_000);
+    return () => {
+      window.removeEventListener("online", drain);
+      window.clearInterval(timer);
+    };
   }, [syncOfflineCount]);
 
   const fetchSnapshotRef = useRef<() => Promise<void>>(async () => {});

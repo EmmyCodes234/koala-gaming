@@ -682,6 +682,16 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
     void refresh();
   }, [refresh]);
 
+  // While the room is out of touch, keep trying instead of leaving a frozen
+  // snapshot on screen with no sign anything is wrong.
+  useEffect(() => {
+    if (!loadFailed) return;
+    const timer = window.setInterval(() => {
+      void refresh();
+    }, 10_000);
+    return () => window.clearInterval(timer);
+  }, [loadFailed, refresh]);
+
   const runAction = useCallback(
     async (action: "join" | "withdraw" | "check_in" | "publish" | "pair_next" | "finish") => {
       if (!user || (action === "join" && room?.tournament.rated && user.isGuest)) {
@@ -699,7 +709,8 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
         const data = (await res.json()) as { error?: string };
         if (!res.ok) {
           if (res.status === 401) {
-            openAuthModal("signup");
+            setError("Your session expired. Sign in again to keep playing.");
+            openAuthModal("signin");
             return;
           }
           setError(data.error ?? "Action failed.");
@@ -1163,6 +1174,22 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
         </div>
 
         <ErrorBanner message={error} onDismiss={() => setError(null)} />
+
+        {loadFailed && room && (
+          <div
+            role="status"
+            className="mx-auto mb-3 flex w-full max-w-[880px] flex-wrap items-center justify-between gap-2 rounded-[10px] border border-gold/40 bg-gold/10 px-3.5 py-2 text-[12px] font-semibold text-gold-ink"
+          >
+            <span>Reconnecting &mdash; this room may be out of date.</span>
+            <button
+              type="button"
+              onClick={() => void refresh()}
+              className="cursor-pointer font-bold underline underline-offset-2 hover:text-ink"
+            >
+              Retry now
+            </button>
+          </div>
+        )}
 
         {/* Dynamic state banner — one hero that morphs with the tournament state */}
         <section

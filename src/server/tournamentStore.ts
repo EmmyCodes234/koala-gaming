@@ -565,6 +565,7 @@ export async function getTournamentRoom(
 export async function joinTournament(
   slug: string,
   user: PublicUser,
+  options: { midEvent?: boolean } = {},
 ): Promise<
   | { ok: true; entry: TournamentEntry; waitlisted: boolean }
   | { ok: false; error: string; status: number }
@@ -572,6 +573,18 @@ export async function joinTournament(
   const now = Date.now();
   const tournament = await resolveTournamentBySlug(slug, now);
   if (!tournament) return { ok: false, error: "Event not found.", status: 404 };
+  if (
+    !options.midEvent &&
+    tournament.kind !== "arena" &&
+    tournament.status === "live" &&
+    tournament.currentRound > 0
+  ) {
+    return {
+      ok: false,
+      error: "Entries are closed for this round. Ask a director if you're at the venue.",
+      status: 409,
+    };
+  }
   if (tournament.rated && user.isGuest) {
     return { ok: false, error: "Create an account to join rated events.", status: 401 };
   }
@@ -687,6 +700,26 @@ export async function withdrawFromTournament(
   await convexMutation(api.tournaments.putEntry, {
     entry: { ...entry, status: "withdrawn" },
   });
+  // A seat just freed: promote the oldest waitlisted player (registered, so
+  // the director still decides whether they play the current round).
+  const activeCount = bundle.entries.filter(
+    (e) => e.status !== "withdrawn" && e.status !== "removed" && e.status !== "waitlisted",
+  ).length - 1;
+  const promoted =
+    activeCount < tournament.capacity
+      ? bundle.entries
+          .filter((e) => e.status === "waitlisted")
+          .sort((a, b) => a.joinedAt - b.joinedAt)[0]
+      : undefined;
+  if (promoted) {
+    await convexMutation(api.tournaments.putEntry, {
+      entry: { ...promoted, status: "registered" },
+    });
+    await appendFeedItem(tournament.id, {
+      kind: "event_state",
+      text: `@${promoted.handle} promoted from the waitlist.`,
+    });
+  }
   await appendFeedItem(tournament.id, {
     kind: "event_state",
     text: `@${user.handle} withdrew.`,
@@ -702,206 +735,20 @@ export async function pairNextRound(
   | { ok: true; round: TournamentRound; tables: TournamentTable[] }
   | { ok: false; error: string; status: number }
 > {
-  const now = Date.now();
-  const tournament = await resolveTournamentBySlug(slug, now);
+  const tournament = await resolveTournamentBySlug(slug);
   if (!tournament) return { ok: false, error: "Event not found.", status: 404 };
-  const role = getCrewRole(tournament, actor.id);
-  if (role !== "host" && role !== "director") {
-    return { ok: false, error: "Only the host or a director can pair rounds.", status: 403 };
-  }
   if (tournament.kind === "arena") {
     return { ok: false, error: "Arena rounds pair continuously.", status: 400 };
   }
-  if (tournament.status === "final" || tournament.status === "archived") {
-    return { ok: false, error: "This event has already finished.", status: 400 };
-  }
-
-  const bundle = await convexQuery<RawRoomBundle | null>(api.tournaments.getRoomBundle, {
-    tournamentId: tournament.id,
-  });
-  if (!bundle) return { ok: false, error: "Event not found.", status: 404 };
-
-  const currentRoundObj = bundle.rounds.find((r) => r.roundNumber === tournament.currentRound);
-  if (currentRoundObj && currentRoundObj.status !== "complete") {
-    return {
-      ok: false,
-      error: `Round ${tournament.currentRound} still has unfinished tables.`,
-      status: 409,
-    };
-  }
-
-  const nextRoundNumber = tournament.currentRound + 1;
-  if (nextRoundNumber > tournament.totalRounds) {
-    return { ok: false, error: "All scheduled rounds have been paired.", status: 400 };
-  }
-
-  // Promote registered/checked_in entries to active on round 1.
-  const activeEntries: TournamentEntry[] = [];
-  for (const e of bundle.entries) {
-    if (e.status === "registered" || e.status === "checked_in" || e.status === "active") {
-      const updated = e.status === "active" ? e : { ...e, status: "active" as const };
-      if (updated !== e) {
-        await convexMutation(api.tournaments.putEntry, { entry: updated });
-      }
-      activeEntries.push(updated);
-    }
-  }
-
-  if (activeEntries.length < 2) {
-    return { ok: false, error: "Need at least 2 players to pair a round.", status: 400 };
-  }
-
-  const { pairings, byeEntry } = pairRoundEntries({
-    entries: activeEntries,
-    previousTables: bundle.tables,
-    roundNumber: nextRoundNumber,
+  // One pairing path: the same division-aware, repeat-checked draw the
+  // director chooser previews, so the baton can never produce a different round.
+  const res = await publishCustomRound(slug, actor, {
     intent: tournament.intent,
+    allowRepeat: false,
+    earlyPair: false,
   });
-
-  const createdTables: TournamentTable[] = [];
-  let tableNumber = 1;
-  for (const pair of pairings) {
-    const tbl: TournamentTable = {
-      id: `tbl_${tournament.id}_r${nextRoundNumber}_${tableNumber}`,
-      tournamentId: tournament.id,
-      roundNumber: nextRoundNumber,
-      tableNumber,
-      divisionId: DIVISION_DEFAULT_ID,
-      status: "waiting",
-      playerOneUserId: pair.p1.userId,
-      playerTwoUserId: pair.p2.userId,
-      seats: [
-        {
-          seatIndex: 0,
-          userId: pair.p1.userId,
-          handle: pair.p1.handle,
-          name: pair.p1.name,
-          avatarUrl: pair.p1.avatarUrl,
-          countryCode: pair.p1.countryCode,
-          rating: pair.p1.rating,
-          highestBadgeId: pair.p1.highestBadgeId,
-          isFoundingPlayer: pair.p1.isFoundingPlayer,
-        },
-        {
-          seatIndex: 1,
-          userId: pair.p2.userId,
-          handle: pair.p2.handle,
-          name: pair.p2.name,
-          avatarUrl: pair.p2.avatarUrl,
-          countryCode: pair.p2.countryCode,
-          rating: pair.p2.rating,
-          highestBadgeId: pair.p2.highestBadgeId,
-          isFoundingPlayer: pair.p2.isFoundingPlayer,
-        },
-      ],
-      nudges: [],
-      lookers: [],
-      updatedAt: now,
-    };
-    const saved = await convexMutation<TournamentTable>(api.tournaments.putTable, { table: tbl });
-    createdTables.push(saved);
-    tableNumber += 1;
-  }
-
-  if (byeEntry) {
-    const byeSlip: ScoreSlip = {
-      version: 1,
-      status: "recorded",
-      p1Score: 0,
-      p2Score: 0,
-      winnerSeat: "bye",
-      winnerUserId: byeEntry.userId,
-      spread: 0,
-      firstSeat: 0,
-      endReason: "Bye (sitting out this round)",
-      recordedAt: now,
-      recordedBy: "engine",
-    };
-    const byeTable: TournamentTable = {
-      id: `tbl_${tournament.id}_r${nextRoundNumber}_${tableNumber}`,
-      tournamentId: tournament.id,
-      roundNumber: nextRoundNumber,
-      tableNumber,
-      divisionId: DIVISION_DEFAULT_ID,
-      status: "recorded",
-      playerOneUserId: byeEntry.userId,
-      seats: [
-        {
-          seatIndex: 0,
-          userId: byeEntry.userId,
-          handle: byeEntry.handle,
-          name: byeEntry.name,
-          avatarUrl: byeEntry.avatarUrl,
-          countryCode: byeEntry.countryCode,
-          rating: byeEntry.rating,
-          highestBadgeId: byeEntry.highestBadgeId,
-          isFoundingPlayer: byeEntry.isFoundingPlayer,
-        },
-      ],
-      nudges: [],
-      lookers: [],
-      isBye: true,
-      byeUserId: byeEntry.userId,
-      scoreSlip: byeSlip,
-      slipsHistory: [byeSlip],
-      updatedAt: now,
-    };
-    const savedBye = await convexMutation<TournamentTable>(api.tournaments.putTable, {
-      table: byeTable,
-    });
-    createdTables.push(savedBye);
-
-    await convexMutation(api.tournaments.putEntry, {
-      entry: {
-        ...byeEntry,
-        wins: byeEntry.wins + 1,
-        points: byeEntry.points + 1,
-        byes: byeEntry.byes + 1,
-      },
-    });
-  }
-
-  const allComplete = createdTables.every((t) => t.status === "recorded");
-  const round: TournamentRound = {
-    id: `rnd_${tournament.id}_${nextRoundNumber}`,
-    tournamentId: tournament.id,
-    roundNumber: nextRoundNumber,
-    status: allComplete ? "complete" : "open",
-    intent: tournament.intent,
-    totalTables: createdTables.length,
-    completedTables: createdTables.filter((t) => t.status === "recorded").length,
-    pairedAt: now,
-    publishedAt: now,
-    ...(allComplete ? { completedAt: now } : {}),
-    updatedAt: now,
-  };
-  const savedRound = await convexMutation<TournamentRound>(api.tournaments.putRound, { round });
-
-  await convexMutation(api.tournaments.putTournament, {
-    tournament: {
-      ...tournament,
-      status: "live",
-      currentRound: nextRoundNumber,
-    },
-  });
-
-  await appendFeedItem(tournament.id, {
-    kind: "round_paired",
-    text: `Round ${nextRoundNumber} paired (${createdTables.length} table${createdTables.length === 1 ? "" : "s"}).`,
-    actorHandle: actor.handle,
-    roundNumber: nextRoundNumber,
-  });
-
-  await appendAuditLog(tournament.id, {
-    actorUserId: actor.id,
-    actorHandle: actor.handle,
-    role,
-    action: "round.paired",
-    target: savedRound.id,
-    after: { roundNumber: nextRoundNumber, tables: createdTables.length },
-  });
-
-  return { ok: true, round: savedRound, tables: createdTables };
+  if (!res.ok) return res;
+  return { ok: true, round: res.round, tables: res.tables };
 }
 
 export async function finishTournament(
@@ -1401,7 +1248,10 @@ export async function recordTournamentGameResult(game: StoredGameRecord): Promis
     return;
   }
 
-  const table = bundle.tables.find((t) => t.id === tableId || t.gameId === game.id);
+  const table =
+    (await convexQuery<TournamentTable | null>(api.tournaments.getTableById, {
+      id: tableId,
+    })) ?? bundle.tables.find((t) => t.id === tableId || t.gameId === game.id);
   if (!table) return;
   if (table.status === "recorded" && table.scoreSlip?.gameId === game.id) {
     return;
@@ -1436,15 +1286,21 @@ export async function recordTournamentGameResult(game: StoredGameRecord): Promis
     recordedBy: "engine",
   };
 
-  await convexMutation(api.tournaments.putTable, {
-    table: {
-      ...table,
-      status: "recorded",
-      gameId: game.id,
-      scoreSlip: slip,
-      slipsHistory: [...(table.slipsHistory ?? []), slip],
-    },
+  // Table + round move together in one Convex transaction, idempotent per
+  // game, so a retry or a concurrent finalize cannot double-file or leave the
+  // round stuck open.
+  const filed = await convexMutation<{
+    ok: boolean;
+    duplicate?: boolean;
+    roundComplete?: boolean;
+    reason?: string;
+  }>(api.tournaments.recordTableResult, {
+    tableId: table.id,
+    gameId: game.id,
+    slip,
+    now,
   });
+  if (!filed.ok || filed.duplicate) return;
 
   // Update both players' entries.
   const updates: Array<{ userId?: string; myScore: number; oppScore: number; idx: 0 | 1 }> = [
@@ -1510,51 +1366,37 @@ export async function recordTournamentGameResult(game: StoredGameRecord): Promis
     },
   });
 
-  // Check if all tables in this round are recorded.
-  const freshBundle = await convexQuery<RawRoomBundle | null>(api.tournaments.getRoomBundle, {
-    tournamentId,
-  });
-  if (!freshBundle) return;
-
-  const roundTables = freshBundle.tables.filter((t) => t.roundNumber === table.roundNumber);
-  const completedCount = roundTables.filter((t) => t.status === "recorded").length;
-  const round = freshBundle.rounds.find((r) => r.roundNumber === table.roundNumber);
-  const allRoundDone = roundTables.length > 0 && completedCount === roundTables.length;
-
-  if (round) {
-    await convexMutation(api.tournaments.putRound, {
-      round: {
-        ...round,
-        completedTables: completedCount,
-        status: allRoundDone ? "complete" : "open",
-        ...(allRoundDone ? { completedAt: now } : {}),
-      },
+  // Only the winner of the round's last table finalizes the event, using the
+  // tournament row itself rather than a stale bundle.
+  if (filed.roundComplete) {
+    const t = await convexQuery<TournamentRecord | null>(api.tournaments.getById, {
+      id: tournamentId,
     });
-  }
-
-  if (
-    allRoundDone &&
-    freshBundle.tournament.kind !== "arena" &&
-    table.roundNumber >= freshBundle.tournament.totalRounds
-  ) {
-    const t = freshBundle.tournament;
-    const nextStatus = t.rated ? "final" : "archived";
-    await convexMutation(api.tournaments.putTournament, {
-      tournament: {
-        ...t,
-        status: nextStatus,
-        finalizedAt: now,
-        ...(t.rated
-          ? { provisionalUntil: now + RATED_CORRECTION_WINDOW_MS }
-          : { archivedAt: now }),
-      },
-    });
-    await appendFeedItem(tournamentId, {
-      kind: "event_state",
-      text: t.rated
-        ? "All rounds complete. Results are provisional for 24 hours."
-        : "All rounds complete. Final standings are archived.",
-    });
+    if (
+      t &&
+      t.kind !== "arena" &&
+      table.roundNumber >= t.totalRounds &&
+      t.status !== "final" &&
+      t.status !== "archived"
+    ) {
+      const nextStatus = t.rated ? "final" : "archived";
+      await convexMutation(api.tournaments.putTournament, {
+        tournament: {
+          ...t,
+          status: nextStatus,
+          finalizedAt: now,
+          ...(t.rated
+            ? { provisionalUntil: now + RATED_CORRECTION_WINDOW_MS }
+            : { archivedAt: now }),
+        },
+      });
+      await appendFeedItem(tournamentId, {
+        kind: "event_state",
+        text: t.rated
+          ? "All rounds complete. Results are provisional for 24 hours."
+          : "All rounds complete. Final standings are archived.",
+      });
+    }
   }
 }
 
@@ -2543,7 +2385,7 @@ export async function directorEventControl(input: {
     if (!foundUser) {
       return { ok: false, error: `Player @${rawHandle} not found.`, status: 404 };
     }
-    const joinRes = await joinTournament(tournament.slug, foundUser);
+    const joinRes = await joinTournament(tournament.slug, foundUser, { midEvent: true });
     if (!joinRes.ok) return { ok: false, error: joinRes.error, status: joinRes.status };
     await appendAuditLog(tournament.id, {
       actorUserId: input.actor.id,
@@ -3004,7 +2846,7 @@ export async function doorListAction(input: {
     if (cleanHandle) {
       const user = await getUserByHandle(cleanHandle);
       if (!user) return { ok: false, error: `Player @${cleanHandle} not found.`, status: 404 };
-      const joined = await joinTournament(tournament.slug, user);
+      const joined = await joinTournament(tournament.slug, user, { midEvent: true });
       if (!joined.ok) return { ok: false, error: joined.error, status: joined.status };
       await convexMutation(api.tournaments.putEntry, {
         entry: { ...joined.entry, status: tournament.currentRound > 0 ? "active" : "checked_in" },
