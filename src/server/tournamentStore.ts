@@ -43,7 +43,9 @@ import {
   buildExportPreflight,
   generateStandingsCsv,
   generateTouExport,
+  generateTshArchiveExport,
   generateTshExport,
+  type TshDivisionFile,
   type ExportPreflight,
 } from "@/lib/tournamentExport";
 import type { DictionaryName } from "./ackeePool";
@@ -2994,7 +2996,12 @@ export async function getExportBundle(
   | {
       ok: true;
       preflight: ExportPreflight;
+      /** Legacy single download: the lone division's `.t`, or the full archive when several divisions exist. */
       tsh: string;
+      /** One `.t` per division, in declared flight order. */
+      tshFiles: TshDivisionFile[];
+      /** Archive envelope embedding every division file. */
+      tshArchive: string;
       tou: string;
       csv: string;
     }
@@ -3014,15 +3021,19 @@ export async function getExportBundle(
   }
   const t = room.tournament;
   const preflight = buildExportPreflight(t, room.entries, room.tables);
-  const tsh = generateTshExport(
+  const { archive: tshArchive, files: tshFiles } = generateTshArchiveExport(
     t,
     room.entries,
     room.tables,
-    t.divisions[0]?.id ?? DIVISION_DEFAULT_ID,
   );
+  const tsh =
+    tshFiles.length === 1
+      ? tshFiles[0].content
+      : tshArchive ||
+        generateTshExport(t, room.entries, room.tables, t.divisions[0]?.id ?? DIVISION_DEFAULT_ID);
   const tou = generateTouExport(t, room.entries, room.tables);
   const csv = generateStandingsCsv(t, room.entries);
-  return { ok: true, preflight, tsh, tou, csv };
+  return { ok: true, preflight, tsh, tshFiles, tshArchive, tou, csv };
 }
 
 export async function saveExportNamesAndMark(input: {

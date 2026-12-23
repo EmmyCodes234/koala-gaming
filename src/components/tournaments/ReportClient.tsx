@@ -9,7 +9,7 @@ import {
   formatStandingRank,
   formatTournamentSummaryLine,
 } from "@/lib/tournaments";
-import type { ExportPreflight } from "@/lib/tournamentExport";
+import type { ExportPreflight, TshDivisionFile } from "@/lib/tournamentExport";
 import type { TournamentRoomSnapshot } from "@/server/tournamentStore";
 import { AppShell } from "../AppShell";
 import { ErrorBanner, PageHeader, Panel } from "../lobby/LobbyBits";
@@ -17,6 +17,8 @@ import { ErrorBanner, PageHeader, Panel } from "../lobby/LobbyBits";
 interface ExportResponse {
   preflight: ExportPreflight;
   tsh: string;
+  tshFiles?: TshDivisionFile[];
+  tshArchive?: string;
   tou: string;
   csv: string;
 }
@@ -74,29 +76,39 @@ export function ReportClient({ slug }: { slug: string }) {
     void loadRoom();
   }, [loadRoom]);
 
+  // Mark the export on the server BEFORE downloading, so the revision
+  // bookkeeping is recorded even if the browser download itself fails.
+  const markExportedAndRefetch = async (format: string): Promise<ExportResponse | null> => {
+    const res = await fetch(`/api/tournaments/${slug}/export`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ realNames, format }),
+    });
+    if (!res.ok) {
+      const d = (await res.json()) as { error?: string };
+      setError(d.error ?? "Export failed.");
+      return null;
+    }
+    await loadExport();
+    const fresh = await fetch(`/api/tournaments/${slug}/export`, { cache: "no-store" });
+    return fresh.ok ? ((await fresh.json()) as ExportResponse) : exportData;
+  };
+
   const sendDestination = async (format: "tsh" | "tou" | "csv" | "summary") => {
     if (!room) return;
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(`/api/tournaments/${slug}/export`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ realNames, format }),
-      });
-      if (!res.ok) {
-        const d = (await res.json()) as { error?: string };
-        setError(d.error ?? "Export failed.");
-        return;
-      }
-      await loadExport();
-      const fresh = await fetch(`/api/tournaments/${slug}/export`, { cache: "no-store" });
-      const bundle = fresh.ok ? ((await fresh.json()) as ExportResponse) : exportData;
+      const bundle = await markExportedAndRefetch(format);
       if (!bundle) return;
 
       const baseName = room.tournament.slug;
       if (format === "tsh") {
-        triggerDownload(`${baseName}.t`, bundle.tsh);
+        if ((bundle.tshFiles?.length ?? 0) > 1) {
+          triggerDownload(`${baseName}.tsh`, bundle.tshArchive ?? bundle.tsh);
+        } else {
+          triggerDownload(`${baseName}.t`, bundle.tsh);
+        }
       } else if (format === "tou") {
         triggerDownload(`${baseName}.tou`, bundle.tou);
       } else if (format === "csv") {
@@ -112,6 +124,23 @@ export function ReportClient({ slug }: { slug: string }) {
         setCopiedSummary(true);
         window.setTimeout(() => setCopiedSummary(false), 2000);
       }
+      await loadRoom();
+    } catch {
+      setError("Could not generate export.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const sendTshDivision = async (file: TshDivisionFile) => {
+    if (!room) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const bundle = await markExportedAndRefetch("tsh");
+      if (!bundle) return;
+      const freshFile = bundle.tshFiles?.find((f) => f.divisionId === file.divisionId) ?? file;
+      triggerDownload(freshFile.filename, freshFile.content);
       await loadRoom();
     } catch {
       setError("Could not generate export.");
@@ -275,7 +304,9 @@ export function ReportClient({ slug }: { slug: string }) {
                 onClick={() => void sendDestination("tsh")}
                 className="min-h-[44px] cursor-pointer rounded-[10px] border border-line bg-rail px-4 text-left text-[13px] font-bold text-ink hover:bg-surface-3 disabled:opacity-50"
               >
-                Download TSH file
+                {(exportData.tshFiles?.length ?? 0) > 1
+                  ? `Download TSH archive (${exportData.tshFiles!.length} divisions)`
+                  : "Download TSH file"}
               </button>
               <button
                 type="button"
@@ -302,6 +333,27 @@ export function ReportClient({ slug }: { slug: string }) {
                 {copiedSummary ? "Summary copied!" : "Copy club summary"}
               </button>
             </div>
+
+            {(exportData.tshFiles?.length ?? 0) > 1 && (
+              <div className="rounded-[12px] border border-line bg-rail p-3.5">
+                <div className="text-[12px] font-bold text-ink-2">
+                  Or one division at a time (.t files)
+                </div>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {exportData.tshFiles!.map((file) => (
+                    <button
+                      key={file.divisionId}
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void sendTshDivision(file)}
+                      className="min-h-[36px] cursor-pointer rounded-[8px] border border-line bg-surface px-3 text-[12px] font-bold text-ink-2 hover:bg-surface-2 disabled:opacity-50"
+                    >
+                      {file.divisionName} · {file.filename}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </Panel>
         )}
 
