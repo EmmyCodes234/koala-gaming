@@ -3104,6 +3104,29 @@ export async function listTournamentAuditForCrew(
 
 export { computePublishChecklist };
 
+export async function setEntryTeam(input: {
+  slug: string;
+  actor: PublicUser;
+  targetUserId?: string;
+  team?: string;
+}): Promise<{ ok: true } | { ok: false; error: string; status: number }> {
+  const tournament = await resolveTournamentBySlug(input.slug);
+  if (!tournament) return { ok: false, error: "Event not found.", status: 404 };
+  const role = getCrewRole(tournament, input.actor.id);
+  if (role !== "host" && role !== "director") {
+    return { ok: false, error: "Only the host or a director can assign teams.", status: 403 };
+  }
+  const bundle = await convexQuery<RawRoomBundle | null>(api.tournaments.getRoomBundle, {
+    tournamentId: tournament.id,
+  });
+  if (!bundle) return { ok: false, error: "Event not found.", status: 404 };
+  const entry = bundle.entries.find((e) => e.userId === input.targetUserId);
+  if (!entry) return { ok: false, error: "Player not found.", status: 404 };
+  const team = (input.team ?? "").trim().slice(0, 40) || undefined;
+  await mutateEntry(entry.id, (fresh) => ({ ...fresh, team }));
+  return { ok: true };
+}
+
 export async function manageDivisions(input: {
   slug: string;
   actor: PublicUser;

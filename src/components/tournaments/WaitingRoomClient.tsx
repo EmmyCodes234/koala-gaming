@@ -471,6 +471,13 @@ export function WaitingRoomClient({
                               : "Take your seat when ready."}
                 </div>
 
+                {snap.walkoverForMe && snap.walkoverDueAt && mySeatIndex !== null && (
+                  <p className="mt-1.5 text-[12.5px] tabular-nums text-[#d8cfba]">
+                    If your opponent doesn&apos;t arrive, this table is yours in{" "}
+                    {formatCountdownClock(Math.max(0, snap.walkoverDueAt - now))}.
+                  </p>
+                )}
+
             <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <SeatSlot
                 seat={s1}

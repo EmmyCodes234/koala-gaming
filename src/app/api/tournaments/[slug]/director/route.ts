@@ -15,12 +15,15 @@ import {
   publishCustomRound,
   reopenTournament,
   repairUnstartedRound,
+  setEntryTeam,
 } from "@/server/tournamentStore";
 import {
   getFieldLocks,
+  PAIRING_METHODS,
   type AdvancedPairingOptions,
   type CrewRole,
   type PairingIntent,
+  type PairingMethod,
 } from "@/lib/tournaments";
 
 export async function GET(
@@ -50,13 +53,24 @@ export async function GET(
     req.nextUrl.searchParams.get("byePlacement") === "top_down"
       ? "top_down"
       : "lowest_no_bye";
+  const methodParam = req.nextUrl.searchParams.get("method") as PairingMethod | null;
+  const factorParam = Number(req.nextUrl.searchParams.get("factor"));
+  const fontesParam = Number(req.nextUrl.searchParams.get("fontesSize"));
 
   const [previewRes, auditRes] = await Promise.all([
     room.myRole === "host" || room.myRole === "director"
       ? previewRoundForDirector(slug, user, {
           intent: intentParam ?? undefined,
           allowRepeat,
-          advanced: { gibsonize, byePlacement },
+          advanced: {
+            gibsonize,
+            byePlacement,
+            ...(methodParam && (PAIRING_METHODS as readonly string[]).includes(methodParam)
+              ? { method: methodParam }
+              : {}),
+            ...(Number.isFinite(factorParam) && factorParam > 0 ? { factor: factorParam } : {}),
+            ...(Number.isFinite(fontesParam) && fontesParam > 0 ? { fontesSize: fontesParam } : {}),
+          },
         })
       : Promise.resolve(null),
     listTournamentAuditForCrew(slug, user),
@@ -99,6 +113,7 @@ interface DirectorBody {
     | "door_walk_in"
     | "door_no_show"
     | "door_close"
+    | "set_entry_team"
     | "create_next_occurrence"
     | "reopen";
   intent?: PairingIntent;
@@ -108,6 +123,7 @@ interface DirectorBody {
   manualPairs?: Array<{ p1UserId: string; p2UserId: string }>;
   byeUserId?: string | null;
   byeUserIds?: string[];
+  team?: string;
   reason?: string;
   message?: string;
   handle?: string;
@@ -168,6 +184,17 @@ export async function POST(
       { ok: true, round: res.round, tables: res.tables },
       { headers: { "Cache-Control": "no-store" } },
     );
+  }
+
+  if (body.action === "set_entry_team") {
+    const res = await setEntryTeam({
+      slug,
+      actor: user,
+      targetUserId: body.targetUserId,
+      team: body.team,
+    });
+    if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status });
+    return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
   }
 
   if (body.action === "repair_round") {

@@ -5,7 +5,12 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import {
   DIVISION_DEFAULT_NAME,
+  PAIRING_METHODS,
+  WALKOVER_DEFAULT_SEC,
+  type DivisionConfig,
+  type DivisionRoundControls,
   type PairingIntent,
+  type PairingMethod,
   type TournamentFieldLocks,
   type VisibilityMode,
   type WhereMode,
@@ -37,6 +42,12 @@ export function PreflightSettingsClient({ slug }: { slug: string }) {
   const [minutesPerSide, setMinutesPerSide] = useState(10);
   const [overtimeMinutes, setOvertimeMinutes] = useState(5);
   const [challengeRule, setChallengeRule] = useState<ChallengeRule>("double");
+  const [incrementSec, setIncrementSec] = useState(0);
+  const [walkoverAfterSec, setWalkoverAfterSec] = useState(WALKOVER_DEFAULT_SEC);
+  const [autoPair, setAutoPair] = useState(false);
+  const [pairingLag, setPairingLag] = useState<0 | 1>(0);
+  const [divDraft, setDivDraft] = useState<DivisionConfig[]>([]);
+  const [roundControlsDraft, setRoundControlsDraft] = useState<DivisionRoundControls[]>([]);
   const [confirmName, setConfirmName] = useState("");
   const [cancelReason, setCancelReason] = useState("");
 
@@ -62,6 +73,17 @@ export function PreflightSettingsClient({ slug }: { slug: string }) {
       setMinutesPerSide(t.rules.minutesPerSide);
       setOvertimeMinutes(Math.round((t.rules.overtimeMaxSec ?? 300) / 60));
       setChallengeRule(t.rules.challengeRule);
+      setIncrementSec(t.rules.incrementSec ?? 0);
+      setWalkoverAfterSec(t.walkoverAfterSec ?? WALKOVER_DEFAULT_SEC);
+      setAutoPair(Boolean(t.autoPair));
+      setPairingLag(t.pairingLag === 1 ? 1 : 0);
+      setDivDraft(t.divisions.map((d) => ({ ...d })));
+      setRoundControlsDraft(
+        t.divisions.map((d) => ({
+          divisionId: d.id,
+          ranges: (t.roundControls ?? []).find((c) => c.divisionId === d.id)?.ranges.map((r) => ({ ...r })) ?? [],
+        })),
+      );
       if (dirRes.ok) {
         const dirData = (await dirRes.json()) as { locks?: TournamentFieldLocks };
         if (dirData.locks) setLocks(dirData.locks);
@@ -345,6 +367,67 @@ export function PreflightSettingsClient({ slug }: { slug: string }) {
                 <option value="void">Void challenge</option>
               </select>
             </div>
+            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div>
+                <label className="text-[12px] font-semibold text-muted">Increment per move</label>
+                <select
+                  disabled={locks?.rules.locked}
+                  value={incrementSec}
+                  onChange={(e) => setIncrementSec(Number(e.target.value))}
+                  className="mt-1 min-h-[42px] w-full rounded-[10px] border border-line-strong bg-rail px-3 text-[13px] font-semibold text-ink disabled:opacity-60"
+                >
+                  <option value={0}>None</option>
+                  <option value={5}>+5 seconds</option>
+                  <option value={10}>+10 seconds</option>
+                  <option value={15}>+15 seconds</option>
+                  <option value={30}>+30 seconds</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-[12px] font-semibold text-muted">Walkover after</label>
+                <select
+                  value={walkoverAfterSec}
+                  onChange={(e) => setWalkoverAfterSec(Number(e.target.value))}
+                  className="mt-1 min-h-[42px] w-full rounded-[10px] border border-line-strong bg-rail px-3 text-[13px] font-semibold text-ink"
+                >
+                  <option value={0}>Never (director decides)</option>
+                  <option value={120}>2 minutes alone</option>
+                  <option value={300}>5 minutes alone</option>
+                  <option value={600}>10 minutes alone</option>
+                  <option value={900}>15 minutes alone</option>
+                </select>
+                <p className="mt-1 text-[11.5px] text-muted">
+                  A seated player whose opponent never arrives wins the table automatically.
+                </p>
+              </div>
+              <div>
+                <label className="text-[12px] font-semibold text-muted">Auto-pair rounds</label>
+                <div className="mt-1 flex items-center gap-2">
+                  <button
+                    type="button"
+                    aria-pressed={autoPair}
+                    onClick={() => setAutoPair((v) => !v)}
+                    className={`min-h-[42px] cursor-pointer rounded-[10px] border px-4 text-[12.5px] font-bold ${
+                      autoPair
+                        ? "border-emerald/40 bg-emerald/15 text-emerald-ink"
+                        : "border-line bg-rail text-muted"
+                    }`}
+                  >
+                    {autoPair ? "On" : "Off"}
+                  </button>
+                  <select
+                    aria-label="Pairing lag"
+                    disabled={!autoPair}
+                    value={pairingLag}
+                    onChange={(e) => setPairingLag(e.target.value === "1" ? 1 : 0)}
+                    className="min-h-[42px] flex-1 rounded-[10px] border border-line-strong bg-rail px-3 text-[13px] font-semibold text-ink disabled:opacity-50"
+                  >
+                    <option value={0}>Pair from last round</option>
+                    <option value={1}>Pair a round early (lag)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
           </section>
 
           <section id="rated" className="flex items-center justify-between border-t border-line pt-4">
@@ -419,7 +502,117 @@ export function PreflightSettingsClient({ slug }: { slug: string }) {
                       <span className="font-bold text-ink">{div.name}</span>
                       <span className="text-muted">{divPlayers.length} players</span>
                     </div>
-                    {t.divisions.length > 1 && divPlayers.length > 0 && (
+                    {(() => {
+                      const draft = divDraft.find((d) => d.id === div.id) ?? div;
+                      const divLocked = room.tables.length > 0 || locks?.rules.locked;
+                      const patchDiv = (patch: Partial<DivisionConfig>) =>
+                        setDivDraft((prev) =>
+                          prev.map((d) => (d.id === div.id ? { ...d, ...patch } : d)),
+                        );
+                      const selCls =
+                        "min-h-[34px] w-full rounded-[8px] border border-line bg-surface px-2 text-[12px] font-semibold text-ink disabled:opacity-50";
+                      return (
+                        <div className="mt-2 border-t border-line pt-2">
+                          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+                            <label className="text-[11px] font-semibold text-muted">
+                              Lexicon
+                              <select
+                                aria-label={`${div.name} lexicon`}
+                                disabled={divLocked}
+                                value={draft.dictionary ?? ""}
+                                onChange={(e) =>
+                                  patchDiv({ dictionary: (e.target.value || undefined) as DivisionConfig["dictionary"] })
+                                }
+                                className={selCls}
+                              >
+                                <option value="">Event default</option>
+                                <option value="CSW24">CSW24</option>
+                                <option value="NWL23">NWL23</option>
+                              </select>
+                            </label>
+                            <label className="text-[11px] font-semibold text-muted">
+                              Clock
+                              <select
+                                aria-label={`${div.name} minutes per side`}
+                                disabled={divLocked}
+                                value={draft.minutesPerSide ?? ""}
+                                onChange={(e) =>
+                                  patchDiv({
+                                    minutesPerSide: e.target.value ? Number(e.target.value) : undefined,
+                                  })
+                                }
+                                className={selCls}
+                              >
+                                <option value="">Event default</option>
+                                <option value={5}>5 min</option>
+                                <option value={10}>10 min</option>
+                                <option value={15}>15 min</option>
+                                <option value={25}>25 min</option>
+                              </select>
+                            </label>
+                            <label className="text-[11px] font-semibold text-muted">
+                              Rated
+                              <select
+                                aria-label={`${div.name} rated`}
+                                disabled={divLocked}
+                                value={draft.rated === undefined ? "" : String(draft.rated)}
+                                onChange={(e) =>
+                                  patchDiv({
+                                    rated: e.target.value === "" ? undefined : e.target.value === "true",
+                                  })
+                                }
+                                className={selCls}
+                              >
+                                <option value="">Event default</option>
+                                <option value="true">Rated</option>
+                                <option value="false">Casual</option>
+                              </select>
+                            </label>
+                            <label className="text-[11px] font-semibold text-muted">
+                              Spread cap
+                              <input
+                                aria-label={`${div.name} spread cap`}
+                                disabled={divLocked}
+                                type="number"
+                                min={0}
+                                placeholder="None"
+                                value={draft.spreadCap ?? ""}
+                                onChange={(e) =>
+                                  patchDiv({
+                                    spreadCap: e.target.value ? Number(e.target.value) : undefined,
+                                  })
+                                }
+                                className={selCls}
+                              />
+                            </label>
+                            <label className="text-[11px] font-semibold text-muted">
+                              Late joiners get
+                              <select
+                                aria-label={`${div.name} suspended result`}
+                                disabled={divLocked}
+                                value={draft.suspendedResult ?? "void"}
+                                onChange={(e) =>
+                                  patchDiv({
+                                    suspendedResult: e.target.value as DivisionConfig["suspendedResult"],
+                                  })
+                                }
+                                className={selCls}
+                              >
+                                <option value="void">Nothing (void)</option>
+                                <option value="bye">A bye</option>
+                                <option value="forfeit">A forfeit loss</option>
+                              </select>
+                            </label>
+                          </div>
+                          {room.tables.length > 0 && (
+                            <p className="mt-1.5 text-[11px] text-muted">
+                              Division rules lock once games have been paired.
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })()}
+                    {divPlayers.length > 0 && (
                       <div className="mt-2 space-y-1.5 border-t border-line pt-2">
                         {divPlayers.map((p) => (
                           <div
@@ -429,25 +622,47 @@ export function PreflightSettingsClient({ slug }: { slug: string }) {
                             <span className="text-ink-2">
                               @{p.handle} ({p.rating})
                             </span>
-                            <select
-                              aria-label={`Move ${p.handle} to division`}
-                              value={p.divisionId}
-                              disabled={p.gamesPlayed > 0 || busy}
-                              onChange={(e) =>
-                                void postDirector({
-                                  action: "move_division",
-                                  targetUserId: p.userId,
-                                  targetDivisionId: e.target.value,
-                                })
-                              }
-                              className="min-h-[34px] rounded-[8px] border border-line bg-surface px-2 text-[12px] font-semibold text-ink disabled:opacity-50"
-                            >
-                              {t.divisions.map((opt) => (
-                                <option key={opt.id} value={opt.id}>
-                                  Move to {opt.name}
-                                </option>
-                              ))}
-                            </select>
+                            <span className="flex items-center gap-2">
+                              <input
+                                aria-label={`Team for ${p.handle}`}
+                                defaultValue={p.team ?? ""}
+                                key={`${p.userId}-${p.team ?? ""}`}
+                                placeholder="Team (optional)"
+                                disabled={busy}
+                                onBlur={(e) => {
+                                  const team = e.target.value.trim();
+                                  if (team !== (p.team ?? "")) {
+                                    void postDirector({
+                                      action: "set_entry_team",
+                                      targetUserId: p.userId,
+                                      team,
+                                    });
+                                  }
+                                }}
+                                className="min-h-[34px] w-[130px] rounded-[8px] border border-line bg-surface px-2 text-[12px] font-semibold text-ink disabled:opacity-50"
+                              />
+                              {t.divisions.length > 1 && (
+                                <select
+                                  aria-label={`Move ${p.handle} to division`}
+                                  value={p.divisionId}
+                                  disabled={p.gamesPlayed > 0 || busy}
+                                  onChange={(e) =>
+                                    void postDirector({
+                                      action: "move_division",
+                                      targetUserId: p.userId,
+                                      targetDivisionId: e.target.value,
+                                    })
+                                  }
+                                  className="min-h-[34px] rounded-[8px] border border-line bg-surface px-2 text-[12px] font-semibold text-ink disabled:opacity-50"
+                                >
+                                  {t.divisions.map((opt) => (
+                                    <option key={opt.id} value={opt.id}>
+                                      Move to {opt.name}
+                                    </option>
+                                  ))}
+                                </select>
+                              )}
+                            </span>
                           </div>
                         ))}
                       </div>
@@ -456,6 +671,184 @@ export function PreflightSettingsClient({ slug }: { slug: string }) {
                 );
               })}
             </div>
+          </section>
+
+          <section id="round-controls" className="space-y-3 border-t border-line pt-4">
+            <div>
+              <h2 className="text-[15px] font-bold text-ink">Pairing schedule by round</h2>
+              <p className="mt-0.5 text-[12px] text-muted">
+                Pre-set which pairing method each division uses for a run of rounds. The run-sheet
+                chooser can still override a single round.
+              </p>
+            </div>
+            {roundControlsDraft.map((entry) => {
+              const divName = t.divisions.find((d) => d.id === entry.divisionId)?.name ?? entry.divisionId;
+              const patchRanges = (ranges: DivisionRoundControls["ranges"]) =>
+                setRoundControlsDraft((prev) =>
+                  prev.map((c) => (c.divisionId === entry.divisionId ? { ...c, ranges } : c)),
+                );
+              const selCls =
+                "min-h-[36px] rounded-[8px] border border-line bg-surface px-2 text-[12px] font-semibold text-ink";
+              const numCls =
+                "min-h-[36px] w-[64px] rounded-[8px] border border-line bg-surface px-2 text-[12px] font-semibold tabular-nums text-ink";
+              return (
+                <div key={entry.divisionId} className="rounded-[10px] border border-line bg-rail p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[12.5px] font-bold text-ink">{divName}</span>
+                    {t.divisions.length > 1 && entry.divisionId !== t.divisions[0].id && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          setRoundControlsDraft((prev) => {
+                            const first = prev.find((c) => c.divisionId === t.divisions[0].id);
+                            return prev.map((c) =>
+                              c.divisionId === entry.divisionId
+                                ? { ...c, ranges: (first?.ranges ?? []).map((r) => ({ ...r })) }
+                                : c,
+                            );
+                          })
+                        }
+                        className="cursor-pointer text-[11.5px] font-bold text-gold-ink hover:underline"
+                      >
+                        Copy from {t.divisions[0].name}
+                      </button>
+                    )}
+                  </div>
+                  <div className="mt-2 space-y-2">
+                    {entry.ranges.map((range, idx) => (
+                      <div key={idx} className="flex flex-wrap items-center gap-2">
+                        <input
+                          aria-label={`${divName} range ${idx + 1} from round`}
+                          type="number"
+                          min={1}
+                          value={range.fromRound}
+                          onChange={(e) =>
+                            patchRanges(
+                              entry.ranges.map((r, i) =>
+                                i === idx ? { ...r, fromRound: Number(e.target.value) } : r,
+                              ),
+                            )
+                          }
+                          className={numCls}
+                        />
+                        <span className="text-[12px] text-muted">to</span>
+                        <input
+                          aria-label={`${divName} range ${idx + 1} to round`}
+                          type="number"
+                          min={1}
+                          value={range.toRound}
+                          onChange={(e) =>
+                            patchRanges(
+                              entry.ranges.map((r, i) =>
+                                i === idx ? { ...r, toRound: Number(e.target.value) } : r,
+                              ),
+                            )
+                          }
+                          className={numCls}
+                        />
+                        <select
+                          aria-label={`${divName} range ${idx + 1} method`}
+                          value={range.method}
+                          onChange={(e) =>
+                            patchRanges(
+                              entry.ranges.map((r, i) =>
+                                i === idx ? { ...r, method: e.target.value as PairingMethod } : r,
+                              ),
+                            )
+                          }
+                          className={selCls}
+                        >
+                          {PAIRING_METHODS.map((m) => (
+                            <option key={m} value={m}>
+                              {m.replace(/_/g, " ")}
+                            </option>
+                          ))}
+                        </select>
+                        {range.method === "factor" && (
+                          <input
+                            aria-label={`${divName} range ${idx + 1} factor`}
+                            type="number"
+                            min={1}
+                            max={8}
+                            value={range.factor ?? 2}
+                            onChange={(e) =>
+                              patchRanges(
+                                entry.ranges.map((r, i) =>
+                                  i === idx ? { ...r, factor: Number(e.target.value) } : r,
+                                ),
+                              )
+                            }
+                            className={numCls}
+                          />
+                        )}
+                        {range.method === "initial_fontes" && (
+                          <input
+                            aria-label={`${divName} range ${idx + 1} group size`}
+                            type="number"
+                            min={3}
+                            max={16}
+                            value={range.fontesSize ?? 6}
+                            onChange={(e) =>
+                              patchRanges(
+                                entry.ranges.map((r, i) =>
+                                  i === idx ? { ...r, fontesSize: Number(e.target.value) } : r,
+                                ),
+                              )
+                            }
+                            className={numCls}
+                          />
+                        )}
+                        <button
+                          type="button"
+                          aria-label={`Remove range ${idx + 1}`}
+                          disabled={busy}
+                          onClick={() => patchRanges(entry.ranges.filter((_, i) => i !== idx))}
+                          className="cursor-pointer text-[12px] font-bold text-crimson-ink hover:underline"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    ))}
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        patchRanges([
+                          ...entry.ranges,
+                          { fromRound: t.currentRound + 1, toRound: t.totalRounds, method: "swiss" },
+                        ])
+                      }
+                      className="min-h-[36px] cursor-pointer rounded-[8px] border border-line bg-surface px-3 text-[12px] font-bold text-ink hover:bg-surface-2"
+                    >
+                      Add round range
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                void postDirector({
+                  action: "update_settings",
+                  settings: {
+                    roundControls: roundControlsDraft
+                      .map((c) => ({
+                        divisionId: c.divisionId,
+                        ranges: c.ranges.filter(
+                          (r) => r.fromRound >= 1 && r.toRound >= r.fromRound,
+                        ),
+                      }))
+                      .filter((c) => c.ranges.length > 0),
+                  },
+                })
+              }
+              className="min-h-[40px] cursor-pointer rounded-[8px] border border-gold-ink/40 px-4 text-[12.5px] font-extrabold text-gold-ink hover:bg-gold/10 disabled:opacity-50"
+            >
+              Save pairing schedule
+            </button>
           </section>
 
           <div className="border-t border-line pt-4">
@@ -478,6 +871,11 @@ export function PreflightSettingsClient({ slug }: { slug: string }) {
                     minutesPerSide,
                     overtimeMaxSec: overtimeMinutes * 60,
                     challengeRule,
+                    incrementSec,
+                    walkoverAfterSec,
+                    autoPair,
+                    pairingLag,
+                    divisions: divDraft,
                   },
                 })
               }

@@ -6,8 +6,10 @@ import { useCallback, useEffect, useState } from "react";
 import {
   CREW_ROLE_CARDS,
   formatRelativeAge,
+  PAIRING_METHODS,
   type CrewRole,
   type PairingIntent,
+  type PairingMethod,
   type PairingPreviewResult,
   type PublishChecklistItem,
   type RoundChooserOption,
@@ -56,6 +58,9 @@ export function DirectorPanel({
   const [allowRepeat, setAllowRepeat] = useState(false);
   const [byePlacement, setByePlacement] = useState<"lowest_no_bye" | "top_down">("lowest_no_bye");
   const [gibsonize, setGibsonize] = useState(true);
+  const [methodOverride, setMethodOverride] = useState<"" | PairingMethod>("");
+  const [factorValue, setFactorValue] = useState(2);
+  const [fontesSize, setFontesSize] = useState(6);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [earlyPair, setEarlyPair] = useState(false);
   const [reopenOpen, setReopenOpen] = useState(false);
@@ -89,6 +94,9 @@ export function DirectorPanel({
         allowRepeat: allowRepeat ? "1" : "0",
         byePlacement,
         gibsonize: gibsonize ? "1" : "0",
+        ...(methodOverride ? { method: methodOverride } : {}),
+        ...(methodOverride === "factor" ? { factor: String(factorValue) } : {}),
+        ...(methodOverride === "initial_fontes" ? { fontesSize: String(fontesSize) } : {}),
       });
       const res = await fetch(`/api/tournaments/${slug}/director?${qs.toString()}`, {
         cache: "no-store",
@@ -99,7 +107,7 @@ export function DirectorPanel({
     } catch {
       // Ignore transient errors.
     }
-  }, [allowRepeat, byePlacement, gibsonize, selectedIntent, slug]);
+  }, [allowRepeat, byePlacement, factorValue, fontesSize, gibsonize, methodOverride, selectedIntent, slug]);
 
   useEffect(() => {
     void loadDirectorData();
@@ -858,6 +866,47 @@ export function DirectorPanel({
                           <option value="top_down">Highest without bye</option>
                         </select>
                       </label>
+                      <label className="flex items-center gap-2">
+                        <span>Method:</span>
+                        <select
+                          value={methodOverride}
+                          onChange={(e) => setMethodOverride(e.target.value as "" | PairingMethod)}
+                          className="min-h-[32px] rounded-[6px] border border-line bg-rail px-2 text-[12px] text-ink"
+                        >
+                          <option value="">Schedule / intent default</option>
+                          {PAIRING_METHODS.map((m) => (
+                            <option key={m} value={m}>
+                              {m.replace(/_/g, " ")}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      {methodOverride === "factor" && (
+                        <label className="flex items-center gap-2">
+                          <span>Factor:</span>
+                          <input
+                            type="number"
+                            min={1}
+                            max={8}
+                            value={factorValue}
+                            onChange={(e) => setFactorValue(Number(e.target.value))}
+                            className="min-h-[32px] w-[60px] rounded-[6px] border border-line bg-rail px-2 text-[12px] tabular-nums text-ink"
+                          />
+                        </label>
+                      )}
+                      {methodOverride === "initial_fontes" && (
+                        <label className="flex items-center gap-2">
+                          <span>Group size:</span>
+                          <input
+                            type="number"
+                            min={3}
+                            max={16}
+                            value={fontesSize}
+                            onChange={(e) => setFontesSize(Number(e.target.value))}
+                            className="min-h-[32px] w-[60px] rounded-[6px] border border-line bg-rail px-2 text-[12px] tabular-nums text-ink"
+                          />
+                        </label>
+                      )}
                       {bundle.pairing.pendingTablesCount > 0 && (
                         <label className="flex cursor-pointer items-center gap-2">
                           <input
@@ -885,6 +934,11 @@ export function DirectorPanel({
                         advanced: {
                           byePlacement,
                           gibsonize,
+                          ...(methodOverride ? { method: methodOverride } : {}),
+                          ...(methodOverride === "factor" ? { factor: factorValue } : {}),
+                          ...(methodOverride === "initial_fontes"
+                            ? { fontesSize }
+                            : {}),
                         },
                       });
                       if (ok) setChooserOpen(false);
