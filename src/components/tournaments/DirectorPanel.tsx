@@ -1125,6 +1125,9 @@ export function DirectorPanel({
           <Link href={`/tournaments/${t.slug}/settings`} className={toolClass(false)}>
             Event settings
           </Link>
+          <Link href={`/tournaments/${t.slug}/scorecards`} className={toolClass(false)}>
+            Scorecards
+          </Link>
           <button type="button" aria-expanded={activeTool === "crew"} onClick={() => toggleTool("crew")} className={toolClass(activeTool === "crew")}>
             Crew ({t.crew.length})
           </button>

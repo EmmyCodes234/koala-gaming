@@ -2497,6 +2497,231 @@ async function correctGameRatingsForTableCorrection(input: {
   }
 }
 
+/* ------------------------------------------------------------------ */
+/* QR scorecard self-entry (IRL): a per-player signed link resolves   */
+/* to that player's earliest unplayed pairing. Submission is final    */
+/* for players; crew amend afterwards through the usual sheet.        */
+/* ------------------------------------------------------------------ */
+
+function qrTokenFor(tournamentId: string, userId: string): string {
+  const secret = process.env.KOALA_SERVER_KEY ?? "";
+  return crypto
+    .createHmac("sha256", secret)
+    .update(`qr:${tournamentId}:${userId}`)
+    .digest("hex")
+    .slice(0, 40);
+}
+
+function qrTokenMatches(expected: string, supplied: string): boolean {
+  const a = Buffer.from(expected);
+  const b = Buffer.from(supplied);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+export interface QrEntryContext {
+  tournamentName: string;
+  slug: string;
+  myHandle: string;
+  myName: string;
+  mySeatIndex: 0 | 1 | null;
+  tableId: string | null;
+  tableNumber: number | null;
+  roundNumber: number | null;
+  divisionName: string | null;
+  opponentHandle: string | null;
+  opponentName: string | null;
+  alreadyRecorded: boolean;
+  recordedScore: { p1Score: number; p2Score: number } | null;
+  gameInProgress: boolean;
+  message: string;
+}
+
+async function resolveQrContext(
+  slug: string,
+  token: string,
+): Promise<
+  | { ok: true; context: QrEntryContext; entry: TournamentEntry; table: TournamentTable | null; tournament: TournamentRecord }
+  | { ok: false; error: string; status: number }
+> {
+  const tournament = await resolveTournamentBySlug(slug);
+  if (!tournament) return { ok: false, error: "Event not found.", status: 404 };
+  if (!token) return { ok: false, error: "This scorecard link is incomplete.", status: 400 };
+  const bundle = await convexQuery<RawRoomBundle | null>(api.tournaments.getRoomBundle, {
+    tournamentId: tournament.id,
+  });
+  if (!bundle) return { ok: false, error: "Event not found.", status: 404 };
+  const entry = bundle.entries.find((e) => qrTokenMatches(qrTokenFor(tournament.id, e.userId), token));
+  if (!entry) return { ok: false, error: "This scorecard link is not valid for this event.", status: 403 };
+
+  const myTables = bundle.tables
+    .filter((t) => t.playerOneUserId === entry.userId || t.playerTwoUserId === entry.userId)
+    .sort((a, b) => a.roundNumber - b.roundNumber);
+  const openTable = myTables.find((t) => !t.scoreSlip && t.status !== "recorded") ?? null;
+  const table = openTable ?? myTables[myTables.length - 1] ?? null;
+  const mySeatIndex: 0 | 1 | null = table
+    ? table.playerOneUserId === entry.userId
+      ? 0
+      : table.playerTwoUserId === entry.userId
+        ? 1
+        : null
+    : null;
+  const oppSeat = table && mySeatIndex !== null ? table.seats[mySeatIndex === 0 ? 1 : 0] : undefined;
+  const alreadyRecorded = Boolean(table?.scoreSlip && table.status === "recorded");
+  const context: QrEntryContext = {
+    tournamentName: tournament.name,
+    slug: tournament.slug,
+    myHandle: entry.handle,
+    myName: entry.name,
+    mySeatIndex,
+    tableId: table?.id ?? null,
+    tableNumber: table?.tableNumber ?? null,
+    roundNumber: table?.roundNumber ?? null,
+    divisionName: tournament.divisions.find((d) => d.id === table?.divisionId)?.name ?? null,
+    opponentHandle: oppSeat?.handle ?? null,
+    opponentName: oppSeat?.name ?? null,
+    alreadyRecorded,
+    recordedScore: table?.scoreSlip
+      ? { p1Score: table.scoreSlip.p1Score, p2Score: table.scoreSlip.p2Score }
+      : null,
+    gameInProgress: Boolean(table?.gameId && table.status === "live"),
+    message: !table
+      ? "No pairing for you yet. Check back after the round is paired."
+      : alreadyRecorded
+        ? "This result is already recorded."
+        : "Enter both scores exactly as they finished.",
+  };
+  return { ok: true, context, entry, table, tournament };
+}
+
+export async function getQrEntryContext(
+  slug: string,
+  token: string,
+): Promise<{ ok: true; context: QrEntryContext } | { ok: false; error: string; status: number }> {
+  const res = await resolveQrContext(slug, token);
+  if (!res.ok) return res;
+  return { ok: true, context: res.context };
+}
+
+export async function submitQrResult(input: {
+  slug: string;
+  token: string;
+  tableId?: string;
+  p1Score?: number;
+  p2Score?: number;
+}): Promise<{ ok: true } | { ok: false; error: string; status: number }> {
+  const resolved = await resolveQrContext(input.slug, input.token);
+  if (!resolved.ok) return resolved;
+  const { tournament, table, entry } = resolved;
+  if (!table) return { ok: false, error: "No pairing for you yet.", status: 409 };
+  if (input.tableId && input.tableId !== table.id) {
+    return { ok: false, error: "Your pairing changed. Reload this page before entering scores.", status: 409 };
+  }
+  if (table.isBye || !table.playerOneUserId || !table.playerTwoUserId) {
+    return { ok: false, error: "There is no opponent result to enter for this table.", status: 409 };
+  }
+  if (table.gameId && table.status === "live") {
+    return { ok: false, error: "This game is still being played online.", status: 409 };
+  }
+  const p1Score = Math.round(Number(input.p1Score));
+  const p2Score = Math.round(Number(input.p2Score));
+  if (!Number.isFinite(p1Score) || !Number.isFinite(p2Score) || p1Score < 0 || p2Score < 0 || p1Score > 999 || p2Score > 999) {
+    return { ok: false, error: "Enter both scores as whole numbers from 0 to 999.", status: 400 };
+  }
+  const now = Date.now();
+  const winnerSeat: 0 | 1 | "draw" = p1Score === p2Score ? "draw" : p1Score > p2Score ? 0 : 1;
+  const buildSlip = (base: TournamentTable): ScoreSlip => ({
+    version: (base.scoreSlip?.version ?? 0) + 1,
+    status: "recorded",
+    p1Score,
+    p2Score,
+    winnerSeat,
+    winnerUserId:
+      winnerSeat === 0 ? base.playerOneUserId : winnerSeat === 1 ? base.playerTwoUserId : undefined,
+    spread: Math.abs(p1Score - p2Score),
+    firstSeat: 0,
+    endReason: "Entered by player (QR scorecard)",
+    recordedAt: now,
+    recordedBy: "player-qr",
+    actorHandle: entry.handle,
+  });
+  try {
+    await putTableWithRetry(table, (fresh) => {
+      if (fresh.scoreSlip || fresh.status === "recorded") {
+        throw new Error("QR_ALREADY_RECORDED");
+      }
+      const s = buildSlip(fresh);
+      return {
+        ...fresh,
+        status: "recorded",
+        scoreSlip: s,
+        slipsHistory: [...(fresh.slipsHistory ?? []), s],
+      };
+    });
+  } catch (err) {
+    if (String((err as Error)?.message ?? err).includes("QR_ALREADY_RECORDED")) {
+      return { ok: false, error: "This result was already recorded. Ask a director if it needs fixing.", status: 409 };
+    }
+    throw err;
+  }
+  await recomputeAndSaveStandings(tournament.id);
+  const s1 = table.seats[0];
+  const s2 = table.seats[1];
+  await appendFeedItem(tournament.id, {
+    kind: "score_slip",
+    text: `Table ${table.tableNumber} · @${s1?.handle ?? "p1"} ${p1Score}–${p2Score} @${s2?.handle ?? "p2"} (entered by @${entry.handle})`,
+    actorHandle: entry.handle,
+    tableNumber: table.tableNumber,
+    roundNumber: table.roundNumber,
+  });
+  await appendAuditLog(tournament.id, {
+    actorUserId: entry.userId,
+    actorHandle: entry.handle,
+    role: "player",
+    action: "result.player_entered",
+    target: table.id,
+    after: { p1Score, p2Score, via: "qr" },
+  });
+  return { ok: true };
+}
+
+export interface QrScorecard {
+  userId: string;
+  handle: string;
+  name: string;
+  divisionName: string;
+  url: string;
+}
+
+export async function listQrScorecards(
+  slug: string,
+  actor: PublicUser,
+  origin: string,
+): Promise<{ ok: true; cards: QrScorecard[] } | { ok: false; error: string; status: number }> {
+  const room = await getTournamentRoom(slug, actor.id);
+  if (!room) return { ok: false, error: "Event not found.", status: 404 };
+  if (!room.isCrew || room.myRole === "steward") {
+    return { ok: false, error: "Crew permission required.", status: 403 };
+  }
+  const t = room.tournament;
+  const cards = room.entries
+    .filter(
+      (e) =>
+        e.status !== "waitlisted" &&
+        e.status !== "withdrawn" &&
+        e.status !== "removed" &&
+        e.status !== "disqualified",
+    )
+    .sort((a, b) => a.seed - b.seed)
+    .map((e) => ({
+      userId: e.userId,
+      handle: e.handle,
+      name: e.realName ?? e.name,
+      divisionName: t.divisions.find((d) => d.id === e.divisionId)?.name ?? e.divisionId,
+      url: `${origin}/tournaments/${t.slug}/qr?t=${qrTokenFor(t.id, e.userId)}`,
+    }));
+  return { ok: true, cards };
+}
+
 export async function directorTableControl(input: {
   slug: string;
   tableNumber: number;
