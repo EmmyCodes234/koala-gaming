@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-export function ShareRow({ path }: { path: string }) {
+export function ShareRow({ path, title }: { path: string; title?: string }) {
   const [copied, setCopied] = useState(false);
 
   function absoluteUrl() {
@@ -25,7 +25,7 @@ export function ShareRow({ path }: { path: string }) {
     const url = absoluteUrl();
     if (navigator.share) {
       try {
-        await navigator.share({ title: "41% of five-letter words are dead ends", url });
+        await navigator.share({ title: title ?? "Koala journal", url });
         return;
       } catch {
         /* dismissed — fall through to copy */
@@ -34,11 +34,14 @@ export function ShareRow({ path }: { path: string }) {
     await copy();
   }
 
+  const shareText = title
+    ? `${title} — via koalas.lol`
+    : "41% of five-letter words in CSW24 are dead ends. We counted all 13,018.";
   const xHref = `https://twitter.com/intent/tweet?text=${encodeURIComponent(
-    "41% of five-letter words in CSW24 are dead ends. We counted all 13,018.",
+    shareText,
   )}&url=${encodeURIComponent(`https://koalas.lol${path}`)}`;
   const waHref = `https://wa.me/?text=${encodeURIComponent(
-    `41% of five-letter words are dead ends — we counted all 13,018 in CSW24: https://koalas.lol${path}`,
+    `${shareText}: https://koalas.lol${path}`,
   )}`;
 
   return (

@@ -145,7 +145,7 @@ export default async function BlogPostPage({
                 </div>
               </div>
 
-              <ShareRow path={path} />
+              <ShareRow path={path} title={meta.title} />
             </div>
           </header>
 
