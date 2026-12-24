@@ -771,6 +771,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
       ? recomputeEntriesFromTables(
           room.entries,
           room.tables.filter((tbl) => tbl.roundNumber <= shownRound),
+          t?.divisions,
         )
       : room.entries;
     return entries;

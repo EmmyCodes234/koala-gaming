@@ -18,7 +18,13 @@ import {
   pickNextUpItem,
   PRESENCE_ONLINE_MS,
   RATED_CORRECTION_WINDOW_MS,
+  effectiveRated,
+  effectiveRules,
   recomputeEntriesFromTables,
+  sanitizeDivisions,
+  sanitizeRoundControls,
+  walkoverAfterMs,
+  walkoverDue,
   suggestDivisionSplit,
   type AdvancedPairingOptions,
   type CrewRole,
@@ -109,6 +115,9 @@ export interface WaitingRoomSnapshot {
   nudgeCooldownMs: number;
   /** Latest director announcement, mirrored so waiting players see it too. */
   announcement: TournamentFeedItem | null;
+  /** When the automatic walkover deadline hits for the seated player, if any. */
+  walkoverDueAt: number | null;
+  walkoverForMe: boolean;
 }
 
 function makeSlug(name: string): string {
@@ -339,6 +348,7 @@ export async function createTournament(
     capacity?: number;
     dictionary?: DictionaryName;
     minutesPerSide?: number;
+    incrementSec?: number;
     overtimeMaxSec?: number;
     challengeRule?: ChallengeRule;
     allowLookers?: boolean;
@@ -346,6 +356,11 @@ export async function createTournament(
     publishNow?: boolean;
     recurrence?: "none" | "weekly" | "biweekly" | "monthly";
     seriesId?: string;
+    divisions?: unknown;
+    roundControls?: unknown;
+    autoPair?: boolean;
+    pairingLag?: 0 | 1 | number;
+    walkoverAfterSec?: number;
   },
 ): Promise<{ ok: true; tournament: TournamentRecord } | { ok: false; error: string }> {
   if (host.isGuest) {
@@ -424,13 +439,26 @@ export async function createTournament(
     rules: {
       dictionary,
       minutesPerSide,
-      incrementSec: 0,
+      incrementSec:
+        typeof input.incrementSec === "number" && Number.isFinite(input.incrementSec)
+          ? Math.max(0, Math.min(60, Math.round(input.incrementSec)))
+          : 0,
       overtimeMaxSec,
       challengeRule,
       allowLookers: input.allowLookers ?? true,
       allowTableTalk: input.allowTableTalk ?? false,
     },
-    divisions: [{ id: DIVISION_DEFAULT_ID, name: DIVISION_DEFAULT_NAME }],
+    divisions: sanitizeDivisions(input.divisions) ?? [
+      { id: DIVISION_DEFAULT_ID, name: DIVISION_DEFAULT_NAME },
+    ],
+    ...(sanitizeRoundControls(input.roundControls)
+      ? { roundControls: sanitizeRoundControls(input.roundControls) ?? undefined }
+      : {}),
+    ...(input.autoPair ? { autoPair: true } : {}),
+    ...(input.pairingLag === 1 ? { pairingLag: 1 as const } : {}),
+    ...(typeof input.walkoverAfterSec === "number" && Number.isFinite(input.walkoverAfterSec)
+      ? { walkoverAfterSec: Math.max(0, Math.min(1800, Math.round(input.walkoverAfterSec))) }
+      : {}),
     ...(input.recurrence && input.recurrence !== "none"
       ? {
           recurrence: input.recurrence,
@@ -666,6 +694,84 @@ export async function joinTournament(
       };
 
   const saved = await convexMutation<TournamentEntry>(api.tournaments.putEntry, { entry });
+
+  // Mid-event joiners receive the division's suspended result for every
+  // round already played (default "void" = neutral, nothing written).
+  const suspendedKind =
+    !existing && !waitlisted && tournament.currentRound >= 1
+      ? tournament.divisions.find((d) => d.id === saved.divisionId)?.suspendedResult
+      : undefined;
+  if (suspendedKind === "bye" || suspendedKind === "forfeit") {
+    const nextTableNumber = new Map<number, number>();
+    for (const tbl of bundle.tables) {
+      const cur = nextTableNumber.get(tbl.roundNumber) ?? 0;
+      if (tbl.tableNumber > cur) nextTableNumber.set(tbl.roundNumber, tbl.tableNumber);
+    }
+    for (const round of bundle.rounds) {
+      const r = round.roundNumber;
+      if (r > tournament.currentRound) continue;
+      const tableNumber = (nextTableNumber.get(r) ?? 0) + 1;
+      nextTableNumber.set(r, tableNumber);
+      const lockedSlip: ScoreSlip =
+        suspendedKind === "bye"
+          ? {
+              version: 1,
+              status: "recorded",
+              p1Score: 0,
+              p2Score: 0,
+              winnerSeat: "bye",
+              winnerUserId: user.id,
+              spread: 0,
+              firstSeat: 0,
+              endReason: `Suspended result — joined after round ${r}`,
+              recordedAt: now,
+              recordedBy: "engine",
+            }
+          : {
+              version: 1,
+              status: "recorded",
+              p1Score: 0,
+              p2Score: 50,
+              winnerSeat: "forfeit",
+              spread: -50,
+              firstSeat: 0,
+              endReason: `Suspended result — joined after round ${r}`,
+              recordedAt: now,
+              recordedBy: "engine",
+            };
+      const seat: TableSeat = {
+        seatIndex: 0,
+        userId: user.id,
+        handle: user.handle,
+        name: user.fullName,
+        avatarUrl: user.avatarUrl,
+        countryCode: user.countryCode,
+        rating: saved.rating,
+        highestBadgeId: saved.highestBadgeId,
+        isFoundingPlayer: saved.isFoundingPlayer,
+      };
+      const suspendedTable: TournamentTable = {
+        id: `tbl_${tournament.id}_r${r}_susp_${user.id}`,
+        tournamentId: tournament.id,
+        roundNumber: r,
+        tableNumber,
+        divisionId: saved.divisionId,
+        status: "recorded",
+        playerOneUserId: user.id,
+        seats: [seat],
+        nudges: [],
+        lookers: [],
+        isBye: suspendedKind === "bye",
+        isSuspended: true,
+        byeUserId: user.id,
+        scoreSlip: lockedSlip,
+        slipsHistory: [lockedSlip],
+        updatedAt: now,
+      };
+      await convexMutation(api.tournaments.putTable, { table: suspendedTable });
+    }
+    await recomputeAndSaveStandings(tournament.id);
+  }
   await appendFeedItem(tournament.id, {
     kind: "event_state",
     text: waitlisted
@@ -827,6 +933,7 @@ async function resolveTableForSlug(
   tournament: TournamentRecord;
   table: TournamentTable;
   feed: TournamentFeedItem[];
+  rounds: TournamentRound[];
 } | null> {
   const tournament = await resolveTournamentBySlug(slug, now);
   if (!tournament) return null;
@@ -843,7 +950,7 @@ async function resolveTableForSlug(
   const table =
     matching.find((t) => t.roundNumber === tournament.currentRound) ?? matching[0] ?? null;
   if (!table) return null;
-  return { tournament, table, feed: bundle.feed ?? [] };
+  return { tournament, table, feed: bundle.feed ?? [], rounds: bundle.rounds ?? [] };
 }
 
 function isOccConflict(err: unknown): boolean {
@@ -984,16 +1091,17 @@ async function maybeDealTable(
     online: true,
   };
 
+  const divRules = effectiveRules(tournament, table.divisionId);
   const game = await createGameRecord({
     mode: "tournament",
     creator: creatorUser,
     opponentUser,
-    dictionary: tournament.rules.dictionary,
-    minutesPerSide: tournament.rules.minutesPerSide,
-    overtimeMaxSec: tournament.rules.overtimeMaxSec,
-    incrementSec: tournament.rules.incrementSec,
-    challengeRule: tournament.rules.challengeRule,
-    rated: tournament.rated,
+    dictionary: divRules.dictionary,
+    minutesPerSide: divRules.minutesPerSide,
+    overtimeMaxSec: divRules.overtimeMaxSec,
+    incrementSec: divRules.incrementSec,
+    challengeRule: divRules.challengeRule,
+    rated: effectiveRated(tournament, table.divisionId),
     tournamentMeta: {
       tournamentId: tournament.id,
       slug: tournament.slug,
@@ -1038,7 +1146,7 @@ export async function getWaitingRoom(
 ): Promise<WaitingRoomSnapshot | null> {
   const resolved = await resolveTableForSlug(slug, tableNumber, now);
   if (!resolved) return null;
-  let { tournament, table, feed } = resolved;
+  let { tournament, table, feed, rounds } = resolved;
 
   const isPlayer1 = Boolean(viewerUserId && table.playerOneUserId === viewerUserId);
   const isPlayer2 = Boolean(viewerUserId && table.playerTwoUserId === viewerUserId);
@@ -1090,9 +1198,17 @@ export async function getWaitingRoom(
   // Avoid unused warning on sessionKey when viewer is player.
   void sessionKey;
 
+  const roundPublishedAt =
+    rounds.find((r) => r.roundNumber === table.roundNumber)?.publishedAt ?? null;
+  const walkover = walkoverDue({ tournament, table, roundPublishedAt, now });
+
   return {
     now,
-    tournament,
+    tournament: {
+      ...tournament,
+      rules: effectiveRules(tournament, table.divisionId),
+      rated: effectiveRated(tournament, table.divisionId),
+    },
     table,
     mySeatIndex,
     isLooker,
@@ -1100,6 +1216,8 @@ export async function getWaitingRoom(
     holdRemainingMs,
     nudgeCooldownMs,
     announcement: latestDirectorAnnouncement(feed),
+    walkoverDueAt: walkover.dueAt,
+    walkoverForMe: walkover.winnerSeat !== null && walkover.winnerSeat === mySeatIndex,
   };
 }
 
@@ -1568,6 +1686,7 @@ export async function previewRoundForDirector(
     roundNumber: nextRoundNumber,
     currentIntent: intent,
     divisions: tournament.divisions,
+    roundControls: tournament.roundControls,
   });
 
   const preview = buildPairingPreview({
@@ -1581,6 +1700,7 @@ export async function previewRoundForDirector(
       totalRounds: tournament.totalRounds,
     },
     divisions: tournament.divisions,
+    roundControls: tournament.roundControls,
   });
 
   return {
@@ -1727,7 +1847,11 @@ export async function publishCustomRound(
         tournament.divisions.length > 0
           ? tournament.divisions
           : [{ id: DIVISION_DEFAULT_ID, name: DIVISION_DEFAULT_NAME }],
+      roundControls: tournament.roundControls,
     });
+    if (auto.error) {
+      return { ok: false, error: auto.error, status: 400 };
+    }
     resolvedPairs.push(...auto.pairings);
     byeEntries.push(...auto.byeEntries);
   }
@@ -1970,7 +2094,7 @@ async function recomputeAndSaveStandings(tournamentId: string): Promise<void> {
     );
     return;
   }
-  const recomputed = recomputeEntriesFromTables(bundle.entries, bundle.tables);
+  const recomputed = recomputeEntriesFromTables(bundle.entries, bundle.tables, bundle.tournament.divisions);
 
   // Keep the signup rating for seeding, but carry the live rating alongside it
   // so a rated event's room never shows a stale number after games.
@@ -2033,6 +2157,209 @@ async function recomputeAndSaveStandings(tournamentId: string): Promise<void> {
       // A live round write raced us; the next recompute will reconcile.
       if (!isOccConflict(err)) throw err;
     }
+  }
+}
+
+/**
+ * Automatic walkover: a seated player whose opponent never arrived is
+ * awarded the table (forfeit 50–0) once the wait threshold runs out.
+ * Crew can still amend the slip afterwards like any forfeit.
+ */
+async function applyWalkover(input: {
+  tournament: TournamentRecord;
+  table: TournamentTable;
+  winnerSeat: 0 | 1;
+  now: number;
+}): Promise<boolean> {
+  const { tournament, table, winnerSeat, now } = input;
+  const winner = table.seats[winnerSeat];
+  const loser = table.seats[winnerSeat === 0 ? 1 : 0];
+  if (!winner || !loser) return false;
+  const thresholdMin = Math.round(walkoverAfterMs(tournament) / 60_000);
+  const buildSlip = (base: TournamentTable): ScoreSlip => ({
+    version: (base.scoreSlip?.version ?? 0) + 1,
+    status: "recorded",
+    p1Score: winnerSeat === 0 ? 50 : 0,
+    p2Score: winnerSeat === 1 ? 50 : 0,
+    winnerSeat: "forfeit",
+    winnerUserId: winner.userId,
+    spread: 50,
+    firstSeat: 0,
+    endReason: `Walkover — @${loser.handle} did not arrive within ${thresholdMin} minutes`,
+    recordedAt: now,
+    recordedBy: "engine",
+    actorHandle: "engine",
+  });
+  try {
+    await putTableWithRetry(table, (fresh) => {
+      if (fresh.status === "recorded" || fresh.scoreSlip || fresh.status === "live" || fresh.gameId) {
+        throw new Error("WALKOVER_SKIP");
+      }
+      const s = buildSlip(fresh);
+      return {
+        ...fresh,
+        status: "recorded",
+        scoreSlip: s,
+        slipsHistory: [...(fresh.slipsHistory ?? []), s],
+      };
+    });
+  } catch (err) {
+    if (String((err as Error)?.message ?? err).includes("WALKOVER_SKIP")) return false;
+    throw err;
+  }
+  await recomputeAndSaveStandings(tournament.id);
+  await appendFeedItem(tournament.id, {
+    kind: "score_slip",
+    text: `Table ${table.tableNumber} · walkover win to @${winner.handle} (@${loser.handle} did not arrive).`,
+    actorHandle: "engine",
+    tableNumber: table.tableNumber,
+    roundNumber: table.roundNumber,
+  });
+  await appendAuditLog(tournament.id, {
+    actorUserId: "system_engine",
+    actorHandle: "engine",
+    role: "system",
+    action: "result.walkover",
+    target: table.id,
+    after: { winnerUserId: winner.userId, loserUserId: loser.userId },
+  });
+  return true;
+}
+
+async function sweepOneTournament(
+  tournament: TournamentRecord,
+  now: number,
+): Promise<{ walkovers: number; autoPairs: number }> {
+  const bundle = await convexQuery<RawRoomBundle | null>(api.tournaments.getRoomBundle, {
+    tournamentId: tournament.id,
+  });
+  if (!bundle) return { walkovers: 0, autoPairs: 0 };
+  if (bundle.truncated?.tables || bundle.truncated?.entries || bundle.truncated?.rounds) {
+    console.error("[tournaments] sweep skipped: truncated bundle", tournament.id, bundle.truncated);
+    return { walkovers: 0, autoPairs: 0 };
+  }
+  const t = bundle.tournament;
+  if (t.status !== "live") return { walkovers: 0, autoPairs: 0 };
+
+  let walkovers = 0;
+  if (walkoverAfterMs(t) > 0) {
+    const roundPublishedAt =
+      bundle.rounds.find((r) => r.roundNumber === t.currentRound)?.publishedAt ?? null;
+    for (const table of bundle.tables) {
+      if (table.roundNumber !== t.currentRound) continue;
+      const decision = walkoverDue({ tournament: t, table, roundPublishedAt, now });
+      if (decision.due && decision.winnerSeat !== null) {
+        const applied = await applyWalkover({
+          tournament: t,
+          table,
+          winnerSeat: decision.winnerSeat,
+          now,
+        }).catch((err) => {
+          console.error("[tournaments] walkover failed", table.id, err);
+          return false;
+        });
+        if (applied) walkovers += 1;
+      }
+    }
+  }
+
+  let autoPairs = 0;
+  if (t.autoPair && t.currentRound >= 1 && t.currentRound < t.totalRounds) {
+    const lag = t.pairingLag === 1 ? 1 : 0;
+    const basisRound = t.currentRound - lag;
+    const freshBundle =
+      walkovers > 0
+        ? await convexQuery<RawRoomBundle | null>(api.tournaments.getRoomBundle, {
+            tournamentId: t.id,
+          })
+        : bundle;
+    if (freshBundle && basisRound >= 1) {
+      const basisTables = freshBundle.tables.filter((tbl) => tbl.roundNumber === basisRound);
+      const basisComplete =
+        basisTables.length > 0 && basisTables.every((tbl) => tbl.status === "recorded");
+      const hasDispute = freshBundle.tables.some((tbl) => tbl.status === "disputed");
+      if (basisComplete && !hasDispute) {
+        const host = await getUserById(t.hostUserId).catch(() => null);
+        if (host) {
+          const res = await publishCustomRound(freshBundle.tournament.slug, host, {
+            intent: freshBundle.tournament.intent,
+            allowRepeat: false,
+            earlyPair: lag === 1,
+            advanced: { totalRounds: freshBundle.tournament.totalRounds },
+          });
+          if (res.ok) autoPairs += 1;
+          else {
+            console.warn(
+              "[tournaments] auto-pair did not publish round",
+              freshBundle.tournament.slug,
+              res.error,
+            );
+          }
+        }
+      }
+    }
+  }
+
+  return { walkovers, autoPairs };
+}
+
+/**
+ * Periodic sweep for live tournaments: automatic walkovers for players left
+ * waiting alone, and auto-pairing of the next round when its basis round is
+ * complete. Started once from instrumentation; OCC/narrow writes make
+ * concurrent director actions safe.
+ */
+export async function sweepTournamentTimers(
+  now = Date.now(),
+): Promise<{ walkovers: number; autoPairs: number; scanned: number }> {
+  const live = await convexQuery<TournamentRecord[]>(api.tournaments.listLiveForSweep, {});
+  let walkovers = 0;
+  let autoPairs = 0;
+  for (const tournament of live) {
+    try {
+      const result = await sweepOneTournament(tournament, now);
+      walkovers += result.walkovers;
+      autoPairs += result.autoPairs;
+    } catch (err) {
+      console.error("[tournaments] timer sweep failed for", tournament.id, err);
+    }
+  }
+  return { walkovers, autoPairs, scanned: live.length };
+}
+
+let tournamentSweepTimer: ReturnType<typeof setInterval> | null = null;
+let tournamentSweepInFlight = false;
+
+export function startTournamentSweeper(intervalMs = 30_000): void {
+  if (tournamentSweepTimer) return;
+  if (process.env.KOALA_TOURNAMENT_SWEEP === "0") return;
+  const tick = async () => {
+    if (tournamentSweepInFlight) return;
+    tournamentSweepInFlight = true;
+    try {
+      const { walkovers, autoPairs, scanned } = await sweepTournamentTimers();
+      if (walkovers > 0 || autoPairs > 0) {
+        console.log(
+          `[koala] tournament sweep: ${walkovers} walkover(s), ${autoPairs} auto-paired round(s) (${scanned} live scanned)`,
+        );
+      }
+    } catch (err) {
+      console.error("[koala] tournament sweep failed", err);
+    } finally {
+      tournamentSweepInFlight = false;
+    }
+  };
+  tournamentSweepTimer = setInterval(() => {
+    void tick();
+  }, intervalMs);
+  (tournamentSweepTimer as unknown as { unref?: () => void }).unref?.();
+  void tick();
+}
+
+export function stopTournamentSweeper(): void {
+  if (tournamentSweepTimer) {
+    clearInterval(tournamentSweepTimer);
+    tournamentSweepTimer = null;
   }
 }
 
@@ -2476,8 +2803,14 @@ export async function directorEventControl(input: {
     rated: boolean;
     dictionary: DictionaryName;
     minutesPerSide: number;
+    incrementSec: number;
     overtimeMaxSec: number;
     challengeRule: ChallengeRule;
+    divisions: unknown;
+    roundControls: unknown;
+    autoPair: boolean;
+    pairingLag: 0 | 1;
+    walkoverAfterSec: number;
   }>;
 }): Promise<
   | { ok: true; tournament?: TournamentRecord; deleted?: boolean }
@@ -2649,6 +2982,30 @@ export async function directorEventControl(input: {
       if (s.challengeRule && isChallengeRule(s.challengeRule)) {
         next.rules.challengeRule = s.challengeRule;
       }
+      if (s.incrementSec !== undefined && Number.isFinite(s.incrementSec)) {
+        next.rules.incrementSec = Math.max(0, Math.min(60, Math.round(s.incrementSec)));
+      }
+      if (s.divisions !== undefined && bundle.tables.length === 0) {
+        const cleanDivisions = sanitizeDivisions(s.divisions);
+        if (cleanDivisions) next.divisions = cleanDivisions;
+      }
+    }
+    if (s.roundControls !== undefined) {
+      const cleanControls = sanitizeRoundControls(s.roundControls);
+      if (cleanControls) next.roundControls = cleanControls;
+      else if (Array.isArray(s.roundControls) && s.roundControls.length === 0) {
+        next.roundControls = undefined;
+      }
+    }
+    if (s.autoPair !== undefined) {
+      next.autoPair = Boolean(s.autoPair) || undefined;
+    }
+    if (s.pairingLag !== undefined) {
+      next.pairingLag = s.pairingLag === 1 ? 1 : 0;
+      if (next.pairingLag === 0) delete next.pairingLag;
+    }
+    if (s.walkoverAfterSec !== undefined && Number.isFinite(s.walkoverAfterSec)) {
+      next.walkoverAfterSec = Math.max(0, Math.min(1800, Math.round(s.walkoverAfterSec)));
     }
 
     const updated = await convexMutation<TournamentRecord>(api.tournaments.putTournament, {

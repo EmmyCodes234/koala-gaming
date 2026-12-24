@@ -28,5 +28,14 @@ export async function register() {
         console.error("[koala] could not start timeout sweeper", err);
       }
     }
+    if (!isBuildPhase && process.env.KOALA_TOURNAMENT_SWEEP !== "0") {
+      try {
+        const { startTournamentSweeper } = await import("./server/tournamentStore");
+        startTournamentSweeper();
+      } catch (err) {
+        // eslint-disable-next-line no-console
+        console.error("[koala] could not start tournament sweeper", err);
+      }
+    }
   }
 }

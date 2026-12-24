@@ -66,6 +66,17 @@ export interface DivisionConfig {
   minRating?: number;
   maxRating?: number;
   totalRounds?: number;
+  /** Per-division game settings; unset fields inherit the event rules. */
+  dictionary?: DictionaryName;
+  minutesPerSide?: number;
+  incrementSec?: number;
+  overtimeMaxSec?: number;
+  challengeRule?: ChallengeRule;
+  rated?: boolean;
+  /** Standings: clamp each game's spread contribution to ±this (0/unset = uncapped). */
+  spreadCap?: number;
+  /** Result auto-assigned to mid-event joiners for rounds already played. */
+  suspendedResult?: "void" | "bye" | "forfeit";
 }
 
 export interface CrewMember {
@@ -114,6 +125,17 @@ export interface TournamentRecord {
   provisionalUntil?: number;
   archivedAt?: number;
   finalizedAt?: number;
+  /** Pre-configured pairing methods per division per round range. */
+  roundControls?: DivisionRoundControls[];
+  /** Automatically pair the next round when its basis round completes. */
+  autoPair?: boolean;
+  /** 1 = pair the next round from results through two rounds back (early open). */
+  pairingLag?: 0 | 1;
+  /**
+   * Seconds a seated player may wait alone before an automatic walkover
+   * (forfeit win) is awarded. Default 300 (5 min); 0 disables walkovers.
+   */
+  walkoverAfterSec?: number;
   /** Legacy marker for retired Canopy records; never written again. */
   canopyEventId?: string;
   seriesId?: string;
@@ -137,6 +159,8 @@ export interface TournamentEntry {
   countryCode: string;
   /** Rating at signup. Used for divisions and seeding, so it stays fixed. */
   rating: number;
+  /** Optional team label for team-format events (exactly two teams). */
+  team?: string;
   /** Latest rating from the player's profile, refreshed as rated games finish. */
   currentRating?: number;
   /** Badge snapshot at join: shown beside the name in tables/standings. */
@@ -208,7 +232,7 @@ export interface ScoreSlip {
   endReason: string;
   gameId?: string;
   recordedAt: number;
-  recordedBy: "engine" | "crew";
+  recordedBy: "engine" | "crew" | "player-qr";
   actorHandle?: string;
   reason?: string;
 }
@@ -373,6 +397,8 @@ export interface TournamentTable {
   slipsHistory?: ScoreSlip[];
   isBye?: boolean;
   byeUserId?: string;
+  /** Auto-assigned result for a mid-event joiner for an already-played round. */
+  isSuspended?: boolean;
   updatedAt: number;
 }
 
@@ -584,12 +610,239 @@ export function computeStandings(
   return rows;
 }
 
+export type PairingMethod =
+  | "auto"
+  | "swiss"
+  | "round_robin"
+  | "king_of_the_hill"
+  | "factor"
+  | "initial_fontes"
+  | "australian"
+  | "win_groups"
+  | "random"
+  | "team_round_robin"
+  | "shirts_skins"
+  | "snaked"
+  | "cop";
+
+export const PAIRING_METHODS: readonly PairingMethod[] = [
+  "auto",
+  "swiss",
+  "round_robin",
+  "king_of_the_hill",
+  "factor",
+  "initial_fontes",
+  "australian",
+  "win_groups",
+  "random",
+  "team_round_robin",
+  "shirts_skins",
+  "snaked",
+  "cop",
+];
+
+/** Validate/narrow untrusted division configs (creation + settings writes). */
+export function sanitizeDivisions(input: unknown): DivisionConfig[] | null {
+  if (!Array.isArray(input) || input.length === 0 || input.length > 8) return null;
+  const out: DivisionConfig[] = [];
+  const seen = new Set<string>();
+  for (const raw of input) {
+    if (!raw || typeof raw !== "object") return null;
+    const d = raw as Record<string, unknown>;
+    const name = typeof d.name === "string" ? d.name.trim().slice(0, 60) : "";
+    if (!name) return null;
+    let id = typeof d.id === "string" ? d.id.trim().slice(0, 32) : "";
+    if (!/^[A-Za-z0-9_-]+$/.test(id)) id = `div_${out.length + 1}`;
+    if (seen.has(id)) return null;
+    seen.add(id);
+    const num = (v: unknown, min: number, max: number) =>
+      typeof v === "number" && Number.isFinite(v) ? Math.max(min, Math.min(max, Math.round(v))) : undefined;
+    out.push({
+      id,
+      name,
+      minRating: num(d.minRating, 0, 4000),
+      maxRating: num(d.maxRating, 0, 4000),
+      totalRounds: num(d.totalRounds, 1, 20),
+      dictionary: d.dictionary === "NWL23" || d.dictionary === "CSW24" ? d.dictionary : undefined,
+      minutesPerSide: num(d.minutesPerSide, 1, 60),
+      incrementSec: num(d.incrementSec, 0, 60),
+      overtimeMaxSec: num(d.overtimeMaxSec, 0, 1800),
+      challengeRule:
+        d.challengeRule === "void" || d.challengeRule === "single" || d.challengeRule === "double" ||
+        d.challengeRule === "five" || d.challengeRule === "ten" || d.challengeRule === "triple"
+          ? d.challengeRule
+          : undefined,
+      rated: typeof d.rated === "boolean" ? d.rated : undefined,
+      spreadCap: num(d.spreadCap, 0, 100000),
+      suspendedResult:
+        d.suspendedResult === "bye" || d.suspendedResult === "forfeit" || d.suspendedResult === "void"
+          ? d.suspendedResult
+          : undefined,
+    });
+  }
+  return out;
+}
+
+/** Validate/narrow untrusted round-range controls. */
+export function sanitizeRoundControls(input: unknown): DivisionRoundControls[] | null {
+  if (input === undefined || input === null) return null;
+  if (!Array.isArray(input) || input.length > 16) return null;
+  const out: DivisionRoundControls[] = [];
+  for (const raw of input) {
+    if (!raw || typeof raw !== "object") return null;
+    const c = raw as Record<string, unknown>;
+    if (typeof c.divisionId !== "string" || !c.divisionId) return null;
+    if (!Array.isArray(c.ranges) || c.ranges.length === 0 || c.ranges.length > 12) return null;
+    const ranges: RoundControlRange[] = [];
+    for (const r of c.ranges) {
+      if (!r || typeof r !== "object") return null;
+      const range = r as Record<string, unknown>;
+      const fromRound = typeof range.fromRound === "number" ? Math.round(range.fromRound) : NaN;
+      const toRound = typeof range.toRound === "number" ? Math.round(range.toRound) : NaN;
+      const method = range.method;
+      if (
+        !Number.isFinite(fromRound) || !Number.isFinite(toRound) ||
+        fromRound < 1 || toRound < fromRound || toRound > 30 ||
+        typeof method !== "string" || !(PAIRING_METHODS as readonly string[]).includes(method)
+      ) {
+        return null;
+      }
+      ranges.push({
+        fromRound,
+        toRound,
+        method: method as PairingMethod,
+        ...(typeof range.factor === "number" && Number.isFinite(range.factor)
+          ? { factor: Math.max(1, Math.min(8, Math.round(range.factor))) }
+          : {}),
+        ...(typeof range.fontesSize === "number" && Number.isFinite(range.fontesSize)
+          ? { fontesSize: Math.max(3, Math.min(16, Math.round(range.fontesSize))) }
+          : {}),
+      });
+    }
+    out.push({ divisionId: c.divisionId, ranges });
+  }
+  return out;
+}
+
+/** One contiguous round range with a pre-configured pairing method. */
+export interface RoundControlRange {
+  fromRound: number;
+  toRound: number;
+  method: PairingMethod;
+  /** Factor method: size of the top group is 2×factor. */
+  factor?: number;
+  /** Initial Fontes: group size (default 6). */
+  fontesSize?: number;
+}
+
+export interface DivisionRoundControls {
+  divisionId: string;
+  ranges: RoundControlRange[];
+}
+
+/** Resolve the pre-configured method for a division+round, if any. */
+export function resolveRoundControl(
+  controls: readonly DivisionRoundControls[] | undefined,
+  divisionId: string,
+  roundNumber: number,
+): RoundControlRange | undefined {
+  const perDivision = controls?.find((c) => c.divisionId === divisionId);
+  return perDivision?.ranges.find(
+    (r) => roundNumber >= r.fromRound && roundNumber <= r.toRound,
+  );
+}
+
+/** Event rules with any per-division overrides applied. */
+export function effectiveRules(
+  t: TournamentRecord,
+  divisionId?: string,
+): TournamentRulesSnapshot {
+  const div = divisionId ? t.divisions.find((d) => d.id === divisionId) : undefined;
+  if (!div) return t.rules;
+  return {
+    dictionary: div.dictionary ?? t.rules.dictionary,
+    minutesPerSide: div.minutesPerSide ?? t.rules.minutesPerSide,
+    incrementSec: div.incrementSec ?? t.rules.incrementSec,
+    overtimeMaxSec: div.overtimeMaxSec ?? t.rules.overtimeMaxSec,
+    challengeRule: div.challengeRule ?? t.rules.challengeRule,
+    allowLookers: t.rules.allowLookers,
+    allowTableTalk: t.rules.allowTableTalk,
+  };
+}
+
+export function effectiveRated(t: TournamentRecord, divisionId?: string): boolean {
+  const div = divisionId ? t.divisions.find((d) => d.id === divisionId) : undefined;
+  return div?.rated ?? t.rated;
+}
+
+export const WALKOVER_DEFAULT_SEC = 300;
+
+/** Milliseconds a lone seated player waits before a walkover; 0 = disabled. */
+export function walkoverAfterMs(t: Pick<TournamentRecord, "walkoverAfterSec">): number {
+  const sec = t.walkoverAfterSec ?? WALKOVER_DEFAULT_SEC;
+  return sec > 0 ? sec * 1000 : 0;
+}
+
+/**
+ * Automatic walkover decision: exactly one seat is taken, the other player
+ * has not arrived, no hold is running, and the wait (measured from the later
+ * of round publication and the waiting player's seating) has run out.
+ */
+export function walkoverDue(input: {
+  tournament: Pick<TournamentRecord, "status" | "walkoverAfterSec">;
+  table: TournamentTable;
+  roundPublishedAt?: number | null;
+  now: number;
+}): { due: boolean; winnerSeat: 0 | 1 | null; dueAt: number | null } {
+  const noDue = { due: false, winnerSeat: null, dueAt: null } as const;
+  const threshold = walkoverAfterMs(input.tournament);
+  if (threshold <= 0) return noDue;
+  if (input.tournament.status !== "live") return noDue;
+  const tbl = input.table;
+  if (tbl.status !== "waiting" && tbl.status !== "half_seated") return noDue;
+  if (tbl.isBye) return noDue;
+  if (tbl.hold && input.now < tbl.hold.expiresAt) return noDue;
+  const s0 = tbl.seats[0];
+  const s1 = tbl.seats[1];
+  if (!s0 || !s1) return noDue;
+  const seated0 = Boolean(s0.seatedAt);
+  const seated1 = Boolean(s1.seatedAt);
+  if (seated0 === seated1) return noDue;
+  const winnerSeat: 0 | 1 = seated0 ? 0 : 1;
+  const seatedAt = (winnerSeat === 0 ? s0 : s1).seatedAt ?? 0;
+  const start = Math.max(input.roundPublishedAt ?? 0, seatedAt);
+  if (!start) return noDue;
+  const dueAt = start + threshold;
+  return { due: input.now >= dueAt, winnerSeat, dueAt };
+}
+
 export interface AdvancedPairingOptions {
   byePlacement?: "lowest_no_bye" | "top_down";
   resetRound?: number;
+  /** Pairing-time cap on the spread-difference cost term. */
   spreadCap?: number;
   gibsonize?: boolean;
   totalRounds?: number;
+  /** Explicit method for this round; overrides round controls and intent. */
+  method?: PairingMethod;
+  /** Factor method parameter (default 2). */
+  factor?: number;
+  /** Initial Fontes group size (default 6). */
+  fontesSize?: number;
+  /** Byes only go to players ranked at or below this rank (1 = anyone, default). */
+  maximumByePlacement?: number;
+  /** Swiss/Factor: repeats are priced instead of hard-blocked. */
+  allowRepeat?: boolean;
+  /** Round Robin seed order (default true: seeds fixed, cycles end 1v2, 3v4…). */
+  seedOrder?: boolean;
+  /** Random method reseed input. */
+  seed?: number;
+  /** COP: number of prize places contenders are computed for (default 3). */
+  copPlaces?: number;
+  /** COP: Monte Carlo simulations (default 1500). */
+  copSims?: number;
+  /** Team methods: schedule inside each team instead of across teams. */
+  playWithinTeam?: boolean;
 }
 
 /**
@@ -608,12 +861,48 @@ export function pairRoundEntries(input: {
 }): {
   pairings: Array<{ p1: TournamentEntry; p2: TournamentEntry }>;
   byeEntry: TournamentEntry | null;
+  byeEntries: TournamentEntry[];
+  error?: string;
 } {
   const active = input.entries.filter(
     (e) => e.status === "registered" || e.status === "checked_in" || e.status === "active",
   );
   if (active.length < 2) {
-    return { pairings: [], byeEntry: active[0] ?? null };
+    const byeEntry = active[0] ?? null;
+    return { pairings: [], byeEntry, byeEntries: byeEntry ? [byeEntry] : [] };
+  }
+
+  // Method dispatch: an explicit advanced.method always wins. Otherwise the
+  // intent maps to a method, except top_seeds_late's early seed-fold, which
+  // keeps the legacy greedy path below for rounds 1–2.
+  const explicitMethod = input.advanced?.method;
+  const legacyFold =
+    !explicitMethod && input.intent === "top_seeds_late" && input.roundNumber <= 2;
+  if (!legacyFold) {
+    const method: PairingMethod =
+      explicitMethod ??
+      (input.intent === "everyone_plays_everyone" ? "round_robin" : "swiss");
+    const resolved =
+      method === "auto"
+        ? resolveAutoMethod({
+            activeCount: active.length,
+            roundNumber: input.roundNumber,
+            advanced: input.advanced ?? {},
+          })
+        : method;
+    const result = pairByMethod({
+      entries: active,
+      previousTables: input.previousTables,
+      roundNumber: input.roundNumber,
+      advanced: input.advanced ?? {},
+      method: resolved,
+    });
+    return {
+      pairings: result.pairings,
+      byeEntry: result.byeEntries[0] ?? null,
+      byeEntries: result.byeEntries,
+      ...(result.error ? { error: result.error } : {}),
+    };
   }
 
   const resetAfterRound = input.advanced?.resetRound ?? 0;
@@ -739,7 +1028,773 @@ export function pairRoundEntries(input: {
     pairings.push(aFirst ? { p1: a, p2: b } : { p1: b, p2: a });
   }
 
-  return { pairings, byeEntry };
+  return { pairings, byeEntry, byeEntries: byeEntry ? [byeEntry] : [] };
+}
+
+/* ------------------------------------------------------------------ */
+/* Pairing methods engine                                              */
+/*                                                                     */
+/* Pure and deterministic: same snapshot in, same draw out. Methods   */
+/* are capability parity with Woogles (Swiss matching, Australian     */
+/* Draw, Win Groups, Initial Fontes, Factor, King of the Hill,       */
+/* round robin, team formats, COP-style simulation) under Koala's    */
+/* preset/intent UX. `pairRoundEntries` above remains the legacy     */
+/* greedy path for top_seeds_late's early-round fold.                */
+/* ------------------------------------------------------------------ */
+
+interface PairMethodCtx {
+  previousTables: readonly TournamentTable[];
+  roundNumber: number;
+  advanced: AdvancedPairingOptions;
+  /** Pair counts since resetRound. */
+  counts: Map<string, number>;
+}
+
+interface PairMethodResult {
+  pairings: Array<{ p1: TournamentEntry; p2: TournamentEntry }>;
+  byeEntries: TournamentEntry[];
+  error?: string;
+}
+
+function activeEntriesOf(entries: readonly TournamentEntry[]): TournamentEntry[] {
+  return entries.filter(
+    (e) => e.status === "registered" || e.status === "checked_in" || e.status === "active",
+  );
+}
+
+function standingsOrder(entries: readonly TournamentEntry[]): TournamentEntry[] {
+  return computeStandings(entries).map((r) => r.entry);
+}
+
+function seedOrderOf(entries: readonly TournamentEntry[]): TournamentEntry[] {
+  return [...entries].sort((a, b) => a.seed - b.seed || a.handleLower.localeCompare(b.handleLower));
+}
+
+function playedCountsSince(
+  previousTables: readonly TournamentTable[],
+  resetRound: number,
+): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const t of previousTables) {
+    if (t.roundNumber <= resetRound) continue;
+    if (t.playerOneUserId && t.playerTwoUserId) {
+      const k = pairKey(t.playerOneUserId, t.playerTwoUserId);
+      counts.set(k, (counts.get(k) ?? 0) + 1);
+    }
+  }
+  return counts;
+}
+
+function pairCountsAll(previousTables: readonly TournamentTable[]): Map<string, number> {
+  return playedCountsSince(previousTables, 0);
+}
+
+function decideFirst(a: TournamentEntry, b: TournamentEntry, roundNumber: number): [TournamentEntry, TournamentEntry] {
+  const aFirst =
+    a.firsts < b.firsts
+      ? true
+      : b.firsts < a.firsts
+        ? false
+        : (a.seed + b.seed + roundNumber) % 2 === 0;
+  return aFirst ? [a, b] : [b, a];
+}
+
+function toPairings(
+  raw: Array<[TournamentEntry, TournamentEntry]>,
+  roundNumber: number,
+  flipFirsts = false,
+): Array<{ p1: TournamentEntry; p2: TournamentEntry }> {
+  return raw.map(([a, b]) => {
+    const [p1, p2] = decideFirst(a, b, roundNumber);
+    return flipFirsts ? { p1: p2, p2: p1 } : { p1, p2 };
+  });
+}
+
+/**
+ * Remove the bye player from a standings-ordered pool when the field is odd.
+ * `maximumByePlacement` bounds eligibility to ranks at or below the cutoff.
+ */
+function removeBye(
+  pool: TournamentEntry[],
+  advanced: AdvancedPairingOptions,
+): { byeEntry: TournamentEntry | null; rest: TournamentEntry[] } {
+  if (pool.length % 2 === 0) return { byeEntry: null, rest: pool };
+  const startIdx = Math.min(
+    pool.length - 1,
+    Math.max(0, (advanced.maximumByePlacement ?? 1) - 1),
+  );
+  let idx = -1;
+  if (advanced.byePlacement === "top_down") {
+    for (let i = startIdx; i < pool.length; i += 1) {
+      if (pool[i].byes === 0) { idx = i; break; }
+    }
+    if (idx < 0) idx = pool.length - 1;
+  } else {
+    for (let i = pool.length - 1; i >= startIdx; i -= 1) {
+      if (pool[i].byes === 0) { idx = i; break; }
+    }
+    if (idx < 0) idx = pool.length - 1;
+  }
+  const rest = [...pool];
+  const [byeEntry] = rest.splice(idx, 1);
+  return { byeEntry: byeEntry ?? null, rest };
+}
+
+/**
+ * Minimum-cost perfect matching over an even-sized pool.
+ * Exact DP over subsets up to 20 players; greedy + 2-opt local search above
+ * that (deterministic tie-breaking by pool index everywhere).
+ */
+function minCostPairs(
+  players: TournamentEntry[],
+  cost: (a: TournamentEntry, b: TournamentEntry) => number,
+): Array<[TournamentEntry, TournamentEntry]> {
+  const n = players.length;
+  if (n < 2) return [];
+  const c: number[][] = Array.from({ length: n }, () => new Array<number>(n).fill(0));
+  for (let i = 0; i < n; i += 1) {
+    for (let j = i + 1; j < n; j += 1) {
+      const v = cost(players[i], players[j]);
+      c[i][j] = v;
+      c[j][i] = v;
+    }
+  }
+
+  if (n <= 20) {
+    const memo = new Map<number, { cost: number; j: number }>();
+    const full = (1 << n) - 1;
+    const solve = (mask: number): number => {
+      if (mask === full) return 0;
+      const hit = memo.get(mask);
+      if (hit) return hit.cost;
+      let i = 0;
+      while (mask & (1 << i)) i += 1;
+      let best = Infinity;
+      let bestJ = -1;
+      for (let j = i + 1; j < n; j += 1) {
+        if (mask & (1 << j)) continue;
+        const total = c[i][j] + solve(mask | (1 << i) | (1 << j));
+        if (total < best) { best = total; bestJ = j; }
+      }
+      memo.set(mask, { cost: best, j: bestJ });
+      return best;
+    };
+    solve(0);
+    const out: Array<[TournamentEntry, TournamentEntry]> = [];
+    let mask = 0;
+    while (mask !== full) {
+      let i = 0;
+      while (mask & (1 << i)) i += 1;
+      const { j } = memo.get(mask)!;
+      out.push([players[i], players[j]]);
+      mask |= (1 << i) | (1 << j);
+    }
+    return out;
+  }
+
+  // Greedy cheapest-edge first, then partner-swap improvement passes.
+  const used = new Array<boolean>(n).fill(false);
+  const pairs: Array<[number, number]> = [];
+  for (;;) {
+    let best = Infinity;
+    let bi = -1;
+    let bj = -1;
+    for (let i = 0; i < n; i += 1) {
+      if (used[i]) continue;
+      for (let j = i + 1; j < n; j += 1) {
+        if (used[j]) continue;
+        if (c[i][j] < best) { best = c[i][j]; bi = i; bj = j; }
+      }
+    }
+    if (bi < 0) break;
+    used[bi] = true;
+    used[bj] = true;
+    pairs.push([bi, bj]);
+  }
+  const pairCost = ([x, y]: [number, number]) => c[x][y];
+  for (let pass = 0; pass < 60; pass += 1) {
+    let improved = false;
+    for (let a = 0; a < pairs.length; a += 1) {
+      for (let b = a + 1; b < pairs.length; b += 1) {
+        const [x1, y1] = pairs[a];
+        const [x2, y2] = pairs[b];
+        const current = pairCost(pairs[a]) + pairCost(pairs[b]);
+        const swap1 = c[x1][x2] + c[y1][y2];
+        const swap2 = c[x1][y2] + c[y1][x2];
+        if (swap1 < current && swap1 <= swap2) {
+          pairs[a] = [x1, x2];
+          pairs[b] = [y1, y2];
+          improved = true;
+        } else if (swap2 < current) {
+          pairs[a] = [x1, y2];
+          pairs[b] = [y1, x2];
+          improved = true;
+        }
+      }
+    }
+    if (!improved) break;
+  }
+  return pairs.map(([i, j]) => [players[i], players[j]]);
+}
+
+const REPEAT_PROHIBITIVE = 1e12;
+
+function swissCostFactory(ctx: PairMethodCtx, pool: TournamentEntry[]) {
+  const advanced = ctx.advanced;
+  const remainingRounds = Math.max(1, (advanced.totalRounds ?? ctx.roundNumber + 2) - ctx.roundNumber + 1);
+  // Gibsonize: a leader who cannot be caught plays down (never a contender).
+  const locked = new Set<string>();
+  const contenders = new Set<string>();
+  if (advanced.gibsonize && pool.length >= 2) {
+    const leader = pool[0];
+    if (leader.points - pool[1].points > remainingRounds) locked.add(leader.userId);
+    for (const p of pool) {
+      if (p.points + remainingRounds >= leader.points) contenders.add(p.userId);
+    }
+  }
+  const spreadCap = advanced.spreadCap && advanced.spreadCap > 0 ? advanced.spreadCap : 100000;
+  return (a: TournamentEntry, b: TournamentEntry): number => {
+    const winDiff = Math.abs(2 * (a.points - b.points) + (a.draws - b.draws));
+    let cost = winDiff * 1_000_000;
+    const repeats = ctx.counts.get(pairKey(a.userId, b.userId)) ?? 0;
+    if (repeats > 0) {
+      cost += advanced.allowRepeat ? repeats * 500_000 : REPEAT_PROHIBITIVE;
+    }
+    cost += Math.min(Math.abs(a.spread - b.spread), spreadCap);
+    cost += Math.abs(a.firsts - b.firsts) * 100;
+    cost += Math.abs(a.seed - b.seed);
+    if (locked.size > 0) {
+      const aLocked = locked.has(a.userId);
+      const bLocked = locked.has(b.userId);
+      if (aLocked !== bLocked) {
+        // Locked leader plays down: cheapest opponent is the lowest scorer,
+        // and a contender (who could still catch the leader) costs extra.
+        const other = aLocked ? b : a;
+        cost += other.points * 1_000_000;
+        if (contenders.has(other.userId)) cost += 5_000_000;
+      } else if (aLocked && bLocked) {
+        cost += REPEAT_PROHIBITIVE;
+      }
+    }
+    return cost;
+  };
+}
+
+function pairSwiss(ctx: PairMethodCtx, pool: TournamentEntry[]): PairMethodResult {
+  const { byeEntry, rest } = removeBye(pool, ctx.advanced);
+  const raw = minCostPairs(rest, swissCostFactory(ctx, rest));
+  return {
+    pairings: toPairings(raw, ctx.roundNumber),
+    byeEntries: byeEntry ? [byeEntry] : [],
+  };
+}
+
+type MaybePhantom = TournamentEntry | null;
+
+/** Circle-method round robin over an ordered list (phantom added when odd). */
+function circleRound(
+  order: TournamentEntry[],
+  roundNumber: number,
+): { pairs: Array<[TournamentEntry, TournamentEntry]>; byeEntry: TournamentEntry | null } {
+  const list: MaybePhantom[] = [...order];
+  if (list.length % 2 === 1) list.push(null);
+  const m = list.length;
+  if (m < 2) return { pairs: [], byeEntry: order[0] ?? null };
+  const cycle = m - 1;
+  const offset = (roundNumber - 1) % cycle;
+  const rotating = list.slice(1);
+  const rotated = [...rotating.slice(rotating.length - offset), ...rotating.slice(0, rotating.length - offset)];
+  if (offset === 0) rotated.splice(0, rotated.length, ...rotating);
+  const arranged: MaybePhantom[] = [list[0], ...rotated];
+  const pairs: Array<[TournamentEntry, TournamentEntry]> = [];
+  let byeEntry: TournamentEntry | null = null;
+  for (let i = 0; i < m / 2; i += 1) {
+    const a = arranged[i];
+    const b = arranged[m - 1 - i];
+    if (a === null || b === null) {
+      byeEntry = (a ?? b) as TournamentEntry | null;
+      continue;
+    }
+    pairs.push([a, b]);
+  }
+  return { pairs, byeEntry };
+}
+
+function pairRoundRobin(ctx: PairMethodCtx, pool: TournamentEntry[]): PairMethodResult {
+  const order = ctx.advanced.seedOrder === false ? shuffled(pool, ctx) : seedOrderOf(pool);
+  const { pairs, byeEntry } = circleRound(order, ctx.roundNumber);
+  const m = order.length % 2 === 1 ? order.length + 1 : order.length;
+  const cycleIdx = m >= 2 ? Math.floor((ctx.roundNumber - 1) / (m - 1)) : 0;
+  return {
+    pairings: toPairings(pairs, ctx.roundNumber, cycleIdx % 2 === 1),
+    byeEntries: byeEntry ? [byeEntry] : [],
+  };
+}
+
+/** Deterministic PRNG (mulberry32) seeded from a string. */
+function seededRng(seedText: string): () => number {
+  let h = 2166136261;
+  for (let i = 0; i < seedText.length; i += 1) {
+    h ^= seedText.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  let state = h >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function shuffled<T>(arr: readonly T[], ctx: PairMethodCtx): T[] {
+  const seedText = `${ctx.advanced.seed ?? 1}|${ctx.roundNumber}|${[...arr]
+    .map((e) => (e as TournamentEntry).userId)
+    .sort()
+    .join(",")}`;
+  const rng = seededRng(seedText);
+  const out = [...arr];
+  for (let i = out.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rng() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+function pairKingOfTheHill(ctx: PairMethodCtx, pool: TournamentEntry[]): PairMethodResult {
+  const { byeEntry, rest } = removeBye(pool, ctx.advanced);
+  const raw: Array<[TournamentEntry, TournamentEntry]> = [];
+  for (let i = 0; i + 1 < rest.length; i += 2) raw.push([rest[i], rest[i + 1]]);
+  return { pairings: toPairings(raw, ctx.roundNumber), byeEntries: byeEntry ? [byeEntry] : [] };
+}
+
+function pairFactor(ctx: PairMethodCtx, pool: TournamentEntry[]): PairMethodResult {
+  const { byeEntry, rest } = removeBye(pool, ctx.advanced);
+  const factor = Math.max(1, Math.min(ctx.advanced.factor ?? 2, Math.floor(rest.length / 2)));
+  const topCount = factor * 2;
+  if (topCount >= rest.length) {
+    // Degenerate: the whole field is the factor group.
+    const raw: Array<[TournamentEntry, TournamentEntry]> = [];
+    for (let i = 0; i < factor && i + factor < rest.length; i += 1) raw.push([rest[i], rest[i + factor]]);
+    return { pairings: toPairings(raw, ctx.roundNumber), byeEntries: byeEntry ? [byeEntry] : [] };
+  }
+  const raw: Array<[TournamentEntry, TournamentEntry]> = [];
+  for (let i = 0; i < factor; i += 1) raw.push([rest[i], rest[i + factor]]);
+  const remaining = rest.slice(topCount);
+  raw.push(...minCostPairs(remaining, swissCostFactory(ctx, remaining)));
+  return { pairings: toPairings(raw, ctx.roundNumber), byeEntries: byeEntry ? [byeEntry] : [] };
+}
+
+function pairInitialFontes(ctx: PairMethodCtx, pool: TournamentEntry[]): PairMethodResult {
+  const order = seedOrderOf(pool);
+  let groupSize = Math.max(4, Math.min(12, ctx.advanced.fontesSize ?? 6));
+  if (groupSize % 2 === 1) groupSize += 1;
+  const groupCount = Math.max(1, Math.ceil(order.length / groupSize));
+  const groups: TournamentEntry[][] = Array.from({ length: groupCount }, () => []);
+  order.forEach((p, i) => groups[i % groupCount].push(p));
+  // Snake-deal within each band so group averages stay similar: the modulo
+  // deal above already spreads seeds evenly; groups keep seed order inside.
+  const raw: Array<[TournamentEntry, TournamentEntry]> = [];
+  const byeEntries: TournamentEntry[] = [];
+  for (const group of groups) {
+    if (group.length < 2) {
+      if (group[0]) byeEntries.push(group[0]);
+      continue;
+    }
+    const { pairs, byeEntry } = circleRound(group, ctx.roundNumber);
+    raw.push(...pairs);
+    if (byeEntry) byeEntries.push(byeEntry);
+  }
+  return { pairings: toPairings(raw, ctx.roundNumber), byeEntries };
+}
+
+/** Backtracking pairing: top remaining player vs highest legal opponent. */
+function backtrackPair(
+  ordered: TournamentEntry[],
+  legal: (a: TournamentEntry, b: TournamentEntry) => boolean,
+  nodeBudget = 200_000,
+): Array<[TournamentEntry, TournamentEntry]> | null {
+  let nodes = 0;
+  const search = (remaining: TournamentEntry[]): Array<[TournamentEntry, TournamentEntry]> | null => {
+    if (remaining.length === 0) return [];
+    if (remaining.length % 2 === 1) return null;
+    nodes += 1;
+    if (nodes > nodeBudget) return null;
+    const [a, ...rest] = remaining;
+    for (let i = 0; i < rest.length; i += 1) {
+      const b = rest[i];
+      if (!legal(a, b)) continue;
+      const next = [...rest.slice(0, i), ...rest.slice(i + 1)];
+      const sub = search(next);
+      if (sub) return [[a, b], ...sub];
+    }
+    return null;
+  };
+  return search(ordered);
+}
+
+function pairAustralian(ctx: PairMethodCtx, pool: TournamentEntry[]): PairMethodResult {
+  const { byeEntry, rest } = removeBye(pool, ctx.advanced);
+  const byeEntries = byeEntry ? [byeEntry] : [];
+  // Round 1 with no results yet: fold top half vs bottom half by seed.
+  if (ctx.roundNumber === 1 && rest.every((p) => p.points === 0 && p.spread === 0)) {
+    const raw: Array<[TournamentEntry, TournamentEntry]> = [];
+    for (let i = 0; i < rest.length / 2; i += 1) raw.push([rest[i], rest[rest.length - 1 - i]]);
+    return { pairings: toPairings(raw, ctx.roundNumber), byeEntries };
+  }
+  let limit = ctx.advanced.resetRound ?? 1;
+  for (;;) {
+    const played = playedCountsSince(ctx.previousTables, limit);
+    const raw = backtrackPair(rest, (a, b) => !played.has(pairKey(a.userId, b.userId)));
+    if (raw) return { pairings: toPairings(raw, ctx.roundNumber), byeEntries };
+    if (limit >= ctx.roundNumber) break;
+    limit += 1;
+  }
+  // Last resort: ignore repeats entirely.
+  const raw = backtrackPair(rest, () => true);
+  return { pairings: toPairings(raw ?? [], ctx.roundNumber), byeEntries };
+}
+
+function pairWinGroups(ctx: PairMethodCtx, pool: TournamentEntry[]): PairMethodResult {
+  const { byeEntry, rest } = removeBye(pool, ctx.advanced);
+  const byeEntries = byeEntry ? [byeEntry] : [];
+
+  const attemptAll = (resetLimit: number): Array<[TournamentEntry, TournamentEntry]> | null => {
+    const played = playedCountsSince(ctx.previousTables, resetLimit);
+    const legal = (a: TournamentEntry, b: TournamentEntry) => !played.has(pairKey(a.userId, b.userId));
+    let remaining = [...rest];
+    const out: Array<[TournamentEntry, TournamentEntry]> = [];
+
+    while (remaining.length > 0) {
+      const topPts = remaining[0].points;
+      let group = remaining.filter((p) => p.points === topPts);
+      const groupIds = new Set(group.map((p) => p.userId));
+
+      let committed: Array<[TournamentEntry, TournamentEntry]> | null = null;
+      let carry: TournamentEntry | null = null;
+
+      for (;;) {
+        const oddGroup = group.length % 2 === 1;
+        const half = Math.floor(group.length / 2);
+        const topHalf = group.slice(0, half);
+        const bottomHalf = oddGroup ? group.slice(half + 1) : group.slice(half);
+        const middleCarry = oddGroup ? group[half] : null;
+        const usedBottom = new Set<string>();
+        const pairs: Array<[TournamentEntry, TournamentEntry]> = [];
+        let ok = true;
+
+        for (const a of topHalf) {
+          let picked: TournamentEntry | undefined = bottomHalf.find(
+            (b) => !usedBottom.has(b.userId) && legal(a, b),
+          );
+          if (!picked) {
+            // Repair by sliding: steal a partner whose owner can take a free bottom player.
+            for (let idx = 0; idx < pairs.length && !picked; idx += 1) {
+              const [a2, b2] = pairs[idx];
+              if (!legal(a, b2)) continue;
+              const free = bottomHalf.find((b) => !usedBottom.has(b.userId) && legal(a2, b));
+              if (!free) continue;
+              pairs[idx] = [a2, free];
+              usedBottom.add(free.userId);
+              picked = b2;
+            }
+          }
+          if (!picked) { ok = false; break; }
+          usedBottom.add(picked.userId);
+          pairs.push([a, picked]);
+        }
+
+        if (ok) {
+          committed = pairs;
+          carry = middleCarry;
+          break;
+        }
+        const nextOutside = remaining.filter((p) => !groupIds.has(p.userId));
+        if (nextOutside.length === 0) return null;
+        const take = nextOutside.slice(0, 2);
+        for (const t of take) groupIds.add(t.userId);
+        group = [...group, ...take].sort(
+          (x, y) => y.points - x.points || y.spread - x.spread || x.seed - y.seed,
+        );
+      }
+
+      if (!committed) return null;
+      out.push(...committed);
+      const consumed = new Set([...groupIds].filter((id) => id !== carry?.userId));
+      remaining = remaining.filter((p) => !consumed.has(p.userId));
+    }
+    return out;
+  };
+
+  let limit = ctx.advanced.resetRound ?? 1;
+  for (;;) {
+    const raw = attemptAll(limit);
+    if (raw) return { pairings: toPairings(raw, ctx.roundNumber), byeEntries };
+    if (limit >= ctx.roundNumber) break;
+    limit += 1;
+  }
+  const all = attemptAll(Number.MAX_SAFE_INTEGER);
+  return { pairings: toPairings(all ?? [], ctx.roundNumber), byeEntries };
+}
+
+function pairRandom(ctx: PairMethodCtx, pool: TournamentEntry[]): PairMethodResult {
+  const { byeEntry, rest } = removeBye(pool, ctx.advanced);
+  const mixed = shuffled(rest, ctx);
+  const raw: Array<[TournamentEntry, TournamentEntry]> = [];
+  for (let i = 0; i + 1 < mixed.length; i += 2) raw.push([mixed[i], mixed[i + 1]]);
+  return { pairings: toPairings(raw, ctx.roundNumber), byeEntries: byeEntry ? [byeEntry] : [] };
+}
+
+function rotateList<T>(arr: T[], by: number): T[] {
+  if (arr.length === 0) return arr;
+  const k = ((by % arr.length) + arr.length) % arr.length;
+  return [...arr.slice(arr.length - k), ...arr.slice(0, arr.length - k)];
+}
+
+/** Cross-team rotation schedule (A vs B every round, surplus rotates byes). */
+function crossTeamRound(
+  teamA: TournamentEntry[],
+  teamB: TournamentEntry[],
+  roundNumber: number,
+): { pairs: Array<[TournamentEntry, TournamentEntry]>; byes: TournamentEntry[] } {
+  const cycle = Math.max(teamA.length, teamB.length);
+  if (cycle === 0) return { pairs: [], byes: [] };
+  const offset = (roundNumber - 1) % cycle;
+  const cycleIdx = Math.floor((roundNumber - 1) / cycle);
+  const aRot = rotateList(teamA, offset);
+  const pairs: Array<[TournamentEntry, TournamentEntry]> = [];
+  const paired = new Set<string>();
+  const count = Math.min(aRot.length, teamB.length);
+  for (let i = 0; i < count; i += 1) {
+    const a = aRot[i];
+    const b = teamB[(i + offset) % teamB.length];
+    pairs.push(cycleIdx % 2 === 1 ? [b, a] : [a, b]);
+    paired.add(a.userId);
+    paired.add(b.userId);
+  }
+  const byes = [...teamA, ...teamB].filter((p) => !paired.has(p.userId));
+  return { pairs, byes };
+}
+
+function pairTeamMethod(
+  ctx: PairMethodCtx,
+  pool: TournamentEntry[],
+  method: "team_round_robin" | "shirts_skins" | "snaked",
+): PairMethodResult {
+  const bySeed = seedOrderOf(pool);
+  let teamA: TournamentEntry[];
+  let teamB: TournamentEntry[];
+  if (method === "shirts_skins") {
+    teamA = bySeed.filter((_, i) => i % 2 === 0);
+    teamB = bySeed.filter((_, i) => i % 2 === 1);
+  } else if (method === "snaked") {
+    teamA = [];
+    teamB = [];
+    bySeed.forEach((p, i) => {
+      const slot = i % 4;
+      if (slot === 0 || slot === 3) teamA.push(p);
+      else teamB.push(p);
+    });
+  } else {
+    const teams = new Map<string, TournamentEntry[]>();
+    for (const p of bySeed) {
+      const team = (p.team ?? "").trim();
+      if (!team) {
+        return {
+          pairings: [],
+          byeEntries: [],
+          error: "Team Round Robin needs every active player assigned to one of exactly two teams.",
+        };
+      }
+      const arr = teams.get(team) ?? [];
+      arr.push(p);
+      teams.set(team, arr);
+    }
+    if (teams.size !== 2) {
+      return {
+        pairings: [],
+        byeEntries: [],
+        error: "Team Round Robin needs exactly two teams with every active player assigned.",
+      };
+    }
+    const [first, second] = [...teams.values()];
+    teamA = first;
+    teamB = second;
+  }
+
+  if (ctx.advanced.playWithinTeam) {
+    const raw: Array<[TournamentEntry, TournamentEntry]> = [];
+    const byeEntries: TournamentEntry[] = [];
+    for (const team of [teamA, teamB]) {
+      const { pairs, byeEntry } = circleRound(team, ctx.roundNumber);
+      raw.push(...pairs);
+      if (byeEntry) byeEntries.push(byeEntry);
+    }
+    return { pairings: toPairings(raw, ctx.roundNumber), byeEntries };
+  }
+
+  const { pairs, byes } = crossTeamRound(teamA, teamB, ctx.roundNumber);
+  return { pairings: toPairings(pairs.map(([a, b]) => [a, b] as [TournamentEntry, TournamentEntry]), ctx.roundNumber), byeEntries: byes };
+}
+
+function resolveAutoMethod(input: {
+  activeCount: number;
+  roundNumber: number;
+  advanced: AdvancedPairingOptions;
+}): PairingMethod {
+  const totalRounds = input.advanced.totalRounds ?? input.roundNumber + 2;
+  const remaining = Math.max(1, totalRounds - input.roundNumber + 1);
+  const cycle = input.activeCount % 2 === 1 ? input.activeCount : input.activeCount - 1;
+  if (input.activeCount >= 2 && cycle <= remaining) return "round_robin";
+  if (input.roundNumber <= 3 && input.activeCount >= 8) return "initial_fontes";
+  return "swiss";
+}
+
+function pairByMethod(input: {
+  entries: readonly TournamentEntry[];
+  previousTables: readonly TournamentTable[];
+  roundNumber: number;
+  advanced: AdvancedPairingOptions;
+  method: PairingMethod;
+}): PairMethodResult {
+  const active = activeEntriesOf(input.entries);
+  const ctx: PairMethodCtx = {
+    previousTables: input.previousTables,
+    roundNumber: input.roundNumber,
+    advanced: input.advanced,
+    counts: playedCountsSince(input.previousTables, input.advanced.resetRound ?? 0),
+  };
+  if (active.length < 2) {
+    return { pairings: [], byeEntries: active[0] ? [active[0]] : [] };
+  }
+  const standings = standingsOrder(active);
+  switch (input.method) {
+    case "round_robin":
+      return pairRoundRobin(ctx, active);
+    case "initial_fontes":
+      return pairInitialFontes(ctx, active);
+    case "king_of_the_hill":
+      return pairKingOfTheHill(ctx, standings);
+    case "factor":
+      return pairFactor(ctx, standings);
+    case "australian":
+      return pairAustralian(ctx, standings);
+    case "win_groups":
+      return pairWinGroups(ctx, standings);
+    case "random":
+      return pairRandom(ctx, standings);
+    case "team_round_robin":
+    case "shirts_skins":
+    case "snaked":
+      return pairTeamMethod(ctx, active, input.method);
+    case "cop":
+      return pairCop(ctx, standings);
+    case "swiss":
+    default:
+      return pairSwiss(ctx, standings);
+  }
+}
+
+/**
+ * COP-style simulation pairing: Monte Carlo the remaining rounds to find
+ * prize contenders and mathematically locked leaders, then pair with
+ * min-cost matching that keeps locked players playing down and contenders
+ * meeting contenders. Final round: contenders by King of the Hill.
+ */
+function pairCop(ctx: PairMethodCtx, standings: TournamentEntry[]): PairMethodResult {
+  const advanced = ctx.advanced;
+  const totalRounds = advanced.totalRounds ?? ctx.roundNumber + 3;
+  const remaining = Math.max(1, totalRounds - ctx.roundNumber + 1);
+  const places = Math.max(1, advanced.copPlaces ?? 3);
+  const sims = Math.max(100, Math.min(20000, advanced.copSims ?? 1500));
+  const { byeEntry, rest } = removeBye(standings, advanced);
+  const byeEntries = byeEntry ? [byeEntry] : [];
+  if (rest.length < 2) return { pairings: [], byeEntries };
+
+  const rng = seededRng(
+    `cop|${ctx.roundNumber}|${rest.map((p) => p.userId).sort().join(",")}|${rest.map((p) => p.points).join(",")}`,
+  );
+  const prizeCount = new Map<string, number>();
+  const winCount = new Map<string, number>();
+  const simsRun = sims;
+  for (let s = 0; s < simsRun; s += 1) {
+    const pts = new Map(rest.map((p) => [p.userId, p.points]));
+    let order = rest.map((p) => p.userId);
+    const played = new Set<string>();
+    for (let r = 0; r < remaining; r += 1) {
+      const byPts = [...order].sort((x, y) => {
+        const d = (pts.get(y) ?? 0) - (pts.get(x) ?? 0);
+        if (d !== 0) return d;
+        return rest.find((p) => p.userId === x)!.seed - rest.find((p) => p.userId === y)!.seed;
+      });
+      const nextOrder: string[] = [];
+      for (let i = 0; i + 1 < byPts.length; i += 2) {
+        const aId = byPts[i];
+        const bId = byPts[i + 1];
+        const key = pairKey(aId, bId);
+        nextOrder.push(aId, bId);
+        if (played.has(key)) continue;
+        played.add(key);
+        const pa = rest.find((p) => p.userId === aId)!;
+        const pb = rest.find((p) => p.userId === bId)!;
+        const expA = 1 / (1 + Math.pow(10, (pb.rating - pa.rating) / 400));
+        const aWins = rng() < expA;
+        pts.set(aWins ? aId : bId, (pts.get(aWins ? aId : bId) ?? 0) + 1);
+      }
+      if (byPts.length % 2 === 1) nextOrder.push(byPts[byPts.length - 1]);
+      order = nextOrder;
+    }
+    const finalOrder = [...rest]
+      .map((p) => p.userId)
+      .sort((x, y) => {
+        const d = (pts.get(y) ?? 0) - (pts.get(x) ?? 0);
+        if (d !== 0) return d;
+        return rest.find((p) => p.userId === x)!.seed - rest.find((p) => p.userId === y)!.seed;
+      });
+    finalOrder.slice(0, places).forEach((id) => prizeCount.set(id, (prizeCount.get(id) ?? 0) + 1));
+  }
+  const contender = new Set<string>();
+  const locked = new Set<string>();
+  for (const p of rest) {
+    const prob = (prizeCount.get(p.userId) ?? 0) / simsRun;
+    const wins = (winCount.get(p.userId) ?? 0) / simsRun;
+    void wins;
+    if (prob >= 0.02) contender.add(p.userId);
+    if (prob >= 0.99) locked.add(p.userId);
+  }
+
+  const isFinalRound = ctx.roundNumber >= totalRounds;
+  if (isFinalRound) {
+    const contenders = rest.filter((p) => contender.has(p.userId));
+    const others = rest.filter((p) => !contender.has(p.userId));
+    const raw: Array<[TournamentEntry, TournamentEntry]> = [];
+    const pairAdjacent = (list: TournamentEntry[]) => {
+      for (let i = 0; i + 1 < list.length; i += 2) raw.push([list[i], list[i + 1]]);
+      return list.length % 2 === 1 ? [list[list.length - 1]] : [];
+    };
+    let leftover = pairAdjacent(contenders);
+    leftover = [...leftover, ...pairAdjacent(others)];
+    if (leftover.length === 2) raw.push([leftover[0], leftover[1]]);
+    else if (leftover.length === 1) byeEntries.push(leftover[0]);
+    return { pairings: toPairings(raw, ctx.roundNumber), byeEntries };
+  }
+
+  const baseCost = swissCostFactory(ctx, rest);
+  const cost = (a: TournamentEntry, b: TournamentEntry): number => {
+    let v = baseCost(a, b);
+    const aLock = locked.has(a.userId);
+    const bLock = locked.has(b.userId);
+    if (aLock && bLock) v += REPEAT_PROHIBITIVE;
+    else if (aLock !== bLock) {
+      const other = aLock ? b : a;
+      if (contender.has(other.userId)) v += 5_000_000;
+    }
+    if (contender.has(a.userId) && contender.has(b.userId)) v = Math.max(0, v - 200_000);
+    return v;
+  };
+  const raw = minCostPairs(rest, cost);
+  return { pairings: toPairings(raw, ctx.roundNumber), byeEntries };
 }
 
 function pairKey(a: string, b: string): string {
@@ -992,9 +2047,12 @@ export function pairRoundDivisionAware(input: {
   intent: PairingIntent;
   advanced?: AdvancedPairingOptions;
   divisions?: ReadonlyArray<{ id: string }>;
+  /** Pre-configured per-division round-range methods (explicit advanced.method wins). */
+  roundControls?: readonly DivisionRoundControls[];
 }): {
   pairings: Array<{ p1: TournamentEntry; p2: TournamentEntry; divisionId: string }>;
   byeEntries: TournamentEntry[];
+  error?: string;
 } {
   const active = input.entries.filter(
     (e) => e.status === "registered" || e.status === "checked_in" || e.status === "active",
@@ -1011,6 +2069,7 @@ export function pairRoundDivisionAware(input: {
 
   const pairings: Array<{ p1: TournamentEntry; p2: TournamentEntry; divisionId: string }> = [];
   const byeEntries: TournamentEntry[] = [];
+  let firstError: string | undefined;
   const singleDivision = divisionIds.length <= 1;
   for (const divisionId of divisionIds) {
     const divEntries = active.filter((e) => divisionOf(e) === divisionId);
@@ -1019,6 +2078,17 @@ export function pairRoundDivisionAware(input: {
       byeEntries.push(divEntries[0]);
       continue;
     }
+    const control = resolveRoundControl(input.roundControls, divisionId, input.roundNumber);
+    const advanced: AdvancedPairingOptions = {
+      ...input.advanced,
+      ...(control && !input.advanced?.method
+        ? {
+            method: control.method,
+            ...(control.factor !== undefined ? { factor: control.factor } : {}),
+            ...(control.fontesSize !== undefined ? { fontesSize: control.fontesSize } : {}),
+          }
+        : {}),
+    };
     const auto = pairRoundEntries({
       entries: divEntries,
       // Scoping matters only with several flights; a lone flight keeps every
@@ -1028,12 +2098,13 @@ export function pairRoundDivisionAware(input: {
         : input.previousTables.filter((t) => t.divisionId === divisionId),
       roundNumber: input.roundNumber,
       intent: input.intent,
-      advanced: input.advanced,
+      advanced,
     });
+    if (auto.error && !firstError) firstError = auto.error;
     for (const pair of auto.pairings) pairings.push({ ...pair, divisionId });
-    if (auto.byeEntry) byeEntries.push(auto.byeEntry);
+    for (const bye of auto.byeEntries) byeEntries.push(bye);
   }
-  return { pairings, byeEntries };
+  return { pairings, byeEntries, ...(firstError ? { error: firstError } : {}) };
 }
 
 /**
@@ -1050,6 +2121,7 @@ export function buildPairingPreview(input: {
   allowRepeat?: boolean;
   advanced?: AdvancedPairingOptions;
   divisions?: ReadonlyArray<{ id: string; name?: string }>;
+  roundControls?: readonly DivisionRoundControls[];
 }): PairingPreviewResult {
   const priorRoundMap = new Map<string, number>();
   for (const tbl of input.previousTables) {
@@ -1059,13 +2131,14 @@ export function buildPairingPreview(input: {
     }
   }
 
-  const { pairings, byeEntries } = pairRoundDivisionAware({
+  const { pairings, byeEntries, error: pairingError } = pairRoundDivisionAware({
     entries: input.entries,
     previousTables: input.previousTables,
     roundNumber: input.roundNumber,
     intent: input.intent,
     advanced: input.advanced,
     divisions: input.divisions,
+    roundControls: input.roundControls,
   });
 
   const repeats: PairingPreviewResult["repeats"] = [];
@@ -1095,10 +2168,12 @@ export function buildPairingPreview(input: {
     };
   });
 
-  const hasBlocker = repeats.length > 0 && !input.allowRepeat;
-  const blockerMessage = hasBlocker
-    ? `${repeats.length} repeat pairing (${repeats[0].p1Handle} and ${repeats[0].p2Handle} met in round ${repeats[0].priorRound}).`
-    : undefined;
+  const hasBlocker = pairingError !== undefined || (repeats.length > 0 && !input.allowRepeat);
+  const blockerMessage = pairingError
+    ? pairingError
+    : hasBlocker
+      ? `${repeats.length} repeat pairing (${repeats[0].p1Handle} and ${repeats[0].p2Handle} met in round ${repeats[0].priorRound}).`
+      : undefined;
 
   // Simulate the remaining rounds (higher-rated player wins each game) to
   // build the round-by-round schedule matrix and the round N+1 lookahead.
@@ -1160,6 +2235,7 @@ export function buildPairingPreview(input: {
       intent: input.intent,
       advanced: input.advanced,
       divisions: input.divisions,
+      roundControls: input.roundControls,
     });
     roundsSim.push({ roundNumber: r, pairings: simulated.pairings, byes: simulated.byeEntries });
     applySimRound(simulated.pairings, r, simulated.byeEntries);
@@ -1267,6 +2343,7 @@ export function buildChooserOptions(input: {
   roundNumber: number;
   currentIntent: PairingIntent;
   divisions?: ReadonlyArray<{ id: string; name?: string }>;
+  roundControls?: readonly DivisionRoundControls[];
 }): RoundChooserOption[] {
   const active = input.entries.filter(
     (e) => e.status === "registered" || e.status === "checked_in" || e.status === "active",
@@ -1284,6 +2361,7 @@ export function buildChooserOptions(input: {
       intent,
       allowRepeat: true,
       divisions: input.divisions,
+      roundControls: input.roundControls,
     });
     const r1 = p.tables
       .slice(0, 2)
@@ -1352,7 +2430,16 @@ export function latestDirectorAnnouncement(
 export function recomputeEntriesFromTables(
   entries: readonly TournamentEntry[],
   tables: readonly TournamentTable[],
+  divisions?: readonly DivisionConfig[],
 ): TournamentEntry[] {
+  const spreadCapFor = (divisionId: string): number | null => {
+    const cap = divisions?.find((d) => d.id === divisionId)?.spreadCap;
+    return cap && cap > 0 ? cap : null;
+  };
+  const clampSpread = (divisionId: string, diff: number): number => {
+    const cap = spreadCapFor(divisionId);
+    return cap === null ? diff : Math.max(-cap, Math.min(cap, diff));
+  };
   const byUser = new Map<string, TournamentEntry>();
   for (const e of entries) {
     byUser.set(e.userId, {
@@ -1385,6 +2472,21 @@ export function recomputeEntriesFromTables(
     const p1 = tbl.playerOneUserId ? byUser.get(tbl.playerOneUserId) : undefined;
     const p2 = tbl.playerTwoUserId ? byUser.get(tbl.playerTwoUserId) : undefined;
 
+    // Suspended result for a mid-event joiner (forfeit-loss form; the bye
+    // form rides the isBye branch above).
+    if (tbl.isSuspended && tbl.byeUserId) {
+      const slip = tbl.scoreSlip;
+      if (!slip || slip.status === "voided" || slip.winnerSeat === "void") continue;
+      const e = byUser.get(tbl.byeUserId);
+      if (!e) continue;
+      if (slip.winnerSeat === "forfeit") {
+        e.gamesPlayed += 1;
+        e.losses += 1;
+        e.spread += clampSpread(tbl.divisionId, -50);
+      }
+      continue;
+    }
+
     if (tbl.status === "live" && p1 && p2) {
       // Track first-player assignment while game is live.
       p1.firsts += 1;
@@ -1403,8 +2505,9 @@ export function recomputeEntriesFromTables(
     if (p1 && p2) {
       p1.gamesPlayed += 1;
       p2.gamesPlayed += 1;
-      p1.spread += slip.p1Score - slip.p2Score;
-      p2.spread += slip.p2Score - slip.p1Score;
+      const cappedDiff = clampSpread(tbl.divisionId, slip.p1Score - slip.p2Score);
+      p1.spread += cappedDiff;
+      p2.spread -= cappedDiff;
       p1.highGame = Math.max(p1.highGame, slip.p1Score);
       p2.highGame = Math.max(p2.highGame, slip.p2Score);
 

@@ -173,6 +173,19 @@ export const getRoomBundle = query({
  * standings are recomputed so the room can show a live rating next to the
  * fixed signup rating without re-reading users on every room view.
  */
+/** Live tournaments for the Node walkover/auto-pair sweeper. */
+export const listLiveForSweep = query({
+  args: { serverKey: v.string() },
+  handler: async (ctx, args) => {
+    assertServerKey(args.serverKey);
+    const rows = await ctx.db
+      .query("tournaments")
+      .withIndex("by_status_and_startsAt", (q) => q.eq("status", "live"))
+      .take(50);
+    return rows.map((r) => r.data);
+  },
+});
+
 export const getEntryRatings = query({
   args: { serverKey: v.string(), tournamentId: v.string() },
   handler: async (ctx, args) => {

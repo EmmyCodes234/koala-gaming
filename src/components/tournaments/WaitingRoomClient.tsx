@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  DEAL_COUNTDOWN_MS,
   formatCountdownClock,
   formatRelativeAge,
   isSeatOnline,
@@ -485,41 +486,34 @@ export function WaitingRoomClient({
               />
             </div>
 
-            {/* Always-on 3-tile deal countdown (Flow D8) */}
+            {/* Deal countdown — quiet progress, no theatrics */}
             {table.status === "set" && dealMsLeft !== null && (
               <div
                 aria-live="polite"
-                className="mt-5 rounded-[14px] border border-[#4ee2a4]/40 bg-black/25 p-5 text-center"
+                className="mt-5 rounded-[14px] border border-white/10 bg-black/20 px-5 py-4 text-center"
               >
-                <div className="flex items-center justify-center gap-2.5">
-                  {[3, 2, 1].map((digit) => {
-                    const active = (countdownDigit ?? 0) >= digit;
-                    return (
-                      <span
-                        key={digit}
-                        className={`flex h-11 w-11 items-center justify-center rounded-[10px] text-[16px] font-extrabold transition motion-reduce:hidden ${
-                          active
-                            ? "koala-tile-ivory text-[#191512]"
-                            : "border border-white/15 bg-white/10 text-[#cdbf9b]"
-                        }`}
-                      >
-                        {digit}
-                      </span>
-                    );
-                  })}
-                  <span className="hidden text-[14px] font-bold text-[#9df0c8] motion-reduce:inline">
-                    Starting…
-                  </span>
+                <div className="text-[13.5px] font-medium text-[#e8e2d2]">
+                  Table set · dealing your tiles in{" "}
+                  <span className="tabular-nums">{countdownDigit}</span>
+                  {countdownDigit === 1 ? " second" : " seconds"}
                 </div>
-                <div className="mt-3 text-[14px] font-semibold text-[#f8f4e8]">
-                  Table set · dealing in {countdownDigit}…
+                <div
+                  aria-hidden="true"
+                  className="mx-auto mt-3 h-[3px] w-full max-w-[280px] overflow-hidden rounded-full bg-white/10"
+                >
+                  <div
+                    className="h-full rounded-full bg-[#4ee2a4]/70 transition-[width] duration-250 ease-linear"
+                    style={{
+                      width: `${Math.max(0, Math.min(100, (dealMsLeft / DEAL_COUNTDOWN_MS) * 100))}%`,
+                    }}
+                  />
                 </div>
                 {mySeat && !mySeat.holdUsed && (
                   <button
                     type="button"
                     disabled={busy}
                     onClick={() => void sendAction("hold")}
-                    className="mt-3 min-h-[42px] cursor-pointer rounded-[10px] border border-white/15 bg-white/10 px-4 text-[13px] font-semibold text-[#f8f4e8] transition hover:bg-white/15"
+                    className="mt-3.5 min-h-[42px] cursor-pointer rounded-[10px] border border-white/15 bg-white/10 px-4 text-[13px] font-semibold text-[#f8f4e8] transition hover:bg-white/15"
                   >
                     Hold 2 minutes
                   </button>
