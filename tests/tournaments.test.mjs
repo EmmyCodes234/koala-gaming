@@ -403,6 +403,24 @@ test("buildPairingPreview is division-aware: no cross-division pairs, one bye pe
   );
 });
 
+test("latestDirectorAnnouncement pins the newest director note, ignoring escalations", async () => {
+  const trn = await loadBundle("src/lib/tournaments.ts");
+  const feed = [
+    { id: "f1", tournamentId: "t", kind: "round_paired", text: "Round 2 paired", createdAt: 1 },
+    { id: "f2", tournamentId: "t", kind: "director_note", text: '@host: "Lunch at 1pm"', createdAt: 2 },
+    { id: "f3", tournamentId: "t", kind: "director_note", text: "Table 4 asked for a director.", createdAt: 3 },
+    { id: "f4", tournamentId: "t", kind: "score_slip", text: "Table 1 · 410-390", createdAt: 4 },
+  ];
+  assert.equal(trn.latestDirectorAnnouncement(feed)?.id, "f2");
+  assert.equal(trn.latestDirectorAnnouncement([]), null);
+  assert.equal(
+    trn.latestDirectorAnnouncement([
+      { id: "f5", tournamentId: "t", kind: "director_note", text: "Table 9 asked for a director.", createdAt: 5 },
+    ]),
+    null,
+  );
+});
+
 test("recomputeEntriesFromTables derives canonical standings across amendments and voids", async () => {
   const trn = await loadBundle("src/lib/tournaments.ts");
   const entries = [

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { TournamentTable } from "@/lib/tournaments";
 import {
   enqueueOfflineAction,
@@ -9,6 +9,8 @@ import {
 } from "@/lib/offlineQueue";
 import { ErrorBanner, Panel } from "../lobby/LobbyBits";
 import { PlayerAvatar } from "../PlayerAvatar";
+import { openAuthModal } from "../AppShell";
+import { useDialogFocus } from "../useDialogFocus";
 
 export function ResultSheetModal({
   slug,
@@ -47,6 +49,8 @@ export function ResultSheetModal({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pendingOfflineCount, setPendingOfflineCount] = useState(0);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef, { onEscape: onClose });
 
   const syncOfflineCount = useCallback(() => {
     setPendingOfflineCount(readOfflineQueue().length);
@@ -89,6 +93,11 @@ export function ResultSheetModal({
       });
       const data = (await res.json()) as { error?: string };
       if (!res.ok) {
+        if (res.status === 401) {
+          setError("Your session expired. Sign in again, then reopen this sheet.");
+          openAuthModal("signin");
+          return;
+        }
         setError(data.error ?? "Could not save result.");
         return;
       }
@@ -116,6 +125,7 @@ export function ResultSheetModal({
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label={`Table ${table.tableNumber} score sheet`}
@@ -247,6 +257,7 @@ export function ResultSheetModal({
                       <button
                         key={opt.seat}
                         type="button"
+                        aria-pressed={firstSeat === opt.seat}
                         onClick={() => setFirstSeat(opt.seat)}
                         className={`min-h-[42px] cursor-pointer rounded-[10px] border text-[12.5px] font-bold ${
                           firstSeat === opt.seat
@@ -272,6 +283,7 @@ export function ResultSheetModal({
                         <button
                           key={preset}
                           type="button"
+                          aria-pressed={reason === preset}
                           onClick={() => setReason(preset)}
                           className={`min-h-[36px] cursor-pointer rounded-[8px] border px-2.5 text-[12px] font-semibold ${
                             reason === preset
@@ -312,6 +324,7 @@ export function ResultSheetModal({
                 <div className="border-t border-line pt-3">
                   <button
                     type="button"
+                    aria-expanded={otherOpen}
                     onClick={() => setOtherOpen((v) => !v)}
                     className="cursor-pointer text-[12.5px] font-bold text-muted hover:text-ink"
                   >

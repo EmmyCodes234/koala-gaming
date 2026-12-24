@@ -388,6 +388,7 @@ export function DirectorPanel({
           {canPairOrManage && t.status !== "archived" && (
             <button
               type="button"
+              aria-expanded={activeTool === "add_player"}
               onClick={() => toggleTool("add_player")}
               className="min-h-[38px] cursor-pointer rounded-[6px] border border-gold-ink/40 px-3.5 text-[12.5px] font-semibold whitespace-nowrap text-gold-ink transition hover:bg-gold/10"
             >
@@ -437,6 +438,7 @@ export function DirectorPanel({
             t.currentRound === 0 && t.status === "registration" ? (
               <button
                 type="button"
+                aria-expanded={chooserOpen}
                 onClick={() => setChooserOpen((v) => !v)}
                 className="koala-btn-amber min-h-[36px] cursor-pointer rounded-[9px] px-3.5 text-[12px] font-extrabold"
               >
@@ -470,6 +472,7 @@ export function DirectorPanel({
             {canPairOrManage && t.status === "live" && (
               <button
                 type="button"
+                aria-expanded={chooserOpen}
                 onClick={() => setChooserOpen((v) => !v)}
                 className="koala-btn-amber min-h-[36px] cursor-pointer rounded-[9px] px-3.5 text-[12px] font-extrabold"
               >
@@ -934,6 +937,7 @@ export function DirectorPanel({
                         </button>
                         <button
                           type="button"
+                          aria-pressed={manualByeUserIds.includes(e.userId)}
                           onClick={() => {
                             setManualByeUserIds((prev) =>
                               prev.includes(e.userId) ? prev : [...prev, e.userId],
@@ -1067,11 +1071,11 @@ export function DirectorPanel({
           <Link href={`/tournaments/${t.slug}/settings`} className={toolClass(false)}>
             Event settings
           </Link>
-          <button type="button" onClick={() => toggleTool("crew")} className={toolClass(activeTool === "crew")}>
+          <button type="button" aria-expanded={activeTool === "crew"} onClick={() => toggleTool("crew")} className={toolClass(activeTool === "crew")}>
             Crew ({t.crew.length})
           </button>
           {t.where !== "online" ? (
-            <button type="button" onClick={() => toggleTool("door")} className={toolClass(activeTool === "door")}>
+            <button type="button" aria-expanded={activeTool === "door"} onClick={() => toggleTool("door")} className={toolClass(activeTool === "door")}>
               Door list
             </button>
           ) : (
@@ -1079,7 +1083,7 @@ export function DirectorPanel({
               Print cards
             </button>
           )}
-          <button type="button" onClick={() => toggleTool("announce")} className={toolClass(activeTool === "announce")}>
+          <button type="button" aria-expanded={activeTool === "announce"} onClick={() => toggleTool("announce")} className={toolClass(activeTool === "announce")}>
             Announce
           </button>
           {canPairOrManage && (t.status === "live" || t.status === "paused") && (
@@ -1093,7 +1097,7 @@ export function DirectorPanel({
               {t.status === "paused" ? "Resume event" : "Pause event"}
             </button>
           )}
-          <button type="button" onClick={() => toggleTool("audit")} className={toolClass(activeTool === "audit")}>
+          <button type="button" aria-expanded={activeTool === "audit"} onClick={() => toggleTool("audit")} className={toolClass(activeTool === "audit")}>
             Audit log
           </button>
           {canPairOrManage &&

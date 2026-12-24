@@ -1329,6 +1329,23 @@ export function buildChooserOptions(input: {
 }
 
 /**
+ * The most recent director announcement in a room feed, for pinning where
+ * players will actually see it. Escalation notes ("asked for a director")
+ * share the director_note kind but are table-specific, not announcements.
+ */
+export function latestDirectorAnnouncement(
+  feed: readonly TournamentFeedItem[],
+): TournamentFeedItem | null {
+  for (let i = feed.length - 1; i >= 0; i -= 1) {
+    const item = feed[i];
+    if (item.kind !== "director_note") continue;
+    if (/asked for a director/.test(item.text)) continue;
+    return item;
+  }
+  return null;
+}
+
+/**
  * Flow F1: Recompute all entry standings stats from canonical recorded score
  * slips + byes + dealt games, never trusting cached increments after edits/voids.
  */

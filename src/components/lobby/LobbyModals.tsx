@@ -1,6 +1,7 @@
 "use client";
 
-import { ReactNode, useEffect, useState } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
+import { useDialogFocus } from "../useDialogFocus";
 import { playTactileCue } from "@/lib/soundEffects";
 import type { PublicUser } from "@/server/authStore";
 import { CountryFlag } from "../CountryFlag";
@@ -29,12 +30,15 @@ function ModalShell({
   maxWidth?: string;
   children: ReactNode;
 }) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef, { onEscape: onClose });
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 backdrop-blur-[2px] sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label={label}
@@ -102,6 +106,7 @@ function OptionGrid<T extends string | number>({
             <button
               key={option.value}
               type="button"
+              aria-pressed={active}
               onClick={() => {
                 playTactileCue("tick");
                 onChange(option.value);
@@ -276,6 +281,7 @@ export function SeekModal({
           <button
             key={option.id}
             type="button"
+            aria-pressed={audience === option.id}
             onClick={() => {
               playTactileCue("tick");
               setAudience(option.id);

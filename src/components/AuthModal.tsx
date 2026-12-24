@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { COUNTRIES } from "@/lib/countries";
 import { PublicUser } from "@/server/authStore";
 import { CountryFlag } from "./CountryFlag";
 import { KoalaIcon, PlusTileIcon, SearchTileIcon } from "./ScrabbleIcons";
+import { useDialogFocus } from "./useDialogFocus";
 
 export function AuthModal({
   open,
@@ -45,6 +46,8 @@ export function AuthModal({
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef, { enabled: open, onEscape: onClose });
 
   useEffect(() => {
     setTab(initialTab);
@@ -52,15 +55,6 @@ export function AuthModal({
     setForgotNotice(null);
     setErrorMsg(null);
   }, [initialTab, open]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
 
   // Live debounced handle availability check
   useEffect(() => {
@@ -208,6 +202,7 @@ export function AuthModal({
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label="Account"

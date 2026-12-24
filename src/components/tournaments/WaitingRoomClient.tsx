@@ -111,6 +111,8 @@ export function WaitingRoomClient({
   const [now, setNow] = useState(Date.now());
   const autoSeatedRef = useRef(false);
   const redirectedGameIdRef = useRef<string | null>(null);
+  const fetchInFlightRef = useRef(false);
+  const beatInFlightRef = useRef(false);
 
   const syncOfflineCount = useCallback(() => {
     setPendingOfflineCount(readOfflineQueue().length);
@@ -140,13 +142,19 @@ export function WaitingRoomClient({
   const fetchSnapshotRef = useRef<() => Promise<void>>(async () => {});
 
   const fetchSnapshot = useCallback(async () => {
+    if (fetchInFlightRef.current) return;
+    fetchInFlightRef.current = true;
     try {
       const res = await fetch(`/api/tournaments/${slug}/tables/${tableNumber}`, {
         cache: "no-store",
       });
       if (!res.ok) {
         if (res.status === 404) setError("Table not found.");
-        else setLoadFailed(true);
+        else if (res.status === 401) {
+          setError("Your session expired. Sign in again to keep playing.");
+          setLoadFailed(true);
+          openAuthModal("signin");
+        } else setLoadFailed(true);
         return;
       }
       const data = (await res.json()) as WaitingRoomSnapshot;
@@ -157,6 +165,7 @@ export function WaitingRoomClient({
       // Keep last known snapshot, but don't pretend we're connected.
       setLoadFailed(true);
     } finally {
+      fetchInFlightRef.current = false;
       setLoading(false);
     }
   }, [slug, tableNumber]);
@@ -174,7 +183,14 @@ export function WaitingRoomClient({
         | "look_on"
         | "heartbeat",
     ) => {
-      setBusy(true);
+      const periodic = action === "heartbeat" || action === "look_on";
+      if (periodic) {
+        // The 800ms/10s beat must never stack overlapping requests.
+        if (beatInFlightRef.current) return;
+        beatInFlightRef.current = true;
+      } else {
+        setBusy(true);
+      }
       if (action !== "heartbeat" && action !== "look_on") setError(null);
       try {
         const res = await fetch(`/api/tournaments/${slug}/tables/${tableNumber}`, {
@@ -184,8 +200,10 @@ export function WaitingRoomClient({
         });
         const data = (await res.json()) as WaitingRoomSnapshot & { error?: string };
         if (!res.ok) {
-          if (res.status === 401) openAuthModal("signup");
-          else if (data.error) setError(data.error);
+          if (res.status === 401) {
+            setError("Your session expired. Sign in again to keep playing.");
+            openAuthModal("signin");
+          } else if (data.error) setError(data.error);
           return;
         }
         if (action === "seat") playTactileCue("tile");
@@ -204,7 +222,8 @@ export function WaitingRoomClient({
           setError("Network error.");
         }
       } finally {
-        setBusy(false);
+        if (periodic) beatInFlightRef.current = false;
+        else setBusy(false);
       }
     },
     [slug, syncOfflineCount, tableNumber],
@@ -213,6 +232,15 @@ export function WaitingRoomClient({
   useEffect(() => {
     void fetchSnapshot();
   }, [fetchSnapshot]);
+
+  // While a snapshot is stale, keep retrying instead of freezing the room.
+  useEffect(() => {
+    if (!loadFailed) return;
+    const timer = window.setInterval(() => {
+      void fetchSnapshot();
+    }, 10_000);
+    return () => window.clearInterval(timer);
+  }, [loadFailed, fetchSnapshot]);
 
   // Auto-seat when a paired player opens their table, or register looker presence.
   useEffect(() => {
@@ -347,6 +375,35 @@ export function WaitingRoomClient({
         </div>
 
         <ErrorBanner message={error} onDismiss={() => setError(null)} />
+
+        {loadFailed && (
+          <div
+            role="status"
+            className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-gold/40 bg-gold/10 px-4 py-2.5 text-[13px] font-semibold text-gold-ink"
+          >
+            <span>Reconnecting &mdash; this table view may be out of date.</span>
+            <button
+              type="button"
+              onClick={() => void fetchSnapshot()}
+              className="cursor-pointer font-bold underline underline-offset-2 hover:text-ink"
+            >
+              Retry now
+            </button>
+          </div>
+        )}
+
+        {snap.announcement && (
+          <div
+            role="status"
+            className="mb-4 flex flex-wrap items-baseline gap-x-2.5 gap-y-1 rounded-[12px] border border-gold/45 bg-gold/10 px-4 py-2.5 text-[13px] text-gold-ink"
+          >
+            <span className="font-extrabold tracking-wide uppercase">Director announcement</span>
+            <span className="min-w-0 flex-1 font-semibold break-words">{snap.announcement.text}</span>
+            <span className="shrink-0 text-[11px] tabular-nums opacity-80">
+              {formatRelativeAge(snap.announcement.createdAt, now)}
+            </span>
+          </div>
+        )}
 
         {pendingOfflineCount > 0 && (
           <div

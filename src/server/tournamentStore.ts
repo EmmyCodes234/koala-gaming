@@ -12,6 +12,7 @@ import {
   getFieldLocks,
   HOLD_MAX_MS,
   KOALA_DEFAULT_HOUSE_RULES,
+  latestDirectorAnnouncement,
   NUDGE_COOLDOWN_MS,
   pairRoundDivisionAware,
   pickNextUpItem,
@@ -106,6 +107,8 @@ export interface WaitingRoomSnapshot {
   dealRemainingMs: number | null;
   holdRemainingMs: number | null;
   nudgeCooldownMs: number;
+  /** Latest director announcement, mirrored so waiting players see it too. */
+  announcement: TournamentFeedItem | null;
 }
 
 function makeSlug(name: string): string {
@@ -820,7 +823,11 @@ async function resolveTableForSlug(
   slug: string,
   tableNumber: number,
   now = Date.now(),
-): Promise<{ tournament: TournamentRecord; table: TournamentTable } | null> {
+): Promise<{
+  tournament: TournamentRecord;
+  table: TournamentTable;
+  feed: TournamentFeedItem[];
+} | null> {
   const tournament = await resolveTournamentBySlug(slug, now);
   if (!tournament) return null;
   const bundle = await convexQuery<RawRoomBundle | null>(api.tournaments.getRoomBundle, {
@@ -836,7 +843,7 @@ async function resolveTableForSlug(
   const table =
     matching.find((t) => t.roundNumber === tournament.currentRound) ?? matching[0] ?? null;
   if (!table) return null;
-  return { tournament, table };
+  return { tournament, table, feed: bundle.feed ?? [] };
 }
 
 function isOccConflict(err: unknown): boolean {
@@ -1031,7 +1038,7 @@ export async function getWaitingRoom(
 ): Promise<WaitingRoomSnapshot | null> {
   const resolved = await resolveTableForSlug(slug, tableNumber, now);
   if (!resolved) return null;
-  let { tournament, table } = resolved;
+  let { tournament, table, feed } = resolved;
 
   const isPlayer1 = Boolean(viewerUserId && table.playerOneUserId === viewerUserId);
   const isPlayer2 = Boolean(viewerUserId && table.playerTwoUserId === viewerUserId);
@@ -1092,6 +1099,7 @@ export async function getWaitingRoom(
     dealRemainingMs,
     holdRemainingMs,
     nudgeCooldownMs,
+    announcement: latestDirectorAnnouncement(feed),
   };
 }
 

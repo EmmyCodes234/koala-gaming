@@ -10,6 +10,7 @@ import {
   formatSpread,
   formatStandingRank,
   formatTournamentSummaryLine,
+  latestDirectorAnnouncement,
   recomputeEntriesFromTables,
   type StandingRow,
   type TableDispute,
@@ -33,6 +34,7 @@ import { BadgeMedal } from "../badges/BadgeMedal";
 import { FoundingBadge } from "../badges/FoundingBadge";
 import { DirectorPanel } from "./DirectorPanel";
 import { ResultSheetModal } from "./ResultSheetModal";
+import { useDialogFocus } from "../useDialogFocus";
 
 type BatonAction =
   | { label: string; href: string; tone: "amber" | "emerald" }
@@ -655,6 +657,11 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
   const [leftTab, setLeftTab] = useState<"players" | "room">("players");
   const [copiedLink, setCopiedLink] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
+  const disputeDialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(disputeDialogRef, {
+    enabled: Boolean(disputeTable),
+    onEscape: () => setDisputeTable(null),
+  });
 
   const refresh = useCallback(async () => {
     try {
@@ -728,6 +735,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
   );
 
   const t = room?.tournament;
+  const pinnedAnnouncement = room ? latestDirectorAnnouncement(room.feed) : null;
   const activeRoundTables = useMemo(() => {
     if (!room || !t) return [];
     return room.tables.filter((tbl) => tbl.roundNumber === t.currentRound);
@@ -1191,6 +1199,19 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
           </div>
         )}
 
+        {pinnedAnnouncement && (
+          <div
+            role="status"
+            className="mx-auto mb-3 flex w-full max-w-[880px] flex-wrap items-baseline gap-x-2.5 gap-y-1 rounded-[10px] border border-gold/45 bg-gold/10 px-3.5 py-2 text-[12.5px] text-gold-ink"
+          >
+            <span className="font-extrabold tracking-wide uppercase">Director announcement</span>
+            <span className="min-w-0 flex-1 font-semibold break-words">{pinnedAnnouncement.text}</span>
+            <span className="shrink-0 text-[11px] tabular-nums opacity-80">
+              {formatRelativeAge(pinnedAnnouncement.createdAt)}
+            </span>
+          </div>
+        )}
+
         {/* Dynamic state banner — one hero that morphs with the tournament state */}
         <section
           className={`relative mx-auto mb-4 w-full max-w-[880px] overflow-hidden rounded-[14px] border shadow-[0_12px_32px_rgba(6,18,12,0.35)] ${
@@ -1429,6 +1450,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                     {room.feed.length > 8 && (
                       <button
                         type="button"
+                        aria-expanded={feedExpanded}
                         onClick={() => setFeedExpanded((v) => !v)}
                         className="cursor-pointer text-[11.5px] font-medium text-muted hover:text-ink"
                       >
@@ -1958,8 +1980,10 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
           onClick={() => setDisputeTable(null)}
         >
           <div
+            ref={disputeDialogRef}
             role="dialog"
             aria-modal="true"
+            aria-label={`Flag a result at table ${disputeTable.tableNumber}`}
             className="w-full max-w-[440px]"
             onClick={(e) => e.stopPropagation()}
           >

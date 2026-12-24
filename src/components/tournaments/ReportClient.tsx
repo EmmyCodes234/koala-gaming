@@ -205,6 +205,7 @@ export function ReportClient({ slug }: { slug: string }) {
               {canSendResults && (
                 <button
                   type="button"
+                  aria-expanded={sendOpen}
                   onClick={() => {
                     const next = !sendOpen;
                     setSendOpen(next);
