@@ -9,6 +9,7 @@ const TILE_LETTERS = ["A", "S", "H", "E", "D"];
 const PHONY_TILES = ["Z", "A", "T"];
 const MILESTONE_TILES = ["1", "1", "6"];
 const PATRON_TILES = ["F", "R", "E", "E"];
+const SANTA_TILES = ["S", "A", "N", "T", "A"];
 
 export default async function BlogOpenGraphImage({
   params,
@@ -24,6 +25,7 @@ export default async function BlogOpenGraphImage({
   const isPhony = slug === "everyone-has-played-a-phony";
   const isMilestone = slug === "116-players-and-47-ghosts";
   const isPatron = slug === "keep-koala-free";
+  const isSanta = slug === "santa-twelve-doors";
 
   return new ImageResponse(
     (
@@ -113,8 +115,8 @@ export default async function BlogOpenGraphImage({
             borderRadius: 32,
           }}
         >
-          <div style={{ fontSize: 168, fontWeight: 900, letterSpacing: -8, lineHeight: 1 }}>
-            {isPhony ? "26" : isMilestone ? "116" : isPatron ? "6" : "41%"}
+          <div style={{ fontSize: isSanta ? 120 : 168, fontWeight: 900, letterSpacing: -8, lineHeight: 1 }}>
+            {isPhony ? "26" : isMilestone ? "116" : isPatron ? "6" : isSanta ? "205" : "41%"}
           </div>
           <div style={{ fontSize: 20, fontWeight: 700, color: "#8A7A1F", marginTop: 6 }}>
             {isPhony
@@ -123,7 +125,9 @@ export default async function BlogOpenGraphImage({
                 ? "players in week one — and 47 ghosts"
                 : isPatron
                   ? "tiers — unlimited patrons, zero power-ups"
-                  : "have no hooks at all"}
+                  : isSanta
+                    ? "Santa wins in 243 games — checked 24 Dec"
+                    : "have no hooks at all"}
           </div>
           <div style={{ display: "flex", gap: 8, marginTop: 26 }}>
             {(isPhony
@@ -132,7 +136,9 @@ export default async function BlogOpenGraphImage({
                 ? MILESTONE_TILES
                 : isPatron
                   ? PATRON_TILES
-                  : TILE_LETTERS
+                  : isSanta
+                    ? SANTA_TILES
+                    : TILE_LETTERS
             ).map((letter) => (
               <div
                 key={letter}
