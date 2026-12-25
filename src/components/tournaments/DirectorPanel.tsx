@@ -83,6 +83,8 @@ export function DirectorPanel({
   const [crewRole, setCrewRole] = useState<CrewRole>("steward");
   const [doorSearch, setDoorSearch] = useState("");
   const [walkInInput, setWalkInInput] = useState("");
+  const [removeConfirmUserId, setRemoveConfirmUserId] = useState<string | null>(null);
+  const [removeReason, setRemoveReason] = useState("");
   const [announceText, setAnnounceText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -1131,15 +1133,12 @@ export function DirectorPanel({
           <button type="button" aria-expanded={activeTool === "crew"} onClick={() => toggleTool("crew")} className={toolClass(activeTool === "crew")}>
             Crew ({t.crew.length})
           </button>
-          {t.where !== "online" ? (
-            <button type="button" aria-expanded={activeTool === "door"} onClick={() => toggleTool("door")} className={toolClass(activeTool === "door")}>
-              Door list
-            </button>
-          ) : (
-            <button type="button" onClick={() => window.print()} className={toolClass(false)}>
-              Print cards
-            </button>
-          )}
+          <button type="button" aria-expanded={activeTool === "door"} onClick={() => toggleTool("door")} className={toolClass(activeTool === "door")}>
+            Door list
+          </button>
+          <button type="button" onClick={() => window.print()} className={toolClass(false)}>
+            Print cards
+          </button>
           <button type="button" aria-expanded={activeTool === "announce"} onClick={() => toggleTool("announce")} className={toolClass(activeTool === "announce")}>
             Announce
           </button>
@@ -1289,7 +1288,7 @@ export function DirectorPanel({
       )}
 
       {/* Door List (Flows C5–C8 for In person / Hybrid) */}
-      {activeTool === "door" && t.where !== "online" && (
+      {activeTool === "door" && (
         <Panel className="overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-[#eecf7d] to-[#dfa92e] px-4 py-3">
             <div>
@@ -1353,24 +1352,95 @@ export function DirectorPanel({
                         <span className="ml-2 font-semibold text-crimson-ink">No-show</span>
                       )}
                     </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() =>
-                          void callDirector({
-                            action: "door_toggle_here",
-                            targetUserId: entry.userId,
-                          })
-                        }
-                        className={`min-h-[34px] cursor-pointer rounded-[8px] border px-3 text-[11.5px] font-bold ${
-                          isHere
-                            ? "border-emerald/40 bg-emerald/15 text-emerald-ink"
-                            : "border-line bg-surface text-muted"
-                        }`}
-                      >
-                        {isHere ? "Here" : "Not here"}
-                      </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {canPairOrManage && removeConfirmUserId === entry.userId ? (
+                        <>
+                          <input
+                            type="text"
+                            value={removeReason}
+                            onChange={(e) => setRemoveReason(e.target.value)}
+                            placeholder="Reason (optional, audit-logged)"
+                            className="min-h-[34px] w-[190px] max-w-[60vw] rounded-[8px] border border-line-strong bg-surface px-2.5 text-[12px] text-ink"
+                          />
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={async () => {
+                              const ok = await callDirector({
+                                action: "remove_entry",
+                                targetUserId: entry.userId,
+                                reason: removeReason.trim() || undefined,
+                              });
+                              if (ok) {
+                                setRemoveConfirmUserId(null);
+                                setRemoveReason("");
+                              }
+                            }}
+                            className="min-h-[34px] cursor-pointer rounded-[8px] bg-crimson px-3 text-[11.5px] font-bold text-white disabled:opacity-50"
+                          >
+                            Confirm remove
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => {
+                              setRemoveConfirmUserId(null);
+                              setRemoveReason("");
+                            }}
+                            className="min-h-[34px] cursor-pointer rounded-[8px] border border-line bg-surface px-3 text-[11.5px] font-bold text-muted"
+                          >
+                            Cancel
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() =>
+                              void callDirector({
+                                action: "door_toggle_here",
+                                targetUserId: entry.userId,
+                              })
+                            }
+                            className={`min-h-[34px] cursor-pointer rounded-[8px] border px-3 text-[11.5px] font-bold ${
+                              isHere
+                                ? "border-emerald/40 bg-emerald/15 text-emerald-ink"
+                                : "border-line bg-surface text-muted"
+                            }`}
+                          >
+                            {isHere ? "Here" : "Not here"}
+                          </button>
+                          {canPairOrManage && entry.userId !== t.hostUserId && entry.status !== "no_show" && (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() =>
+                                void callDirector({
+                                  action: "door_no_show",
+                                  targetUserId: entry.userId,
+                                })
+                              }
+                              className="min-h-[34px] cursor-pointer rounded-[8px] border border-line bg-surface px-3 text-[11.5px] font-bold text-muted transition hover:text-ink"
+                            >
+                              No-show
+                            </button>
+                          )}
+                          {canPairOrManage && entry.userId !== t.hostUserId && (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => {
+                                setRemoveConfirmUserId(entry.userId);
+                                setRemoveReason("");
+                              }}
+                              className="min-h-[34px] cursor-pointer rounded-[8px] px-2 text-[11.5px] font-bold text-crimson-ink transition hover:underline"
+                            >
+                              Remove
+                            </button>
+                          )}
+                        </>
+                      )}
                     </div>
                   </div>
                 );

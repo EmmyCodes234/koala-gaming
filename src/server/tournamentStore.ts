@@ -3693,6 +3693,9 @@ export async function directorEventControl(input: {
   if (input.action === "remove_entry") {
     const target = bundle.entries.find((e) => e.userId === input.targetUserId);
     if (!target) return { ok: false, error: "Entry not found.", status: 404 };
+    if (target.userId === tournament.hostUserId) {
+      return { ok: false, error: "The host cannot be removed from their own event.", status: 409 };
+    }
     const liveTable = bundle.tables.find(
       (t) =>
         t.roundNumber === tournament.currentRound &&
