@@ -461,6 +461,8 @@ export interface NextUpItem {
   tournamentId: string;
   slug: string;
   tournamentName: string;
+  /** Short context label for the strip eyebrow (e.g. "Table set", "Game live"). */
+  eyebrow?: string;
   line: string;
   ctaLabel: string;
   href: string;
@@ -1905,7 +1907,7 @@ export function pickNextUpItem(input: {
           line: `${t.name} · Table ${latestTable.tableNumber} set · dealing…`,
           ctaLabel: "Open table",
           href: tableHref,
-          urgency: 100,
+          urgency: 100, eyebrow: "Table set",
           moreCount: 0,
         });
         continue;
@@ -1918,7 +1920,7 @@ export function pickNextUpItem(input: {
           line: `${t.name} · Round ${latestTable.roundNumber} · playing ${oppLabel}`,
           ctaLabel: "Return to table",
           href: `/game/${latestTable.gameId}`,
-          urgency: 95,
+          urgency: 95, eyebrow: "Game live",
           moreCount: 0,
         });
         continue;
@@ -1943,7 +1945,7 @@ export function pickNextUpItem(input: {
               : `${t.name} · Round ${latestTable.roundNumber} · Table ${latestTable.tableNumber} vs ${oppLabel}`,
           ctaLabel: mySeat?.seatedAt ? "Open waiting room" : "Take your seat",
           href: tableHref,
-          urgency: nudgedByOpp ? 92 : 90,
+          eyebrow: nudgedByOpp ? "Your opponent is waiting" : "Round paired", urgency: nudgedByOpp ? 92 : 90,
           moreCount: 0,
         });
         continue;
@@ -1960,7 +1962,7 @@ export function pickNextUpItem(input: {
           line: `${t.name} · Round ${latestTable.roundNumber} recorded · you ${myScore}–${oppScore} ${oppLabel}`,
           ctaLabel: "See slip",
           href: `/tournaments/${t.slug}`,
-          urgency: 70,
+          urgency: 70, eyebrow: "Result recorded",
           moreCount: 0,
         });
         continue;
@@ -1978,7 +1980,7 @@ export function pickNextUpItem(input: {
             : `${t.name} · Round ${Math.max(1, t.currentRound)} of ${t.totalRounds}`,
         ctaLabel: "Enter room",
         href: `/tournaments/${t.slug}`,
-        urgency: 60,
+        urgency: 60, eyebrow: "Round in progress",
         moreCount: 0,
       });
     } else if (t.status === "registration" || t.status === "scheduled" || t.status === "checkin") {
@@ -1989,7 +1991,7 @@ export function pickNextUpItem(input: {
         line: `${t.name} · ${entry.status === "waitlisted" ? "Waitlisted" : "You're in"}`,
         ctaLabel: "View",
         href: `/tournaments/${t.slug}`,
-        urgency: 40,
+        urgency: 40, eyebrow: entry.status === "waitlisted" ? "On the waitlist" : "You're entered",
         moreCount: 0,
       });
     } else if (
@@ -2003,7 +2005,7 @@ export function pickNextUpItem(input: {
         line: `${t.name} · ${entry.wins}W–${entry.losses}L · ${formatSpread(entry.spread)}`,
         ctaLabel: "See report",
         href: `/tournaments/${t.slug}/report`,
-        urgency: 20,
+        urgency: 20, eyebrow: "Final standings",
         moreCount: 0,
       });
     }

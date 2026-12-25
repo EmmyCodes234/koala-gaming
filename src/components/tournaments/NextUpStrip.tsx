@@ -40,6 +40,21 @@ export function NextUpStrip({
 
   if (!item) return null;
 
+  const eyebrow =
+    item.eyebrow ??
+    (item.urgency >= 95
+      ? "Live now"
+      : item.urgency >= 90
+        ? "Your move"
+        : item.urgency >= 70
+          ? "Result filed"
+          : item.urgency >= 60
+            ? "Round in progress"
+            : item.urgency >= 40
+              ? "You're entered"
+              : "Update");
+  const isLiveNow = item.urgency >= 90;
+
   return (
     <div
       className={`tournament-hero relative overflow-hidden rounded-[16px] border border-white/10 p-4 text-[#f5f3ee] shadow-card sm:px-5 ${className}`}
@@ -52,8 +67,10 @@ export function NextUpStrip({
           </span>
           <div className="min-w-0">
             <div className="flex items-center gap-2 text-[11px] font-bold text-[#f5c642]">
-              <span className="h-1.5 w-1.5 animate-live-breath rounded-full bg-[#4ee2a4]" />
-              <span>Your turn next</span>
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${isLiveNow ? "animate-live-breath bg-[#4ee2a4]" : "bg-[#f5c642]"}`}
+              />
+              <span>{eyebrow}</span>
             </div>
             <div className="mt-0.5 break-words text-[14.5px] font-bold text-[#f5f3ee]">
               {item.line}

@@ -117,7 +117,7 @@ export function ReportClient({ slug }: { slug: string }) {
         const lines = room.standings
           .map(
             (r) =>
-              `${formatStandingRank(r.rank, r.tied)}. ${r.entry.name} (@${r.entry.handle}) ${r.entry.wins}-${r.entry.losses} ${formatSpread(r.entry.spread)}`,
+              `${formatStandingRank(r.rank, r.tied)}. @${r.entry.handle} ${r.entry.wins}-${r.entry.losses} ${formatSpread(r.entry.spread)}`,
           )
           .join("\n");
         await navigator.clipboard.writeText(`${room.tournament.name}\n${lines}`);
@@ -396,11 +396,8 @@ export function ReportClient({ slug }: { slug: string }) {
                           <span className="w-20 shrink-0 font-bold tabular-nums text-ink-2">
                             {formatStandingRank(row.rank, row.tied)}
                           </span>
-                          <span className="font-bold text-ink">
-                            {row.entry.name}{" "}
-                            <span className="font-normal text-muted">
-                              @{row.entry.handle}
-                            </span>
+                          <span title={row.entry.name} className="min-w-0 truncate font-bold text-ink">
+                            @{row.entry.handle}
                           </span>
                         </div>
                         <div className="flex items-center gap-4 tabular-nums">

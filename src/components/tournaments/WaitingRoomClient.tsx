@@ -57,15 +57,15 @@ function SeatSlot({
             <PlayerAvatar src={seat.avatarUrl} name={seat.name} size={38} />
           </div>
           <div className="mt-3 flex items-center justify-center gap-1.5 text-[14.5px] font-semibold text-[#f8f4e8]">
-            <span>
-              {seat.name} {isYou ? "(you)" : ""}
+            <span title={seat.name} className="max-w-full truncate">
+              @{seat.handle} {isYou ? "(you)" : ""}
             </span>
             {seat.countryCode && (
               <CountryFlag code={seat.countryCode} className="h-3 w-4 shrink-0" />
             )}
           </div>
           <div className="mt-0.5 text-[12px] tabular-nums text-[#d8cfba]">
-            @{seat.handle} · {seat.rating}
+            {seat.rating}
           </div>
           <div className="mt-2 inline-flex items-center gap-1.5 text-[12px] font-medium text-[#d8cfba]">
             {seated && <span className="h-1.5 w-1.5 rounded-full bg-[#4ee2a4]" />}

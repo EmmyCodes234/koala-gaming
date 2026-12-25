@@ -711,8 +711,8 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   const humanSeats = useMemo(() => {
     if (!game) return [] as Array<{ index: 0 | 1; name: string }>;
     const list: Array<{ index: 0 | 1; name: string }> = [];
-    if (!game.playerOne.botId) list.push({ index: 0, name: game.playerOne.name });
-    if (!game.playerTwo.botId) list.push({ index: 1, name: game.playerTwo.name });
+    if (!game.playerOne.botId) list.push({ index: 0, name: `@${game.playerOne.handle}` });
+    if (!game.playerTwo.botId) list.push({ index: 1, name: `@${game.playerTwo.handle}` });
     return list;
   }, [game]);
   const activeKoachSeat: 0 | 1 = useMemo(() => {
@@ -2244,7 +2244,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 <div className="flex min-h-0 flex-1 flex-col justify-between p-4">
                   <div className="min-h-0 flex-1 space-y-2 overflow-y-auto">
                     <div className="text-xs font-bold text-ink">
-                      {myPlayer.name} vs {oppPlayer.name}
+                      @{myPlayer.handle} vs @{oppPlayer.handle}
                     </div>
                     <p className="text-[11px] text-muted-2">
                       Private table chat. Spectators cannot see this feed.
@@ -2253,7 +2253,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                       <div className="rounded-[10px] border border-dashed border-line-strong bg-surface-2 px-3 py-4 text-center">
                         <p className="text-xs font-bold text-ink">No messages yet.</p>
                         <p className="mt-0.5 text-[11px] text-muted-2">
-                          Say hello to {oppPlayer.name} below.
+                          Say hello to @{oppPlayer.handle} below.
                         </p>
                       </div>
                     ) : null}
@@ -2389,7 +2389,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               game.abortRequestedBy !== mySeat && (
                 <div className="mb-2 flex w-full max-w-[540px] flex-wrap items-center justify-between gap-2 rounded-[11px] border border-gold/45 bg-gold/10 px-3.5 py-2 text-xs lg:w-[min(100%,calc(100dvh-180px))]">
                   <span className="font-bold text-gold-ink">
-                    {oppPlayer.name} offered to abort the match.
+                    @{oppPlayer.handle} offered to abort the match.
                   </span>
                   <button
                     type="button"
@@ -3360,7 +3360,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                     <div ref={mobileChatRef} className="max-h-52 space-y-2 overflow-y-auto pr-0.5">
                       {game.playerChat.length === 0 ? (
                         <p className="rounded-[10px] bg-surface-2 p-3 text-center text-xs text-muted">
-                          No messages yet — say hi to {oppPlayer.name}.
+                          No messages yet — say hi to @{oppPlayer.handle}.
                         </p>
                       ) : (
                         game.playerChat.map((c) => (
@@ -3392,7 +3392,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                         type="text"
                         value={chatText}
                         onChange={(e) => setChatText(e.target.value)}
-                        placeholder={`Message ${oppPlayer.name}...`}
+                        placeholder={`Message @${oppPlayer.handle}...`}
                         className="min-w-0 flex-1 rounded-[10px] border border-line-strong bg-rail px-3.5 py-2 text-xs text-ink placeholder:text-muted-2 focus:border-gold focus:outline-none"
                       />
                       <button
@@ -4113,7 +4113,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               onClick={(e) => e.stopPropagation()}
             >
               <h3 className="text-base font-bold text-ink">
-                Challenge {oppPlayer.name}&apos;s last play?
+                Challenge @{oppPlayer.handle}&apos;s last play?
               </h3>
               <p className="mt-1.5 text-xs leading-relaxed text-ink-3">
                 {formatChallengeDescription(game.challengeRule)}

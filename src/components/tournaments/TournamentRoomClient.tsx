@@ -192,11 +192,12 @@ function SeatInline({
           }`}
         >
           <span
-            className={`text-[13.5px] font-semibold break-words ${
+            title={seat?.name}
+            className={`min-w-0 truncate text-[13.5px] font-semibold ${
               winner ? "text-ink" : "text-ink-2"
             }`}
           >
-            {seat ? seat.name : "Open seat"}
+            {seat ? `@${seat.handle}` : "Open seat"}
           </span>
           {seat?.countryCode && (
             <CountryFlag code={seat.countryCode} className="h-3 w-4 shrink-0" />
@@ -204,11 +205,9 @@ function SeatInline({
         </div>
         <div className="text-[11px] tabular-nums text-muted">
           {seat
-            ? `@${seat.handle} · ${
-                liveRating !== undefined && liveRating !== seat.rating
-                  ? `${liveRating} (${liveRating > seat.rating ? "+" : ""}${liveRating - seat.rating})`
-                  : seat.rating
-              }`
+            ? liveRating !== undefined && liveRating !== seat.rating
+              ? `${liveRating} (${liveRating > seat.rating ? "+" : ""}${liveRating - seat.rating})`
+              : seat.rating
             : "Waiting for a player"}
         </div>
       </div>
@@ -259,9 +258,9 @@ function TableLedgerRow({
             </span>
             <PlayerAvatar src={s1.avatarUrl} name={s1.name} size={30} />
             <div className="min-w-0">
-              <div className="text-[13.5px] font-semibold text-ink">{s1.name}</div>
+              <div className="text-[13.5px] font-semibold text-ink">@{s1.handle}</div>
               <div className="text-[11.5px] text-muted">
-                @{s1.handle} · Sitting out (bye) · +1 pt
+                Sitting out (bye) · +1 pt
               </div>
             </div>
           </div>
@@ -491,8 +490,8 @@ function StandingsList({
                   />
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
-                      <span title={row.entry.name} className="min-w-0 text-[15px] font-semibold break-words text-ink">
-                        {row.entry.name}
+                      <span title={row.entry.name} className="min-w-0 truncate text-[15px] font-semibold text-ink">
+                        @{row.entry.handle}
                       </span>
                       {row.entry.countryCode && (
                         <CountryFlag
@@ -504,9 +503,6 @@ function StandingsList({
                       {row.entry.highestBadgeId && (
                         <BadgeMedal badgeId={row.entry.highestBadgeId} size={17} />
                       )}
-                    </div>
-                    <div className="text-[11px] text-muted">
-                      @{row.entry.handle}
                     </div>
                   </div>
                 </div>
@@ -1047,7 +1043,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
   const bannerTitle =
     bannerKind === "champion"
       ? room.champion
-        ? `${room.champion.entry.name} (@${room.champion.entry.handle})`
+        ? `@${room.champion.entry.handle}`
         : "Event complete"
       : bannerKind === "paused"
         ? "Event paused"
@@ -1093,10 +1089,10 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
               ? "Tap I'm here when you arrive — round 1 follows check-in."
               : "Players check in here before round 1."
             : bannerKind === "between"
-              ? `All tables in · Standings updated${leader && leader.entry.wins > 0 ? ` · ${leader.entry.name} leads` : ""}`
+              ? `All tables in · Standings updated${leader && leader.entry.wins > 0 ? ` · @${leader.entry.handle} leads` : ""}`
               : bannerKind === "allIn"
                 ? leader
-                  ? `Provisional leader ${leader.entry.name} · ${formatSpread(leader.entry.spread)}`
+                  ? `Provisional leader @${leader.entry.handle} · ${formatSpread(leader.entry.spread)}`
                   : "Finish the event to crown the champion."
                 : bannerKind === "live"
                   ? myTablePending
@@ -1430,15 +1426,15 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                                   <PlayerAvatar src={e.avatarUrl} name={e.name} size={32} />
                                   <div className="min-w-0 flex-1 leading-tight">
                                     <div className="flex items-center gap-1.5">
-                                      <span title={e.name} className="text-[14px] font-semibold break-words text-ink">
-                                        {e.name}
+                                      <span title={e.name} className="min-w-0 truncate text-[14px] font-semibold text-ink">
+                                        @{e.handle}
                                       </span>
                                       {e.countryCode && (
                                         <CountryFlag code={e.countryCode} className="h-3 w-4 shrink-0" />
                                       )}
                                     </div>
-                                    <div className="text-[11px] tabular-nums break-all text-muted">
-                                      @{e.handle} ·{" "}
+                                    <div className="text-[11px] tabular-nums text-muted">
+                                      
                                       {e.currentRating !== undefined && e.currentRating !== e.rating
                                         ? `${e.currentRating} (${e.currentRating > e.rating ? "+" : ""}${e.currentRating - e.rating})`
                                         : e.rating}

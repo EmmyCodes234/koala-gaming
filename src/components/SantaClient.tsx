@@ -134,7 +134,7 @@ export function SantaClient({
           {row.rank}
         </span>
         <div className="flex min-w-0 items-center gap-2.5">
-          <PlayerAvatar src={row.avatarUrl} name={row.name} size={32} />
+          <PlayerAvatar src={row.avatarUrl} name={row.handle} size={32} />
           <div className="min-w-0 leading-tight">
             <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
               <span className="text-[14px] font-semibold break-all text-ink">
