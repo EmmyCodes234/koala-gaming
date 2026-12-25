@@ -2582,6 +2582,7 @@ async function applyWalkover(input: {
   const winner = table.seats[winnerSeat];
   const loser = table.seats[winnerSeat === 0 ? 1 : 0];
   if (!winner || !loser) return false;
+  if (table.scoreSlip || table.status === "recorded") return false;
   const thresholdMin = Math.round(walkoverAfterMs(tournament) / 60_000);
   const buildSlip = (base: TournamentTable): ScoreSlip => ({
     version: (base.scoreSlip?.version ?? 0) + 1,
@@ -3329,6 +3330,17 @@ export async function directorTableControl(input: {
   if (input.action === "seat_player") {
     if (role === "scorekeeper") {
       return { ok: false, error: "Scorekeepers cannot seat players.", status: 403 };
+    }
+    if (table.status === "recorded" || table.scoreSlip) {
+      return {
+        ok: false,
+        error:
+          "This table already has a recorded result. Void or amend it instead of seating players.",
+        status: 409,
+      };
+    }
+    if (table.status === "live" || table.gameId) {
+      return { ok: false, error: "This table is already in play.", status: 409 };
     }
     const updated = await convexMutation<TournamentTable>(api.tournaments.seatTableByCrew, {
       tableId: table.id,

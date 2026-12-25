@@ -883,23 +883,12 @@ export function walkoverDue(input: {
   if (seated0 === seated1) return noDue;
   const winnerSeat: 0 | 1 = seated0 ? 0 : 1;
   const seatedAt = (winnerSeat === 0 ? s0 : s1).seatedAt ?? 0;
-  // Absence is measured from the last evidence the missing player was here:
-  // their seat presence, or a looker session at this table under their user.
-  // Someone who was in the waiting room a minute ago is not "absent" yet,
-  // even if their opponent sat down long before them.
-  const loserSeat = winnerSeat === 0 ? s1 : s0;
-  const loserLookerSeen = Math.max(
-    0,
-    ...tbl.lookers
-      .filter((l) => l.userId !== undefined && l.userId === loserSeat.userId)
-      .map((l) => l.lastSeenAt),
-  );
-  const start = Math.max(
-    input.roundPublishedAt ?? 0,
-    seatedAt,
-    loserSeat.lastSeenAt ?? 0,
-    loserLookerSeen,
-  );
+  // The clock runs from the later of round publication and the waiting
+  // player's seating. Presence evidence (looker sessions, heartbeats) does
+  // NOT extend it: peeking at the table is not taking your seat. Seating
+  // before the deadline always beats the walkover; directors can void a
+  // mistaken walkover from the result sheet.
+  const start = Math.max(input.roundPublishedAt ?? 0, seatedAt);
   if (!start) return noDue;
   const dueAt = start + threshold;
   return { due: input.now >= dueAt, winnerSeat, dueAt, absenceStart: start };

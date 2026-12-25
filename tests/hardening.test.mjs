@@ -89,7 +89,7 @@ test("walkoverDue: threshold from publication or seating, guards hold/pause/disa
   assert.equal(trn.walkoverAfterMs({ walkoverAfterSec: 0 }), 0);
 });
 
-test("walkoverDue: recent opponent presence (seat or looker) postpones the deadline", async () => {
+test("walkoverDue: peeking does not extend the deadline - only taking the seat counts", async () => {
   const trn = await loadBundle("src/lib/tournaments.ts");
   const NOW = 1_800_000_000_000;
   const tournament = { status: "live", walkoverAfterSec: 300 };
@@ -100,45 +100,38 @@ test("walkoverDue: recent opponent presence (seat or looker) postpones the deadl
     ...over,
   });
 
-  // Opponent was in the waiting room 60s ago (seat presence) -> not absent yet,
-  // even though the waiting player sat 10 minutes ago.
+  // Opponent peeking as a looker 30s ago: still due (clock is publish/seating only).
   let d = trn.walkoverDue({
     tournament,
-    table: base({
-      seats: [
-        seat("p1", NOW - 600_000),
-        { ...seat("p2", undefined), lastSeenAt: NOW - 60_000 },
-      ],
-    }),
+    table: base({ lookers: [{ userId: "p2", sessionKey: "s1", lastSeenAt: NOW - 30_000 }] }),
     roundPublishedAt: NOW - 600_000,
     now: NOW,
   });
-  assert.equal(d.due, false);
-  assert.equal(d.absenceStart, NOW - 60_000);
-  assert.equal(d.dueAt, NOW - 60_000 + 300_000);
+  assert.equal(d.due, true);
+  assert.equal(d.absenceStart, NOW - 600_000);
+  assert.equal(d.dueAt, NOW - 600_000 + 300_000);
 
-  // Opponent present as a looker 30s ago -> not due.
+  // Opponent seat heartbeat recent but never actually seated: still due.
   d = trn.walkoverDue({
     tournament,
     table: base({
-      lookers: [{ userId: "p2", sessionKey: "s1", lastSeenAt: NOW - 30_000 }],
-    }),
-    roundPublishedAt: NOW - 600_000,
-    now: NOW,
-  });
-  assert.equal(d.due, false);
-  assert.equal(d.absenceStart, NOW - 30_000);
-
-  // A different user's looker presence does not count.
-  d = trn.walkoverDue({
-    tournament,
-    table: base({
-      lookers: [{ userId: "someone-else", sessionKey: "s2", lastSeenAt: NOW - 30_000 }],
+      seats: [seat("p1", NOW - 600_000), { ...seat("p2", undefined), lastSeenAt: NOW - 60_000 }],
     }),
     roundPublishedAt: NOW - 600_000,
     now: NOW,
   });
   assert.equal(d.due, true);
+  assert.equal(d.absenceStart, NOW - 600_000);
+
+  // Waiting player sat only 100s ago: not due, whatever the opponent did.
+  d = trn.walkoverDue({
+    tournament,
+    table: base({ seats: [seat("p1", NOW - 100_000), seat("p2", undefined)] }),
+    roundPublishedAt: NOW - 600_000,
+    now: NOW,
+  });
+  assert.equal(d.due, false);
+  assert.equal(d.dueAt, NOW - 100_000 + 300_000);
 });
 
 test("recompute: spread cap clamps per-game spread; suspended results score correctly", async () => {
