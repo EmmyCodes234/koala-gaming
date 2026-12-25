@@ -272,6 +272,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   >([]);
   const badgesClaimedRef = useRef<string>("");
   const pollErrorsRef = useRef(0);
+  const fetchInFlightRef = useRef(false);
   const readySentGameRef = useRef<string>("");
   const lowTimeSoundRef = useRef<string>("");
   const timeoutCheckRef = useRef<string>("");
@@ -415,6 +416,8 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   // Fetch initial game + poll for friend joins, opponent moves, or chat
   const fetchGame = useCallback(
     async (withJoin = false) => {
+      if (fetchInFlightRef.current) return;
+      fetchInFlightRef.current = true;
       try {
         const res = await fetch(
           `/api/games/${encodeURIComponent(gameId)}?view=play`,
@@ -457,6 +460,8 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
         setSyncDegraded(false);
         setAuthGateMsg(null);
         setGame((prev) => {
+          // Overlapping fetches can land out of order; never regress state.
+          if (prev && next.updatedAt < prev.updatedAt) return prev;
           if (prev) {
             const unchanged =
               prev.updatedAt === next.updatedAt &&
@@ -504,6 +509,8 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
       } catch {
         pollErrorsRef.current += 1;
         if (pollErrorsRef.current >= 2) setSyncDegraded(true);
+      } finally {
+        fetchInFlightRef.current = false;
       }
     },
     [gameId, inviteToken],
@@ -516,7 +523,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     const timer = setInterval(() => {
       if (typeof document !== "undefined" && document.hidden) return;
       void fetchGame(false);
-    }, convexRealtimeEnabled ? 20000 : 2500);
+    }, convexRealtimeEnabled ? 8000 : 2500);
     const onVisibilityChange = () => {
       if (typeof document !== "undefined" && !document.hidden) {
         void fetchGame(false);
@@ -1407,6 +1414,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
       setNotice(null);
     } catch {
       setNotice("Network error submitting move. Please retry.");
+        void fetchGame(false);
     } finally {
       setSubmitting(false);
     }
@@ -1640,6 +1648,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
       }
     } catch {
       setNotice("Network error passing turn.");
+      void fetchGame(false);
     } finally {
       setSubmitting(false);
     }
@@ -1671,6 +1680,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
       }
     } catch {
       setNotice("Network error exchanging tiles.");
+      void fetchGame(false);
     } finally {
       setSubmitting(false);
     }
@@ -1811,6 +1821,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
       }
     } catch {
       setNotice("Network error sending challenge.");
+      void fetchGame(false);
     }
   };
 

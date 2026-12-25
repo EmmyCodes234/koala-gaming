@@ -17,7 +17,7 @@ export async function GET(
   const ip = getClientIp(req);
   const user = await getCurrentUser();
   const sessionKey = user?.id ?? `ip:${ip}`;
-  const limited = rateLimit(`trn_tbl_get::${sessionKey}`, 300, 60_000);
+  const limited = rateLimit(`trn_tbl_get::${sessionKey}`, 900, 60_000);
   if (!limited.allowed) {
     return NextResponse.json({ error: "Too many requests." }, { status: 429 });
   }
@@ -48,7 +48,7 @@ export async function POST(
   const ip = getClientIp(req);
   const user = await getCurrentUser();
   const sessionKey = user?.id ?? `ip:${ip}`;
-  const limited = rateLimit(`trn_tbl_act::${sessionKey}`, 300, 60_000);
+  const limited = rateLimit(`trn_tbl_act::${sessionKey}`, 900, 60_000);
   if (!limited.allowed) {
     return NextResponse.json({ error: "Too many requests." }, { status: 429 });
   }

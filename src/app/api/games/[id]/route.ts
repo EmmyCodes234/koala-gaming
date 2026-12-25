@@ -89,7 +89,7 @@ export async function GET(
 
   // ---- Watch mode (no racks on live games; nothing that can mutate state) ----
   const ip = getClientIp(req);
-  const watchLimit = rateLimit(`watch::${ip}`, 120, 60_000);
+  const watchLimit = rateLimit(`watch::${user?.id ?? ip}`, 300, 60_000);
   if (!watchLimit.allowed) {
     return NextResponse.json({ error: "Too many requests." }, { status: 429 });
   }

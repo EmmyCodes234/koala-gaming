@@ -259,6 +259,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
 
       setGame((prev) => {
         if (!prev || prev.id !== next.id) return next;
+        if (next.updatedAt < prev.updatedAt) return prev;
         const unchanged =
           prev.updatedAt === next.updatedAt &&
           prev.status === next.status &&
@@ -297,7 +298,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
     const timer = setInterval(() => {
       if (typeof document !== "undefined" && document.hidden) return;
       void fetchWatchGame();
-    }, convexRealtimeEnabled ? 15000 : 2500);
+    }, convexRealtimeEnabled ? 8000 : 2500);
     const onVisibilityChange = () => {
       if (typeof document !== "undefined" && !document.hidden) {
         void fetchWatchGame();
