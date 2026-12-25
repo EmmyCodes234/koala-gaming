@@ -5,12 +5,14 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   computeStandings,
+  formatCountdownClock,
   formatEventStateWord,
   formatRelativeAge,
   formatSpread,
   formatStandingRank,
   formatTournamentSummaryLine,
   latestDirectorAnnouncement,
+  walkoverDue,
   recomputeEntriesFromTables,
   type StandingRow,
   type TableDispute,
@@ -737,6 +739,24 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
 
   const t = room?.tournament;
   const pinnedAnnouncement = room ? latestDirectorAnnouncement(room.feed) : null;
+  const mySeatIdx =
+    room?.myTable && user
+      ? room.myTable.playerOneUserId === user.id
+        ? 0
+        : room.myTable.playerTwoUserId === user.id
+          ? 1
+          : null
+      : null;
+  const myWalkover =
+    room?.myTable && t
+      ? walkoverDue({
+          tournament: t,
+          table: room.myTable,
+          roundPublishedAt:
+            room.rounds.find((r) => r.roundNumber === room.myTable!.roundNumber)?.publishedAt ?? null,
+          now: Date.now(),
+        })
+      : null;
   const activeRoundTables = useMemo(() => {
     if (!room || !t) return [];
     return room.tables.filter((tbl) => tbl.roundNumber === t.currentRound);
@@ -1647,6 +1667,21 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                         liveRating={entryByUserId.get(room.myTable.seats[1]?.userId ?? "")?.currentRating}
                       />
                     </div>
+
+                    {mySeatIdx !== null &&
+                      !room.myTable.seats[mySeatIdx]?.seatedAt &&
+                      myWalkover?.winnerSeat !== null &&
+                      myWalkover?.winnerSeat !== undefined &&
+                      myWalkover.winnerSeat !== mySeatIdx &&
+                      myWalkover.dueAt && (
+                        <p className="mt-3 rounded-[8px] border border-gold/40 bg-gold/10 px-3 py-2 text-[12px] font-semibold text-gold-ink">
+                          Your opponent is seated and waiting. Take your seat within{" "}
+                          <span className="tabular-nums">
+                            {formatCountdownClock(Math.max(0, myWalkover.dueAt - Date.now()))}
+                          </span>{" "}
+                          or this table is awarded to them.
+                        </p>
+                      )}
 
                     <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
                       <div className="text-[12.5px] text-ink-2">

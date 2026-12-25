@@ -122,6 +122,8 @@ export interface WaitingRoomSnapshot {
   /** When the automatic walkover deadline hits for the seated player, if any. */
   walkoverDueAt: number | null;
   walkoverForMe: boolean;
+  /** True when I am the player who has not arrived yet. */
+  walkoverAgainstMe: boolean;
 }
 
 function makeSlug(name: string): string {
@@ -1216,6 +1218,11 @@ export async function getWaitingRoom(
     chat,
     walkoverDueAt: walkover.dueAt,
     walkoverForMe: walkover.winnerSeat !== null && walkover.winnerSeat === mySeatIndex,
+    walkoverAgainstMe:
+      walkover.winnerSeat !== null &&
+      mySeatIndex !== null &&
+      walkover.winnerSeat !== mySeatIndex &&
+      !table.seats[mySeatIndex]?.seatedAt,
   };
 }
 
@@ -2168,6 +2175,7 @@ async function applyWalkover(input: {
   table: TournamentTable;
   winnerSeat: 0 | 1;
   now: number;
+  evidence?: { dueAt: number | null; absenceStart?: number; thresholdMs: number };
 }): Promise<boolean> {
   const { tournament, table, winnerSeat, now } = input;
   const winner = table.seats[winnerSeat];
@@ -2219,7 +2227,15 @@ async function applyWalkover(input: {
     role: "system",
     action: "result.walkover",
     target: table.id,
-    after: { winnerUserId: winner.userId, loserUserId: loser.userId },
+    after: {
+      winnerUserId: winner.userId,
+      loserUserId: loser.userId,
+      dueAt: input.evidence?.dueAt ?? null,
+      absenceStart: input.evidence?.absenceStart ?? null,
+      thresholdMs: input.evidence?.thresholdMs ?? walkoverAfterMs(tournament),
+      loserLastSeenAt: loser.lastSeenAt ?? null,
+      winnerSeatedAt: winner.seatedAt ?? null,
+    },
   });
   return true;
 }
@@ -2252,6 +2268,11 @@ async function sweepOneTournament(
           table,
           winnerSeat: decision.winnerSeat,
           now,
+          evidence: {
+            dueAt: decision.dueAt,
+            absenceStart: decision.absenceStart,
+            thresholdMs: walkoverAfterMs(t),
+          },
         }).catch((err) => {
           console.error("[tournaments] walkover failed", table.id, err);
           return false;

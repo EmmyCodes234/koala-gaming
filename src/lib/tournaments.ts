@@ -808,7 +808,7 @@ export function walkoverDue(input: {
   table: TournamentTable;
   roundPublishedAt?: number | null;
   now: number;
-}): { due: boolean; winnerSeat: 0 | 1 | null; dueAt: number | null } {
+}): { due: boolean; winnerSeat: 0 | 1 | null; dueAt: number | null; absenceStart?: number } {
   const noDue = { due: false, winnerSeat: null, dueAt: null } as const;
   const threshold = walkoverAfterMs(input.tournament);
   if (threshold <= 0) return noDue;
@@ -825,10 +825,26 @@ export function walkoverDue(input: {
   if (seated0 === seated1) return noDue;
   const winnerSeat: 0 | 1 = seated0 ? 0 : 1;
   const seatedAt = (winnerSeat === 0 ? s0 : s1).seatedAt ?? 0;
-  const start = Math.max(input.roundPublishedAt ?? 0, seatedAt);
+  // Absence is measured from the last evidence the missing player was here:
+  // their seat presence, or a looker session at this table under their user.
+  // Someone who was in the waiting room a minute ago is not "absent" yet,
+  // even if their opponent sat down long before them.
+  const loserSeat = winnerSeat === 0 ? s1 : s0;
+  const loserLookerSeen = Math.max(
+    0,
+    ...tbl.lookers
+      .filter((l) => l.userId !== undefined && l.userId === loserSeat.userId)
+      .map((l) => l.lastSeenAt),
+  );
+  const start = Math.max(
+    input.roundPublishedAt ?? 0,
+    seatedAt,
+    loserSeat.lastSeenAt ?? 0,
+    loserLookerSeen,
+  );
   if (!start) return noDue;
   const dueAt = start + threshold;
-  return { due: input.now >= dueAt, winnerSeat, dueAt };
+  return { due: input.now >= dueAt, winnerSeat, dueAt, absenceStart: start };
 }
 
 export interface AdvancedPairingOptions {
