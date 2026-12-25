@@ -82,7 +82,7 @@ test("password reset, challenge, and security emails avoid internal jargon and l
 });
 
 test("tournament emails render joined, round-ready, and final states with Koala copy", async () => {
-  const { buildTournamentJoinedEmail, buildTournamentRoundReadyEmail, buildTournamentFinalEmail } = await loadTsModule("src/server/email/templates.ts");
+  const { buildTournamentJoinedEmail, buildTournamentRoundReadyEmail, buildTournamentFinalEmail, buildTournamentStartReminderEmail } = await loadTsModule("src/server/email/templates.ts");
   const details = {
     tournamentName: "Accra Friday Night <Open>",
     slug: "accra-friday-night",
@@ -153,6 +153,28 @@ test("tournament emails render joined, round-ready, and final states with Koala 
   assert.match(finalMail.html, /\+312/);
   assert.match(finalMail.html, /See final standings/);
   assert.match(finalMail.text, /\/tournaments\/accra-friday-night\/report/);
+
+  const reminder24 = buildTournamentStartReminderEmail({
+    recipientHandle: "ada_ok",
+    recipientName: "Ada <Okafor>",
+    details,
+    lead: "24h",
+  });
+  assert.match(reminder24.subject, /Coming up: Accra Friday Night/);
+  assert.match(reminder24.html, /\/email\/banner-tournament\.png/);
+  assert.match(reminder24.html, /Go to tournament room/);
+  assert.ok(!reminder24.html.includes("<Okafor>"));
+  assert.ok(!reminder24.html.includes("<Open>"));
+  assert.match(reminder24.text, /\/tournaments\/accra-friday-night/);
+
+  const reminder1 = buildTournamentStartReminderEmail({
+    recipientHandle: "ada_ok",
+    recipientName: "Ada Okafor",
+    details,
+    lead: "1h",
+  });
+  assert.match(reminder1.subject, /Starting soon: Accra Friday Night/);
+  assert.match(reminder1.html, /Starting soon/);
 });
 
 test("weekly PostHog-style digest escapes handles, embeds mascot art, and spotlights Top 3", async () => {

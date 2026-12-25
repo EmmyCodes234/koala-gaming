@@ -606,6 +606,62 @@ export function buildTournamentFinalEmail(params: {
   return { subject, html, text };
 }
 
+export function buildTournamentStartReminderEmail(params: {
+  recipientHandle: string;
+  recipientName: string;
+  details: TournamentEmailDetails;
+  lead: "24h" | "1h";
+}): { subject: string; html: string; text: string } {
+  const baseUrl = getPublicSiteUrl();
+  const roomUrl = `${baseUrl}/tournaments/${encodeURIComponent(params.details.slug)}`;
+  const firstName = params.recipientName.trim().split(/\s+/)[0] || params.recipientHandle;
+  const when = formatTournamentWhen(params.details.startsAt);
+  const soon = params.lead === "1h";
+  const subject = soon
+    ? `Starting soon: ${params.details.tournamentName}`
+    : `Coming up: ${params.details.tournamentName}`;
+  const headline = soon ? "Starting soon — see you there" : "Coming up soon";
+
+  const html = renderEmailShell({
+    preheader: soon
+      ? `${params.details.tournamentName} starts soon — ${when}.`
+      : `${params.details.tournamentName} is coming up — ${when}.`,
+    bannerPath: "/email/banner-tournament.png",
+    bannerAlt: "Koala tournament banner",
+    headline,
+    bodyHtml: `
+      <p style="margin:0 0 12px 0;">
+        Hi ${escapeHtml(firstName)}, <strong>${escapeHtml(params.details.tournamentName)}</strong> starts ${escapeHtml(when)}.
+      </p>
+      ${tournamentDetailsBlock(params.details)}
+      <p style="margin:0;">
+        Be signed in and in the room a few minutes early — pairings appear there once the director publishes the first round.
+      </p>
+    `,
+    ctaLabel: "Go to tournament room",
+    ctaUrl: roomUrl,
+    ctaTone: "gold",
+    footnote:
+      "You're getting this because you're entered in this event. Manage email preferences in your Koala settings.",
+  });
+
+  const text = [
+    subject,
+    "",
+    `Hi ${firstName}, ${params.details.tournamentName} starts ${when}.`,
+    "",
+    `Format: ${params.details.kindLabel} · ${params.details.kindLabel === "Arena" ? "Arena" : `${params.details.totalRounds} rounds`}`,
+    `Game: ${params.details.dictionary} · ${params.details.minutesPerSide} min/side · ${params.details.rated ? "Rated" : "Casual"}`,
+    `Where: ${params.details.whereLabel}`,
+    "",
+    `Go to tournament room: ${roomUrl}`,
+    "",
+    "— Koala (koalas.lol)",
+  ].join("\n");
+
+  return { subject, html, text };
+}
+
 export interface WeeklySpotlightPlayer {
   rank: number;
   name: string;

@@ -47,6 +47,7 @@ import {
   type VisibilityMode,
   type WhereMode,
 } from "@/lib/tournaments";
+import { dueStartReminder, type TournamentStartReminderKey } from "@/lib/tournaments";
 import {
   buildExportPreflight,
   generateStandingsCsv,
@@ -66,7 +67,7 @@ import {
   type StoredGameRecord,
 } from "./gameStore";
 import { awardSantaPodiumTrophies } from "./santa";
-import { buildTournamentFinalEmail, buildTournamentJoinedEmail, buildTournamentRoundReadyEmail } from "./email/templates";
+import { buildTournamentFinalEmail, buildTournamentJoinedEmail, buildTournamentRoundReadyEmail, buildTournamentStartReminderEmail } from "./email/templates";
 import { sendKoalaEmailBackground } from "./email/resend";
 
 interface RawRoomBundle {
@@ -494,6 +495,100 @@ async function sendTournamentFinalEmails(tournament: TournamentRecord): Promise<
   } catch {
     // Never block finish on email.
   }
+}
+
+async function sendTournamentStartReminderEmails(
+  tournament: TournamentRecord,
+  lead: TournamentStartReminderKey,
+): Promise<number> {
+  const bundle = await convexQuery<RawRoomBundle | null>(api.tournaments.getRoomBundle, {
+    tournamentId: tournament.id,
+  });
+  if (!bundle) return 0;
+  const details = tournamentEmailDetails(tournament);
+  let sent = 0;
+  for (const entry of bundle.entries) {
+    if (
+      entry.status !== "registered" &&
+      entry.status !== "checked_in" &&
+      entry.status !== "active"
+    ) {
+      continue;
+    }
+    if (entry.handle.toLowerCase().startsWith("guest_")) continue;
+    try {
+      const privateUser = await getPrivateUserByHandle(entry.handle);
+      if (!privateUser?.email || privateUser.isGuest) continue;
+      if (privateUser.preferences?.emailNotifications === false) continue;
+      const mail = buildTournamentStartReminderEmail({
+        recipientHandle: entry.handle,
+        recipientName: privateUser.fullName || entry.name || entry.handle,
+        details,
+        lead,
+      });
+      sendKoalaEmailBackground({
+        to: privateUser.email,
+        subject: mail.subject,
+        html: mail.html,
+        text: mail.text,
+      });
+      sent += 1;
+    } catch {
+      // Never block the reminder sweep on one recipient.
+    }
+  }
+  return sent;
+}
+
+/**
+ * Scheduled start reminders: email entrants 24h and 1h before `startsAt`.
+ * Candidates come from the noticeboard listing (most recently updated
+ * tournaments); a dedicated upcoming-for-sweep Convex query can replace
+ * this later. Each reminder is claimed on the tournament record first
+ * (OCC on revision), so restarts or overlapping sweeps never double-send.
+ */
+async function sweepStartReminders(now: number): Promise<number> {
+  if (process.env.KOALA_TOURNAMENT_REMINDER_EMAILS === "0") return 0;
+  const horizon = now + 24 * 60 * 60_000;
+  const candidates = await convexQuery<TournamentRecord[]>(api.tournaments.listNoticeboard, {
+    limit: 120,
+  }).catch(() => [] as TournamentRecord[]);
+  let sent = 0;
+  for (const t of candidates) {
+    if (!Number.isFinite(t.startsAt) || t.startsAt <= now || t.startsAt > horizon) continue;
+    const lead = dueStartReminder(t, now);
+    if (!lead) continue;
+    const claimedKeys = Array.from(new Set([...(t.startRemindersSent ?? []), lead]));
+    let claimed: TournamentRecord;
+    try {
+      claimed = await convexMutation<TournamentRecord>(api.tournaments.putTournament, {
+        tournament: { ...t, startRemindersSent: claimedKeys },
+        expectedRevision: t.revision,
+      });
+    } catch {
+      continue; // Record changed under us; the next sweep re-evaluates.
+    }
+    let recipients = 0;
+    try {
+      recipients = await sendTournamentStartReminderEmails(claimed, lead);
+    } catch (err) {
+      console.error("[koala] tournament start reminder failed", t.id, lead, err);
+    }
+    sent += 1;
+    await appendAuditLog(t.id, {
+      actorUserId: t.hostUserId,
+      actorHandle: t.hostHandle,
+      role: "system",
+      action: "tournament.start_reminder_sent",
+      target: t.id,
+      after: { lead, recipients },
+    }).catch(() => null);
+    await appendFeedItem(t.id, {
+      kind: "event_state",
+      text: `Start reminder (${lead}) sent to ${recipients} entrant${recipients === 1 ? "" : "s"}.`,
+    }).catch(() => null);
+  }
+  return sent;
 }
 
 export async function createTournament(
@@ -2497,7 +2592,7 @@ async function sweepOneTournament(
  */
 export async function sweepTournamentTimers(
   now = Date.now(),
-): Promise<{ walkovers: number; autoPairs: number; scanned: number }> {
+): Promise<{ walkovers: number; autoPairs: number; scanned: number; reminders: number }> {
   const live = await convexQuery<TournamentRecord[]>(api.tournaments.listLiveForSweep, {});
   let walkovers = 0;
   let autoPairs = 0;
@@ -2518,7 +2613,13 @@ export async function sweepTournamentTimers(
   } catch (err) {
     console.error("[tournaments] Santa podium trophy sweep failed", err);
   }
-  return { walkovers, autoPairs, scanned: live.length };
+  let reminders = 0;
+  try {
+    reminders = await sweepStartReminders(now);
+  } catch (err) {
+    console.error("[koala] tournament start-reminder sweep failed", err);
+  }
+  return { walkovers, autoPairs, scanned: live.length, reminders };
 }
 
 let tournamentSweepTimer: ReturnType<typeof setInterval> | null = null;
@@ -2531,10 +2632,10 @@ export function startTournamentSweeper(intervalMs = 30_000): void {
     if (tournamentSweepInFlight) return;
     tournamentSweepInFlight = true;
     try {
-      const { walkovers, autoPairs, scanned } = await sweepTournamentTimers();
-      if (walkovers > 0 || autoPairs > 0) {
+      const { walkovers, autoPairs, scanned, reminders } = await sweepTournamentTimers();
+      if (walkovers > 0 || autoPairs > 0 || reminders > 0) {
         console.log(
-          `[koala] tournament sweep: ${walkovers} walkover(s), ${autoPairs} auto-paired round(s) (${scanned} live scanned)`,
+          `[koala] tournament sweep: ${walkovers} walkover(s), ${autoPairs} auto-paired round(s), ${reminders} start reminder(s) (${scanned} live scanned)`,
         );
       }
     } catch (err) {

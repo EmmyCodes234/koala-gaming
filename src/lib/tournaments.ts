@@ -140,6 +140,8 @@ export interface TournamentRecord {
   canopyEventId?: string;
   seriesId?: string;
   recurrence?: "none" | "weekly" | "biweekly" | "monthly";
+  /** Start-reminder keys already claimed by the email sweeper ("24h" | "1h"). */
+  startRemindersSent?: string[];
   lastExportedRevision?: number;
   revision: number;
   createdAt: number;
@@ -2015,6 +2017,33 @@ export function pickNextUpItem(input: {
   candidates.sort((a, b) => b.urgency - a.urgency);
   const top = candidates[0];
   return { ...top, moreCount: Math.max(0, candidates.length - 1) };
+}
+
+export type TournamentStartReminderKey = "24h" | "1h";
+
+/**
+ * Scheduled start-reminder due logic for the tournament email sweeper.
+ * Returns the single most-urgent unsent reminder whose window contains
+ * `now`, or null. Windows: "24h" fires while start is (1h, 24h] away,
+ * "1h" while start is (0, 1h] away. If the server was down for a whole
+ * window that reminder is skipped rather than sent stale, and the next
+ * window's reminder still fires. Only pre-live statuses are eligible.
+ */
+export function dueStartReminder(
+  t: Pick<TournamentRecord, "status" | "startsAt" | "startRemindersSent">,
+  now: number,
+): TournamentStartReminderKey | null {
+  if (t.status !== "registration" && t.status !== "scheduled" && t.status !== "checkin") {
+    return null;
+  }
+  if (!Number.isFinite(t.startsAt)) return null;
+  const msUntilStart = t.startsAt - now;
+  if (msUntilStart <= 0) return null;
+  const sent = new Set(t.startRemindersSent ?? []);
+  const HOUR_MS = 60 * 60_000;
+  if (msUntilStart <= HOUR_MS) return sent.has("1h") ? null : "1h";
+  if (msUntilStart <= 24 * HOUR_MS) return sent.has("24h") ? null : "24h";
+  return null;
 }
 
 /** Flow B7: auto-checked readiness checklist with direct setting anchors. */

@@ -220,6 +220,40 @@ test("pickNextUpItem prioritizes table set > waiting/nudge > live > recorded sli
   assert.match(item.line, /nudged you/);
 });
 
+test("dueStartReminder fires 24h/1h windows once, only pre-live, never stale", async () => {
+  const trn = await loadBundle("src/lib/tournaments.ts");
+  const now = Date.UTC(2026, 11, 25, 12, 0, 0);
+  const H = 60 * 60_000;
+  const mk = (over) => ({ status: "registration", startsAt: now + 23 * H, startRemindersSent: [], ...over });
+
+  assert.equal(trn.dueStartReminder(mk({ startsAt: now + 25 * H }), now), null);
+  assert.equal(trn.dueStartReminder(mk({}), now), "24h");
+  assert.equal(trn.dueStartReminder(mk({ startRemindersSent: ["24h"] }), now), null);
+  assert.equal(trn.dueStartReminder(mk({ startsAt: now + 2 * H }), now), "24h");
+  assert.equal(trn.dueStartReminder(mk({ startsAt: now + 30 * 60_000 }), now), "1h");
+  assert.equal(
+    trn.dueStartReminder(mk({ startsAt: now + 30 * 60_000, startRemindersSent: ["24h"] }), now),
+    "1h",
+  );
+  assert.equal(
+    trn.dueStartReminder(mk({ startsAt: now + 30 * 60_000, startRemindersSent: ["1h"] }), now),
+    null,
+  );
+  assert.equal(
+    trn.dueStartReminder(mk({ startsAt: now + 30 * 60_000, startRemindersSent: ["24h", "1h"] }), now),
+    null,
+  );
+  // Eligible pre-live statuses.
+  assert.equal(trn.dueStartReminder(mk({ status: "scheduled", startsAt: now + 30 * 60_000 }), now), "1h");
+  assert.equal(trn.dueStartReminder(mk({ status: "checkin", startsAt: now + 5 * H }), now), "24h");
+  // Ineligible statuses and past starts never fire.
+  for (const status of ["draft", "live", "paused", "final", "archived", "cancelled", "voided"]) {
+    assert.equal(trn.dueStartReminder(mk({ status, startsAt: now + 30 * 60_000 }), now), null, status);
+  }
+  assert.equal(trn.dueStartReminder(mk({ startsAt: now - H }), now), null);
+  assert.equal(trn.dueStartReminder(mk({ startsAt: now }), now), null);
+});
+
 test("buildPairingPreview surfaces repeats and buildChooserOptions gives real 2-round lines", async () => {
   const trn = await loadBundle("src/lib/tournaments.ts");
   const entries = [
