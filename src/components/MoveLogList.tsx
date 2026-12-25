@@ -127,7 +127,7 @@ export const MoveLogList = memo(function MoveLogList({
               <div className="flex min-w-0 items-center gap-1.5">
                 <span
                   title={m.hookedWord}
-                  className={`min-w-0 text-[14px] font-bold [overflow-wrap:anywhere] ${
+                  className={`min-w-0 truncate text-[14px] font-bold ${
                     isOvertime
                       ? "text-crimson-ink"
                       : m.kind === "play"
@@ -146,7 +146,10 @@ export const MoveLogList = memo(function MoveLogList({
                 <ChallengeVerdict challenged={m.challenged} result={m.challengeResult} />
               </div>
               {detailed && m.rackStr && (
-                <div className="mt-0.5 text-[11.5px] tracking-[0.08em] text-muted [overflow-wrap:anywhere]">
+                <div
+                  title={rackNotation(m)}
+                  className="mt-0.5 truncate text-[11.5px] tracking-[0.08em] text-muted"
+                >
                   {rackNotation(m)}
                 </div>
               )}

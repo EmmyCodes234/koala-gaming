@@ -907,8 +907,8 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
       : {};
   const bestCompareMode = compareActive?.mode === "best";
   const centerWidthClass = compareActive
-    ? "lg:w-[min(100%,calc(100dvh-270px))]"
-    : "lg:w-[min(100%,calc(100dvh-225px))]";
+    ? "lg:w-[min(100%,calc(100dvh-235px))]"
+    : "lg:w-[min(100%,calc(100dvh-180px))]";
   const stepFirst = () => setViewPly(0);
   const stepPrev = () => setViewPly(Math.max(0, curPly - 1));
   const stepNext = () => {
@@ -931,7 +931,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
     <AppShell active="watch" compact lockDesktopHeight focus>
       {realtimeWatcher}
       <div className="h-full overflow-y-auto pb-16 lg:overflow-hidden lg:pb-0">
-        <main className="mx-auto grid w-full max-w-[1280px] grid-cols-1 gap-4 p-4 lg:h-full lg:min-h-0 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] lg:gap-5 lg:p-5">
+        <main className="mx-auto grid w-full max-w-[1280px] lg:max-w-[1440px] grid-cols-1 gap-4 p-4 lg:h-full lg:min-h-0 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] lg:gap-5 lg:p-5">
           {/* ================= LEFT COLUMN (Desktop): Back + Players/Crowd Chat + Bottom Analyzer Card ================= */}
           <aside className="hidden flex-col gap-3.5 lg:col-span-3 lg:flex lg:min-h-0 lg:overflow-y-auto lg:pr-1">
             <Link
@@ -1186,7 +1186,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
 
           {/* ================= CENTER COLUMN: Mobile Top HUD + 15x15 Board + Racks Beneath + Simple << < > >> Bar ================= */}
           <section className="flex min-h-0 flex-col items-center justify-start lg:col-span-6 lg:min-h-0 lg:justify-start lg:overflow-y-auto">
-            <div className="mb-1 flex w-full max-w-[540px] lg:hidden">
+            <div className="mb-1 flex w-full max-w-[540px] lg:max-w-[720px] lg:hidden">
               <Link
                 href={backTarget.href}
                 className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-ink-3 transition hover:text-ink"
@@ -1197,7 +1197,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
             </div>
 
             {/* Mobile Top Score HUDs */}
-            <div className="mb-2 grid w-full max-w-[540px] grid-cols-2 gap-2 tabular-nums lg:hidden">
+            <div className="mb-2 grid w-full max-w-[540px] lg:max-w-[720px] grid-cols-2 gap-2 tabular-nums lg:hidden">
               {[
                 { pl: game.playerOne, score: viewState.p1Score, idx: 0 },
                 { pl: game.playerTwo, score: viewState.p2Score, idx: 1 },
@@ -1268,7 +1268,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
 
             <div
               ref={boardRef}
-              className={`relative w-full max-w-[540px] ${centerWidthClass}`}
+              className={`relative w-full max-w-[540px] lg:max-w-[720px] ${centerWidthClass}`}
             >
               <LiveGameBoard
                 board={viewState.board}
@@ -1282,7 +1282,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
             </div>
 
             {compareActive ? (
-              <div className={`w-full max-w-[540px] ${centerWidthClass}`}>
+              <div className={`w-full max-w-[540px] lg:max-w-[720px] ${centerWidthClass}`}>
                 <KoachBoardCompareBar
                   played={compareActive.moment.playedMove}
                   best={compareActive.moment.bestMove}
@@ -1312,7 +1312,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
               const activeRack = game.status === "done" || canShowLiveRacks ? rawActiveRack : [];
               const tileClass = tileStyleClassName(prefs.tileStyle);
               return (
-                <div className={`mt-2 flex w-full max-w-[540px] flex-col items-center gap-1.5 ${centerWidthClass}`}>
+                <div className={`mt-2 flex w-full max-w-[540px] lg:max-w-[720px] flex-col items-center gap-1.5 ${centerWidthClass}`}>
                   <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center text-[11px]">
                     <PlayerAvatar src={activePlayer.avatarUrl} name={activePlayer.name} size={18} />
                     <span className="font-bold text-ink">{activePlayer.name}&apos;s rack</span>
@@ -1366,7 +1366,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
             {game.status === "done" && game.rematchGameId && (
               <Link
                 href={`/watch/${game.rematchGameId}`}
-                className={`flex w-full max-w-[540px] items-center justify-between gap-2 rounded-[12px] border border-emerald/40 bg-emerald/15 px-3.5 py-2.5 text-xs text-ink transition hover:bg-emerald/25 ${centerWidthClass}`}
+                className={`flex w-full max-w-[540px] lg:max-w-[720px] items-center justify-between gap-2 rounded-[12px] border border-emerald/40 bg-emerald/15 px-3.5 py-2.5 text-xs text-ink transition hover:bg-emerald/25 ${centerWidthClass}`}
               >
                 <span className="inline-flex items-center gap-2 font-bold">
                   <span className="animate-live-breath h-1.5 w-1.5 rounded-full bg-emerald" />
@@ -1599,7 +1599,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
               </div>
             )}
 
-            <div className="mx-auto w-full max-w-[540px] lg:hidden">
+            <div className="mx-auto w-full max-w-[540px] lg:max-w-[720px] lg:hidden">
               <GameInfoStrip
                 compactMobile
                 dictionary={game.dictionary}

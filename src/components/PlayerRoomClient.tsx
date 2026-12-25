@@ -2154,7 +2154,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     <AppShell active="play" compact lockDesktopHeight focus>
       {realtimeWatcher}
       <div className="h-full overflow-y-auto lg:overflow-hidden">
-        <main className="mx-auto grid w-full max-w-[1280px] grid-cols-1 gap-4 p-4 lg:h-full lg:min-h-0 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] lg:gap-5 lg:p-5">
+        <main className="mx-auto grid w-full max-w-[1280px] lg:max-w-[1440px] grid-cols-1 gap-4 p-4 lg:h-full lg:min-h-0 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] lg:gap-5 lg:p-5">
           {/* ================= LEFT COLUMN (Desktop): Back + Players/Chat/Notes ================= */}
           <aside className="hidden flex-col gap-3 lg:col-span-3 lg:flex lg:min-h-0 lg:overflow-y-auto">
             <Link
@@ -2370,7 +2370,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
           {/* ================= CENTER COLUMN: Mobile Top HUD -> Board -> Rack -> Action Bar ================= */}
           <section className="flex min-h-0 flex-col items-center justify-start lg:col-span-6 lg:min-h-0 lg:justify-start lg:overflow-y-auto">
             {(isOffline || syncDegraded) && (
-              <div className="mb-2 flex w-full max-w-[540px] items-center justify-center gap-2 rounded-[10px] border border-crimson/40 bg-crimson/15 px-3 py-1.5 text-center text-[11px] font-bold text-crimson-ink lg:w-[min(100%,calc(100dvh-180px))]">
+              <div className="mb-2 flex w-full max-w-[540px] lg:max-w-[720px] items-center justify-center gap-2 rounded-[10px] border border-crimson/40 bg-crimson/15 px-3 py-1.5 text-center text-[11px] font-bold text-crimson-ink lg:w-[min(100%,calc(100dvh-180px))]">
                 <span className="h-2 w-2 animate-pulse rounded-full bg-crimson" />
                 <span>
                   {isOffline ? "You appear offline — reconnecting…" : "Reconnecting to live table…"}
@@ -2379,7 +2379,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
             )}
 
             {pausedForReady && (
-              <div className="mb-2 w-full max-w-[540px] rounded-[10px] border border-sky/35 bg-sky/10 px-3 py-1.5 text-center text-[11px] font-bold text-sky-ink lg:w-[min(100%,calc(100dvh-180px))]">
+              <div className="mb-2 w-full max-w-[540px] lg:max-w-[720px] rounded-[10px] border border-sky/35 bg-sky/10 px-3 py-1.5 text-center text-[11px] font-bold text-sky-ink lg:w-[min(100%,calc(100dvh-180px))]">
                 Waiting for both players to load — Turn 1 clock starts automatically once ready.
               </div>
             )}
@@ -2387,7 +2387,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
             {game.status === "live" &&
               game.abortRequestedBy !== undefined &&
               game.abortRequestedBy !== mySeat && (
-                <div className="mb-2 flex w-full max-w-[540px] flex-wrap items-center justify-between gap-2 rounded-[11px] border border-gold/45 bg-gold/10 px-3.5 py-2 text-xs lg:w-[min(100%,calc(100dvh-180px))]">
+                <div className="mb-2 flex w-full max-w-[540px] lg:max-w-[720px] flex-wrap items-center justify-between gap-2 rounded-[11px] border border-gold/45 bg-gold/10 px-3.5 py-2 text-xs lg:w-[min(100%,calc(100dvh-180px))]">
                   <span className="font-bold text-gold-ink">
                     {oppPlayer.name} offered to abort the match.
                   </span>
@@ -2402,7 +2402,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               )}
 
             {/* MOBILE TOP HUD (Turn-order: 1st player Left, 2nd player Right) */}
-            <div className="mb-3 grid w-full max-w-[540px] grid-cols-2 gap-3 tabular-nums lg:hidden">
+            <div className="mb-3 grid w-full max-w-[540px] lg:max-w-[720px] grid-cols-2 gap-3 tabular-nums lg:hidden">
               {orderedHudSeats.map(({ seat, player: pl, score, isSelf, turnOrderLabel }) => {
                 const isTurn = game.status === "live" && game.turnIndex === seat;
                 const activeBorder = isSelf
@@ -2493,7 +2493,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 viewers={game.activeViewers}
                 count={game.viewerCount}
                 compact
-                className="mb-3 w-full max-w-[540px] lg:hidden"
+                className="mb-3 w-full max-w-[540px] lg:max-w-[720px] lg:hidden"
               />
             ) : null}
 
@@ -2501,7 +2501,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               (seriesStats.totalGames > 0 ||
                 Boolean(game.seriesId) ||
                 (game.seriesGameNumber ?? 1) > 1) && (
-                <div className="mb-2 flex w-full max-w-[540px] flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-[10px] border border-line bg-rail px-3 py-1.5 text-[11px] tabular-nums lg:hidden">
+                <div className="mb-2 flex w-full max-w-[540px] lg:max-w-[720px] flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-[10px] border border-line bg-rail px-3 py-1.5 text-[11px] tabular-nums lg:hidden">
                   <span className="font-bold text-muted">
                     {game.seriesId || (game.seriesGameNumber ?? 1) > 1
                       ? `Series · Game ${game.seriesGameNumber ?? 1}`
@@ -2520,7 +2520,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               )}
 
             {game.status === "waiting" && (
-              <div className="mb-2 flex w-full max-w-[540px] items-center justify-between gap-3 rounded-[12px] border border-gold/35 bg-gold/10 px-3.5 py-2 text-xs">
+              <div className="mb-2 flex w-full max-w-[540px] lg:max-w-[720px] items-center justify-between gap-3 rounded-[12px] border border-gold/35 bg-gold/10 px-3.5 py-2 text-xs">
                 <div className="min-w-0 flex-1 leading-snug">
                   <div className="font-bold text-gold-ink">Waiting for opponent</div>
                   <div className="mt-0.5 break-all text-[11px] font-medium text-gold-ink">
@@ -2550,7 +2550,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
 
             <div
               ref={boardRef}
-              className={`relative w-full max-w-[540px] ${centerWidthClass}`}
+              className={`relative w-full max-w-[540px] lg:max-w-[720px] ${centerWidthClass}`}
             >
               <LiveGameBoard
                 board={mergedBoard}
@@ -2580,7 +2580,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
             </div>
 
             {compareActive ? (
-              <div className={`w-full max-w-[540px] ${centerWidthClass}`}>
+              <div className={`w-full max-w-[540px] lg:max-w-[720px] ${centerWidthClass}`}>
                 <KoachBoardCompareBar
                   played={compareActive.moment.playedMove}
                   best={compareActive.moment.bestMove}
@@ -2602,13 +2602,13 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
             ) : null}
 
             {notice && (
-              <div className="mt-1.5 w-full max-w-[540px] rounded-[10px] bg-rail px-3 py-1.5 text-center text-[11px] font-bold leading-snug text-gold-ink ring-1 ring-line lg:w-[min(100%,calc(100dvh-180px))]">
+              <div className="mt-1.5 w-full max-w-[540px] lg:max-w-[720px] rounded-[10px] bg-rail px-3 py-1.5 text-center text-[11px] font-bold leading-snug text-gold-ink ring-1 ring-line lg:w-[min(100%,calc(100dvh-180px))]">
                 {notice}
               </div>
             )}
 
             {awaitingOutplay && (
-              <div className="mt-1.5 w-full max-w-[540px] rounded-[12px] bg-gold/[0.12] px-3.5 py-2.5 text-left text-[11.5px] leading-snug text-ink ring-1 ring-gold/40 lg:w-[min(100%,calc(100dvh-180px))]">
+              <div className="mt-1.5 w-full max-w-[540px] lg:max-w-[720px] rounded-[12px] bg-gold/[0.12] px-3.5 py-2.5 text-left text-[11.5px] leading-snug text-ink ring-1 ring-gold/40 lg:w-[min(100%,calc(100dvh-180px))]">
                 <span className="font-extrabold">
                   {oppPlayer?.name ?? "Your opponent"} played their last tiles.
                 </span>{" "}
@@ -2619,14 +2619,14 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
             )}
 
             {canDraft && !isMyTurn && (
-              <div className="mt-1.5 w-full max-w-[540px] rounded-[10px] bg-sky/20 px-3 py-1.5 text-center text-[11px] font-bold leading-snug text-sky-ink ring-1 ring-sky/30 lg:w-[min(100%,calc(100dvh-180px))]">
+              <div className="mt-1.5 w-full max-w-[540px] lg:max-w-[720px] rounded-[10px] bg-sky/20 px-3 py-1.5 text-center text-[11px] font-bold leading-snug text-sky-ink ring-1 ring-sky/30 lg:w-[min(100%,calc(100dvh-180px))]">
                 Pre-move: place tiles now — press Play on your turn
                 {drafted.length > 0 ? ` (${drafted.length} queued)` : ""}
               </div>
             )}
 
             {/* Woogles Rack Row: Recall (↓) + 7 Draggable Tiles + Shuffle (↻) */}
-            <div className={`mt-2.5 flex w-full max-w-[540px] items-center justify-between gap-2 ${centerWidthClass}`}>
+            <div className={`mt-2.5 flex w-full max-w-[540px] lg:max-w-[720px] items-center justify-between gap-2 ${centerWidthClass}`}>
               <button
                 type="button"
                 onClick={handleRecall}
@@ -2829,7 +2829,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   </div>
                 )}
                 {currentUser?.isGuest && (
-                  <div className="mt-2 flex w-full max-w-[540px] flex-col gap-2 rounded-[12px] border border-line bg-rail px-4 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between lg:w-[min(100%,calc(100dvh-180px))]">
+                  <div className="mt-2 flex w-full max-w-[540px] lg:max-w-[720px] flex-col gap-2 rounded-[12px] border border-line bg-rail px-4 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between lg:w-[min(100%,calc(100dvh-180px))]">
                     <span className="text-ink-3">
                       Playing as a guest — claim your handle to keep this game &amp; track ratings.
                     </span>
@@ -2846,7 +2846,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
             ) : (
               <>
                 {/* Desktop 5-Button Action Strip: Options | Pass | Challenge | Exchange | Play */}
-                <div className="relative mt-2 hidden w-full max-w-[540px] grid-cols-5 gap-2 lg:grid lg:w-[min(100%,calc(100dvh-180px))]">
+                <div className="relative mt-2 hidden w-full max-w-[540px] lg:max-w-[720px] grid-cols-5 gap-2 lg:grid lg:w-[min(100%,calc(100dvh-180px))]">
               <div className="relative" ref={optionsRef}>
                 <button
                   type="button"
@@ -3029,7 +3029,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
             </div>
 
             {/* Mobile 3-Column Woogles Action Grid: [Options/Pass] | [Tall Play] | [Challenge/Exchange] */}
-            <div className="mt-2.5 grid w-full max-w-[540px] grid-cols-3 gap-2 lg:hidden">
+            <div className="mt-2.5 grid w-full max-w-[540px] lg:max-w-[720px] grid-cols-3 gap-2 lg:hidden">
               <button
                 type="button"
                 onClick={() => setShortcutsOpen(true)}
@@ -3147,7 +3147,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
             </div>
             )}
 
-            <div className="mx-auto w-full max-w-[540px] lg:hidden">
+            <div className="mx-auto w-full max-w-[540px] lg:max-w-[720px] lg:hidden">
               <GameInfoStrip
                 compactMobile
                 dictionary={game.dictionary}
