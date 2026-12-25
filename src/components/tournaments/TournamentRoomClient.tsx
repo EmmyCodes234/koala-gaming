@@ -34,6 +34,7 @@ import { BadgeMedal } from "../badges/BadgeMedal";
 import { FoundingBadge } from "../badges/FoundingBadge";
 import { DirectorPanel } from "./DirectorPanel";
 import { ResultSheetModal } from "./ResultSheetModal";
+import { TournamentChat } from "./TournamentChat";
 import { useDialogFocus } from "../useDialogFocus";
 
 type BatonAction =
@@ -654,7 +655,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
   const [feedExpanded, setFeedExpanded] = useState(false);
   const [tabChoice, setTabChoice] = useState<"tables" | "standings" | "run" | null>(null);
   const [viewRound, setViewRound] = useState<number | null>(null);
-  const [leftTab, setLeftTab] = useState<"players" | "room">("players");
+  const [leftTab, setLeftTab] = useState<"players" | "room" | "chat">("players");
   const [copiedLink, setCopiedLink] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const disputeDialogRef = useRef<HTMLDivElement>(null);
@@ -1336,6 +1337,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                   [
                     { id: "players", label: "Players" },
                     { id: "room", label: "Room" },
+                    { id: "chat", label: "Chat" },
                   ] as const
                 ).map((tab) => (
                   <button
@@ -1442,6 +1444,13 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                     );
                   })}
                 </div>
+              ) : leftTab === "chat" ? (
+                <TournamentChat
+                  slug={slug}
+                  messages={room.chat ?? []}
+                  isCrew={room.isCrew}
+                  onChanged={() => void refresh()}
+                />
               ) : (
                 <div className="flex min-h-0 flex-1 flex-col">
                   <div className="flex shrink-0 items-center justify-between px-4 py-2.5">

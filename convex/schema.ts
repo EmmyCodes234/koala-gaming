@@ -204,6 +204,15 @@ export default defineSchema({
     .index("by_public_id", ["id"])
     .index("by_tournamentId_and_createdAt", ["tournamentId", "createdAt"]),
 
+  tournamentChat: defineTable({
+    data: v.any(),
+    id: v.string(),
+    tournamentId: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_public_id", ["id"])
+    .index("by_tournamentId_and_createdAt", ["tournamentId", "createdAt"]),
+
   hostRules: defineTable({
     data: v.any(),
     userId: v.string(),

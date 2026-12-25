@@ -39,6 +39,7 @@ import {
   type TableSeat,
   type TournamentAuditEntry,
   type TournamentEntry,
+  type TournamentChatItem,
   type TournamentFeedItem,
   type TournamentRecord,
   type TournamentRound,
@@ -71,6 +72,7 @@ interface RawRoomBundle {
   rounds: TournamentRound[];
   tables: TournamentTable[];
   feed: TournamentFeedItem[];
+  chat?: TournamentChatItem[];
   /** Set when a read hit its safety cap; write paths must refuse it. */
   truncated?: { entries: boolean; rounds: boolean; tables: boolean };
 }
@@ -94,6 +96,7 @@ export interface TournamentRoomSnapshot {
   rounds: TournamentRound[];
   tables: TournamentTable[];
   feed: TournamentFeedItem[];
+  chat: TournamentChatItem[];
   standings: StandingRow[];
   myEntry: TournamentEntry | null;
   myTable: TournamentTable | null;
@@ -115,6 +118,7 @@ export interface WaitingRoomSnapshot {
   nudgeCooldownMs: number;
   /** Latest director announcement, mirrored so waiting players see it too. */
   announcement: TournamentFeedItem | null;
+  chat: TournamentChatItem[];
   /** When the automatic walkover deadline hits for the seated player, if any. */
   walkoverDueAt: number | null;
   walkoverForMe: boolean;
@@ -583,6 +587,7 @@ export async function getTournamentRoom(
     rounds: bundle.rounds.sort((a, b) => a.roundNumber - b.roundNumber),
     tables: tables.sort((a, b) => a.roundNumber - b.roundNumber || a.tableNumber - b.tableNumber),
     feed,
+    chat: bundle.chat ?? [],
     standings,
     myEntry,
     myTable,
@@ -934,6 +939,7 @@ async function resolveTableForSlug(
   table: TournamentTable;
   feed: TournamentFeedItem[];
   rounds: TournamentRound[];
+  chat: TournamentChatItem[];
 } | null> {
   const tournament = await resolveTournamentBySlug(slug, now);
   if (!tournament) return null;
@@ -950,7 +956,7 @@ async function resolveTableForSlug(
   const table =
     matching.find((t) => t.roundNumber === tournament.currentRound) ?? matching[0] ?? null;
   if (!table) return null;
-  return { tournament, table, feed: bundle.feed ?? [], rounds: bundle.rounds ?? [] };
+  return { tournament, table, feed: bundle.feed ?? [], rounds: bundle.rounds ?? [], chat: bundle.chat ?? [] };
 }
 
 function isOccConflict(err: unknown): boolean {
@@ -1146,7 +1152,7 @@ export async function getWaitingRoom(
 ): Promise<WaitingRoomSnapshot | null> {
   const resolved = await resolveTableForSlug(slug, tableNumber, now);
   if (!resolved) return null;
-  let { tournament, table, feed, rounds } = resolved;
+  let { tournament, table, feed, rounds, chat } = resolved;
 
   const isPlayer1 = Boolean(viewerUserId && table.playerOneUserId === viewerUserId);
   const isPlayer2 = Boolean(viewerUserId && table.playerTwoUserId === viewerUserId);
@@ -1216,6 +1222,7 @@ export async function getWaitingRoom(
     holdRemainingMs,
     nudgeCooldownMs,
     announcement: latestDirectorAnnouncement(feed),
+    chat,
     walkoverDueAt: walkover.dueAt,
     walkoverForMe: walkover.winnerSeat !== null && walkover.winnerSeat === mySeatIndex,
   };
@@ -2361,6 +2368,55 @@ export function stopTournamentSweeper(): void {
     clearInterval(tournamentSweepTimer);
     tournamentSweepTimer = null;
   }
+}
+
+export async function postTournamentChat(input: {
+  slug: string;
+  user: PublicUser;
+  text: string;
+}): Promise<{ ok: true; item: TournamentChatItem } | { ok: false; error: string; status: number }> {
+  if (input.user.isGuest) {
+    return { ok: false, error: "Create an account to use the room chat.", status: 401 };
+  }
+  const text = input.text.trim().slice(0, 300);
+  if (!text) return { ok: false, error: "Write a message first.", status: 400 };
+  const tournament = await resolveTournamentBySlug(input.slug);
+  if (!tournament) return { ok: false, error: "Event not found.", status: 404 };
+  const role = getCrewRole(tournament, input.user.id);
+  const now = Date.now();
+  const item: TournamentChatItem = {
+    id: `chat_${now}_${crypto.randomBytes(3).toString("hex")}`,
+    tournamentId: tournament.id,
+    userId: input.user.id,
+    handle: input.user.handle,
+    name: input.user.fullName,
+    text,
+    createdAt: now,
+    isCrew: role !== null,
+  };
+  await convexMutation(api.tournaments.appendChat, { item });
+  return { ok: true, item };
+}
+
+export async function deleteTournamentChat(input: {
+  slug: string;
+  actor: PublicUser;
+  chatId: string;
+}): Promise<{ ok: true } | { ok: false; error: string; status: number }> {
+  const tournament = await resolveTournamentBySlug(input.slug);
+  if (!tournament) return { ok: false, error: "Event not found.", status: 404 };
+  const bundle = await convexQuery<RawRoomBundle | null>(api.tournaments.getRoomBundle, {
+    tournamentId: tournament.id,
+  });
+  const message = (bundle?.chat ?? []).find((c) => c.id === input.chatId);
+  if (!message) return { ok: false, error: "Message not found.", status: 404 };
+  const role = getCrewRole(tournament, input.actor.id);
+  const isAuthor = message.userId !== undefined && message.userId === input.actor.id;
+  if (!isAuthor && role !== "host" && role !== "director") {
+    return { ok: false, error: "Only the author or a director can delete this message.", status: 403 };
+  }
+  await convexMutation(api.tournaments.deleteChat, { id: input.chatId });
+  return { ok: true };
 }
 
 export async function flagTableDispute(input: {

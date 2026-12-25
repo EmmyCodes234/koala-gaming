@@ -100,8 +100,9 @@ test("round robin: 7 rounds over 8 players meet everyone exactly once, firsts ba
   const seen = new Set();
   const tables = [];
   const firstCount = new Map(entries.map((e) => [e.userId, 0]));
+  let liveEntries = entries;
   for (let round = 1; round <= 7; round += 1) {
-    const res = trn.pairRoundEntries({ entries, previousTables: tables, roundNumber: round, ...METHOD("round_robin") });
+    const res = trn.pairRoundEntries({ entries: liveEntries, previousTables: tables, roundNumber: round, ...METHOD("round_robin") });
     assertPartition(trn, res, entries, `rr r${round}`);
     assert.equal(res.pairings.length, 4);
     for (const p of res.pairings) {
@@ -111,6 +112,10 @@ test("round robin: 7 rounds over 8 players meet everyone exactly once, firsts ba
       firstCount.set(p.p1.userId, firstCount.get(p.p1.userId) + 1);
       tables.push(prevTable(p.p1.userId, p.p2.userId, round));
     }
+    // Mirror the server recompute: firsts counts carry into the next round.
+    liveEntries = liveEntries.map((e) =>
+      res.pairings.some((p) => p.p1.userId === e.userId) ? { ...e, firsts: e.firsts + 1 } : e,
+    );
   }
   assert.equal(seen.size, 28);
   for (const [id, n] of firstCount) assert.ok(n === 3 || n === 4, `firsts for ${id}: ${n}`);

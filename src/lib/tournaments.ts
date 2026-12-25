@@ -421,6 +421,17 @@ export interface TournamentFeedItem {
   createdAt: number;
 }
 
+export interface TournamentChatItem {
+  id: string;
+  tournamentId: string;
+  userId?: string;
+  handle: string;
+  name?: string;
+  text: string;
+  createdAt: number;
+  isCrew?: boolean;
+}
+
 export interface TournamentAuditEntry {
   id: string;
   tournamentId: string;
@@ -1326,6 +1337,8 @@ function pairRoundRobin(ctx: PairMethodCtx, pool: TournamentEntry[]): PairMethod
   const m = order.length % 2 === 1 ? order.length + 1 : order.length;
   const cycleIdx = m >= 2 ? Math.floor((ctx.roundNumber - 1) / (m - 1)) : 0;
   return {
+    // Firsts are assigned by fewest-firsts-so-far (entries carry live counts);
+    // odd cycles flip them so repeat fixtures swap who starts.
     pairings: toPairings(pairs, ctx.roundNumber, cycleIdx % 2 === 1),
     byeEntries: byeEntry ? [byeEntry] : [],
   };
@@ -1415,23 +1428,41 @@ function backtrackPair(
   legal: (a: TournamentEntry, b: TournamentEntry) => boolean,
   nodeBudget = 200_000,
 ): Array<[TournamentEntry, TournamentEntry]> | null {
+  const n = ordered.length;
+  if (n % 2 === 1) return null;
+  if (n > 24) {
+    // Oversized field: greedy top-down pass (memoised search needs bitmasks).
+    const remaining = [...ordered];
+    const out: Array<[TournamentEntry, TournamentEntry]> = [];
+    while (remaining.length >= 2) {
+      const a = remaining[0];
+      const idx = remaining.findIndex((b, i) => i > 0 && legal(a, b));
+      if (idx < 0) return null;
+      out.push([a, remaining[idx]]);
+      remaining.splice(idx, 1);
+      remaining.shift();
+    }
+    return out;
+  }
   let nodes = 0;
-  const search = (remaining: TournamentEntry[]): Array<[TournamentEntry, TournamentEntry]> | null => {
-    if (remaining.length === 0) return [];
-    if (remaining.length % 2 === 1) return null;
+  const dead = new Set<number>();
+  const search = (mask: number): Array<[TournamentEntry, TournamentEntry]> | null => {
+    if (mask === 0) return [];
+    if (dead.has(mask)) return null;
     nodes += 1;
     if (nodes > nodeBudget) return null;
-    const [a, ...rest] = remaining;
-    for (let i = 0; i < rest.length; i += 1) {
-      const b = rest[i];
-      if (!legal(a, b)) continue;
-      const next = [...rest.slice(0, i), ...rest.slice(i + 1)];
-      const sub = search(next);
-      if (sub) return [[a, b], ...sub];
+    let a = 0;
+    while (!(mask & (1 << a))) a += 1;
+    for (let j = a + 1; j < n; j += 1) {
+      if (!(mask & (1 << j))) continue;
+      if (!legal(ordered[a], ordered[j])) continue;
+      const sub = search(mask & ~(1 << a) & ~(1 << j));
+      if (sub) return [[ordered[a], ordered[j]], ...sub];
     }
+    dead.add(mask);
     return null;
   };
-  return search(ordered);
+  return search((1 << n) - 1);
 }
 
 function pairAustralian(ctx: PairMethodCtx, pool: TournamentEntry[]): PairMethodResult {
@@ -1443,7 +1474,7 @@ function pairAustralian(ctx: PairMethodCtx, pool: TournamentEntry[]): PairMethod
     for (let i = 0; i < rest.length / 2; i += 1) raw.push([rest[i], rest[rest.length - 1 - i]]);
     return { pairings: toPairings(raw, ctx.roundNumber), byeEntries };
   }
-  let limit = ctx.advanced.resetRound ?? 1;
+  let limit = Math.max(0, (ctx.advanced.resetRound ?? 1) - 1);
   for (;;) {
     const played = playedCountsSince(ctx.previousTables, limit);
     const raw = backtrackPair(rest, (a, b) => !played.has(pairKey(a.userId, b.userId)));
@@ -1470,6 +1501,13 @@ function pairWinGroups(ctx: PairMethodCtx, pool: TournamentEntry[]): PairMethodR
       const topPts = remaining[0].points;
       let group = remaining.filter((p) => p.points === topPts);
       const groupIds = new Set(group.map((p) => p.userId));
+      if (group.length % 2 === 1) {
+        const nextDown = remaining.find((p) => !groupIds.has(p.userId));
+        if (nextDown) {
+          group = [...group, nextDown];
+          groupIds.add(nextDown.userId);
+        }
+      }
 
       let committed: Array<[TournamentEntry, TournamentEntry]> | null = null;
       let carry: TournamentEntry | null = null;
@@ -1522,12 +1560,13 @@ function pairWinGroups(ctx: PairMethodCtx, pool: TournamentEntry[]): PairMethodR
       if (!committed) return null;
       out.push(...committed);
       const consumed = new Set([...groupIds].filter((id) => id !== carry?.userId));
+      if (consumed.size === 0) return null;
       remaining = remaining.filter((p) => !consumed.has(p.userId));
     }
     return out;
   };
 
-  let limit = ctx.advanced.resetRound ?? 1;
+  let limit = Math.max(0, (ctx.advanced.resetRound ?? 1) - 1);
   for (;;) {
     const raw = attemptAll(limit);
     if (raw) return { pairings: toPairings(raw, ctx.roundNumber), byeEntries };

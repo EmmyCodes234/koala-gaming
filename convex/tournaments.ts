@@ -153,12 +153,19 @@ export const getRoomBundle = query({
       .order("desc")
       .take(FEED_LIMIT);
 
+    const chat = await ctx.db
+      .query("tournamentChat")
+      .withIndex("by_tournamentId_and_createdAt", (q) => q.eq("tournamentId", args.tournamentId))
+      .order("desc")
+      .take(60);
+
     return {
       tournament: tournament.data,
       entries: entries.map((e) => e.data),
       rounds: rounds.map((r) => r.data),
       tables: tables.map((t) => t.data),
       feed: feed.map((f) => f.data).reverse(),
+      chat: chat.map((c) => c.data).reverse(),
       truncated: {
         entries: entries.length >= ENTRY_LIMIT,
         rounds: rounds.length >= ROUND_LIMIT,
@@ -960,6 +967,41 @@ export const appendFeed = mutation({
     });
     await touchTournament(ctx, String(item.tournamentId), Date.now());
     return item;
+  },
+});
+
+export const appendChat = mutation({
+  args: { serverKey: v.string(), item: v.any() },
+  handler: async (ctx, args) => {
+    assertServerKey(args.serverKey);
+    const item = args.item as AnyRecord;
+    if (!item || typeof item.id !== "string" || typeof item.tournamentId !== "string") {
+      throw new Error("INVALID_CHAT_ITEM");
+    }
+    const now = typeof item.createdAt === "number" ? item.createdAt : Date.now();
+    await ctx.db.insert("tournamentChat", {
+      data: clean({ ...item, createdAt: now }),
+      id: String(item.id),
+      tournamentId: String(item.tournamentId),
+      createdAt: now,
+    });
+    await touchTournament(ctx, String(item.tournamentId), Date.now());
+    return item;
+  },
+});
+
+export const deleteChat = mutation({
+  args: { serverKey: v.string(), id: v.string() },
+  handler: async (ctx, args) => {
+    assertServerKey(args.serverKey);
+    const row = await ctx.db
+      .query("tournamentChat")
+      .withIndex("by_public_id", (q) => q.eq("id", args.id))
+      .unique();
+    if (!row) return { deleted: false };
+    await ctx.db.delete(row._id);
+    await touchTournament(ctx, row.tournamentId, Date.now());
+    return { deleted: true };
   },
 });
 

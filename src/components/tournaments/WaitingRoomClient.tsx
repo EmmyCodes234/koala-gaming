@@ -23,6 +23,7 @@ import { CountryFlag } from "../CountryFlag";
 import { TournamentTableWatcher } from "../ConvexRealtime";
 import { ErrorBanner, LexiconBadge, Panel } from "../lobby/LobbyBits";
 import { PlayerAvatar } from "../PlayerAvatar";
+import { TournamentChat } from "./TournamentChat";
 
 function SeatSlot({
   seat,
@@ -638,6 +639,18 @@ export function WaitingRoomClient({
               </div>
             )}
           </div>
+        </section>
+
+        <section className="mt-4 overflow-hidden rounded-[16px] border border-line bg-surface">
+          <div className="border-b border-line px-4 py-2.5 text-[12px] font-bold text-muted-2">
+            Room chat
+          </div>
+          <TournamentChat
+            slug={slug}
+            messages={snap.chat ?? []}
+            isCrew={Boolean(user && tournament.crew.some((c) => c.userId === user.id))}
+            onChanged={() => void fetchSnapshot()}
+          />
         </section>
       </div>
     </AppShell>
