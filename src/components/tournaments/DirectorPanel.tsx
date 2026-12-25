@@ -1337,7 +1337,8 @@ export function DirectorPanel({
                 (e) =>
                   !doorSearch.trim() ||
                   e.handleLower.includes(doorSearch.trim().toLowerCase()) ||
-                  e.name.toLowerCase().includes(doorSearch.trim().toLowerCase()),
+                  (e.name.toLowerCase().includes(doorSearch.trim().toLowerCase()) ||
+                    e.handle.toLowerCase().includes(doorSearch.trim().toLowerCase())),
               )
               .map((entry) => {
                 const isHere = entry.status === "checked_in" || entry.status === "active";
@@ -1347,8 +1348,7 @@ export function DirectorPanel({
                     className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-[12.5px]"
                   >
                     <div>
-                      <span className="font-bold text-ink">{entry.name}</span>{" "}
-                      <span className="text-muted">@{entry.handle}</span>
+                      <span title={entry.name} className="font-bold text-ink">@{entry.handle}</span>
                       {entry.status === "no_show" && (
                         <span className="ml-2 font-semibold text-crimson-ink">No-show</span>
                       )}

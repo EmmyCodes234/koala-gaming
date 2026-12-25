@@ -90,9 +90,9 @@ export function ScorecardsClient({ slug }: { slug: string }) {
                 key={card.userId}
                 className="rounded-[12px] border border-line bg-surface p-4 text-center print:break-inside-avoid print:border-black/30"
               >
-                <div className="text-[14px] font-bold break-words text-ink">{card.name}</div>
+                <div title={card.name} className="text-[14px] font-bold break-words text-ink">@{card.handle}</div>
                 <div className="text-[12px] text-muted">
-                  @{card.handle} · {card.divisionName}
+                  {card.divisionName}
                 </div>
                 <div className="mt-2 text-[11px] font-semibold tracking-wide text-muted uppercase">
                   Scan after your game

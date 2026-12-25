@@ -81,6 +81,80 @@ test("password reset, challenge, and security emails avoid internal jargon and l
   assert.ok(!/revoke|session|hash/i.test(security.text), "Security email must stay plain-language");
 });
 
+test("tournament emails render joined, round-ready, and final states with Koala copy", async () => {
+  const { buildTournamentJoinedEmail, buildTournamentRoundReadyEmail, buildTournamentFinalEmail } = await loadTsModule("src/server/email/templates.ts");
+  const details = {
+    tournamentName: "Accra Friday Night <Open>",
+    slug: "accra-friday-night",
+    kindLabel: "Swiss",
+    whereLabel: "Online",
+    dictionary: "CSW24",
+    minutesPerSide: 15,
+    totalRounds: 5,
+    startsAt: Date.UTC(2026, 11, 26, 18, 0, 0),
+    rated: true,
+  };
+
+  const joined = buildTournamentJoinedEmail({
+    recipientHandle: "ada_ok",
+    recipientName: "Ada <Okafor>",
+    details,
+    waitlisted: false,
+  });
+  assert.ok(joined.subject.includes("Accra Friday Night <Open>"));
+  assert.match(joined.subject, /You.*re in:/);
+  assert.match(joined.html, /\/email\/banner-tournament\.png/);
+  assert.match(joined.html, /Go to tournament room/);
+  assert.match(joined.html, /CSW24/);
+  assert.match(joined.html, /15 min\/side/);
+  assert.ok(!joined.html.includes("<Okafor>"));
+  assert.ok(!joined.html.includes("<Open>"));
+  assert.match(joined.text, /\/tournaments\/accra-friday-night/);
+
+  const waitlisted = buildTournamentJoinedEmail({
+    recipientHandle: "ada_ok",
+    recipientName: "Ada Okafor",
+    details,
+    waitlisted: true,
+  });
+  assert.match(waitlisted.subject, /Waitlist:/);
+  assert.match(waitlisted.html, /waitlist/i);
+
+  const roundReady = buildTournamentRoundReadyEmail({
+    recipientHandle: "ada_ok",
+    recipientName: "Ada Okafor",
+    details,
+    roundNumber: 2,
+    opponentHandle: "mike_tiles",
+    tableNumber: 4,
+    tableUrl: "/tournaments/accra-friday-night/table/4",
+  });
+  assert.match(roundReady.subject, /Round 2: your table is ready/);
+  assert.match(roundReady.html, /@mike_tiles/);
+  assert.match(roundReady.html, /Go to your table/);
+  assert.match(roundReady.html, /\/tournaments\/accra-friday-night\/table\/4/);
+  assert.match(roundReady.text, /Table: 4/);
+
+  const finalMail = buildTournamentFinalEmail({
+    recipientHandle: "ada_ok",
+    recipientName: "Ada Okafor",
+    details,
+    rank: 2,
+    tied: true,
+    wins: 4,
+    losses: 1,
+    draws: 0,
+    spread: 312,
+    totalPlayers: 24,
+  });
+  assert.match(finalMail.subject, /Final results: Accra Friday Night/);
+  assert.match(finalMail.html, /2= of 24/);
+  assert.match(finalMail.html, /4-1/);
+  assert.match(finalMail.html, /\+312/);
+  assert.match(finalMail.html, /See final standings/);
+  assert.match(finalMail.text, /\/tournaments\/accra-friday-night\/report/);
+});
+
 test("weekly PostHog-style digest escapes handles, embeds mascot art, and spotlights Top 3", async () => {
   const { buildWeeklyDigestEmail } = await loadTsModule("src/server/email/templates.ts");
   const digest = buildWeeklyDigestEmail({

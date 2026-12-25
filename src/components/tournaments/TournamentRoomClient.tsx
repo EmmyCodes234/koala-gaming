@@ -365,11 +365,11 @@ function TableLedgerRow({
             <div key={idx} className="flex items-start gap-1.5 leading-[1.35]">
               <span
                 title={seat ? seat.name : undefined}
-                className={`min-w-0 flex-1 text-[15px] font-semibold break-words ${
+                className={`min-w-0 flex-1 truncate text-[15px] font-semibold ${
                   won ? "text-ink" : "text-ink-2"
                 }`}
               >
-                {seat ? seat.name : "Open seat"}
+                {seat ? `@${seat.handle}` : "Open seat"}
               </span>
               {seat?.countryCode && (
                 <CountryFlag code={seat.countryCode} className="mt-1 h-3 w-4 shrink-0" />

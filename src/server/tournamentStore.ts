@@ -57,7 +57,7 @@ import {
   type ExportPreflight,
 } from "@/lib/tournamentExport";
 import type { DictionaryName } from "./ackeePool";
-import { adjustUserRatingBy, getUserByHandle, getUserById, type PublicUser } from "./authStore";
+import { adjustUserRatingBy, getPrivateUserByHandle, getUserByHandle, getUserById, type PublicUser } from "./authStore";
 import { correctedGameEloDeltas } from "@/lib/elo";
 import { convexMutation, convexQuery } from "./convex";
 import {
@@ -66,6 +66,8 @@ import {
   type StoredGameRecord,
 } from "./gameStore";
 import { awardSantaPodiumTrophies } from "./santa";
+import { buildTournamentFinalEmail, buildTournamentJoinedEmail, buildTournamentRoundReadyEmail } from "./email/templates";
+import { sendKoalaEmailBackground } from "./email/resend";
 
 interface RawRoomBundle {
   tournament: TournamentRecord;
@@ -338,6 +340,160 @@ export async function listNoticeboardTournaments(
     recentFinished: recentFinished.slice(0, 8),
     entryCounts,
   };
+}
+
+function tournamentKindLabel(kind: TournamentRecord["kind"]): string {
+  if (kind === "round_robin") return "Round robin";
+  if (kind === "arena") return "Arena";
+  return "Swiss";
+}
+
+function tournamentWhereLabel(where: TournamentRecord["where"]): string {
+  if (where === "in_person") return "In person";
+  if (where === "hybrid") return "Hybrid";
+  return "Online";
+}
+
+function tournamentEmailDetails(t: TournamentRecord) {
+  return {
+    tournamentName: t.name,
+    slug: t.slug,
+    kindLabel: tournamentKindLabel(t.kind),
+    whereLabel: tournamentWhereLabel(t.where),
+    dictionary: t.rules.dictionary,
+    minutesPerSide: t.rules.minutesPerSide,
+    totalRounds: t.totalRounds,
+    startsAt: t.startsAt,
+    rated: t.rated,
+  };
+}
+
+async function sendTournamentJoinedEmail(args: {
+  user: PublicUser;
+  tournament: TournamentRecord;
+  waitlisted: boolean;
+}): Promise<void> {
+  if (args.user.isGuest || args.user.handle.toLowerCase().startsWith("guest_")) return;
+  try {
+    const privateUser = await getPrivateUserByHandle(args.user.handle);
+    if (!privateUser?.email) return;
+    if (privateUser.preferences?.emailNotifications === false) return;
+    const mail = buildTournamentJoinedEmail({
+      recipientHandle: args.user.handle,
+      recipientName: privateUser.fullName || args.user.fullName || args.user.handle,
+      details: tournamentEmailDetails(args.tournament),
+      waitlisted: args.waitlisted,
+    });
+    sendKoalaEmailBackground({
+      to: privateUser.email,
+      subject: mail.subject,
+      html: mail.html,
+      text: mail.text,
+    });
+  } catch {
+    // Never block tournament actions on email.
+  }
+}
+
+async function sendTournamentRoundReadyEmails(args: {
+  tournament: TournamentRecord;
+  roundNumber: number;
+  tables: TournamentTable[];
+}): Promise<void> {
+  const realTables = args.tables.filter(
+    (tbl) => !tbl.isBye && tbl.playerOneUserId && tbl.playerTwoUserId && tbl.status !== "recorded",
+  );
+  if (realTables.length === 0) return;
+  const details = {
+    tournamentName: args.tournament.name,
+    slug: args.tournament.slug,
+    dictionary: args.tournament.rules.dictionary,
+    minutesPerSide: args.tournament.rules.minutesPerSide,
+  };
+  for (const tbl of realTables) {
+    const [s1, s2] = tbl.seats;
+    if (!s1 || !s2) continue;
+    const pairs = [
+      { seat: s1, opp: s2 },
+      { seat: s2, opp: s1 },
+    ];
+    for (const pair of pairs) {
+      if (pair.seat.handle.toLowerCase().startsWith("guest_")) continue;
+      try {
+        const privateUser = await getPrivateUserByHandle(pair.seat.handle);
+        if (!privateUser?.email || privateUser.isGuest) continue;
+        if (privateUser.preferences?.emailNotifications === false) continue;
+        const mail = buildTournamentRoundReadyEmail({
+          recipientHandle: pair.seat.handle,
+          recipientName: privateUser.fullName || pair.seat.name || pair.seat.handle,
+          details,
+          roundNumber: args.roundNumber,
+          opponentHandle: pair.opp.handle,
+          tableNumber: tbl.tableNumber,
+          tableUrl: `/tournaments/${args.tournament.slug}/table/${tbl.tableNumber}`,
+        });
+        sendKoalaEmailBackground({
+          to: privateUser.email,
+          subject: mail.subject,
+          html: mail.html,
+          text: mail.text,
+        });
+      } catch {
+        // Never block pairing on email.
+      }
+    }
+  }
+}
+
+async function sendTournamentFinalEmails(tournament: TournamentRecord): Promise<void> {
+  try {
+    const bundle = await convexQuery<RawRoomBundle | null>(api.tournaments.getRoomBundle, {
+      tournamentId: tournament.id,
+    });
+    if (!bundle) return;
+    const standings = computeStandings(bundle.entries);
+    const totalPlayers = standings.length;
+    const byUser = new Map(standings.map((s) => [s.entry.userId, s]));
+    for (const entry of bundle.entries) {
+      if (entry.handle.toLowerCase().startsWith("guest_")) continue;
+      if (entry.status === "withdrawn" || entry.status === "removed") continue;
+      const standing = byUser.get(entry.userId);
+      if (!standing) continue;
+      try {
+        const privateUser = await getPrivateUserByHandle(entry.handle);
+        if (!privateUser?.email || privateUser.isGuest) continue;
+        if (privateUser.preferences?.emailNotifications === false) continue;
+        const mail = buildTournamentFinalEmail({
+          recipientHandle: entry.handle,
+          recipientName: privateUser.fullName || entry.name || entry.handle,
+          details: {
+            tournamentName: tournament.name,
+            slug: tournament.slug,
+            rated: tournament.rated,
+            totalRounds: tournament.totalRounds,
+            kindLabel: tournamentKindLabel(tournament.kind),
+          },
+          rank: standing.rank,
+          tied: standing.tied,
+          wins: entry.wins,
+          losses: entry.losses,
+          draws: entry.draws,
+          spread: entry.spread,
+          totalPlayers,
+        });
+        sendKoalaEmailBackground({
+          to: privateUser.email,
+          subject: mail.subject,
+          html: mail.html,
+          text: mail.text,
+        });
+      } catch {
+        // Never block finish on email.
+      }
+    }
+  } catch {
+    // Never block finish on email.
+  }
 }
 
 export async function createTournament(
@@ -787,6 +943,7 @@ export async function joinTournament(
       : `@${user.handle} joined the room.`,
     actorHandle: user.handle,
   });
+  void sendTournamentJoinedEmail({ user, tournament, waitlisted });
   return { ok: true, entry: saved, waitlisted };
 }
 
@@ -930,6 +1087,7 @@ export async function finishTournament(
     action: "tournament.finished",
     target: updated.id,
   });
+  void sendTournamentFinalEmails(updated);
   return { ok: true, tournament: updated };
 }
 
@@ -1534,15 +1692,16 @@ export async function recordTournamentGameResult(game: StoredGameRecord): Promis
       t.status !== "archived"
     ) {
       const nextStatus = t.rated ? "final" : "archived";
+      const finalized: TournamentRecord = {
+        ...t,
+        status: nextStatus,
+        finalizedAt: now,
+        ...(t.rated
+          ? { provisionalUntil: now + RATED_CORRECTION_WINDOW_MS }
+          : { archivedAt: now }),
+      };
       await convexMutation(api.tournaments.putTournament, {
-        tournament: {
-          ...t,
-          status: nextStatus,
-          finalizedAt: now,
-          ...(t.rated
-            ? { provisionalUntil: now + RATED_CORRECTION_WINDOW_MS }
-            : { archivedAt: now }),
-        },
+        tournament: finalized,
       });
       await appendFeedItem(tournamentId, {
         kind: "event_state",
@@ -1550,6 +1709,7 @@ export async function recordTournamentGameResult(game: StoredGameRecord): Promis
           ? "All rounds complete. Results are provisional for 24 hours."
           : "All rounds complete. Final standings are archived.",
       });
+      void sendTournamentFinalEmails(finalized);
     }
   }
 }
@@ -2017,6 +2177,12 @@ export async function publishCustomRound(
     action: "round.paired",
     target: savedRound.id,
     after: { roundNumber: nextRoundNumber, intent: input.intent, allowRepeat: Boolean(input.allowRepeat) },
+  });
+
+  void sendTournamentRoundReadyEmails({
+    tournament: { ...tournament, status: "live", currentRound: nextRoundNumber },
+    roundNumber: nextRoundNumber,
+    tables: createdTables,
   });
 
   return { ok: true, round: savedRound, tables: createdTables };

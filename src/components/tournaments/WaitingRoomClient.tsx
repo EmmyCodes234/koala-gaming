@@ -54,7 +54,7 @@ function SeatSlot({
               seated ? "koala-tile-ivory shadow-card" : "bg-white/10"
             }`}
           >
-            <PlayerAvatar src={seat.avatarUrl} name={seat.name} size={38} />
+            <PlayerAvatar src={seat.avatarUrl} name={seat.handle} size={38} />
           </div>
           <div className="mt-3 flex items-center justify-center gap-1.5 text-[14.5px] font-semibold text-[#f8f4e8]">
             <span title={seat.name} className="max-w-full truncate">
@@ -462,11 +462,11 @@ export function WaitingRoomClient({
                     : table.status === "live"
                       ? "Game is live. Opening board…"
                       : table.status === "held"
-                        ? `Hold active${table.hold ? ` (${table.hold.byName})` : ""}.`
+                        ? `Hold active${table.hold ? ` (@${table.hold.byHandle})` : ""}.`
                         : table.status === "set"
                           ? "Both seats ready. Starting now."
                           : mySeat?.seatedAt && oppSeat
-                            ? `You are seated. Waiting for ${oppSeat.name}${isSeatOnline(oppSeat, now) ? " (at the table)" : ""}.`
+                            ? `You are seated. Waiting for @${oppSeat.handle}${isSeatOnline(oppSeat, now) ? " (at the table)" : ""}.`
                             : mySeat?.seatedAt
                               ? "You are seated. Waiting for an opponent."
                               : "Take your seat when ready."}
@@ -543,7 +543,7 @@ export function WaitingRoomClient({
             {table.status === "held" && table.hold && (
               <div className="mt-5 rounded-[14px] border border-[#f5b800]/40 bg-black/25 p-4 text-center">
                 <div className="text-[14px] font-semibold text-[#f8f4e8]">
-                  {table.hold.byName} needs a minute.
+                  @{table.hold.byHandle} needs a minute.
                 </div>
                 <div className="mt-1 text-[13px] tabular-nums text-[#d8cfba]">
                   Resuming in {formatCountdownClock(holdMsLeft ?? 0)}
@@ -597,7 +597,7 @@ export function WaitingRoomClient({
                         >
                           {snap.nudgeCooldownMs > 0
                             ? `Nudged (${Math.ceil(snap.nudgeCooldownMs / 1000)}s)`
-                            : `Nudge ${oppSeat.name}`}
+                            : `Nudge @${oppSeat.handle}`}
                         </button>
                       )}
                       {!mySeat.holdUsed && (

@@ -382,6 +382,230 @@ export function buildRematchEmail(params: {
   };
 }
 
+export interface TournamentEmailDetails {
+  tournamentName: string;
+  slug: string;
+  kindLabel: string; // e.g. "Swiss", "Round robin", "Arena"
+  whereLabel: string; // e.g. "Online", "In person", "Hybrid"
+  dictionary: "CSW24" | "NWL23";
+  minutesPerSide: number;
+  totalRounds: number;
+  startsAt: number; // ms epoch
+  rated: boolean;
+}
+
+function formatTournamentWhen(startsAt: number): string {
+  const d = new Date(startsAt);
+  if (!Number.isFinite(d.getTime())) return "Time to be announced";
+  return d.toLocaleString("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "UTC",
+    hourCycle: "h23",
+  }) + " UTC";
+}
+
+function tournamentDetailsBlock(details: TournamentEmailDetails): string {
+  const when = formatTournamentWhen(details.startsAt);
+  const ratedLabel = details.rated ? "Rated" : "Casual";
+  const roundsLabel = details.kindLabel === "Arena" ? "Arena" : `${details.totalRounds} round${details.totalRounds === 1 ? "" : "s"}`;
+  return `
+      <div style="margin:0 0 14px 0;padding:14px 16px;border-radius:12px;background-color:#FAF8F3;border:1px solid #E7E4DC;">
+        <div style="font-size:14px;font-weight:800;color:#141413;margin:0 0 8px 0;">${escapeHtml(details.tournamentName)}</div>
+        <div style="font-size:13px;line-height:1.7;color:#3D3A34;">
+          <div><strong>When:</strong> ${escapeHtml(when)}</div>
+          <div><strong>Format:</strong> ${escapeHtml(details.kindLabel)} &middot; ${escapeHtml(roundsLabel)}</div>
+          <div><strong>Game:</strong> ${escapeHtml(details.dictionary)} &middot; ${details.minutesPerSide} min/side &middot; ${escapeHtml(ratedLabel)}</div>
+          <div><strong>Where:</strong> ${escapeHtml(details.whereLabel)}</div>
+        </div>
+      </div>`;
+}
+
+export function buildTournamentJoinedEmail(params: {
+  recipientHandle: string;
+  recipientName: string;
+  details: TournamentEmailDetails;
+  waitlisted: boolean;
+}): { subject: string; html: string; text: string } {
+  const baseUrl = getPublicSiteUrl();
+  const roomUrl = `${baseUrl}/tournaments/${encodeURIComponent(params.details.slug)}`;
+  const firstName = params.recipientName.trim().split(/\s+/)[0] || params.recipientHandle;
+  const when = formatTournamentWhen(params.details.startsAt);
+  const statusLine = params.waitlisted
+    ? "You?re on the waitlist for now. If a seat opens up, you?ll move in automatically."
+    : "You?re in. Your spot is saved.";
+  const subject = params.waitlisted
+    ? `Waitlist: ${params.details.tournamentName}`
+    : `You?re in: ${params.details.tournamentName}`;
+
+  const html = renderEmailShell({
+    preheader: params.waitlisted
+      ? `You're on the waitlist for ${params.details.tournamentName}.`
+      : `You're entered in ${params.details.tournamentName} ? ${when}.`,
+    bannerPath: "/email/banner-tournament.png",
+    bannerAlt: "Koala tournament banner",
+    headline: params.waitlisted ? "You?re on the waitlist" : "You?re in",
+    bodyHtml: `
+      <p style="margin:0 0 12px 0;">
+        Hi ${escapeHtml(firstName)}, ${escapeHtml(statusLine)}
+      </p>
+      ${tournamentDetailsBlock(params.details)}
+      <p style="margin:0;">
+        ${params.waitlisted
+          ? "Keep an eye on the room ? we?ll show your status there."
+          : "When the round is paired, your table and opponent will appear in the room."}
+      </p>
+    `,
+    ctaLabel: params.waitlisted ? "View event" : "Go to tournament room",
+    ctaUrl: roomUrl,
+    ctaTone: "gold",
+    footnote: "You can withdraw from the event room any time before it starts.",
+  });
+
+  const text = [
+    params.waitlisted ? `You?re on the waitlist: ${params.details.tournamentName}` : `You?re in: ${params.details.tournamentName}`,
+    "",
+    `Hi ${firstName}, ${statusLine}`,
+    "",
+    `When: ${when}`,
+    `Format: ${params.details.kindLabel} ? ${params.details.kindLabel === "Arena" ? "Arena" : `${params.details.totalRounds} rounds`}`,
+    `Game: ${params.details.dictionary} ? ${params.details.minutesPerSide} min/side ? ${params.details.rated ? "Rated" : "Casual"}`,
+    `Where: ${params.details.whereLabel}`,
+    "",
+    `Open the tournament room: ${roomUrl}`,
+    "",
+    "? Koala (koalas.lol)",
+  ].join("\n");
+
+  return { subject, html, text };
+}
+
+export function buildTournamentRoundReadyEmail(params: {
+  recipientHandle: string;
+  recipientName: string;
+  details: Pick<TournamentEmailDetails, "tournamentName" | "slug" | "dictionary" | "minutesPerSide">;
+  roundNumber: number;
+  opponentHandle: string;
+  tableNumber: number;
+  tableUrl: string;
+}): { subject: string; html: string; text: string } {
+  const baseUrl = getPublicSiteUrl();
+  const roomUrl = `${baseUrl}/tournaments/${encodeURIComponent(params.details.slug)}`;
+  const tableUrl = params.tableUrl.startsWith("http") ? params.tableUrl : `${baseUrl}${params.tableUrl}`;
+  const firstName = params.recipientName.trim().split(/\s+/)[0] || params.recipientHandle;
+  const subject = `Round ${params.roundNumber}: your table is ready (${params.details.tournamentName})`;
+
+  const html = renderEmailShell({
+    preheader: `Round ${params.roundNumber} vs @${params.opponentHandle} ? Table ${params.tableNumber} is ready.`,
+    bannerPath: "/email/banner-tournament.png",
+    bannerAlt: "Koala tournament banner",
+    headline: `Round ${params.roundNumber} ? your table is ready`,
+    bodyHtml: `
+      <p style="margin:0 0 12px 0;">
+        Hi ${escapeHtml(firstName)}, you?ve been paired for <strong>${escapeHtml(params.details.tournamentName)}</strong>.
+      </p>
+      <div style="margin:0 0 14px 0;padding:14px 16px;border-radius:12px;background-color:#FAF8F3;border:1px solid #E7E4DC;font-size:13px;line-height:1.7;color:#3D3A34;">
+        <div><strong>Round:</strong> ${params.roundNumber}</div>
+        <div><strong>Opponent:</strong> @${escapeHtml(params.opponentHandle)}</div>
+        <div><strong>Table:</strong> ${params.tableNumber}</div>
+        <div><strong>Game:</strong> ${escapeHtml(params.details.dictionary)} &middot; ${params.details.minutesPerSide} min/side</div>
+      </div>
+      <p style="margin:0;">
+        Take your seat when you?re ready. Once both players are seated, the game starts.
+      </p>
+    `,
+    ctaLabel: "Go to your table",
+    ctaUrl: tableUrl,
+    ctaTone: "gold",
+    footnote: `You can also open the full room here: ${roomUrl}`,
+  });
+
+  const text = [
+    `Round ${params.roundNumber} ? your table is ready`,
+    "",
+    `Hi ${firstName}, you've been paired for ${params.details.tournamentName}.`,
+    "",
+    `Round: ${params.roundNumber}`,
+    `Opponent: @${params.opponentHandle}`,
+    `Table: ${params.tableNumber}`,
+    `Game: ${params.details.dictionary} ? ${params.details.minutesPerSide} min/side`,
+    "",
+    `Go to your table: ${tableUrl}`,
+    `Room: ${roomUrl}`,
+    "",
+    "? Koala (koalas.lol)",
+  ].join("\n");
+
+  return { subject, html, text };
+}
+
+export function buildTournamentFinalEmail(params: {
+  recipientHandle: string;
+  recipientName: string;
+  details: Pick<TournamentEmailDetails, "tournamentName" | "slug" | "rated" | "totalRounds" | "kindLabel">;
+  rank: number;
+  tied: boolean;
+  wins: number;
+  losses: number;
+  draws: number;
+  spread: number;
+  totalPlayers: number;
+}): { subject: string; html: string; text: string } {
+  const baseUrl = getPublicSiteUrl();
+  const reportUrl = `${baseUrl}/tournaments/${encodeURIComponent(params.details.slug)}/report`;
+  const roomUrl = `${baseUrl}/tournaments/${encodeURIComponent(params.details.slug)}`;
+  const firstName = params.recipientName.trim().split(/\s+/)[0] || params.recipientHandle;
+  const rankLabel = `${params.rank}${params.tied ? "=" : ""}`;
+  const record = `${params.wins}-${params.losses}${params.draws ? `-${params.draws}` : ""}`;
+  const spreadLabel = params.spread > 0 ? `+${params.spread}` : String(params.spread);
+  const subject = `Final results: ${params.details.tournamentName}`;
+
+  const html = renderEmailShell({
+    preheader: `You finished ${rankLabel} (${record}, ${spreadLabel}) in ${params.details.tournamentName}.`,
+    bannerPath: "/email/banner-tournament.png",
+    bannerAlt: "Koala tournament banner",
+    headline: "Final results are in",
+    bodyHtml: `
+      <p style="margin:0 0 12px 0;">
+        Hi ${escapeHtml(firstName)}, <strong>${escapeHtml(params.details.tournamentName)}</strong> has finished.
+      </p>
+      <div style="margin:0 0 14px 0;padding:14px 16px;border-radius:12px;background-color:#FAF8F3;border:1px solid #E7E4DC;font-size:13px;line-height:1.8;color:#3D3A34;">
+        <div><strong>Your finish:</strong> ${escapeHtml(rankLabel)} of ${params.totalPlayers}</div>
+        <div><strong>Record:</strong> ${escapeHtml(record)}</div>
+        <div><strong>Spread:</strong> ${escapeHtml(spreadLabel)}</div>
+        <div><strong>Event:</strong> ${escapeHtml(params.details.kindLabel)}${params.details.kindLabel === "Arena" ? "" : ` ? ${params.details.totalRounds} rounds`} ? ${params.details.rated ? "Rated" : "Casual"}</div>
+      </div>
+      <p style="margin:0;">
+        Thanks for playing. The full standings and game records are on the report page.
+      </p>
+    `,
+    ctaLabel: "See final standings",
+    ctaUrl: reportUrl,
+    ctaTone: "dark",
+    footnote: `Room link: ${roomUrl}`,
+  });
+
+  const text = [
+    `Final results: ${params.details.tournamentName}`,
+    "",
+    `Hi ${firstName}, ${params.details.tournamentName} has finished.`,
+    "",
+    `Your finish: ${rankLabel} of ${params.totalPlayers}`,
+    `Record: ${record}`,
+    `Spread: ${spreadLabel}`,
+    "",
+    `See final standings: ${reportUrl}`,
+    "",
+    "? Koala (koalas.lol)",
+  ].join("\n");
+
+  return { subject, html, text };
+}
+
 export interface WeeklySpotlightPlayer {
   rank: number;
   name: string;
