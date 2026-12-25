@@ -356,7 +356,7 @@ export function SantaClient({
           <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
             <h2 className="text-[15px] font-bold text-ink">The podium</h2>
             <span className="text-[11.5px] font-semibold text-muted">
-              Locks 26 December, 00:00 UTC
+              {status.phase === "after" ? "Locked 26 December · final" : "Locks 26 December, 00:00 UTC"}
             </span>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -405,6 +405,39 @@ export function SantaClient({
             or play {SANTA_PODIUM.minGames} games. Places use the leaderboard order below.
           </p>
         </section>
+
+        {status.phase === "after" && (
+          <section className="mt-6 overflow-hidden rounded-[16px] border border-gold/45 bg-gold/[0.07] p-5">
+            <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/avatars/bot-mumin.jpg"
+                alt="Mumin — the new Koala bot named after Jimoh Abdulmumin"
+                width={96}
+                height={96}
+                className="h-24 w-24 shrink-0 rounded-full border-2 border-gold/60 object-cover"
+              />
+              <div className="min-w-0">
+                <div className="text-[11px] font-bold tracking-[0.14em] text-gold-ink uppercase">
+                  First prize · a permanent Koala bot
+                </div>
+                <h2 className="mt-1 text-[20px] font-bold text-ink">Meet Mumin</h2>
+                <p className="mt-1 max-w-[560px] text-[13px] leading-relaxed text-ink-2">
+                  Jimoh Abdulmumin took four series off Santa Koalaus — all twelve doors opened,
+                  nobody else took more than one. His prize was a permanent Koala bot named after
+                  him, and he chose the name <strong>Mumin</strong>. He plays at Santa-tier
+                  strength now. Beat him if you can.
+                </p>
+                <Link
+                  href="/bots"
+                  className="koala-btn-amber mt-3 inline-flex min-h-[42px] items-center rounded-[10px] px-5 text-[13px] font-extrabold"
+                >
+                  Play Mumin
+                </Link>
+              </div>
+            </div>
+          </section>
+        )}
 
         <section className="mt-6">
           <Panel className="overflow-hidden">

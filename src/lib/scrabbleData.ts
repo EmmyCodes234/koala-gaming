@@ -96,6 +96,18 @@ export const KOALA_BOTS = [
     blurb: "Reads the bag, blocks your bingos, and owns the endgame. Almost nobody beats it.",
   },
   {
+    id: "mumin",
+    name: "Mumin",
+    handle: "MuminBot",
+    rating: 2500,
+    countryCode: "NG",
+    avatarUrl: "/avatars/bot-mumin.jpg",
+    color: "#0E7A5F",
+    tag: "Champion",
+    blurb:
+      "Took four series off Santa Koalaus in the Twelve Doors — the only human to take more than one. Now he plays for Koala, permanently. Beat him if you can.",
+  },
+  {
     id: "santa",
     name: "Santa Koalaus",
     handle: "SantaBot",

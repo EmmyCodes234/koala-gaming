@@ -321,6 +321,9 @@ export function estimateBotThinkMs(params: {
   } else if (botId === "santa") {
     minMs = 6200;
     maxMs = bagCount <= 14 || moveCount >= 14 ? 10_000 : 8600;
+  } else if (botId === "mumin") {
+    minMs = 5400;
+    maxMs = bagCount <= 14 || moveCount >= 14 ? 9200 : 7800;
   } else if (botId === "dropbear") {
     minMs = 5000;
     maxMs = bagCount <= 14 || moveCount >= 14 ? 9000 : 7600;
@@ -1001,7 +1004,7 @@ export function chooseAckeeBotMove(params: {
   // and Bramble. Human Santa is the exception: no peeking at the opponent's
   // real rack — he solves against racks sampled from the legal unseen pool
   // and picks the move with the best average outcome (strength without cheating).
-  if (bag.length === 0 && botId === "santa" && !arenaDemon) {
+  if (bag.length === 0 && (botId === "santa" || botId === "mumin") && !arenaDemon) {
     const pool = legalUnseenPool(board, botRack);
     const oppSize = oppRack.length;
     if (oppSize > 0 && pool.length >= oppSize) {
@@ -1183,7 +1186,7 @@ export function chooseAckeeBotMove(params: {
   // candidate set further and, because it is a house exhibition, plays with
   // perfect information: Dropbear's actual rack is the only opponent line it
   // must answer, which frees the budget for more candidates and deeper follow-ups.
-  const isSanta = botId === "santa";
+  const isSanta = botId === "santa" || botId === "mumin";
   const candidates = new Map<string, BotScoredMove>();
   for (const move of scored.slice(0, arenaDemon ? 30 : isSanta ? 24 : 12)) {
     candidates.set(move.key, move);

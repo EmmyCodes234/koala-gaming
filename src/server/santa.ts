@@ -3,6 +3,7 @@ import {
   SANTA_DAYS,
   SANTA_EVENT,
   SANTA_LADDER,
+  SANTA_PODIUM,
   SANTA_SERIES_TARGET,
   buildSantaLeaderboard,
   isSantaSeriesId,
@@ -10,6 +11,7 @@ import {
   santaDayFromSeriesId,
   santaDayIndex,
   santaPhase,
+  santaPodiumRows,
   santaSeriesId,
   santaSeriesProgress,
   type SantaLeaderboardGame,
@@ -403,6 +405,45 @@ export async function getSantaLeaderboard(limit = 50): Promise<SantaLeaderboardR
   }
   const rows = await leaderboardInflight;
   return rows.slice(0, limit);
+}
+
+/**
+ * Award the 2nd/3rd-place podium trophies once the podium locks
+ * (00:00 UTC on SANTA_PODIUM.locksOn). Idempotent: awardAchievements
+ * skips badges the players already hold, so sweeper calls are safe.
+ * First place's prize is the permanent bot, handled in the roster.
+ */
+export async function awardSantaPodiumTrophies(
+  now = Date.now(),
+): Promise<{ awarded: number; locked: boolean }> {
+  const lockAt = Date.parse(`${SANTA_PODIUM.locksOn}T00:00:00.000Z`);
+  if (!Number.isFinite(lockAt) || now < lockAt) return { awarded: 0, locked: false };
+  const rows = await getSantaLeaderboard(50);
+  const podium = santaPodiumRows(rows);
+  let awarded = 0;
+  const second = podium[1];
+  const third = podium[2];
+  if (second?.userId) {
+    await awardAchievements(second.userId, [
+      {
+        badgeId: "santa_runner_up",
+        eventId: "santa-twelve-doors-2026",
+        detail: "2nd place — Santa's Twelve Doors 2026",
+      },
+    ]);
+    awarded += 1;
+  }
+  if (third?.userId) {
+    await awardAchievements(third.userId, [
+      {
+        badgeId: "santa_third_place",
+        eventId: "santa-twelve-doors-2026",
+        detail: "3rd place — Santa's Twelve Doors 2026",
+      },
+    ]);
+    awarded += 1;
+  }
+  return { awarded, locked: true };
 }
 
 /** Series score helpers for the result screen. */

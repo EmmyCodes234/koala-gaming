@@ -10,6 +10,7 @@ const PHONY_TILES = ["Z", "A", "T"];
 const MILESTONE_TILES = ["1", "1", "6"];
 const PATRON_TILES = ["F", "R", "E", "E"];
 const SANTA_TILES = ["S", "A", "N", "T", "A"];
+const MUMIN_TILES = ["M", "U", "M", "I", "N"];
 
 export default async function BlogOpenGraphImage({
   params,
@@ -26,6 +27,7 @@ export default async function BlogOpenGraphImage({
   const isMilestone = slug === "116-players-and-47-ghosts";
   const isPatron = slug === "keep-koala-free";
   const isSanta = slug === "santa-twelve-doors";
+  const isMumin = slug === "mumin-joins-koala";
 
   return new ImageResponse(
     (
@@ -116,7 +118,7 @@ export default async function BlogOpenGraphImage({
           }}
         >
           <div style={{ fontSize: isSanta ? 120 : 168, fontWeight: 900, letterSpacing: -8, lineHeight: 1 }}>
-            {isPhony ? "26" : isMilestone ? "116" : isPatron ? "6" : isSanta ? "205" : "41%"}
+            {isPhony ? "26" : isMilestone ? "116" : isPatron ? "6" : isSanta ? "205" : isMumin ? "4" : "41%"}
           </div>
           <div style={{ fontSize: 20, fontWeight: 700, color: "#8A7A1F", marginTop: 6 }}>
             {isPhony
@@ -127,7 +129,9 @@ export default async function BlogOpenGraphImage({
                   ? "tiers — unlimited patrons, zero power-ups"
                   : isSanta
                     ? "Santa wins in 243 games — checked 24 Dec"
-                    : "have no hooks at all"}
+                    : isMumin
+                      ? "series taken off Santa — now a Koala bot"
+                      : "have no hooks at all"}
           </div>
           <div style={{ display: "flex", gap: 8, marginTop: 26 }}>
             {(isPhony
@@ -138,7 +142,9 @@ export default async function BlogOpenGraphImage({
                   ? PATRON_TILES
                   : isSanta
                     ? SANTA_TILES
-                    : TILE_LETTERS
+                    : isMumin
+                      ? MUMIN_TILES
+                      : TILE_LETTERS
             ).map((letter) => (
               <div
                 key={letter}

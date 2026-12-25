@@ -85,7 +85,7 @@ test("every bot produces a legal opening play, and Dropbear finds the bingo", as
   const bag = bagWithout(rack, constants.TILE_BAG_DISTRIBUTION);
   const oppRack = ["C", "D", "L", "N", "O", "O", "P"];
 
-  for (const botId of ["pebble", "baloney", "dozey", "bramble", "gumleaf", "dropbear", "santa"]) {
+  for (const botId of ["pebble", "baloney", "dozey", "bramble", "gumleaf", "dropbear", "mumin", "santa"]) {
     const decision = search.chooseAckeeBotMove({
       botId,
       board: new Board(),
@@ -194,6 +194,26 @@ test("Dropbear returns promptly when the unseen pool has too few distinct sample
 // Baloney's phony factory: when a bluff fires, the main word must NOT be in
 // the dictionary, every cross-word MUST be, tiles come from the rack, and
 // the per-game cap (phoniesPlayed=4) must suppress bluffing entirely.
+test("mumin is rostered as the Twelve Doors champion bot at Santa tier", async () => {
+  const data = await loadBundle("src/lib/scrabbleData.ts");
+  const mumin = data.getBotById("mumin");
+  assert.equal(mumin.id, "mumin");
+  assert.equal(mumin.name, "Mumin");
+  assert.equal(mumin.handle, "MuminBot");
+  assert.equal(mumin.countryCode, "NG");
+  assert.ok(mumin.rating >= 2400 && mumin.rating < 2600, `rating ${mumin.rating}`);
+  assert.equal(mumin.avatarUrl, "/avatars/bot-mumin.jpg");
+  const search = await loadBundle("src/lib/ackee/search.ts");
+  const think = search.estimateBotThinkMs({
+    botId: "mumin",
+    mode: "bot",
+    bagCount: 50,
+    moveCount: 10,
+    clockSec: 1200,
+  });
+  assert.ok(think >= 5400, `mumin think time ${think}ms should be boss-tier`);
+});
+
 test("Baloney bluffs believably and respects the 4-per-game cap", async () => {
   const { search, Board, kwg, evaluator, constants, KwgMoveGenerator } = await loadEngine();
 

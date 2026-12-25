@@ -65,6 +65,7 @@ import {
   pickRating,
   type StoredGameRecord,
 } from "./gameStore";
+import { awardSantaPodiumTrophies } from "./santa";
 
 interface RawRoomBundle {
   tournament: TournamentRecord;
@@ -2342,6 +2343,14 @@ export async function sweepTournamentTimers(
     } catch (err) {
       console.error("[tournaments] timer sweep failed for", tournament.id, err);
     }
+  }
+  try {
+    const podium = await awardSantaPodiumTrophies(now);
+    if (podium.locked && podium.awarded > 0) {
+      console.log(`[koala] Santa podium trophies ensured for ${podium.awarded} player(s)`);
+    }
+  } catch (err) {
+    console.error("[tournaments] Santa podium trophy sweep failed", err);
   }
   return { walkovers, autoPairs, scanned: live.length };
 }
