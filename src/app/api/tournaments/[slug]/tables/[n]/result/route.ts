@@ -63,6 +63,7 @@ export async function POST(
     throw err;
   }
 
+  try {
   if (body.action === "dispute") {
     const res = await flagTableDispute({
       slug,
@@ -102,5 +103,12 @@ export async function POST(
     );
   }
 
+  } catch (err) {
+    console.error("[tournaments] table result failed", slug, tableNumber, err);
+    return NextResponse.json(
+      { error: "Could not save the table result \u2014 the table may have changed under you. Please retry." },
+      { status: 500 },
+    );
+  }
   return NextResponse.json({ error: "Unknown table result action." }, { status: 400 });
 }

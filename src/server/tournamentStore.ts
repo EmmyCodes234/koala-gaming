@@ -1326,22 +1326,31 @@ async function putTableWithRetry(
   firstAttempt: TournamentTable,
   rebuild: (fresh: TournamentTable) => TournamentTable,
 ): Promise<TournamentTable> {
-  try {
-    return await convexMutation<TournamentTable>(api.tournaments.putTable, {
-      table: firstAttempt,
-      expectedUpdatedAt: firstAttempt.updatedAt,
-    });
-  } catch (err) {
-    if (!isOccConflict(err)) throw err;
-    const fresh = await convexQuery<TournamentTable | null>(api.tournaments.getTableById, {
-      id: firstAttempt.id,
-    });
-    if (!fresh) throw err;
-    return await convexMutation<TournamentTable>(api.tournaments.putTable, {
-      table: rebuild(fresh),
-      expectedUpdatedAt: fresh.updatedAt,
-    });
+  // Retry on ANY write failure, rebuilding from a fresh read each time:
+  // Convex surfaces server-side OCC conflicts as generic "Server Error"s,
+  // so conflicts cannot be reliably detected from the client error. The
+  // rebuild callback stays outside the try so deliberate aborts it throws
+  // (e.g. WALKOVER_SKIP) still propagate immediately.
+  let attemptTable = firstAttempt;
+  let lastErr: unknown = null;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    try {
+      return await convexMutation<TournamentTable>(api.tournaments.putTable, {
+        table: attemptTable,
+        expectedUpdatedAt: attemptTable.updatedAt,
+      });
+    } catch (err) {
+      lastErr = err;
+      if (attempt === 3) break;
+      const fresh = await convexQuery<TournamentTable | null>(api.tournaments.getTableById, {
+        id: firstAttempt.id,
+      }).catch(() => null);
+      if (!fresh) break;
+      attemptTable = rebuild(fresh);
+      await new Promise((r) => setTimeout(r, 25 * (attempt + 1)));
+    }
   }
+  throw lastErr ?? new Error("putTableWithRetry exhausted");
 }
 
 /**
@@ -1352,7 +1361,10 @@ async function mutateEntry(
   entryId: string,
   transform: (fresh: TournamentEntry) => TournamentEntry | null,
 ): Promise<TournamentEntry | null> {
-  for (let attempt = 0; attempt < 3; attempt += 1) {
+  // Retry on ANY write failure with a fresh read each attempt (see
+  // putTableWithRetry: OCC conflicts arrive as generic "Server Error"s).
+  // Callers that must know a write landed re-check status afterwards.
+  for (let attempt = 0; attempt < 4; attempt += 1) {
     const fresh = await convexQuery<TournamentEntry | null>(api.tournaments.getEntryById, {
       id: entryId,
     });
@@ -1364,8 +1376,10 @@ async function mutateEntry(
         entry: next,
         expectedUpdatedAt: fresh.updatedAt,
       });
-    } catch (err) {
-      if (!isOccConflict(err)) throw err;
+    } catch {
+      if (attempt < 3) {
+        await new Promise((r) => setTimeout(r, 25 * (attempt + 1)));
+      }
     }
   }
   return await convexQuery<TournamentEntry | null>(api.tournaments.getEntryById, {
