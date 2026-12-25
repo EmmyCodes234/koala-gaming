@@ -399,6 +399,10 @@ export interface TournamentTable {
   byeUserId?: string;
   /** Auto-assigned result for a mid-event joiner for an already-played round. */
   isSuspended?: boolean;
+  /** Annotator recording a physical (in-person) game move by move. */
+  annotatorUserId?: string;
+  annotatorHandle?: string;
+  annotatorClaimedAt?: number;
   updatedAt: number;
 }
 

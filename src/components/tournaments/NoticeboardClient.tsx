@@ -30,6 +30,12 @@ type FilterState = {
   openOnly: boolean;
 };
 
+function toLocalInputValue(ts: number): string {
+  const d = new Date(ts);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 function formatStartsLabel(startsAt: number, status: TournamentRecord["status"]): string {
   if (status === "live") return "Live now";
   const d = new Date(startsAt);
@@ -120,7 +126,8 @@ export function CreateEventSheet({
 }) {
   const { user } = useAuth();
   const [name, setName] = useState("Club Night · Open");
-  const [startsInMins, setStartsInMins] = useState(15);
+  const [startsAtLocal, setStartsAtLocal] = useState(() => toLocalInputValue(Date.now() + 15 * 60_000));
+  const [startsPresetMins, setStartsPresetMins] = useState<number | null>(15);
   const [where, setWhere] = useState<WhereMode>("online");
   const [visibility, setVisibility] = useState<VisibilityMode>("public");
   const [kind, setKind] = useState<"swiss" | "round_robin" | "arena">("swiss");
@@ -236,13 +243,19 @@ export function CreateEventSheet({
     }
     setSubmitting(true);
     setError(null);
+    const startsAtTs = new Date(startsAtLocal).getTime();
+    if (!Number.isFinite(startsAtTs) || startsAtTs < Date.now() - 60_000) {
+      setError("Pick a start time in the future.");
+      setSubmitting(false);
+      return;
+    }
     try {
       const res = await fetch("/api/tournaments", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name,
-          startsAt: Date.now() + startsInMins * 60_000,
+          startsAt: startsAtTs,
           where,
           visibility,
           kind,
@@ -339,16 +352,20 @@ export function CreateEventSheet({
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {[
                   { label: "In 15m", mins: 15 },
+                  { label: "In 1h", mins: 60 },
                   { label: "Tonight (+2h)", mins: 120 },
                   { label: "Tomorrow", mins: 24 * 60 },
                 ].map((opt) => (
                   <button
                     key={opt.mins}
                     type="button"
-                    aria-pressed={startsInMins === opt.mins}
-                    onClick={() => setStartsInMins(opt.mins)}
+                    aria-pressed={startsPresetMins === opt.mins}
+                    onClick={() => {
+                      setStartsPresetMins(opt.mins);
+                      setStartsAtLocal(toLocalInputValue(Date.now() + opt.mins * 60_000));
+                    }}
                     className={`min-h-[38px] cursor-pointer rounded-[8px] border px-2.5 text-[12px] font-bold transition ${
-                      startsInMins === opt.mins
+                      startsPresetMins === opt.mins
                         ? "border-gold bg-surface-3 text-ink"
                         : "border-line bg-rail text-muted hover:text-ink"
                     }`}
@@ -357,6 +374,16 @@ export function CreateEventSheet({
                   </button>
                 ))}
               </div>
+              <input
+                type="datetime-local"
+                aria-label="Start date and time"
+                value={startsAtLocal}
+                onChange={(e) => {
+                  setStartsAtLocal(e.target.value);
+                  setStartsPresetMins(null);
+                }}
+                className="mt-1.5 min-h-[44px] w-full rounded-[10px] border border-line-strong bg-rail px-3 text-[16px] font-semibold text-ink focus:border-gold focus:outline-none sm:text-[13.5px]"
+              />
             </div>
 
             <div>
@@ -503,6 +530,15 @@ export function CreateEventSheet({
                       {m}
                     </button>
                   ))}
+                  <input
+                    aria-label="Minutes per side"
+                    type="number"
+                    min={1}
+                    max={60}
+                    value={minutesPerSide}
+                    onChange={(e) => setMinutesPerSide(Number(e.target.value))}
+                    className="min-h-[40px] w-[64px] shrink-0 rounded-[8px] border border-line-strong bg-rail px-2 text-center text-[12.5px] font-bold tabular-nums text-ink"
+                  />
                 </div>
               </div>
 
@@ -558,38 +594,63 @@ export function CreateEventSheet({
                 <div className="text-[12px] font-bold text-muted">
                   {kind === "arena" ? "Max players" : "Rounds"}
                 </div>
-                <div className="mt-1 flex gap-1.5">
-                  {kind === "arena"
-                    ? [16, 32, 64].map((cap) => (
-                        <button
-                          key={cap}
-                          type="button"
-                          aria-pressed={capacity === cap}
-                          onClick={() => setCapacity(cap)}
-                          className={`min-h-[40px] flex-1 cursor-pointer rounded-[8px] border text-[12.5px] font-bold ${
-                            capacity === cap
-                              ? "border-gold bg-surface-3 text-ink"
-                              : "border-line bg-surface text-muted"
-                          }`}
-                        >
-                          {cap}
-                        </button>
-                      ))
-                    : [2, 3, 4, 5, 6].map((r) => (
-                        <button
-                          key={r}
-                          type="button"
-                          aria-pressed={totalRounds === r}
-                          onClick={() => setTotalRounds(r)}
-                          className={`min-h-[40px] flex-1 cursor-pointer rounded-[8px] border text-[12.5px] font-bold ${
-                            totalRounds === r
-                              ? "border-gold bg-surface-3 text-ink"
-                              : "border-line bg-surface text-muted"
-                          }`}
-                        >
-                          {r}
-                        </button>
-                      ))}
+                {kind !== "arena" && (
+                  <div className="mt-1 flex gap-1.5">
+                    {[2, 3, 4, 5, 6, 7, 8, 9].map((r) => (
+                      <button
+                        key={r}
+                        type="button"
+                        aria-pressed={totalRounds === r}
+                        onClick={() => setTotalRounds(r)}
+                        className={`min-h-[40px] flex-1 cursor-pointer rounded-[8px] border text-[12.5px] font-bold ${
+                          totalRounds === r
+                            ? "border-gold bg-surface-3 text-ink"
+                            : "border-line bg-surface text-muted"
+                        }`}
+                      >
+                        {r}
+                      </button>
+                    ))}
+                    <input
+                      aria-label="Number of rounds"
+                      type="number"
+                      min={2}
+                      max={15}
+                      value={totalRounds}
+                      onChange={(e) => setTotalRounds(Number(e.target.value))}
+                      className="min-h-[40px] w-[64px] shrink-0 rounded-[8px] border border-line-strong bg-rail px-2 text-center text-[12.5px] font-bold tabular-nums text-ink"
+                    />
+                  </div>
+                )}
+
+                <div className="mt-3">
+                  <div className="text-[12px] font-bold text-muted">Players</div>
+                  <div className="mt-1 flex flex-wrap gap-1.5">
+                    {[8, 16, 24, 32, 48, 64, 96, 128].map((cap) => (
+                      <button
+                        key={cap}
+                        type="button"
+                        aria-pressed={capacity === cap}
+                        onClick={() => setCapacity(cap)}
+                        className={`min-h-[40px] flex-1 cursor-pointer rounded-[8px] border text-[12.5px] font-bold ${
+                          capacity === cap
+                            ? "border-gold bg-surface-3 text-ink"
+                            : "border-line bg-surface text-muted"
+                        }`}
+                      >
+                        {cap}
+                      </button>
+                    ))}
+                    <input
+                      aria-label="Maximum players"
+                      type="number"
+                      min={4}
+                      max={256}
+                      value={capacity}
+                      onChange={(e) => setCapacity(Number(e.target.value))}
+                      className="min-h-[40px] w-[76px] rounded-[8px] border border-line-strong bg-rail px-2 text-center text-[12.5px] font-bold tabular-nums text-ink"
+                    />
+                  </div>
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-3 sm:col-span-4">

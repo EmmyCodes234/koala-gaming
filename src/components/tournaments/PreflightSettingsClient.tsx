@@ -21,6 +21,12 @@ import type { TournamentRoomSnapshot } from "@/server/tournamentStore";
 import { AppShell } from "../AppShell";
 import { ErrorBanner, PageHeader, Panel } from "../lobby/LobbyBits";
 
+function toLocalInputValue(ts: number): string {
+  const d = new Date(ts);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 export function PreflightSettingsClient({ slug }: { slug: string }) {
   const router = useRouter();
   const [room, setRoom] = useState<TournamentRoomSnapshot | null>(null);
@@ -31,6 +37,7 @@ export function PreflightSettingsClient({ slug }: { slug: string }) {
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
 
   const [name, setName] = useState("");
+  const [startsAtLocal, setStartsAtLocal] = useState("");
   const [description, setDescription] = useState("");
   const [where, setWhere] = useState<WhereMode>("online");
   const [visibility, setVisibility] = useState<VisibilityMode>("public");
@@ -62,6 +69,7 @@ export function PreflightSettingsClient({ slug }: { slug: string }) {
       setRoom(roomData);
       const t = roomData.tournament;
       setName(t.name);
+      setStartsAtLocal(toLocalInputValue(t.startsAt));
       setDescription(t.description ?? "");
       setWhere(t.where);
       setVisibility(t.visibility);
@@ -198,6 +206,22 @@ export function PreflightSettingsClient({ slug }: { slug: string }) {
               className="min-h-[44px] w-full rounded-[10px] border border-line-strong bg-rail px-3.5 text-[14px] font-semibold text-ink disabled:opacity-60"
             />
             <div>
+              <div className="flex items-center justify-between">
+                <label className="text-[13px] font-bold text-ink">Starts at</label>
+                {locks?.startsAt.locked && (
+                  <span className="text-[11.5px] font-semibold text-muted">{locks.startsAt.reason}</span>
+                )}
+              </div>
+              <input
+                type="datetime-local"
+                aria-label="Start date and time"
+                disabled={locks?.startsAt.locked}
+                value={startsAtLocal}
+                onChange={(e) => setStartsAtLocal(e.target.value)}
+                className="mt-1.5 min-h-[44px] w-full rounded-[10px] border border-line-strong bg-rail px-3.5 text-[14px] font-semibold text-ink disabled:opacity-60"
+              />
+            </div>
+            <div>
               <label className="text-[13px] font-bold text-ink">What to know</label>
               <textarea
                 rows={2}
@@ -297,7 +321,7 @@ export function PreflightSettingsClient({ slug }: { slug: string }) {
                 <input
                   type="number"
                   min={2}
-                  max={9}
+                  max={15}
                   disabled={locks?.format.locked || t.kind === "arena"}
                   value={totalRounds}
                   onChange={(e) => setTotalRounds(Number(e.target.value))}
@@ -307,7 +331,7 @@ export function PreflightSettingsClient({ slug }: { slug: string }) {
                 <input
                   type="number"
                   min={4}
-                  max={128}
+                  max={256}
                   disabled={locks?.capacity.locked}
                   value={capacity}
                   onChange={(e) => setCapacity(Number(e.target.value))}
@@ -332,18 +356,16 @@ export function PreflightSettingsClient({ slug }: { slug: string }) {
                 <option value="CSW24">CSW24</option>
                 <option value="NWL23">NWL23</option>
               </select>
-              <select
+              <input
+                aria-label="Minutes per side"
+                type="number"
+                min={1}
+                max={60}
                 disabled={locks?.rules.locked}
                 value={minutesPerSide}
                 onChange={(e) => setMinutesPerSide(Number(e.target.value))}
                 className="min-h-[42px] rounded-[10px] border border-line-strong bg-rail px-3 text-[13px] font-semibold text-ink disabled:opacity-60"
-              >
-                <option value={5}>5 min</option>
-                <option value={8}>8 min</option>
-                <option value={10}>10 min</option>
-                <option value={15}>15 min</option>
-                <option value={25}>25 min</option>
-              </select>
+              />
               <select
                 aria-label="Overtime"
                 disabled={locks?.rules.locked}
@@ -860,6 +882,7 @@ export function PreflightSettingsClient({ slug }: { slug: string }) {
                   action: "update_settings",
                   settings: {
                     name,
+                    startsAt: new Date(startsAtLocal).getTime(),
                     description,
                     where,
                     visibility,

@@ -212,6 +212,8 @@ export interface ClientGameView {
   /** Opponent just played out; this seat must pass to finish, or challenge. */
   pendingOutplay: boolean;
   viewerSeat: 0 | 1 | "spectator";
+  /** True when the viewer is annotating this tournament table's physical game. */
+  isAnnotator?: boolean;
   playerOne: Omit<SeatPlayer, "rack"> & { rack: RackTile[]; rackCount: number };
   playerTwo: Omit<SeatPlayer, "rack"> & { rack: RackTile[]; rackCount: number };
   bagCount: number;
@@ -2005,8 +2007,20 @@ async function commitPlayerActionOnce(
   let actorSeat: 0 | 1 | null = null;
   if (g.playerOne.userId === actorUser.id) actorSeat = 0;
   else if (g.playerTwo.userId === actorUser.id) actorSeat = 1;
+  let isAnnotatorActor = false;
+  if (actorSeat === null && (await isGameAnnotator(g, actorUser.id))) {
+    // Annotators record moves for whoever is to move on a physical board.
+    isAnnotatorActor = true;
+    actorSeat = g.turnIndex;
+  }
   if (actorSeat === null) {
     return { ok: false, error: "You are not seated in this game." };
+  }
+  if (
+    isAnnotatorActor &&
+    (body.action === "resign" || body.action === "gift_time" || body.action === "ready" || body.action === "abort")
+  ) {
+    return { ok: false, error: "Annotators record moves — they cannot resign, gift time, or ready up." };
   }
 
   if (body.action === "resign") {
@@ -2576,25 +2590,42 @@ export async function postGameChat(
   });
 }
 
+/** True when this user is the claimed annotator for the game's tournament table. */
+export async function isGameAnnotator(
+  game: StoredGameRecord,
+  userId: string | null,
+): Promise<boolean> {
+  if (!userId || !game.tournamentMeta?.tableId) return false;
+  const tbl = await convexQuery<{ annotatorUserId?: string } | null>(
+    api.tournaments.getTableById,
+    { id: game.tournamentMeta.tableId },
+  ).catch(() => null);
+  return tbl?.annotatorUserId === userId;
+}
+
 export async function sanitizeGameForViewer(
   game: StoredGameRecord,
   viewerUserId: string | null,
   mode: "play" | "watch",
 ): Promise<ClientGameView> {
+  const isAnnotator =
+    mode === "play" && viewerUserId ? await isGameAnnotator(game, viewerUserId) : false;
   let viewerSeat: 0 | 1 | "spectator" = "spectator";
   if (mode === "play" && viewerUserId) {
     if (game.playerOne.userId === viewerUserId) viewerSeat = 0;
     else if (game.playerTwo.userId === viewerUserId) viewerSeat = 1;
+    else if (isAnnotator) viewerSeat = game.turnIndex;
   }
 
   // Hidden information: seated players in /game/[id] ("play" mode) only see their own rack.
   // Spectators in /watch/[id] ("watch" mode) can see both racks across all match types
-  // (toggled client-side by the viewer's rack preference).
+  // (toggled client-side by the viewer's rack preference). Annotators record a physical
+  // game, so they see the board and the mover's rack like a spectator would.
   const done = game.status === "done";
   const isArena = game.mode === "arena";
   const isWatchView = mode === "watch";
-  const showP1Rack = done || isArena || isWatchView || viewerSeat === 0;
-  const showP2Rack = done || isArena || isWatchView || viewerSeat === 1;
+  const showP1Rack = done || isArena || isWatchView || isAnnotator || viewerSeat === 0;
+  const showP2Rack = done || isArena || isWatchView || isAnnotator || viewerSeat === 1;
 
   // Player view unseen = bag + hidden opponent rack. Spectator view unseen = strictly tiles in bag.
   const unseenPool = [...game.bag];
@@ -2603,7 +2634,7 @@ export async function sanitizeGameForViewer(
   unseenPool.sort();
 
   const sanitizedMoves = game.moves.map((m) => {
-    const canSeeAll = done || isArena || isWatchView;
+    const canSeeAll = done || isArena || isWatchView || isAnnotator;
     const canSeeRack = canSeeAll || viewerSeat === m.playerIndex;
     return {
       ...m,
@@ -2674,6 +2705,7 @@ export async function sanitizeGameForViewer(
     consecutivePasses: game.consecutivePasses,
     pendingOutplay: Boolean(game.pendingOutplay),
     viewerSeat,
+    isAnnotator,
     playerOne: {
       ...game.playerOne,
       clockSec: p1Clock,

@@ -387,8 +387,8 @@ export async function createTournament(
   const totalRounds =
     kind === "arena"
       ? 1
-      : Math.max(2, Math.min(9, Math.round(Number(input.totalRounds) || 4)));
-  const capacity = Math.max(4, Math.min(128, Math.round(Number(input.capacity) || 32)));
+      : Math.max(2, Math.min(15, Math.round(Number(input.totalRounds) || 4)));
+  const capacity = Math.max(4, Math.min(256, Math.round(Number(input.capacity) || 32)));
   const startsAt =
     typeof input.startsAt === "number" && Number.isFinite(input.startsAt)
       ? input.startsAt
@@ -396,8 +396,8 @@ export async function createTournament(
   const rated = input.rated ?? true;
   const dictionary: DictionaryName = input.dictionary === "NWL23" ? "NWL23" : "CSW24";
   const minutesPerSide = Math.max(
-    3,
-    Math.min(45, Math.round(Number(input.minutesPerSide) || 10)),
+    1,
+    Math.min(60, Math.round(Number(input.minutesPerSide) || 10)),
   );
   const challengeRule: ChallengeRule = isChallengeRule(input.challengeRule)
     ? input.challengeRule
@@ -3242,12 +3242,12 @@ export async function directorEventControl(input: {
     }
     if (s.capacity !== undefined && !locks.capacity.locked) {
       const minCap = Math.max(4, bundle.entries.length);
-      next.capacity = Math.max(minCap, Math.min(128, Math.round(s.capacity)));
+      next.capacity = Math.max(minCap, Math.min(256, Math.round(s.capacity)));
     }
     if (!locks.format.locked) {
       if (s.intent) next.intent = s.intent;
       if (s.totalRounds !== undefined) {
-        next.totalRounds = Math.max(2, Math.min(9, Math.round(s.totalRounds)));
+        next.totalRounds = Math.max(2, Math.min(15, Math.round(s.totalRounds)));
       }
     }
     if (!locks.rules.locked) {
@@ -3255,7 +3255,7 @@ export async function directorEventControl(input: {
         next.rules.dictionary = s.dictionary;
       }
       if (s.minutesPerSide !== undefined) {
-        next.rules.minutesPerSide = Math.max(3, Math.min(45, Math.round(s.minutesPerSide)));
+        next.rules.minutesPerSide = Math.max(1, Math.min(60, Math.round(s.minutesPerSide)));
       }
       if (s.overtimeMaxSec !== undefined && Number.isFinite(s.overtimeMaxSec)) {
         next.rules.overtimeMaxSec = Math.max(60, Math.min(1800, Math.round(s.overtimeMaxSec)));
