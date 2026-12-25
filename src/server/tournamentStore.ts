@@ -549,12 +549,17 @@ async function sendTournamentStartReminderEmails(
  * this later. Each reminder is claimed on the tournament record first
  * (OCC on revision), so restarts or overlapping sweeps never double-send.
  */
-async function sweepStartReminders(now: number): Promise<number> {
+async function sweepStartReminders(
+  now: number,
+  prefetchedCandidates?: TournamentRecord[],
+): Promise<number> {
   if (process.env.KOALA_TOURNAMENT_REMINDER_EMAILS === "0") return 0;
   const horizon = now + 24 * 60 * 60_000;
-  const candidates = await convexQuery<TournamentRecord[]>(api.tournaments.listNoticeboard, {
-    limit: 120,
-  }).catch(() => [] as TournamentRecord[]);
+  const candidates =
+    prefetchedCandidates ??
+    (await convexQuery<TournamentRecord[]>(api.tournaments.listNoticeboard, {
+      limit: 120,
+    }).catch(() => [] as TournamentRecord[]));
   let sent = 0;
   for (const t of candidates) {
     if (!Number.isFinite(t.startsAt) || t.startsAt <= now || t.startsAt > horizon) continue;
@@ -1313,9 +1318,6 @@ async function resolveTableForSlug(
   return { tournament, table, feed: bundle.feed ?? [], rounds: bundle.rounds ?? [], chat: bundle.chat ?? [] };
 }
 
-function isOccConflict(err: unknown): boolean {
-  return String((err as Error)?.message ?? err).includes("OCC_CONFLICT");
-}
 
 /**
  * Write a whole-table change guarded by the snapshot's `updatedAt`. On a
@@ -2521,49 +2523,58 @@ async function recomputeAndSaveStandings(tournamentId: string): Promise<void> {
   // Patch only the recomputed stats onto each fresh entry row. A concurrent
   // check-in, withdrawal or division move between the bundle read and this
   // loop must survive the recompute instead of being overwritten by it.
-  for (const e of recomputed) {
-    const live = liveRatings[e.userId]?.[bucket];
-    try {
-      await convexMutation(api.tournaments.patchEntry, {
-        entryId: e.id,
-        patch: {
-          wins: e.wins,
-          losses: e.losses,
-          draws: e.draws,
-          points: e.points,
-          spread: e.spread,
-          firsts: e.firsts,
-          byes: e.byes,
-          gamesPlayed: e.gamesPlayed,
-          highGame: e.highGame,
-          ...(typeof live === "number" && Number.isFinite(live)
-            ? { currentRating: live }
-            : {}),
-        },
-      });
-    } catch (err) {
-      console.error("[tournaments] standings patch failed for entry", e.id, err);
-    }
-  }
-  for (const round of bundle.rounds) {
-    const rTables = bundle.tables.filter((t) => t.roundNumber === round.roundNumber);
-    const doneCount = rTables.filter((t) => t.status === "recorded").length;
-    const allDone = rTables.length > 0 && doneCount === rTables.length;
-    try {
-      await convexMutation(api.tournaments.putRound, {
-        round: {
-          ...round,
-          totalTables: rTables.length,
-          completedTables: doneCount,
-          status: allDone ? "complete" : "open",
-        },
-        expectedUpdatedAt: round.updatedAt,
-      });
-    } catch (err) {
-      // A live round write raced us; the next recompute will reconcile.
-      if (!isOccConflict(err)) throw err;
-    }
-  }
+  // Entries are independent rows: patch concurrently instead of queueing
+  // a dozen sequential round-trips ahead of live player actions.
+  await Promise.all(
+    recomputed.map(async (e) => {
+      const live = liveRatings[e.userId]?.[bucket];
+      try {
+        await convexMutation(api.tournaments.patchEntry, {
+          entryId: e.id,
+          patch: {
+            wins: e.wins,
+            losses: e.losses,
+            draws: e.draws,
+            points: e.points,
+            spread: e.spread,
+            firsts: e.firsts,
+            byes: e.byes,
+            gamesPlayed: e.gamesPlayed,
+            highGame: e.highGame,
+            ...(typeof live === "number" && Number.isFinite(live)
+              ? { currentRating: live }
+              : {}),
+          },
+        });
+      } catch (err) {
+        console.error("[tournaments] standings patch failed for entry", e.id, err);
+      }
+    }),
+  );
+  await Promise.all(
+    bundle.rounds.map(async (round) => {
+      const rTables = bundle.tables.filter((t) => t.roundNumber === round.roundNumber);
+      const doneCount = rTables.filter((t) => t.status === "recorded").length;
+      const allDone = rTables.length > 0 && doneCount === rTables.length;
+      try {
+        await convexMutation(api.tournaments.putRound, {
+          round: {
+            ...round,
+            totalTables: rTables.length,
+            completedTables: doneCount,
+            status: allDone ? "complete" : "open",
+          },
+          expectedUpdatedAt: round.updatedAt,
+        });
+      } catch (err) {
+        // A live round write raced us (OCC arrives as a generic Convex
+        // "Server Error", so it cannot be reliably distinguished here);
+        // the next recompute will reconcile. Never fail the caller — the
+        // slip that triggered this recompute has already been recorded.
+        console.error("[tournaments] round reconcile failed", round.id, err);
+      }
+    }),
+  );
 }
 
 /**
@@ -2777,11 +2788,16 @@ async function sweepOneTournament(
  * entrants who never checked in are marked no-show and freed seats are
  * filled from the waitlist. Directors can undo any mark via the door list.
  */
-async function sweepAutoNoShows(now: number): Promise<number> {
+async function sweepAutoNoShows(
+  now: number,
+  prefetchedCandidates?: TournamentRecord[],
+): Promise<number> {
   if (process.env.KOALA_TOURNAMENT_AUTO_NO_SHOW === "0") return 0;
-  const candidates = await convexQuery<TournamentRecord[]>(api.tournaments.listNoticeboard, {
-    limit: 120,
-  }).catch(() => [] as TournamentRecord[]);
+  const candidates =
+    prefetchedCandidates ??
+    (await convexQuery<TournamentRecord[]>(api.tournaments.listNoticeboard, {
+      limit: 120,
+    }).catch(() => [] as TournamentRecord[]));
   let total = 0;
   for (const t of candidates) {
     if (!autoNoShowDue(t, now)) continue;
@@ -2820,10 +2836,19 @@ export async function sweepTournamentTimers(
   reminders: number;
   autoNoShows: number;
 }> {
+  tournamentSweepTick += 1;
+  const runPeriodic = tournamentSweepTick % 10 === 1;
   const live = await convexQuery<TournamentRecord[]>(api.tournaments.listLiveForSweep, {});
   let walkovers = 0;
   let autoPairs = 0;
   for (const tournament of live) {
+    // Retired Canopy records were never finished and sit at "live" forever;
+    // long-idle live events need no walkover/auto-pair attention either.
+    // Any table activity bumps updatedAt (touchTournament), and walkover
+    // thresholds are minutes-scale, so a 30-minute-stale event has nothing
+    // pending that this sweep would act on.
+    if (tournament.slug.startsWith("canopy")) continue;
+    if (now - (tournament.updatedAt ?? 0) > 30 * 60_000) continue;
     try {
       const result = await sweepOneTournament(tournament, now);
       walkovers += result.walkovers;
@@ -2841,20 +2866,26 @@ export async function sweepTournamentTimers(
     console.error("[tournaments] Santa podium trophy sweep failed", err);
   }
   let reminders = 0;
-  try {
-    reminders = await sweepStartReminders(now);
-  } catch (err) {
-    console.error("[koala] tournament start-reminder sweep failed", err);
-  }
   let autoNoShows = 0;
-  try {
-    autoNoShows = await sweepAutoNoShows(now);
-  } catch (err) {
-    console.error("[koala] tournament auto-no-show sweep failed", err);
+  if (runPeriodic) {
+    const candidates = await convexQuery<TournamentRecord[]>(api.tournaments.listNoticeboard, {
+      limit: 120,
+    }).catch(() => [] as TournamentRecord[]);
+    try {
+      reminders = await sweepStartReminders(now, candidates);
+    } catch (err) {
+      console.error("[koala] tournament start-reminder sweep failed", err);
+    }
+    try {
+      autoNoShows = await sweepAutoNoShows(now, candidates);
+    } catch (err) {
+      console.error("[koala] tournament auto-no-show sweep failed", err);
+    }
   }
   return { walkovers, autoPairs, scanned: live.length, reminders, autoNoShows };
 }
 
+let tournamentSweepTick = 0;
 let tournamentSweepTimer: ReturnType<typeof setInterval> | null = null;
 let tournamentSweepInFlight = false;
 
