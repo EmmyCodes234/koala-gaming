@@ -1328,18 +1328,22 @@ async function putTableWithRetry(
   firstAttempt: TournamentTable,
   rebuild: (fresh: TournamentTable) => TournamentTable,
 ): Promise<TournamentTable> {
-  // Retry on ANY write failure, rebuilding from a fresh read each time:
-  // Convex surfaces server-side OCC conflicts as generic "Server Error"s,
-  // so conflicts cannot be reliably detected from the client error. The
-  // rebuild callback stays outside the try so deliberate aborts it throws
-  // (e.g. WALKOVER_SKIP) still propagate immediately.
-  let attemptTable = firstAttempt;
+  // Every attempt writes rebuild(base) — never the raw base row. (Writing
+  // the base row on the happy path silently no-ops the caller's change:
+  // walkovers/forfeits appeared to file while the table stayed untouched,
+  // re-firing every sweep.) Retry on ANY write failure with a fresh read:
+  // Convex surfaces OCC conflicts as generic "Server Error"s, so they
+  // cannot be reliably detected from the client error. Rebuild stays
+  // outside the try so deliberate aborts (WALKOVER_SKIP,
+  // QR_ALREADY_RECORDED) propagate immediately.
+  let base = firstAttempt;
   let lastErr: unknown = null;
   for (let attempt = 0; attempt < 4; attempt += 1) {
+    const candidate = rebuild(base);
     try {
       return await convexMutation<TournamentTable>(api.tournaments.putTable, {
-        table: attemptTable,
-        expectedUpdatedAt: attemptTable.updatedAt,
+        table: candidate,
+        expectedUpdatedAt: base.updatedAt,
       });
     } catch (err) {
       lastErr = err;
@@ -1348,7 +1352,7 @@ async function putTableWithRetry(
         id: firstAttempt.id,
       }).catch(() => null);
       if (!fresh) break;
-      attemptTable = rebuild(fresh);
+      base = fresh;
       await new Promise((r) => setTimeout(r, 25 * (attempt + 1)));
     }
   }
