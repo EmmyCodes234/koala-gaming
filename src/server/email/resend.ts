@@ -24,13 +24,15 @@ export function getPublicSiteUrl(): string {
 }
 
 function getFromEmail(): string {
-  const raw = process.env.RESEND_FROM_EMAIL?.trim();
+  // Env values are sometimes stored wrapped in literal quotes, which
+  // Resend rejects (422) — strip one layer defensively.
+  const raw = process.env.RESEND_FROM_EMAIL?.trim().replace(/^["']|["']$/g, "").trim();
   if (raw) return raw;
   return "Koala. <hello@koalas.lol>";
 }
 
 export async function sendKoalaEmail(input: SendEmailInput): Promise<SendEmailResult> {
-  const apiKey = process.env.RESEND_API_KEY?.trim();
+  const apiKey = process.env.RESEND_API_KEY?.trim().replace(/^["']|["']$/g, "").trim();
   if (!apiKey) {
     if (process.env.NODE_ENV !== "production") {
       console.info(`[koala-email:skipped] to=${input.to} subject="${input.subject}"`);

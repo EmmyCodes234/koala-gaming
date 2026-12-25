@@ -175,6 +175,10 @@ test("tournament emails render joined, round-ready, and final states with Koala 
   });
   assert.match(reminder1.subject, /Starting soon: Accra Friday Night/);
   assert.match(reminder1.html, /Starting soon/);
+  // Times render in the event zone (default Africa/Lagos) with UTC alongside.
+  assert.match(reminder24.html, /(WAT|GMT\+1|West Africa)/);
+  assert.match(reminder24.html, /\bUTC\b/);
+  assert.match(joined.html, /(WAT|GMT\+1|West Africa)/);
 });
 
 test("weekly PostHog-style digest escapes handles, embeds mascot art, and spotlights Top 3", async () => {

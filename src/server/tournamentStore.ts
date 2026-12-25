@@ -365,6 +365,7 @@ function tournamentEmailDetails(t: TournamentRecord) {
     minutesPerSide: t.rules.minutesPerSide,
     totalRounds: t.totalRounds,
     startsAt: t.startsAt,
+    timezone: t.timezone,
     rated: t.rated,
   };
 }

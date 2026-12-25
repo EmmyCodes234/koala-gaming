@@ -391,26 +391,59 @@ export interface TournamentEmailDetails {
   minutesPerSide: number;
   totalRounds: number;
   startsAt: number; // ms epoch
+  /** IANA time zone for the event (e.g. "Africa/Lagos"). Defaults to Africa/Lagos in the rendered "when". */
+  timezone?: string;
   rated: boolean;
 }
 
-function formatTournamentWhen(startsAt: number): string {
+function formatTournamentWhen(startsAt: number, timeZone?: string): string {
   const d = new Date(startsAt);
   if (!Number.isFinite(d.getTime())) return "Time to be announced";
-  return d.toLocaleString("en-GB", {
+  const baseOpts: Intl.DateTimeFormatOptions = {
     weekday: "short",
     day: "numeric",
     month: "short",
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
-    timeZone: "UTC",
     hourCycle: "h23",
-  }) + " UTC";
+  };
+  const formatIn = (tz: string, withZoneName: boolean): string | null => {
+    try {
+      return d.toLocaleString("en-GB", {
+        ...baseOpts,
+        timeZone: tz,
+        ...(withZoneName ? { timeZoneName: "short" as const } : {}),
+      });
+    } catch {
+      return null;
+    }
+  };
+  // Prefer the event's own zone; Koala events default to Africa/Lagos.
+  // UTC-only times confuse local players, so non-UTC zones are shown
+  // first with the UTC time alongside for players elsewhere.
+  const requested = timeZone?.trim();
+  let primaryTz = requested && requested !== "UTC" ? requested : "Africa/Lagos";
+  let primary = formatIn(primaryTz, true);
+  if (!primary && primaryTz !== "Africa/Lagos") {
+    primaryTz = "Africa/Lagos";
+    primary = formatIn(primaryTz, true);
+  }
+  if (!primary) {
+    return d.toLocaleString("en-GB", { ...baseOpts, timeZone: "UTC" }) + " UTC";
+  }
+  if (primaryTz === "UTC") return primary;
+  const utcTime = d.toLocaleString("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZone: "UTC",
+  });
+  return `${primary} (${utcTime} UTC)`;
 }
 
 function tournamentDetailsBlock(details: TournamentEmailDetails): string {
-  const when = formatTournamentWhen(details.startsAt);
+  const when = formatTournamentWhen(details.startsAt, details.timezone);
   const ratedLabel = details.rated ? "Rated" : "Casual";
   const roundsLabel = details.kindLabel === "Arena" ? "Arena" : `${details.totalRounds} round${details.totalRounds === 1 ? "" : "s"}`;
   return `
@@ -434,7 +467,7 @@ export function buildTournamentJoinedEmail(params: {
   const baseUrl = getPublicSiteUrl();
   const roomUrl = `${baseUrl}/tournaments/${encodeURIComponent(params.details.slug)}`;
   const firstName = params.recipientName.trim().split(/\s+/)[0] || params.recipientHandle;
-  const when = formatTournamentWhen(params.details.startsAt);
+  const when = formatTournamentWhen(params.details.startsAt, params.details.timezone);
   const statusLine = params.waitlisted
     ? "You?re on the waitlist for now. If a seat opens up, you?ll move in automatically."
     : "You?re in. Your spot is saved.";
@@ -615,7 +648,7 @@ export function buildTournamentStartReminderEmail(params: {
   const baseUrl = getPublicSiteUrl();
   const roomUrl = `${baseUrl}/tournaments/${encodeURIComponent(params.details.slug)}`;
   const firstName = params.recipientName.trim().split(/\s+/)[0] || params.recipientHandle;
-  const when = formatTournamentWhen(params.details.startsAt);
+  const when = formatTournamentWhen(params.details.startsAt, params.details.timezone);
   const soon = params.lead === "1h";
   const subject = soon
     ? `Starting soon: ${params.details.tournamentName}`
