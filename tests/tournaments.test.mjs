@@ -254,6 +254,47 @@ test("dueStartReminder fires 24h/1h windows once, only pre-live, never stale", a
   assert.equal(trn.dueStartReminder(mk({ startsAt: now }), now), null);
 });
 
+test("auto no-show + walkover eject helpers honour defaults, disabling, and engine-only losses", async () => {
+  const trn = await loadBundle("src/lib/tournaments.ts");
+  const H = 60 * 60_000;
+  const start = Date.UTC(2026, 11, 25, 17, 0, 0);
+
+  assert.equal(trn.autoNoShowAfterMs({}), 900_000);
+  assert.equal(trn.autoNoShowAfterMs({ autoNoShowAfterSec: 0 }), 0);
+  assert.equal(trn.autoNoShowAfterMs({ autoNoShowAfterSec: 300 }), 300_000);
+
+  assert.equal(trn.autoEjectWalkoverLimit({}), 2);
+  assert.equal(trn.autoEjectWalkoverLimit({ autoEjectAfterWalkovers: 0 }), 0);
+  assert.equal(trn.autoEjectWalkoverLimit({ autoEjectAfterWalkovers: 3.9 }), 3);
+
+  const mk = (over) => ({ status: "registration", startsAt: start, autoNoShowAfterSec: 900, ...over });
+  assert.equal(trn.autoNoShowDue(mk({}), start + 899_000), false);
+  assert.equal(trn.autoNoShowDue(mk({}), start + 900_000), true);
+  assert.equal(trn.autoNoShowDue(mk({ status: "scheduled" }), start + H), true);
+  assert.equal(trn.autoNoShowDue(mk({ status: "checkin" }), start + H), true);
+  assert.equal(trn.autoNoShowDue(mk({ status: "live" }), start + H), false);
+  assert.equal(trn.autoNoShowDue(mk({ status: "final" }), start + H), false);
+  assert.equal(trn.autoNoShowDue(mk({ autoNoShowAfterSec: 0 }), start + 10 * H), false);
+  assert.equal(trn.autoNoShowDue(mk({ startsAt: Number.NaN }), start + H), false);
+
+  const slip = (winnerSeat, winnerUserId, recordedBy) => ({
+    version: 1, status: "recorded", p1Score: 0, p2Score: 0, spread: 0, firstSeat: 0,
+    winnerSeat, winnerUserId, recordedBy, recordedAt: start,
+  });
+  const tbl = (p1, p2, s) => ({ playerOneUserId: p1, playerTwoUserId: p2, scoreSlip: s });
+  const tables = [
+    tbl("ana", "ben", slip("forfeit", "ben", "engine")), // ana auto loss
+    tbl("ana", "cy", slip("forfeit", "cy", "engine")), // ana auto loss
+    tbl("ana", "dee", slip("forfeit", "dee", "crew")), // crew forfeit: not counted
+    tbl("ana", "eli", slip("forfeit", "ana", "engine")), // ana win: not counted
+    tbl("ben", "cy", slip("forfeit", "cy", "engine")), // ben auto loss
+    tbl("ana", "fay", null),
+  ];
+  assert.equal(trn.countAutoWalkoverLosses(tables, "ana"), 2);
+  assert.equal(trn.countAutoWalkoverLosses(tables, "ben"), 1);
+  assert.equal(trn.countAutoWalkoverLosses(tables, "nobody"), 0);
+});
+
 test("buildPairingPreview surfaces repeats and buildChooserOptions gives real 2-round lines", async () => {
   const trn = await loadBundle("src/lib/tournaments.ts");
   const entries = [

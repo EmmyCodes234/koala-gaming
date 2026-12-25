@@ -7,6 +7,8 @@ import {
   DIVISION_DEFAULT_NAME,
   PAIRING_METHODS,
   WALKOVER_DEFAULT_SEC,
+  AUTO_NO_SHOW_DEFAULT_SEC,
+  AUTO_EJECT_DEFAULT_WALKOVERS,
   type DivisionConfig,
   type DivisionRoundControls,
   type PairingIntent,
@@ -51,6 +53,8 @@ export function PreflightSettingsClient({ slug }: { slug: string }) {
   const [challengeRule, setChallengeRule] = useState<ChallengeRule>("double");
   const [incrementSec, setIncrementSec] = useState(0);
   const [walkoverAfterSec, setWalkoverAfterSec] = useState(WALKOVER_DEFAULT_SEC);
+  const [autoNoShowAfterSec, setAutoNoShowAfterSec] = useState(AUTO_NO_SHOW_DEFAULT_SEC);
+  const [autoEjectAfterWalkovers, setAutoEjectAfterWalkovers] = useState(AUTO_EJECT_DEFAULT_WALKOVERS);
   const [autoPair, setAutoPair] = useState(false);
   const [pairingLag, setPairingLag] = useState<0 | 1>(0);
   const [divDraft, setDivDraft] = useState<DivisionConfig[]>([]);
@@ -83,6 +87,8 @@ export function PreflightSettingsClient({ slug }: { slug: string }) {
       setChallengeRule(t.rules.challengeRule);
       setIncrementSec(t.rules.incrementSec ?? 0);
       setWalkoverAfterSec(t.walkoverAfterSec ?? WALKOVER_DEFAULT_SEC);
+      setAutoNoShowAfterSec(t.autoNoShowAfterSec ?? AUTO_NO_SHOW_DEFAULT_SEC);
+      setAutoEjectAfterWalkovers(t.autoEjectAfterWalkovers ?? AUTO_EJECT_DEFAULT_WALKOVERS);
       setAutoPair(Boolean(t.autoPair));
       setPairingLag(t.pairingLag === 1 ? 1 : 0);
       setDivDraft(t.divisions.map((d) => ({ ...d })));
@@ -420,6 +426,40 @@ export function PreflightSettingsClient({ slug }: { slug: string }) {
                 </select>
                 <p className="mt-1 text-[11.5px] text-muted">
                   A seated player whose opponent never arrives wins the table automatically.
+                </p>
+              </div>
+              <div>
+                <label className="text-[12px] font-semibold text-muted">No-show unchecked entrants</label>
+                <select
+                  value={autoNoShowAfterSec}
+                  onChange={(e) => setAutoNoShowAfterSec(Number(e.target.value))}
+                  className="mt-1 min-h-[42px] w-full rounded-[10px] border border-line-strong bg-rail px-3 text-[13px] font-semibold text-ink"
+                >
+                  <option value={0}>Never (director decides)</option>
+                  <option value={300}>5 min after start</option>
+                  <option value={900}>15 min after start</option>
+                  <option value={1800}>30 min after start</option>
+                  <option value={3600}>1 hour after start</option>
+                </select>
+                <p className="mt-1 text-[11.5px] text-muted">
+                  Entrants who never check in are marked no-show once this passes (publishing Round 1 also
+                  closes the door on them). Anyone marked by mistake can be restored from the door list.
+                </p>
+              </div>
+              <div>
+                <label className="text-[12px] font-semibold text-muted">Eject after repeated walkovers</label>
+                <select
+                  value={autoEjectAfterWalkovers}
+                  onChange={(e) => setAutoEjectAfterWalkovers(Number(e.target.value))}
+                  className="mt-1 min-h-[42px] w-full rounded-[10px] border border-line-strong bg-rail px-3 text-[13px] font-semibold text-ink"
+                >
+                  <option value={0}>Never</option>
+                  <option value={1}>1 walkover (did not arrive)</option>
+                  <option value={2}>2 walkovers</option>
+                  <option value={3}>3 walkovers</option>
+                </select>
+                <p className="mt-1 text-[11.5px] text-muted">
+                  A player who fails to arrive this many times is marked no-show and stops being paired.
                 </p>
               </div>
               <div>
@@ -896,6 +936,8 @@ export function PreflightSettingsClient({ slug }: { slug: string }) {
                     challengeRule,
                     incrementSec,
                     walkoverAfterSec,
+                    autoNoShowAfterSec,
+                    autoEjectAfterWalkovers,
                     autoPair,
                     pairingLag,
                     divisions: divDraft,

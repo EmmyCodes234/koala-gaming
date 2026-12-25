@@ -48,6 +48,7 @@ import {
   type WhereMode,
 } from "@/lib/tournaments";
 import { dueStartReminder, type TournamentStartReminderKey } from "@/lib/tournaments";
+import { autoEjectWalkoverLimit, autoNoShowAfterMs, autoNoShowDue, countAutoWalkoverLosses } from "@/lib/tournaments";
 import {
   buildExportPreflight,
   generateStandingsCsv,
@@ -620,6 +621,8 @@ export async function createTournament(
     autoPair?: boolean;
     pairingLag?: 0 | 1 | number;
     walkoverAfterSec?: number;
+    autoNoShowAfterSec?: number;
+    autoEjectAfterWalkovers?: number;
   },
 ): Promise<{ ok: true; tournament: TournamentRecord } | { ok: false; error: string }> {
   if (host.isGuest) {
@@ -717,6 +720,12 @@ export async function createTournament(
     ...(input.pairingLag === 1 ? { pairingLag: 1 as const } : {}),
     ...(typeof input.walkoverAfterSec === "number" && Number.isFinite(input.walkoverAfterSec)
       ? { walkoverAfterSec: Math.max(0, Math.min(1800, Math.round(input.walkoverAfterSec))) }
+      : {}),
+    ...(typeof input.autoNoShowAfterSec === "number" && Number.isFinite(input.autoNoShowAfterSec)
+      ? { autoNoShowAfterSec: Math.max(0, Math.min(7200, Math.round(input.autoNoShowAfterSec))) }
+      : {}),
+    ...(typeof input.autoEjectAfterWalkovers === "number" && Number.isFinite(input.autoEjectAfterWalkovers)
+      ? { autoEjectAfterWalkovers: Math.max(0, Math.min(10, Math.round(input.autoEjectAfterWalkovers))) }
       : {}),
     ...(input.recurrence && input.recurrence !== "none"
       ? {
@@ -955,82 +964,8 @@ export async function joinTournament(
 
   const saved = await convexMutation<TournamentEntry>(api.tournaments.putEntry, { entry });
 
-  // Mid-event joiners receive the division's suspended result for every
-  // round already played (default "void" = neutral, nothing written).
-  const suspendedKind =
-    !existing && !waitlisted && tournament.currentRound >= 1
-      ? tournament.divisions.find((d) => d.id === saved.divisionId)?.suspendedResult
-      : undefined;
-  if (suspendedKind === "bye" || suspendedKind === "forfeit") {
-    const nextTableNumber = new Map<number, number>();
-    for (const tbl of bundle.tables) {
-      const cur = nextTableNumber.get(tbl.roundNumber) ?? 0;
-      if (tbl.tableNumber > cur) nextTableNumber.set(tbl.roundNumber, tbl.tableNumber);
-    }
-    for (const round of bundle.rounds) {
-      const r = round.roundNumber;
-      if (r > tournament.currentRound) continue;
-      const tableNumber = (nextTableNumber.get(r) ?? 0) + 1;
-      nextTableNumber.set(r, tableNumber);
-      const lockedSlip: ScoreSlip =
-        suspendedKind === "bye"
-          ? {
-              version: 1,
-              status: "recorded",
-              p1Score: 0,
-              p2Score: 0,
-              winnerSeat: "bye",
-              winnerUserId: user.id,
-              spread: 0,
-              firstSeat: 0,
-              endReason: `Suspended result — joined after round ${r}`,
-              recordedAt: now,
-              recordedBy: "engine",
-            }
-          : {
-              version: 1,
-              status: "recorded",
-              p1Score: 0,
-              p2Score: 50,
-              winnerSeat: "forfeit",
-              spread: -50,
-              firstSeat: 0,
-              endReason: `Suspended result — joined after round ${r}`,
-              recordedAt: now,
-              recordedBy: "engine",
-            };
-      const seat: TableSeat = {
-        seatIndex: 0,
-        userId: user.id,
-        handle: user.handle,
-        name: user.fullName,
-        avatarUrl: user.avatarUrl,
-        countryCode: user.countryCode,
-        rating: saved.rating,
-        highestBadgeId: saved.highestBadgeId,
-        isFoundingPlayer: saved.isFoundingPlayer,
-      };
-      const suspendedTable: TournamentTable = {
-        id: `tbl_${tournament.id}_r${r}_susp_${user.id}`,
-        tournamentId: tournament.id,
-        roundNumber: r,
-        tableNumber,
-        divisionId: saved.divisionId,
-        status: "recorded",
-        playerOneUserId: user.id,
-        seats: [seat],
-        nudges: [],
-        lookers: [],
-        isBye: suspendedKind === "bye",
-        isSuspended: true,
-        byeUserId: user.id,
-        scoreSlip: lockedSlip,
-        slipsHistory: [lockedSlip],
-        updatedAt: now,
-      };
-      await convexMutation(api.tournaments.putTable, { table: suspendedTable });
-    }
-    await recomputeAndSaveStandings(tournament.id);
+  if (!existing && !waitlisted) {
+    await createSuspendedResults(tournament, saved, { tables: bundle.tables, rounds: bundle.rounds });
   }
   await appendFeedItem(tournament.id, {
     kind: "event_state",
@@ -1042,6 +977,185 @@ export async function joinTournament(
   void sendTournamentJoinedEmail({ user, tournament, waitlisted });
   return { ok: true, entry: saved, waitlisted };
 }
+
+function seatHoldingCount(entries: readonly TournamentEntry[]): number {
+  return entries.filter(
+    (e) => e.status === "registered" || e.status === "checked_in" || e.status === "active",
+  ).length;
+}
+
+/**
+ * Mid-event entrants (joiners and waitlist promotions) receive the
+ * division\u2019s suspended result for every round already played
+ * (default void = neutral, nothing written).
+ */
+async function createSuspendedResults(
+  tournament: TournamentRecord,
+  entry: TournamentEntry,
+  bundle: { tables: TournamentTable[]; rounds: TournamentRound[] },
+): Promise<void> {
+  if (tournament.currentRound < 1) return;
+  const suspendedKind = tournament.divisions.find((d) => d.id === entry.divisionId)?.suspendedResult;
+  if (suspendedKind !== "bye" && suspendedKind !== "forfeit") return;
+  const now = Date.now();
+  const nextTableNumber = new Map<number, number>();
+  for (const tbl of bundle.tables) {
+    const cur = nextTableNumber.get(tbl.roundNumber) ?? 0;
+    if (tbl.tableNumber > cur) nextTableNumber.set(tbl.roundNumber, tbl.tableNumber);
+  }
+  for (const round of bundle.rounds) {
+    const r = round.roundNumber;
+    if (r > tournament.currentRound) continue;
+    const tableNumber = (nextTableNumber.get(r) ?? 0) + 1;
+    nextTableNumber.set(r, tableNumber);
+    const lockedSlip: ScoreSlip =
+      suspendedKind === "bye"
+        ? {
+            version: 1,
+            status: "recorded",
+            p1Score: 0,
+            p2Score: 0,
+            winnerSeat: "bye",
+            winnerUserId: entry.userId,
+            spread: 0,
+            firstSeat: 0,
+            endReason: `Suspended result \u2014 joined after round ${r}`,
+            recordedAt: now,
+            recordedBy: "engine",
+          }
+        : {
+            version: 1,
+            status: "recorded",
+            p1Score: 0,
+            p2Score: 50,
+            winnerSeat: "forfeit",
+            spread: -50,
+            firstSeat: 0,
+            endReason: `Suspended result \u2014 joined after round ${r}`,
+            recordedAt: now,
+            recordedBy: "engine",
+          };
+    const seat: TableSeat = {
+      seatIndex: 0,
+      userId: entry.userId,
+      handle: entry.handle,
+      name: entry.name,
+      avatarUrl: entry.avatarUrl,
+      countryCode: entry.countryCode,
+      rating: entry.rating,
+      highestBadgeId: entry.highestBadgeId,
+      isFoundingPlayer: entry.isFoundingPlayer,
+    };
+    const suspendedTable: TournamentTable = {
+      id: `tbl_${tournament.id}_r${r}_susp_${entry.userId}`,
+      tournamentId: tournament.id,
+      roundNumber: r,
+      tableNumber,
+      divisionId: entry.divisionId,
+      status: "recorded",
+      playerOneUserId: entry.userId,
+      seats: [seat],
+      nudges: [],
+      lookers: [],
+      isBye: suspendedKind === "bye",
+      isSuspended: true,
+      byeUserId: entry.userId,
+      scoreSlip: lockedSlip,
+      slipsHistory: [lockedSlip],
+      updatedAt: now,
+    };
+    await convexMutation(api.tournaments.putTable, { table: suspendedTable });
+  }
+  await recomputeAndSaveStandings(tournament.id);
+}
+
+/**
+ * Fill freed seats from the waitlist (oldest first). Fetches a fresh bundle
+ * so counts reflect the mutation that freed the seat. Promotions into a
+ * live event receive suspended results like mid-event joiners.
+ */
+async function promoteFromWaitlist(args: {
+  tournament: TournamentRecord;
+  asStatus: "registered" | "checked_in";
+  maxPromotions?: number;
+}): Promise<string[]> {
+  const promoted: string[] = [];
+  const max = args.maxPromotions ?? 1;
+  const bundle = await convexQuery<RawRoomBundle | null>(api.tournaments.getRoomBundle, {
+    tournamentId: args.tournament.id,
+  }).catch(() => null);
+  if (!bundle) return promoted;
+  const fresh = bundle.tournament;
+  let held = seatHoldingCount(bundle.entries);
+  const queue = bundle.entries
+    .filter((e) => e.status === "waitlisted")
+    .sort((a, b) => a.joinedAt - b.joinedAt);
+  for (const candidate of queue) {
+    if (promoted.length >= max || held >= fresh.capacity) break;
+    await mutateEntry(candidate.id, (f) =>
+      f.status === "waitlisted" ? { ...f, status: args.asStatus } : null,
+    ).catch(() => null);
+    const after = await convexQuery<TournamentEntry | null>(api.tournaments.getEntryById, {
+      id: candidate.id,
+    }).catch(() => null);
+    if (!after || after.status === "waitlisted") continue;
+    promoted.push(after.handle);
+    held += 1;
+    await createSuspendedResults(fresh, after, { tables: bundle.tables, rounds: bundle.rounds }).catch(
+      () => null,
+    );
+    await appendFeedItem(fresh.id, {
+      kind: "event_state",
+      text: `@${after.handle} promoted from the waitlist.`,
+    }).catch(() => null);
+  }
+  return promoted;
+}
+
+/**
+ * Mark entrants who registered but never checked in (and never played) as
+ * no-show. Checked-in/active players are present by definition and are
+ * never touched. Returns how many entries were marked.
+ */
+async function markUncheckedNoShows(args: {
+  tournament: TournamentRecord;
+  entries: TournamentEntry[];
+  excludeUserIds?: ReadonlySet<string>;
+  actorUserId: string;
+  actorHandle: string;
+  role: CrewRole | "system";
+  reason: string;
+  feedText: (marked: number) => string;
+}): Promise<number> {
+  let marked = 0;
+  for (const e of args.entries) {
+    if (e.status !== "registered" || e.gamesPlayed > 0) continue;
+    if (args.excludeUserIds?.has(e.userId)) continue;
+    await mutateEntry(e.id, (f) =>
+      f.status === "registered" && f.gamesPlayed === 0 ? { ...f, status: "no_show" } : null,
+    ).catch(() => null);
+    const after = await convexQuery<TournamentEntry | null>(api.tournaments.getEntryById, {
+      id: e.id,
+    }).catch(() => null);
+    if (after?.status === "no_show") marked += 1;
+  }
+  if (marked > 0) {
+    await appendFeedItem(args.tournament.id, {
+      kind: "event_state",
+      text: args.feedText(marked),
+    }).catch(() => null);
+    await appendAuditLog(args.tournament.id, {
+      actorUserId: args.actorUserId,
+      actorHandle: args.actorHandle,
+      role: args.role,
+      action: "entry.auto_no_show",
+      target: args.tournament.id,
+      after: { reason: args.reason, marked },
+    }).catch(() => null);
+  }
+  return marked;
+}
+
 
 export async function withdrawFromTournament(
   slug: string,
@@ -1075,24 +1189,7 @@ export async function withdrawFromTournament(
   );
   // A seat just freed: promote the oldest waitlisted player (registered, so
   // the director still decides whether they play the current round).
-  const activeCount = bundle.entries.filter(
-    (e) => e.status !== "withdrawn" && e.status !== "removed" && e.status !== "waitlisted",
-  ).length - 1;
-  const promoted =
-    activeCount < tournament.capacity
-      ? bundle.entries
-          .filter((e) => e.status === "waitlisted")
-          .sort((a, b) => a.joinedAt - b.joinedAt)[0]
-      : undefined;
-  if (promoted) {
-    await mutateEntry(promoted.id, (fresh) =>
-      fresh.status === "waitlisted" ? { ...fresh, status: "registered" } : null,
-    );
-    await appendFeedItem(tournament.id, {
-      kind: "event_state",
-      text: `@${promoted.handle} promoted from the waitlist.`,
-    });
-  }
+  await promoteFromWaitlist({ tournament, asStatus: "registered" }).catch(() => []);
   await appendFeedItem(tournament.id, {
     kind: "event_state",
     text: `@${user.handle} withdrew.`,
@@ -2281,6 +2378,33 @@ export async function publishCustomRound(
     tables: createdTables,
   });
 
+  // Publishing Round 1 closes the door: entrants who registered but never
+  // checked in (and were not paired) are marked no-show automatically.
+  if (nextRoundNumber === 1 && autoNoShowAfterMs(tournament) > 0) {
+    const pairedIds = new Set<string>();
+    for (const tbl of createdTables) {
+      if (tbl.playerOneUserId) pairedIds.add(tbl.playerOneUserId);
+      if (tbl.playerTwoUserId) pairedIds.add(tbl.playerTwoUserId);
+      for (const s of tbl.seats) pairedIds.add(s.userId);
+    }
+    const freshBundle = await convexQuery<RawRoomBundle | null>(api.tournaments.getRoomBundle, {
+      tournamentId: tournament.id,
+    }).catch(() => null);
+    if (freshBundle) {
+      await markUncheckedNoShows({
+        tournament,
+        entries: freshBundle.entries,
+        excludeUserIds: pairedIds,
+        actorUserId: actor.id,
+        actorHandle: actor.handle,
+        role,
+        reason: "auto_no_show_round1",
+        feedText: (n) =>
+          `Round 1 paired \u2014 ${n} entrant${n === 1 ? "" : "s"} who never checked in marked no-show.`,
+      }).catch(() => 0);
+    }
+  }
+
   return { ok: true, round: savedRound, tables: createdTables };
 }
 
@@ -2540,7 +2664,49 @@ async function sweepOneTournament(
           console.error("[tournaments] walkover failed", table.id, err);
           return false;
         });
-        if (applied) walkovers += 1;
+        if (applied) {
+          walkovers += 1;
+          // Repeated unattended absences eject the player to no-show so
+          // they stop consuming pairings every round.
+          const ejectLimit = autoEjectWalkoverLimit(t);
+          const loserSeat = table.seats[decision.winnerSeat === 0 ? 1 : 0];
+          if (ejectLimit > 0 && loserSeat) {
+            const losses = countAutoWalkoverLosses(bundle.tables, loserSeat.userId) + 1;
+            if (losses >= ejectLimit) {
+              const loserEntry = bundle.entries.find((e) => e.userId === loserSeat.userId);
+              if (loserEntry) {
+                await mutateEntry(loserEntry.id, (fresh) =>
+                  fresh.status === "registered" ||
+                  fresh.status === "checked_in" ||
+                  fresh.status === "active"
+                    ? { ...fresh, status: "no_show" }
+                    : null,
+                ).catch(() => null);
+                const after = await convexQuery<TournamentEntry | null>(
+                  api.tournaments.getEntryById,
+                  { id: loserEntry.id },
+                ).catch(() => null);
+                if (after?.status === "no_show") {
+                  await appendFeedItem(t.id, {
+                    kind: "event_state",
+                    text: `@${loserEntry.handle} marked no-show after ${losses} walkovers.`,
+                  }).catch(() => null);
+                  await appendAuditLog(t.id, {
+                    actorUserId: "system_engine",
+                    actorHandle: "engine",
+                    role: "system",
+                    action: "entry.auto_no_show",
+                    target: loserEntry.userId,
+                    after: { reason: "repeated_walkovers", walkovers: losses },
+                  }).catch(() => null);
+                  await promoteFromWaitlist({ tournament: t, asStatus: "registered" }).catch(
+                    () => [],
+                  );
+                }
+              }
+            }
+          }
+        }
       }
     }
   }
@@ -2591,9 +2757,54 @@ async function sweepOneTournament(
  * complete. Started once from instrumentation; OCC/narrow writes make
  * concurrent director actions safe.
  */
+/**
+ * Pre-start auto-no-show sweep: once the grace after `startsAt` passes,
+ * entrants who never checked in are marked no-show and freed seats are
+ * filled from the waitlist. Directors can undo any mark via the door list.
+ */
+async function sweepAutoNoShows(now: number): Promise<number> {
+  if (process.env.KOALA_TOURNAMENT_AUTO_NO_SHOW === "0") return 0;
+  const candidates = await convexQuery<TournamentRecord[]>(api.tournaments.listNoticeboard, {
+    limit: 120,
+  }).catch(() => [] as TournamentRecord[]);
+  let total = 0;
+  for (const t of candidates) {
+    if (!autoNoShowDue(t, now)) continue;
+    const bundle = await convexQuery<RawRoomBundle | null>(api.tournaments.getRoomBundle, {
+      tournamentId: t.id,
+    }).catch(() => null);
+    if (!bundle) continue;
+    const marked = await markUncheckedNoShows({
+      tournament: bundle.tournament,
+      entries: bundle.entries,
+      actorUserId: "system_engine",
+      actorHandle: "engine",
+      role: "system",
+      reason: "auto_no_show_clock",
+      feedText: (n) =>
+        `Door closed \u2014 ${n} entrant${n === 1 ? "" : "s"} who never checked in marked no-show.`,
+    }).catch(() => 0);
+    if (marked > 0) {
+      total += marked;
+      await promoteFromWaitlist({
+        tournament: bundle.tournament,
+        asStatus: "checked_in",
+        maxPromotions: Number.POSITIVE_INFINITY,
+      }).catch(() => []);
+    }
+  }
+  return total;
+}
+
 export async function sweepTournamentTimers(
   now = Date.now(),
-): Promise<{ walkovers: number; autoPairs: number; scanned: number; reminders: number }> {
+): Promise<{
+  walkovers: number;
+  autoPairs: number;
+  scanned: number;
+  reminders: number;
+  autoNoShows: number;
+}> {
   const live = await convexQuery<TournamentRecord[]>(api.tournaments.listLiveForSweep, {});
   let walkovers = 0;
   let autoPairs = 0;
@@ -2620,7 +2831,13 @@ export async function sweepTournamentTimers(
   } catch (err) {
     console.error("[koala] tournament start-reminder sweep failed", err);
   }
-  return { walkovers, autoPairs, scanned: live.length, reminders };
+  let autoNoShows = 0;
+  try {
+    autoNoShows = await sweepAutoNoShows(now);
+  } catch (err) {
+    console.error("[koala] tournament auto-no-show sweep failed", err);
+  }
+  return { walkovers, autoPairs, scanned: live.length, reminders, autoNoShows };
 }
 
 let tournamentSweepTimer: ReturnType<typeof setInterval> | null = null;
@@ -2633,10 +2850,11 @@ export function startTournamentSweeper(intervalMs = 30_000): void {
     if (tournamentSweepInFlight) return;
     tournamentSweepInFlight = true;
     try {
-      const { walkovers, autoPairs, scanned, reminders } = await sweepTournamentTimers();
-      if (walkovers > 0 || autoPairs > 0 || reminders > 0) {
+      const { walkovers, autoPairs, scanned, reminders, autoNoShows } =
+        await sweepTournamentTimers();
+      if (walkovers > 0 || autoPairs > 0 || reminders > 0 || autoNoShows > 0) {
         console.log(
-          `[koala] tournament sweep: ${walkovers} walkover(s), ${autoPairs} auto-paired round(s), ${reminders} start reminder(s) (${scanned} live scanned)`,
+          `[koala] tournament sweep: ${walkovers} walkover(s), ${autoPairs} auto-paired round(s), ${reminders} start reminder(s), ${autoNoShows} auto-no-show(s) (${scanned} live scanned)`,
         );
       }
     } catch (err) {
@@ -3381,6 +3599,8 @@ export async function directorEventControl(input: {
     autoPair: boolean;
     pairingLag: 0 | 1;
     walkoverAfterSec: number;
+    autoNoShowAfterSec: number;
+    autoEjectAfterWalkovers: number;
   }>;
 }): Promise<
   | { ok: true; tournament?: TournamentRecord; deleted?: boolean }
@@ -3503,6 +3723,7 @@ export async function directorEventControl(input: {
       target: target.userId,
       reason,
     });
+    await promoteFromWaitlist({ tournament, asStatus: "registered" }).catch(() => []);
     return { ok: true, tournament };
   }
 
@@ -3576,6 +3797,12 @@ export async function directorEventControl(input: {
     }
     if (s.walkoverAfterSec !== undefined && Number.isFinite(s.walkoverAfterSec)) {
       next.walkoverAfterSec = Math.max(0, Math.min(1800, Math.round(s.walkoverAfterSec)));
+    }
+    if (s.autoNoShowAfterSec !== undefined && Number.isFinite(s.autoNoShowAfterSec)) {
+      next.autoNoShowAfterSec = Math.max(0, Math.min(7200, Math.round(s.autoNoShowAfterSec)));
+    }
+    if (s.autoEjectAfterWalkovers !== undefined && Number.isFinite(s.autoEjectAfterWalkovers)) {
+      next.autoEjectAfterWalkovers = Math.max(0, Math.min(10, Math.round(s.autoEjectAfterWalkovers)));
     }
 
     const updated = await convexMutation<TournamentRecord>(api.tournaments.putTournament, {
@@ -3947,6 +4174,10 @@ export async function doorListAction(input: {
       text: `@${entry.handle} marked no-show.`,
       actorHandle: input.actor.handle,
     });
+    await promoteFromWaitlist({
+      tournament,
+      asStatus: tournament.currentRound > 0 ? "registered" : "checked_in",
+    }).catch(() => []);
     return { ok: true };
   }
 
@@ -3963,6 +4194,11 @@ export async function doorListAction(input: {
       text: "Door closed; checked-in players are ready for Round 1.",
       actorHandle: input.actor.handle,
     });
+    await promoteFromWaitlist({
+      tournament,
+      asStatus: tournament.currentRound > 0 ? "registered" : "checked_in",
+      maxPromotions: Number.POSITIVE_INFINITY,
+    }).catch(() => []);
     return { ok: true };
   }
 

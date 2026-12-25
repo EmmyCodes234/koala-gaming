@@ -136,6 +136,17 @@ export interface TournamentRecord {
    * (forfeit win) is awarded. Default 300 (5 min); 0 disables walkovers.
    */
   walkoverAfterSec?: number;
+  /**
+   * Seconds after `startsAt` before entrants who never checked in are
+   * automatically marked no-show (also applied when Round 1 is published).
+   * Default 900 (15 min); 0 disables automatic no-shows.
+   */
+  autoNoShowAfterSec?: number;
+  /**
+   * Automatic walkover losses after which an absent player is marked
+   * no-show and stops being paired. Default 2; 0 disables.
+   */
+  autoEjectAfterWalkovers?: number;
   /** Legacy marker for retired Canopy records; never written again. */
   canopyEventId?: string;
   seriesId?: string;
@@ -800,6 +811,49 @@ export const WALKOVER_DEFAULT_SEC = 300;
 export function walkoverAfterMs(t: Pick<TournamentRecord, "walkoverAfterSec">): number {
   const sec = t.walkoverAfterSec ?? WALKOVER_DEFAULT_SEC;
   return sec > 0 ? sec * 1000 : 0;
+}
+
+export const AUTO_NO_SHOW_DEFAULT_SEC = 900;
+export const AUTO_EJECT_DEFAULT_WALKOVERS = 2;
+
+/** Grace after start before unchecked entrants auto-no-show; 0 = disabled. */
+export function autoNoShowAfterMs(t: Pick<TournamentRecord, "autoNoShowAfterSec">): number {
+  const sec = t.autoNoShowAfterSec ?? AUTO_NO_SHOW_DEFAULT_SEC;
+  return sec > 0 ? sec * 1000 : 0;
+}
+
+/** Automatic walkover losses that eject a player to no-show; 0 = disabled. */
+export function autoEjectWalkoverLimit(t: Pick<TournamentRecord, "autoEjectAfterWalkovers">): number {
+  const n = t.autoEjectAfterWalkovers ?? AUTO_EJECT_DEFAULT_WALKOVERS;
+  return n > 0 ? Math.floor(n) : 0;
+}
+
+/** Clock trigger for the pre-start auto-no-show sweep. */
+export function autoNoShowDue(
+  t: Pick<TournamentRecord, "status" | "startsAt" | "autoNoShowAfterSec">,
+  now: number,
+): boolean {
+  const grace = autoNoShowAfterMs(t);
+  if (grace <= 0) return false;
+  if (t.status !== "registration" && t.status !== "scheduled" && t.status !== "checkin") {
+    return false;
+  }
+  return Number.isFinite(t.startsAt) && now >= t.startsAt + grace;
+}
+
+/** Count of engine-filed walkover losses for a player (crew forfeits excluded). */
+export function countAutoWalkoverLosses(
+  tables: readonly TournamentTable[],
+  userId: string,
+): number {
+  let n = 0;
+  for (const tbl of tables) {
+    const slip = tbl.scoreSlip;
+    if (!slip || slip.winnerSeat !== "forfeit" || slip.recordedBy !== "engine") continue;
+    if (slip.winnerUserId === userId) continue;
+    if (tbl.playerOneUserId === userId || tbl.playerTwoUserId === userId) n += 1;
+  }
+  return n;
 }
 
 /**
