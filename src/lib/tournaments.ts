@@ -854,7 +854,7 @@ export interface AdvancedPairingOptions {
   seed?: number;
   /** COP: number of prize places contenders are computed for (default 3). */
   copPlaces?: number;
-  /** COP: Monte Carlo simulations (default 1500). */
+  /** COP: Monte Carlo simulations (default 800). */
   copSims?: number;
   /** Team methods: schedule inside each team instead of across teams. */
   playWithinTeam?: boolean;
@@ -1750,7 +1750,7 @@ function pairCop(ctx: PairMethodCtx, standings: TournamentEntry[]): PairMethodRe
   const totalRounds = advanced.totalRounds ?? ctx.roundNumber + 3;
   const remaining = Math.max(1, totalRounds - ctx.roundNumber + 1);
   const places = Math.max(1, advanced.copPlaces ?? 3);
-  const sims = Math.max(100, Math.min(20000, advanced.copSims ?? 1500));
+  const sims = Math.max(100, Math.min(20000, advanced.copSims ?? 800));
   const { byeEntry, rest } = removeBye(standings, advanced);
   const byeEntries = byeEntry ? [byeEntry] : [];
   if (rest.length < 2) return { pairings: [], byeEntries };

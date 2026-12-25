@@ -1024,6 +1024,28 @@ async function mutateEntry(
  * countdown hits zero (Flow D8). Uses OCC on `tournamentTables` so concurrent
  * calls from both seats never create duplicate games.
  */
+/** Live profile for a seat, falling back to the seat snapshot (deleted accounts, guests). */
+async function buildSeatUser(seat: TableSeat): Promise<PublicUser> {
+  const live = seat.userId ? await getUserById(seat.userId).catch(() => null) : null;
+  return (
+    live ?? {
+      id: seat.userId,
+      handle: seat.handle,
+      fullName: seat.name,
+      countryCode: seat.countryCode,
+      avatarUrl: seat.avatarUrl,
+      bio: "",
+      ratings: {
+        cswRapid: seat.rating,
+        cswRegular: seat.rating,
+        cswBlitz: seat.rating,
+        nwlRapid: seat.rating,
+      },
+      online: true,
+    }
+  );
+}
+
 async function maybeDealTable(
   tournament: TournamentRecord,
   table: TournamentTable,
@@ -1061,41 +1083,10 @@ async function maybeDealTable(
   // Start the game from the players' live ratings, not the rating frozen at
   // signup: a rated event with several games per player would otherwise
   // compute every game from the same pre-event number.
-  const [creatorLive, opponentLive] = await Promise.all([
-    s1.userId ? getUserById(s1.userId).catch(() => null) : Promise.resolve(null),
-    s2.userId ? getUserById(s2.userId).catch(() => null) : Promise.resolve(null),
+  const [creatorUser, opponentUser] = await Promise.all([
+    buildSeatUser(s1),
+    buildSeatUser(s2),
   ]);
-
-  const creatorUser: PublicUser = creatorLive ?? {
-    id: s1.userId,
-    handle: s1.handle,
-    fullName: s1.name,
-    countryCode: s1.countryCode,
-    avatarUrl: s1.avatarUrl,
-    bio: "",
-    ratings: {
-      cswRapid: s1.rating,
-      cswRegular: s1.rating,
-      cswBlitz: s1.rating,
-      nwlRapid: s1.rating,
-    },
-    online: true,
-  };
-  const opponentUser: PublicUser = opponentLive ?? {
-    id: s2.userId,
-    handle: s2.handle,
-    fullName: s2.name,
-    countryCode: s2.countryCode,
-    avatarUrl: s2.avatarUrl,
-    bio: "",
-    ratings: {
-      cswRapid: s2.rating,
-      cswRegular: s2.rating,
-      cswBlitz: s2.rating,
-      nwlRapid: s2.rating,
-    },
-    online: true,
-  };
 
   const divRules = effectiveRules(tournament, table.divisionId);
   const game = await createGameRecord({
@@ -2559,7 +2550,7 @@ async function correctGameRatingsForTableCorrection(input: {
 /* for players; crew amend afterwards through the usual sheet.        */
 /* ------------------------------------------------------------------ */
 
-function qrTokenFor(tournamentId: string, userId: string): string {
+export function qrTokenFor(tournamentId: string, userId: string): string {
   const secret = process.env.KOALA_SERVER_KEY ?? "";
   return crypto
     .createHmac("sha256", secret)

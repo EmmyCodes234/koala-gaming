@@ -150,6 +150,8 @@ export function CreateEventSheet({
 
   useEffect(() => {
     if (!open) return;
+    setStartsAtLocal(toLocalInputValue(Date.now() + 15 * 60_000));
+    setStartsPresetMins(15);
     let active = true;
     fetch("/api/tournaments/house-rules", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
