@@ -31,7 +31,8 @@ export function ResultSheetModal({
   const s2 = table.seats[1];
   const isEdit = Boolean(table.scoreSlip);
   const selfLocked =
-    table.playerOneUserId === viewerUserId || table.playerTwoUserId === viewerUserId;
+    (table.playerOneUserId === viewerUserId || table.playerTwoUserId === viewerUserId) &&
+    viewerRole !== "host";
   const canForfeitOrVoid = viewerRole === "host" || viewerRole === "director";
 
   const [p1Score, setP1Score] = useState(

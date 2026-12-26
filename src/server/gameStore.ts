@@ -637,6 +637,34 @@ function isOccConflict(err: unknown): boolean {
   return /OCC_CONFLICT/.test(String((err as Error)?.message ?? err));
 }
 
+/**
+ * Settle a still-live board game after a director decision (forfeit/void/
+ * manual result) on its tournament table: marks the game done with the
+ * director's outcome so players' boards close instead of playing on under
+ * a superseded table result. No rating deltas are applied here -- the
+ * director correction path owns rating reversal, and the crew-slip guard
+ * in recordTournamentGameResult keeps the auto-record from overwriting.
+ */
+export async function settleLiveGameForDirectorDecision(
+  gameId: string,
+  winnerIndex: 0 | 1 | null,
+  endReason: string,
+): Promise<void> {
+  if (!gameId) return;
+  const game = await getStoredGameById(gameId).catch(() => null);
+  if (!game || game.status !== "live") return;
+  await putGame(
+    {
+      ...game,
+      status: "done",
+      winnerIndex: winnerIndex === null ? undefined : winnerIndex,
+      endReason,
+      updatedAt: Date.now(),
+    },
+    game.updatedAt,
+  ).catch(() => null);
+}
+
 async function putGames(games: StoredGameRecord[]): Promise<void> {
   if (games.length === 0) return;
   if (games.length === 1) {

@@ -65,6 +65,7 @@ import { convexMutation, convexQuery } from "./convex";
 import {
   createGameRecord,
   pickRating,
+  settleLiveGameForDirectorDecision,
   type StoredGameRecord,
 } from "./gameStore";
 import { awardSantaPodiumTrophies } from "./santa";
@@ -1795,6 +1796,11 @@ export async function recordTournamentGameResult(game: StoredGameRecord): Promis
   if (table.status === "recorded" && table.scoreSlip?.gameId === game.id) {
     return;
   }
+  // A director's manual result (forfeit/void/amended/posted) stands: never
+  // overwrite a crew slip with the auto-recorded game outcome.
+  if (table.scoreSlip?.recordedBy === "crew") {
+    return;
+  }
 
   const p1Score = game.playerOne.score;
   const p2Score = game.playerTwo.score;
@@ -2622,6 +2628,7 @@ async function applyWalkover(input: {
     winnerSeat: "forfeit",
     winnerUserId: winner.userId,
     spread: 50,
+    gameId: base.gameId,
     firstSeat: 0,
     endReason: `Walkover — @${loser.handle} did not arrive within ${thresholdMin} minutes`,
     recordedAt: now,
@@ -3411,12 +3418,22 @@ export async function directorTableControl(input: {
     return { ok: true, table: updated };
   }
 
-  // Self-table lock for all manual result / forfeit / void / dispute actions!
-  if (!canCrewEditTable(tournament, table, input.actor.id)) {
+  // Self-table lock for manual result actions on your own table. The host
+  // (event owner) may override it, but must give a reason (audit + feed).
+  const isSelfTable =
+    table.playerOneUserId === input.actor.id || table.playerTwoUserId === input.actor.id;
+  if (!canCrewEditTable(tournament, table, input.actor.id) && role !== "host") {
     return {
       ok: false,
       error: "Self-table lock: ask another crew member or an official to adjust your own table.",
       status: 403,
+    };
+  }
+  if (isSelfTable && !(input.reason ?? "").trim()) {
+    return {
+      ok: false,
+      error: "A reason is required when adjusting a result on your own table.",
+      status: 400,
     };
   }
 
@@ -3456,6 +3473,7 @@ export async function directorTableControl(input: {
           : undefined,
       };
     });
+    await settleLiveGameForDirectorDecision(table.gameId ?? "", null, `Voided by director: ${reason}`);
     await correctGameRatingsForTableCorrection({
       tournament,
       tableBefore: table,
@@ -3502,6 +3520,7 @@ export async function directorTableControl(input: {
         winnerSeat: "forfeit",
         winnerUserId: w?.userId,
         spread: 50,
+        gameId: base.gameId,
         firstSeat: 0,
         endReason: `Forfeit win for @${w?.handle ?? "player"}`,
         recordedAt: now,
@@ -3520,6 +3539,7 @@ export async function directorTableControl(input: {
         slipsHistory: [...(fresh.slipsHistory ?? []), s],
       };
     });
+    await settleLiveGameForDirectorDecision(table.gameId ?? "", winnerSeat, `Forfeit by director: ${reason}`);
     await correctGameRatingsForTableCorrection({
       tournament,
       tableBefore: table,
@@ -3606,6 +3626,7 @@ export async function directorTableControl(input: {
     };
   });
 
+    await settleLiveGameForDirectorDecision(table.gameId ?? "", winnerSeat === "draw" ? null : winnerSeat, "Result entered by director");
   await correctGameRatingsForTableCorrection({
     tournament,
     tableBefore: table,
