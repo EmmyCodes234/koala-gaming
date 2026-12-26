@@ -695,6 +695,72 @@ export function buildTournamentStartReminderEmail(params: {
   return { subject, html, text };
 }
 
+export function buildPatronThankYouEmail(params: {
+  fullName: string;
+  handle: string;
+}): { subject: string; html: string; text: string } {
+  const baseUrl = getPublicSiteUrl();
+  const firstName = params.fullName.trim().split(/\s+/)[0] || params.handle;
+  const playUrl = `${baseUrl}/play`;
+
+  const html = renderEmailShell({
+    preheader: "A short thank-you for backing Koala in 2026.",
+    bannerPath: "/email/banner-thankyou.png",
+    bannerAlt: "Koala thank-you banner",
+    headline: "Thank you. Properly.",
+    bodyHtml: `
+      <p style="margin:0 0 12px 0;">
+        Hi ${escapeHtml(firstName)},
+      </p>
+      <p style="margin:0 0 12px 0;">
+        Short version: you donated to Koala this year, and Koala is still free because of you.
+      </p>
+      <p style="margin:0 0 12px 0;">
+        Longer version: every naira, cedi, shilling and dollar that came in helped pay for servers, dictionaries and uptime, so that anyone, anywhere, can open a board and play. No ads. No paywalls. That is not an accident. That is patrons deciding an independent Scrabble clubroom is worth keeping alive.
+      </p>
+      <p style="margin:0 0 12px 0;">
+        Santa sends his regards, by the way. He is still thinking about December. We're choosing to take that as a compliment to everyone who backed us.
+      </p>
+      <p style="margin:0;">
+        Merry Christmas, and thank you. For the money, yes. But mostly for believing a small team could build the Scrabble room players deserve, and then helping us do it.
+      </p>
+      <p style="margin:16px 0 0 0;font-weight:700;color:#141413;">
+        — Emmanuel<br />
+        <span style="font-weight:500;color:#6E6A61;font-size:13px;">Founder, Koala</span>
+      </p>
+    `,
+    ctaLabel: "Back to the board",
+    ctaUrl: playUrl,
+    ctaTone: "gold",
+    footnote: "You're receiving this because you supported Koala's 2026 Founding Patron Drive.",
+  });
+
+  const text = [
+    "Thank you. Properly.",
+    "",
+    `Hi ${firstName},`,
+    "",
+    "Short version: you donated to Koala this year, and Koala is still free because of you.",
+    "",
+    "Longer version: every naira, cedi, shilling and dollar that came in helped pay for servers, dictionaries and uptime, so that anyone, anywhere, can open a board and play. No ads. No paywalls. That is not an accident. That is patrons deciding an independent Scrabble clubroom is worth keeping alive.",
+    "",
+    "Santa sends his regards, by the way. He is still thinking about December. We're choosing to take that as a compliment to everyone who backed us.",
+    "",
+    "Merry Christmas, and thank you. For the money, yes. But mostly for believing a small team could build the Scrabble room players deserve, and then helping us do it.",
+    "",
+    `Back to the board: ${playUrl}`,
+    "",
+    "— Emmanuel",
+    "Founder, Koala (koalas.lol)",
+  ].join("\n");
+
+  return {
+    subject: "You kept Koala free in 2026",
+    html,
+    text,
+  };
+}
+
 export interface WeeklySpotlightPlayer {
   rank: number;
   name: string;

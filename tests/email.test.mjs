@@ -181,6 +181,17 @@ test("tournament emails render joined, round-ready, and final states with Koala 
   assert.match(joined.html, /(WAT|GMT\+1|West Africa)/);
 });
 
+test("patron thank-you email renders approved copy with the thank-you banner", async () => {
+  const { buildPatronThankYouEmail } = await loadTsModule("src/server/email/templates.ts");
+  const mail = buildPatronThankYouEmail({ fullName: "Ada <Okafor>", handle: "ada_ok" });
+  assert.equal(mail.subject, "You kept Koala free in 2026");
+  assert.match(mail.html, /\/email\/banner-thankyou\.png/);
+  assert.match(mail.html, /Thank you\. Properly\./);
+  assert.match(mail.html, /Back to the board/);
+  assert.ok(!mail.html.includes("<Okafor>"));
+  assert.match(mail.text, /Koala is still free because of you/);
+});
+
 test("weekly PostHog-style digest escapes handles, embeds mascot art, and spotlights Top 3", async () => {
   const { buildWeeklyDigestEmail } = await loadTsModule("src/server/email/templates.ts");
   const digest = buildWeeklyDigestEmail({
