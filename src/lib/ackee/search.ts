@@ -1244,3 +1244,649 @@ export function chooseAckeeBotMove(params: {
   }
   return { kind: "play", move: best };
 }
+// ---------------------------------------------------------------------------
+// Async (event-loop-friendly) bot path. These mirror the synchronous
+// implementations above exactly -- same moves chosen -- but yield to the
+// event loop between work slices so one bot think cannot stall every
+// other request on the single-process server. Server bot moves use these;
+// the synchronous versions remain for analysis/tests.
+// ---------------------------------------------------------------------------
+
+function yieldToLoop(): Promise<void> {
+  const g = globalThis as unknown as {
+    setImmediate?: (cb: () => void) => void;
+    setTimeout: (cb: () => void, ms: number) => void;
+  };
+  return new Promise((resolve) => {
+    if (typeof g.setImmediate === "function") g.setImmediate(resolve);
+    else g.setTimeout(resolve, 0);
+  });
+}
+
+async function scoreBotMovesAsync(
+  moves: AckeeCandidateMove[],
+  rack: string[],
+  evaluator: Evaluator,
+): Promise<BotScoredMove[]> {
+  const scored: BotScoredMove[] = new Array(moves.length);
+  let lastYield = performance.now();
+  for (let i = 0; i < moves.length; i++) {
+    const move = moves[i];
+    const leave = evaluator.getRemainingLeave(rack, move.tilesPlaced);
+    const leaveEquity = evaluator.calculateLeaveEquity(leave);
+    scored[i] = {
+      ...move,
+      leave: leave.join(""),
+      leaveEquity,
+      totalEquity: Number((move.score + leaveEquity).toFixed(2)),
+      isBingo: move.tilesPlaced.length === 7,
+    };
+    if (i % 48 === 47) {
+      const n = performance.now();
+      if (n - lastYield > 16) {
+        lastYield = n;
+        await yieldToLoop();
+      }
+    }
+  }
+  scored.sort((a, b) => b.totalEquity - a.totalEquity || b.score - a.score);
+  return scored;
+}
+
+async function bestOpponentResponseAsync(
+  board: Board,
+  oppRack: string[],
+  kwg: KwgLexicon,
+  evaluator: Evaluator,
+): Promise<{ move: AckeeCandidateMove | null; value: number; bingo: boolean }> {
+  if (oppRack.length === 0) return { move: null, value: 0, bingo: false };
+  const moves = new KwgMoveGenerator(board, kwg).generateAllMoves(oppRack);
+  if (moves.length === 0) return { move: null, value: 0, bingo: false };
+  moves.sort((a, b) => b.score - a.score);
+
+  let best: AckeeCandidateMove | null = null;
+  let bestValue = -Infinity;
+  let bingo = false;
+  for (const move of moves) {
+    if (move.tilesPlaced.length === 7) bingo = true;
+  }
+  let idx = 0;
+  for (const move of moves.slice(0, 60)) {
+    const leave = evaluator.getRemainingLeave(oppRack, move.tilesPlaced);
+    const value = move.score + evaluator.calculateLeaveEquity(leave) * 0.55;
+    if (value > bestValue) {
+      bestValue = value;
+      best = move;
+    }
+    idx += 1;
+    if (idx % 20 === 0) await yieldToLoop();
+  }
+  return { move: best, value: best ? bestValue : 0, bingo };
+}
+
+async function bestFollowupValueAsync(
+  board: Board,
+  rack: string[],
+  kwg: KwgLexicon,
+  evaluator: Evaluator,
+): Promise<number> {
+  if (rack.length === 0) return 0;
+  const moves = new KwgMoveGenerator(board, kwg).generateAllMoves(rack);
+  if (moves.length === 0) return 0;
+  moves.sort((a, b) => b.score - a.score);
+  let best = -Infinity;
+  let idx = 0;
+  for (const move of moves.slice(0, 40)) {
+    const leave = evaluator.getRemainingLeave(rack, move.tilesPlaced);
+    const value = move.score + evaluator.calculateLeaveEquity(leave);
+    if (value > best) best = value;
+    idx += 1;
+    if (idx % 20 === 0) await yieldToLoop();
+  }
+  return best === -Infinity ? 0 : best;
+}
+
+async function evaluateCandidateDeepAsync(params: {
+  boardBefore: Board;
+  boardAfter: Board;
+  candidate: BotScoredMove;
+  botRack: string[];
+  oppSamples: string[][];
+  bag: string[];
+  kwg: KwgLexicon;
+  evaluator: Evaluator;
+  scoreSpread: number;
+  baselineOpp: number;
+  followUp: boolean;
+  deadline: number;
+  fdi: FloaterDangerEvaluator;
+  deadZone: AsymmetricDeadZoneEvaluator;
+  perfectBag?: string[];
+}): Promise<number> {
+  const {
+    boardBefore,
+    boardAfter,
+    candidate,
+    botRack,
+    oppSamples,
+    bag,
+    kwg,
+    evaluator,
+    scoreSpread,
+    baselineOpp,
+    followUp,
+    deadline,
+    fdi,
+    deadZone,
+    perfectBag,
+  } = params;
+
+  const ourLeave = evaluator.getRemainingLeave(botRack, candidate.tilesPlaced);
+  const oppValues: number[] = [];
+  let oppBingo = false;
+  let followSum = 0;
+  let followCount = 0;
+  const staysAhead = scoreSpread > 30;
+  const isBehind = scoreSpread < -30;
+
+  const drawCount = Math.min(Math.max(0, 7 - ourLeave.length), bag.length);
+  const draws = followUp
+    ? perfectBag && perfectBag.length > 0
+      ? null
+      : drawSamples(bag, drawCount, 2)
+    : [[]];
+
+  for (const sample of oppSamples) {
+    if (performance.now() > deadline) break;
+    const opp = await bestOpponentResponseAsync(boardAfter, sample, kwg, evaluator);
+    oppValues.push(opp.value);
+    if (opp.bingo) oppBingo = true;
+    if (followUp && opp.move) {
+      const b2 = applyTiles(boardAfter, opp.move.tilesPlaced);
+      const followDraws =
+        perfectBag && perfectBag.length > 0
+          ? [perfectBag.slice(0, drawCount)]
+          : (draws ?? [[]]);
+      for (const draw of followDraws) {
+        if (performance.now() > deadline) break;
+        const nextRack = [...ourLeave, ...draw];
+        followSum += await bestFollowupValueAsync(b2, nextRack, kwg, evaluator);
+        followCount += 1;
+      }
+    }
+    await yieldToLoop();
+  }
+
+  const oppWorst = oppValues.length > 0 ? Math.max(...oppValues) : 0;
+  const oppAverage =
+    oppValues.length > 0
+      ? oppValues.reduce((sum, value) => sum + value, 0) / oppValues.length
+      : 0;
+  const oppScore = 0.65 * oppWorst + 0.35 * oppAverage;
+  const followAverage = followCount
+    ? followSum / followCount
+    : evaluator.calculateLeaveEquity(ourLeave) * 1.1;
+
+  const danger = fdi.evaluateDanger(
+    boardAfter,
+    candidate.tilesPlaced,
+    candidate.score,
+    scoreSpread,
+  );
+  const deadZoneBonus = deadZone.evaluateAsymmetricEquity(
+    boardBefore,
+    boardAfter,
+    scoreSpread,
+    bag.length + (oppSamples[0]?.length ?? 0),
+  );
+  const bingoBonus = candidate.isBingo ? (isBehind ? 16 : 7) : 0;
+  const blockWeight = staysAhead ? 0.72 : 0.5;
+  const blockBonus = Math.max(0, baselineOpp - oppScore) * blockWeight;
+  const oppWeight = staysAhead ? 0.8 : isBehind ? 0.45 : 0.62;
+  const bagDepletion =
+    bag.length > 0 && bag.length <= 6 && candidate.tilesPlaced.length > bag.length
+      ? 6
+      : 0;
+
+  let value =
+    candidate.totalEquity +
+    followAverage * 0.55 +
+    bingoBonus +
+    blockBonus +
+    bagDepletion +
+    deadZoneBonus -
+    oppScore * oppWeight -
+    Math.min(danger * (staysAhead ? 0.38 : 0.22), 8);
+
+  if (oppBingo && !candidate.isBingo) value -= 38;
+  if (oppBingo && candidate.isBingo) value -= 8;
+  return value;
+}
+
+export async function solveEndgameWithPvAsync(
+  kwg: KwgLexicon,
+  board: Board,
+  myRack: string[],
+  oppRack: string[],
+  maxDepth = 4,
+  deadlineMs = 80,
+  rootWidth = 18,
+): Promise<EndgameSolution | null> {
+  const startMs = performance.now();
+  const tt = new Map<
+    string,
+    { value: number; flag: "exact" | "lower" | "upper"; bestMove?: AckeeCandidateMove }
+  >();
+  const DEADLINE_ABORT = Symbol("DEADLINE_ABORT");
+  let nodes = 0;
+
+  function boardSignature(b: Board): string {
+    let sig = "";
+    for (let i = 0; i < 225; i++) {
+      const cell = b.grid[i];
+      if (cell) sig += `${i}:${cell.letter}`;
+    }
+    return sig;
+  }
+
+  function orderedMoves(b: Board, r: string[], width = 18): AckeeCandidateMove[] {
+    const moves = new KwgMoveGenerator(b, kwg).generateAllMoves(r);
+    moves.sort((a, bMove) => {
+      const aOut = a.tilesPlaced.length === r.length ? 1 : 0;
+      const bOut = bMove.tilesPlaced.length === r.length ? 1 : 0;
+      if (aOut !== bOut) return bOut - aOut;
+      return bMove.score - a.score;
+    });
+    const outPlays = moves.filter((m) => m.tilesPlaced.length === r.length);
+    const others = moves.filter((m) => m.tilesPlaced.length < r.length).slice(0, width);
+    return [...outPlays, ...others];
+  }
+
+  function remainingRack(r: string[], placed: TilePlacement[]): string[] {
+    const rem = [...r];
+    for (const p of placed) {
+      const t = p.isBlank ? "?" : p.letter;
+      const idx = rem.indexOf(t);
+      if (idx !== -1) rem.splice(idx, 1);
+    }
+    return rem;
+  }
+
+  function stateKey(
+    b: Board,
+    activeRack: string[],
+    waitingRack: string[],
+    depth: number,
+    prevPassed: boolean,
+  ): string {
+    return `${boardSignature(b)}|${[...activeRack].sort().join("")}|${[...waitingRack].sort().join("")}|${depth}|${prevPassed ? 1 : 0}`;
+  }
+
+  async function negamax(
+    b: Board,
+    activeRack: string[],
+    waitingRack: string[],
+    depth: number,
+    alpha: number,
+    beta: number,
+    prevPassed: boolean,
+  ): Promise<number> {
+    if (activeRack.length === 0) return rackSum(waitingRack) * 2;
+    nodes += 1;
+    if ((nodes & 1023) === 0) {
+      if (performance.now() - startMs > deadlineMs) {
+        throw DEADLINE_ABORT;
+      }
+      await yieldToLoop();
+    }
+    if (depth <= 0) return rackSum(waitingRack) - rackSum(activeRack);
+
+    const origAlpha = alpha;
+    const key = stateKey(b, activeRack, waitingRack, depth, prevPassed);
+    const cached = tt.get(key);
+    if (cached !== undefined) {
+      if (cached.flag === "exact") return cached.value;
+      if (cached.flag === "lower") alpha = Math.max(alpha, cached.value);
+      else if (cached.flag === "upper") beta = Math.min(beta, cached.value);
+      if (alpha >= beta) return cached.value;
+    }
+
+    const moves = orderedMoves(b, activeRack);
+    if (moves.length === 0) {
+      if (prevPassed) return rackSum(waitingRack) - rackSum(activeRack);
+      return -(await negamax(b, waitingRack, activeRack, depth - 1, -beta, -alpha, true));
+    }
+
+    let maxEval = -Infinity;
+    let chosen: AckeeCandidateMove | undefined;
+    for (const m of moves) {
+      const nextB = applyTiles(b, m.tilesPlaced);
+      const rem = remainingRack(activeRack, m.tilesPlaced);
+      const score =
+        rem.length === 0
+          ? m.score + rackSum(waitingRack) * 2
+          : m.score - (await negamax(nextB, waitingRack, rem, depth - 1, -beta, -alpha, false));
+
+      if (score > maxEval) {
+        maxEval = score;
+        chosen = m;
+      }
+      if (score > alpha) alpha = score;
+      if (alpha >= beta) break;
+    }
+
+    const flag: "exact" | "lower" | "upper" =
+      maxEval <= origAlpha ? "upper" : maxEval >= beta ? "lower" : "exact";
+    tt.set(key, { value: maxEval, flag, bestMove: chosen });
+    return maxEval;
+  }
+
+  const rootMoves = orderedMoves(board, myRack, rootWidth);
+  if (rootMoves.length === 0) return null;
+
+  let bestScore = -Infinity;
+  let bestMove = rootMoves[0];
+  let alpha = -Infinity;
+
+  for (const m of rootMoves) {
+    if (performance.now() - startMs > deadlineMs) break;
+    const nextB = applyTiles(board, m.tilesPlaced);
+    const rem = remainingRack(myRack, m.tilesPlaced);
+    try {
+      const val =
+        rem.length === 0
+          ? m.score + rackSum(oppRack) * 2
+          : m.score - (await negamax(nextB, oppRack, rem, maxDepth - 1, -Infinity, -alpha, false));
+
+      if (val > bestScore) {
+        bestScore = val;
+        bestMove = m;
+      }
+      if (bestScore > alpha) alpha = bestScore;
+    } catch (err) {
+      if (err === DEADLINE_ABORT) break;
+      throw err;
+    }
+    await yieldToLoop();
+  }
+
+  const pvLine: string[] = [`${bestMove.coord} ${bestMove.word} +${bestMove.score}`];
+  let curB = applyTiles(board, bestMove.tilesPlaced);
+  let curActive = oppRack;
+  let curWaiting = remainingRack(myRack, bestMove.tilesPlaced);
+  let remDepth = maxDepth - 1;
+  while (remDepth > 0 && curActive.length > 0 && curWaiting.length > 0) {
+    const key = stateKey(curB, curActive, curWaiting, remDepth, false);
+    const entry = tt.get(key);
+    if (!entry?.bestMove) break;
+    const mv = entry.bestMove;
+    pvLine.push(`${mv.coord} ${mv.word} +${mv.score}`);
+    curB = applyTiles(curB, mv.tilesPlaced);
+    const nextRem = remainingRack(curActive, mv.tilesPlaced);
+    curActive = curWaiting;
+    curWaiting = nextRem;
+    remDepth -= 1;
+  }
+
+  return {
+    bestMove,
+    evalSpread: Number.isFinite(bestScore) ? Math.round(bestScore) : bestMove.score,
+    pvLine,
+  };
+}
+
+export async function chooseAckeeBotMoveAsync(
+  params: Parameters<typeof chooseAckeeBotMove>[0],
+): Promise<ReturnType<typeof chooseAckeeBotMove>> {
+  const {
+    botId,
+    board,
+    kwg,
+    evaluator,
+    botRack,
+    oppRack,
+    bag,
+    scoreSpread,
+    deadlineMs = 1200,
+    arenaDemon = false,
+    bluffContext,
+  } = params;
+  const deadline = performance.now() + deadlineMs;
+
+  if (bag.length === 0 && (botId === "santa" || botId === "mumin") && !arenaDemon) {
+    const pool = legalUnseenPool(board, botRack);
+    const oppSize = oppRack.length;
+    if (oppSize > 0 && pool.length >= oppSize) {
+      const samples = drawSamples(pool, oppSize, 5);
+      const remaining = deadline - performance.now();
+      const perSample = Math.max(
+        80,
+        Math.floor(Math.min(2400, remaining) / Math.max(1, samples.length)),
+      );
+      const agg = new Map<
+        string,
+        { move: AckeeCandidateMove; sum: number; count: number }
+      >();
+      for (const sample of samples) {
+        if (performance.now() > deadline) break;
+        const solved = await solveEndgameWithPvAsync(kwg, board, botRack, sample, 17, perSample, 38);
+        if (!solved?.bestMove) continue;
+        const mv = solved.bestMove;
+        const key = `${mv.coord}|${mv.word}|${mv.tilesPlaced
+          .map((t) => `${t.r},${t.c},${t.letter}${t.isBlank ? 1 : 0}`)
+          .join(";")}`;
+        const cur = agg.get(key);
+        if (cur) {
+          cur.sum += solved.evalSpread;
+          cur.count += 1;
+        } else {
+          agg.set(key, { move: mv, sum: solved.evalSpread, count: 1 });
+        }
+      }
+      let bestAgg: { move: AckeeCandidateMove; avg: number } | null = null;
+      for (const entry of agg.values()) {
+        const avg = entry.sum / entry.count;
+        if (!bestAgg || avg > bestAgg.avg) bestAgg = { move: entry.move, avg };
+      }
+      if (bestAgg) return { kind: "play", move: bestAgg.move };
+    }
+  } else if (
+    bag.length === 0 &&
+    (arenaDemon || botId === "dropbear" || botId === "gumleaf" || botId === "bramble")
+  ) {
+    const depth = arenaDemon ? 20 : botId === "dropbear" ? 14 : botId === "gumleaf" ? 10 : 6;
+    const budget = Math.max(
+      60,
+      Math.min(
+        arenaDemon ? 2400 : botId === "dropbear" ? 1600 : botId === "gumleaf" ? 600 : 180,
+        deadline - performance.now(),
+      ),
+    );
+    const solved = await solveEndgameWithPvAsync(
+      kwg,
+      board,
+      botRack,
+      oppRack,
+      depth,
+      budget,
+      arenaDemon ? 48 : botId === "dropbear" ? 30 : 20,
+    );
+    if (solved?.bestMove) return { kind: "play", move: solved.bestMove };
+  }
+
+  const rawMoves = new KwgMoveGenerator(board, kwg).generateAllMoves(botRack);
+  if (rawMoves.length === 0) {
+    if (bag.length >= 7) return { kind: "swap", tiles: [...botRack] };
+    return { kind: "pass" };
+  }
+
+  const scored = await scoreBotMovesAsync(rawMoves, botRack, evaluator);
+
+  if (botId === "dozey") {
+    return chooseDozeyMove(scored);
+  }
+
+  if (botId === "pebble") {
+    return choosePebbleMove(scored, bag, botRack);
+  }
+
+  if (botId === "baloney") {
+    const legal = chooseBaloneyLegalMove(scored);
+    const ctx = bluffContext;
+    if (
+      ctx &&
+      ctx.ply >= 5 &&
+      bag.length > 6 &&
+      ctx.phoniesPlayed < 4 &&
+      ctx.turnsSincePhony >= 2
+    ) {
+      let chance = ctx.ply < 10 ? 0.15 : 0.22;
+      if (scoreSpread < -80) chance += 0.1;
+      else if (scoreSpread > 60) chance += 0.08;
+      if (ctx.lastPhonyCaught && ctx.turnsSincePhony <= 3) chance *= 0.4;
+      if (Math.random() < chance) {
+        const phony = tryBuildPhony(board, legal, botRack, kwg);
+        if (phony) return { kind: "play", move: phony };
+      }
+    }
+    return { kind: "play", move: legal };
+  }
+
+  const fdi = new FloaterDangerEvaluator();
+  const deadZone = new AsymmetricDeadZoneEvaluator();
+  const baseline = await bestOpponentResponseAsync(board, oppRack, kwg, evaluator);
+
+  if (botId === "bramble") {
+    const top = scored.slice(0, 10);
+    const oppSamples = buildOpponentSamples(bag, oppRack, 2, false);
+    let best = top[0];
+    let bestValue = -Infinity;
+    for (const candidate of top) {
+      if (performance.now() > deadline) break;
+      const boardAfter = applyTiles(board, candidate.tilesPlaced);
+      let opponentWorst = 0;
+      for (const sample of oppSamples) {
+        const response = await bestOpponentResponseAsync(boardAfter, sample, kwg, evaluator);
+        if (response.value > opponentWorst) opponentWorst = response.value;
+      }
+      const danger = fdi.evaluateDanger(
+        boardAfter,
+        candidate.tilesPlaced,
+        candidate.score,
+        scoreSpread,
+      );
+      const blockBonus = Math.max(0, baseline.value - opponentWorst) * 0.35;
+      const value =
+        candidate.totalEquity -
+        opponentWorst * 0.35 -
+        danger * 0.5 +
+        blockBonus;
+      if (value > bestValue) {
+        bestValue = value;
+        best = candidate;
+      }
+      await yieldToLoop();
+    }
+    return { kind: "play", move: best };
+  }
+
+  const exchange = evaluateExchange(
+    botRack,
+    scored[0],
+    scored[0].totalEquity,
+    bag.length,
+  );
+  if (exchange && !scored.some((move) => move.isBingo)) {
+    return { kind: "swap", tiles: exchange };
+  }
+
+  if (botId === "gumleaf") {
+    const top = scored.slice(0, 8);
+    const oppSamples = buildOpponentSamples(bag, oppRack, 4, false);
+    let best = top[0];
+    let bestValue = -Infinity;
+    for (const candidate of top) {
+      if (performance.now() > deadline) break;
+      const boardAfter = applyTiles(board, candidate.tilesPlaced);
+      const value = await evaluateCandidateDeepAsync({
+        boardBefore: board,
+        boardAfter,
+        candidate,
+        botRack,
+        oppSamples,
+        bag,
+        kwg,
+        evaluator,
+        scoreSpread,
+        baselineOpp: baseline.value,
+        followUp: false,
+        deadline,
+        fdi,
+        deadZone,
+      });
+      if (value > bestValue) {
+        bestValue = value;
+        best = candidate;
+      }
+    }
+    return { kind: "play", move: best };
+  }
+
+  const isSanta = botId === "santa" || botId === "mumin";
+  const candidates = new Map<string, BotScoredMove>();
+  for (const move of scored.slice(0, arenaDemon ? 30 : isSanta ? 24 : 12)) {
+    candidates.set(move.key, move);
+  }
+  for (const move of scored.filter((item) => item.isBingo)) candidates.set(move.key, move);
+  for (const move of [...scored]
+    .sort((a, b) => b.score - a.score)
+    .slice(0, arenaDemon ? 14 : isSanta ? 14 : 6)) {
+    candidates.set(move.key, move);
+  }
+  const list = [...candidates.values()];
+  const oppSamples =
+    arenaDemon && oppRack.length > 0
+      ? [[...oppRack]]
+      : buildOpponentSamples(bag, oppRack, isSanta ? 9 : 5, !isSanta);
+
+  const sampledBaselineValues: number[] = [];
+  for (const s of oppSamples.slice(0, 3)) {
+    sampledBaselineValues.push(
+      (await bestOpponentResponseAsync(board, s, kwg, evaluator)).value,
+    );
+  }
+  const legalBaseline =
+    arenaDemon || sampledBaselineValues.length === 0
+      ? baseline.value
+      : Math.max(...sampledBaselineValues);
+
+  let best = list[0];
+  let bestValue = -Infinity;
+  for (let i = 0; i < list.length; i++) {
+    if (performance.now() > deadline) break;
+    const candidate = list[i];
+    const boardAfter = applyTiles(board, candidate.tilesPlaced);
+    const value = await evaluateCandidateDeepAsync({
+      boardBefore: board,
+      boardAfter,
+      candidate,
+      botRack,
+      oppSamples,
+      bag,
+      kwg,
+      evaluator,
+      scoreSpread,
+      baselineOpp: legalBaseline,
+      followUp: i < (arenaDemon ? 16 : isSanta ? 12 : 5),
+      deadline,
+      fdi,
+      deadZone,
+      perfectBag: arenaDemon ? bag : undefined,
+    });
+    if (value > bestValue) {
+      bestValue = value;
+      best = candidate;
+    }
+  }
+  return { kind: "play", move: best };
+}

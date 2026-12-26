@@ -9,7 +9,7 @@ import {
   type ArenaSummary,
 } from "@/lib/arena";
 import { LETTER_SCORES, TilePlacement, TILE_BAG_DISTRIBUTION } from "@/lib/ackee/constants";
-import { chooseAckeeBotMove, estimateBotThinkMs } from "@/lib/ackee/search";
+import { chooseAckeeBotMove, chooseAckeeBotMoveAsync, estimateBotThinkMs } from "@/lib/ackee/search";
 import { validateHumanPlacement } from "@/lib/ackee/validator";
 import { getDefaultAvatarUrl } from "@/lib/countries";
 import { formatHHMM } from "@/lib/date";
@@ -851,7 +851,7 @@ async function applyBotMoveInternal(game: StoredGameRecord): Promise<StoredGameR
     };
   }
 
-  const decision = chooseAckeeBotMove({
+  const decision = await chooseAckeeBotMoveAsync({
     botId: mover.botId,
     board: ackeeBoard,
     kwg,
@@ -1954,11 +1954,13 @@ export async function commitPlayerAction(
     try {
       return await commitPlayerActionOnce(gameId, actorUser, body);
     } catch (err) {
-      if (isOccConflict(err) && attempt < 2) continue;
-      if (isOccConflict(err)) {
-        return { ok: false, error: "Game state changed concurrently; please try again." };
-      }
-      throw err;
+      // Retry on ANY failure: Convex surfaces OCC conflicts as generic
+      // "Server Error"s (undetectable), and transient socket resets are
+      // common under load. Each attempt re-reads fresh state and the
+      // OCC-guarded write prevents double-apply.
+      if (attempt < 2) continue;
+      console.error("[koala] commitPlayerAction failed after retries", gameId, err);
+      return { ok: false, error: "The game changed under you - please try that move again." };
     }
   }
   return { ok: false, error: "Game state changed concurrently; please try again." };

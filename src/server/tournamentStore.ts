@@ -2491,7 +2491,22 @@ export async function repairUnstartedRound(
   return { ok: true };
 }
 
+const recomputeChains = new Map<string, Promise<void>>();
+
 async function recomputeAndSaveStandings(tournamentId: string): Promise<void> {
+  const prev = recomputeChains.get(tournamentId) ?? Promise.resolve();
+  const next: Promise<void> = prev
+    .catch(() => undefined)
+    .then(() => recomputeAndSaveStandingsOnce(tournamentId));
+  const tracked = next.catch(() => undefined);
+  recomputeChains.set(tournamentId, tracked);
+  void tracked.then(() => {
+    if (recomputeChains.get(tournamentId) === tracked) recomputeChains.delete(tournamentId);
+  });
+  return next;
+}
+
+async function recomputeAndSaveStandingsOnce(tournamentId: string): Promise<void> {
   const bundle = await convexQuery<RawRoomBundle | null>(api.tournaments.getRoomBundle, {
     tournamentId,
   });
@@ -2673,7 +2688,9 @@ async function sweepOneTournament(
   if (t.status !== "live") return { walkovers: 0, autoPairs: 0 };
 
   let walkovers = 0;
-  if (walkoverAfterMs(t) > 0) {
+  // Boot grace: never file walkovers in the first 2 minutes after a process
+  // (re)start - players locked out by the restart itself get time to return.
+  if (walkoverAfterMs(t) > 0 && now - PROCESS_BOOTED_AT >= 120_000) {
     const roundPublishedAt =
       bundle.rounds.find((r) => r.roundNumber === t.currentRound)?.publishedAt ?? null;
     for (const table of bundle.tables) {
@@ -2889,6 +2906,7 @@ export async function sweepTournamentTimers(
   return { walkovers, autoPairs, scanned: live.length, reminders, autoNoShows };
 }
 
+const PROCESS_BOOTED_AT = Date.now();
 let tournamentSweepTick = 0;
 let tournamentSweepTimer: ReturnType<typeof setInterval> | null = null;
 let tournamentSweepInFlight = false;
