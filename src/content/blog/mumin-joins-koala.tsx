@@ -12,8 +12,7 @@ import {
 } from "@/components/blog/Prose";
 import { EMMANUEL, type BlogPostMeta } from "./types";
 
-// DRAFT — register in posts.ts and publish at the 26 Dec 00:00 UTC podium lock.
-// Re-verify every figure against the live leaderboard before publishing.
+// Published at the 26 Dec 00:00 UTC podium lock; figures verified against the live leaderboard.
 export const meta: BlogPostMeta = {
   slug: "mumin-joins-koala",
   title: "Meet Mumin.",
@@ -22,6 +21,7 @@ export const meta: BlogPostMeta = {
     "Santa's Twelve Doors is over. Abdulmumin won it with four series taken from 12 doors opened; Tiles and cryptictranquilo complete the podium. First prize was a permanent Koala bot named after the winner. Meet Mumin.",
   category: "Santa's Twelve Doors",
   publishedAt: "2026-12-26",
+  ogImage: "/og/mumin.jpg",
   readingMinutes: 4,
   author: EMMANUEL,
   keywords: [
@@ -38,7 +38,7 @@ export default function Post() {
     <>
       <Lead>
         The last door has closed. Santa Koalaus finishes the Twelve Doors at{" "}
-        <Em>246&ndash;53</Em>, and the human who beat him most often now plays for Koala.
+        <Em>251&ndash;53</Em>, and the human who beat him most often now plays for Koala.
       </Lead>
 
       <Figure caption="Mumin — named by Jimoh Abdulmumin, winner of Santa's Twelve Doors. He plays at Santa-tier strength, permanently.">
@@ -77,12 +77,12 @@ export default function Post() {
       <H2>The final standings, briefly</H2>
 
       <P>
-        Three hundred and two games were played across the twelve days: 246 to Santa, 53 to the
-        humans, three drawn. Thirty-five players showed up; three took series off Santa at all.
-        Tiles is second with one series taken and the second-best set of wins against Santa;
-        cryptictranquilo is third on twelve wins from twelve doors opened, the hardest-working
-        record in the event. Both receive their podium trophies &mdash; runner-up and third-place
-        &mdash; with the lock at 00:00 UTC on 26 December.[1]
+        Three hundred and seven games were played across the twelve days: 251 to Santa, 53 to the
+        humans, three drawn. Thirty-six players showed up; only two took a series off Santa at all.
+        Tiles is second with one series taken; cryptictranquilo is third on twelve wins from
+        twelve doors opened, the hardest-working record in the event. Both receive their podium
+        trophies &mdash; runner-up and third-place &mdash; with the lock at 00:00 UTC on
+        26 December.[1]
       </P>
 
       <H2>Play him</H2>
@@ -111,14 +111,14 @@ export default function Post() {
 
       <Note title="Footnotes">
         <p>
-          [1] Final figures at the 26 December 2026, 00:00 UTC lock, from the live leaderboard:
-          302 finished Santa series games (246 Santa wins, 53 human wins, 3 draws). Abdulmumin:
-          4 series taken, 12 doors opened, 21&ndash;30 against Santa in 51 games. Tiles: 1 series,
-          7 wins. cryptictranquilo: 0 series, 12 wins, 12 doors opened. Re-verify against{" "}
+          [1] Final figures at the 26 December 2026, 00:00 UTC lock: 307 finished Santa series
+          games (251 Santa wins, 53 human wins, 3 draws). Abdulmumin: 4 series taken, 12 doors
+          opened, 21&ndash;30 against Santa in 51 games. Tiles: 1 series, 7 wins.
+          cryptictranquilo: 0 series, 12 wins, 12 doors opened. Figures from the live leaderboard
+          at{" "}
           <Link href="/santa" className="font-semibold text-[#111111] underline underline-offset-4">
             koalas.lol/santa
-          </Link>{" "}
-          before publishing.
+          </Link>.
         </p>
         <p className="mt-2">
           [2] Santa Koalaus has read this post and declined to comment, beyond noting that Mumin

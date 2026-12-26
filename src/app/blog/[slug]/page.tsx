@@ -40,11 +40,15 @@ export async function generateMetadata({
       publishedTime: meta.publishedAt,
       authors: [meta.author.name],
       siteName: "Koala.",
+      ...(meta.ogImage
+        ? { images: [{ url: `${siteUrl}${meta.ogImage}`, width: 1200, height: 630, alt: meta.title }] }
+        : {}),
     },
     twitter: {
       card: "summary_large_image",
       title: meta.title,
       description: meta.deck,
+      ...(meta.ogImage ? { images: [`${siteUrl}${meta.ogImage}`] } : {}),
     },
   };
 }

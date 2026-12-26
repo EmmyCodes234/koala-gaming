@@ -21,6 +21,8 @@ export interface BlogPostMeta {
   readingMinutes: number;
   author: BlogAuthor;
   keywords: string[];
+  /** Optional static OG/Twitter image (site path, 1200x630). Falls back to the dynamic route when unset. */
+  ogImage?: string;
 }
 
 export interface BlogPost {

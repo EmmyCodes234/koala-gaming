@@ -4,6 +4,7 @@ import PhonyPost, { meta as phonyMeta } from "./everyone-has-played-a-phony";
 import MilestonePost, { meta as milestoneMeta } from "./116-players-and-47-ghosts";
 import PatronPost, { meta as patronMeta } from "./keep-koala-free";
 import SantaPost, { meta as santaMeta } from "./santa-twelve-doors";
+import MuminPost, { meta as muminMeta } from "./mumin-joins-koala";
 
 const REGISTRY: BlogPost[] = [
   { meta: hooksMeta, Content: Post },
@@ -11,6 +12,7 @@ const REGISTRY: BlogPost[] = [
   { meta: milestoneMeta, Content: MilestonePost },
   { meta: patronMeta, Content: PatronPost },
   { meta: santaMeta, Content: SantaPost },
+  { meta: muminMeta, Content: MuminPost },
 ];
 
 /** Newest first. Add a post by importing it here — everything else is derived. */
