@@ -1883,6 +1883,7 @@ export async function advanceDueBotTurn(gameId: string): Promise<StoredGameRecor
   const g = await getGameById(gameId);
   if (!g) return null;
   if (g.status !== "live") return g;
+  if (g.mode === "arena" && !ARENA_ENABLED) return g;
 
   const active = g.turnIndex === 0 ? g.playerOne : g.playerTwo;
   if (!active.botId) return g;
