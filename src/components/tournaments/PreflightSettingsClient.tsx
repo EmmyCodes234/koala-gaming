@@ -55,6 +55,7 @@ export function PreflightSettingsClient({ slug }: { slug: string }) {
   const [walkoverAfterSec, setWalkoverAfterSec] = useState(WALKOVER_DEFAULT_SEC);
   const [autoNoShowAfterSec, setAutoNoShowAfterSec] = useState(AUTO_NO_SHOW_DEFAULT_SEC);
   const [autoEjectAfterWalkovers, setAutoEjectAfterWalkovers] = useState(AUTO_EJECT_DEFAULT_WALKOVERS);
+  const [slowModeSec, setSlowModeSec] = useState(0);
   const [prizesBase, setPrizesBase] = useState(0);
   const [prizesPerPlayer, setPrizesPerPlayer] = useState(0);
   const [prizesRoundTo, setPrizesRoundTo] = useState(500);
@@ -93,6 +94,7 @@ export function PreflightSettingsClient({ slug }: { slug: string }) {
       setWalkoverAfterSec(t.walkoverAfterSec ?? WALKOVER_DEFAULT_SEC);
       setAutoNoShowAfterSec(t.autoNoShowAfterSec ?? AUTO_NO_SHOW_DEFAULT_SEC);
       setAutoEjectAfterWalkovers(t.autoEjectAfterWalkovers ?? AUTO_EJECT_DEFAULT_WALKOVERS);
+      setSlowModeSec(t.slowModeSec ?? 0);
       if (t.prizes) {
         setPrizesBase(t.prizes.baseAmountNgn);
         setPrizesPerPlayer(t.prizes.perPlayerAmountNgn);
@@ -470,6 +472,23 @@ export function PreflightSettingsClient({ slug }: { slug: string }) {
                 </select>
                 <p className="mt-1 text-[11.5px] text-muted">
                   A player who fails to arrive this many times is marked no-show and stops being paired.
+                </p>
+              </div>
+              <div>
+                <label className="text-[12px] font-semibold text-muted">Room chat slow mode</label>
+                <select
+                  value={slowModeSec}
+                  onChange={(e) => setSlowModeSec(Number(e.target.value))}
+                  className="mt-1 min-h-[42px] w-full rounded-[10px] border border-line-strong bg-rail px-3 text-[13px] font-semibold text-ink"
+                >
+                  <option value={0}>Off</option>
+                  <option value={5}>5 seconds between messages</option>
+                  <option value={15}>15 seconds between messages</option>
+                  <option value={30}>30 seconds between messages</option>
+                  <option value={60}>1 minute between messages</option>
+                </select>
+                <p className="mt-1 text-[11.5px] text-muted">
+                  Calms a heated room chat without closing it. Polls and director posts are exempt.
                 </p>
               </div>
               <div>
@@ -1054,6 +1073,7 @@ export function PreflightSettingsClient({ slug }: { slug: string }) {
                     walkoverAfterSec,
                     autoNoShowAfterSec,
                     autoEjectAfterWalkovers,
+                    slowModeSec,
                     ...(prizesBase > 0 || prizesPerPlayer > 0
                       ? {
                           prizes: {

@@ -334,6 +334,25 @@ test("buildPlayerScorecard reconciles games, byes, walkovers, suspended results 
   assert.equal(rounds[6].spreadAfter, 20); // +50 +20 +0 +50 -50 -50
 });
 
+test("parseChatMentions resolves entrant handles and ignores strangers", async () => {
+  const trn = await loadBundle("src/lib/tournaments.ts");
+  const entries = [
+    { userId: "u1", handle: "kingso33" },
+    { userId: "u2", handle: "Matach" },
+    { userId: "u3", handle: "thor" },
+  ];
+  assert.deepEqual(trn.parseChatMentions("gl @kingso33 and @Matach, @thor!", entries), [
+    "u1",
+    "u2",
+    "u3",
+  ]);
+  assert.deepEqual(trn.parseChatMentions("@nobody here, @kingso33 again @kingso33", entries), [
+    "u1",
+  ]);
+  assert.deepEqual(trn.parseChatMentions("no mentions :koala-happy:", entries), []);
+  assert.ok(trn.CHAT_REACTIONS.includes("🔥"));
+});
+
 test("prize config: pool math, nearest-500 rounding sums exact, ties split combined places", async () => {
   const trn = await loadBundle("src/lib/tournaments.ts");
   const cfg = trn.sanitizePrizeConfig({

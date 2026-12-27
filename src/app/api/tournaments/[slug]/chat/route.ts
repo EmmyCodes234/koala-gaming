@@ -1,7 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser, isSameOriginRequest } from "@/server/httpAuth";
 import { getClientIp, rateLimit } from "@/server/rateLimit";
-import { deleteTournamentChat, postTournamentChat } from "@/server/tournamentStore";
+import {
+  closeTournamentPoll,
+  createTournamentPoll,
+  deleteTournamentChat,
+  editTournamentChat,
+  postTournamentChat,
+  reactTournamentChat,
+  reportTournamentChat,
+  voteTournamentPoll,
+} from "@/server/tournamentStore";
 
 export async function POST(
   req: NextRequest,
@@ -18,13 +27,78 @@ export async function POST(
   if (!limited.allowed) {
     return NextResponse.json({ error: "Slow down a little." }, { status: 429 });
   }
-  const body = (await req.json().catch(() => ({}))) as { text?: string; action?: string; id?: string };
-  if (body.action === "delete") {
-    const res = await deleteTournamentChat({ slug, actor: user, chatId: body.id ?? "" });
-    if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status });
-    return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
+  const body = (await req.json().catch(() => ({}))) as {
+    text?: string;
+    action?: string;
+    id?: string;
+    emoji?: string;
+    optionId?: string;
+    parentId?: string;
+    question?: string;
+    options?: string[];
+  };
+  const fail = (res: { error: string; status: number }) =>
+    NextResponse.json({ error: res.error }, { status: res.status });
+  const ok = (extra?: Record<string, unknown>) =>
+    NextResponse.json({ ok: true, ...extra }, { headers: { "Cache-Control": "no-store" } });
+
+  switch (body.action) {
+    case "delete": {
+      const res = await deleteTournamentChat({ slug, actor: user, chatId: body.id ?? "" });
+      return res.ok ? ok() : fail(res);
+    }
+    case "react": {
+      const res = await reactTournamentChat({
+        slug,
+        user,
+        chatId: body.id ?? "",
+        emoji: body.emoji ?? "",
+      });
+      return res.ok ? ok() : fail(res);
+    }
+    case "edit": {
+      const res = await editTournamentChat({
+        slug,
+        user,
+        chatId: body.id ?? "",
+        text: body.text ?? "",
+      });
+      return res.ok ? ok() : fail(res);
+    }
+    case "report": {
+      const res = await reportTournamentChat({ slug, user, chatId: body.id ?? "" });
+      return res.ok ? ok() : fail(res);
+    }
+    case "poll_create": {
+      const res = await createTournamentPoll({
+        slug,
+        actor: user,
+        question: body.question ?? "",
+        options: Array.isArray(body.options) ? body.options : [],
+      });
+      return res.ok ? ok({ item: res.item }) : fail(res);
+    }
+    case "poll_vote": {
+      const res = await voteTournamentPoll({
+        slug,
+        user,
+        chatId: body.id ?? "",
+        optionId: body.optionId ?? "",
+      });
+      return res.ok ? ok() : fail(res);
+    }
+    case "poll_close": {
+      const res = await closeTournamentPoll({ slug, actor: user, chatId: body.id ?? "" });
+      return res.ok ? ok() : fail(res);
+    }
+    default: {
+      const res = await postTournamentChat({
+        slug,
+        user,
+        text: body.text ?? "",
+        parentId: body.parentId,
+      });
+      return res.ok ? ok({ item: res.item }) : fail(res);
+    }
   }
-  const res = await postTournamentChat({ slug, user, text: body.text ?? "" });
-  if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status });
-  return NextResponse.json({ ok: true, item: res.item }, { headers: { "Cache-Control": "no-store" } });
 }

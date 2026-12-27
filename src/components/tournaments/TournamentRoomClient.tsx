@@ -710,6 +710,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
   const [tabChoice, setTabChoice] = useState<"tables" | "standings" | "run" | null>(null);
   const [viewRound, setViewRound] = useState<number | null>(null);
   const [leftTab, setLeftTab] = useState<"players" | "room" | "chat">("players");
+  const [chatMentionCount, setChatMentionCount] = useState(0);
   const [copiedLink, setCopiedLink] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const refreshSeqRef = useRef(0);
@@ -1424,6 +1425,11 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                     }`}
                   >
                     {tab.label}
+                    {tab.id === "chat" && chatMentionCount > 0 && (
+                      <span className="absolute top-1.5 right-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-crimson px-1 text-[9px] font-extrabold text-white">
+                        {chatMentionCount > 9 ? "9+" : chatMentionCount}
+                      </span>
+                    )}
                   </button>
                 ))}
               </div>
@@ -1520,6 +1526,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                   messages={room.chat ?? []}
                   isCrew={room.isCrew}
                   onChanged={() => void refresh()}
+                  onUnreadChange={setChatMentionCount}
                 />
               ) : (
                 <div className="flex min-h-0 flex-1 flex-col">

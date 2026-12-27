@@ -1,42 +1,210 @@
 "use client";
 
-import { useState } from "react";
-import { formatRelativeAge, type TournamentChatItem } from "@/lib/tournaments";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  CHAT_REACTIONS,
+  CHAT_EDIT_WINDOW_MS,
+  QUICK_CHATS,
+  formatRelativeAge,
+  type TournamentChatItem,
+} from "@/lib/tournaments";
+import { playGameSound } from "@/lib/soundEffects";
 import { openAuthModal } from "../AppShell";
 import { useAuth } from "../AuthProvider";
+import { PlayerAvatar } from "../PlayerAvatar";
+import { CountryFlag } from "../CountryFlag";
+
+/* ------------------------------------------------------------------ */
+/* Koala emotes: tiny inline SVGs, whitelist-rendered from shortcodes  */
+/* ------------------------------------------------------------------ */
+
+function KoalaEmote({ kind }: { kind: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="mx-0.5 inline-block h-[1.2em] w-[1.2em] align-[-0.28em]"
+      aria-label={kind}
+      role="img"
+    >
+      <circle cx="5" cy="7" r="4" fill="#9aa3a8" />
+      <circle cx="19" cy="7" r="4" fill="#9aa3a8" />
+      <circle cx="5" cy="7" r="2" fill="#e8b7c2" />
+      <circle cx="19" cy="7" r="2" fill="#e8b7c2" />
+      <ellipse cx="12" cy="13" r="7.5" fill="#cfd4d8" />
+      <ellipse cx="12" cy="14.5" rx="2.2" ry="3" fill="#4a4f54" />
+      {kind === "koala-love" ? (
+        <>
+          <path d="M6.5 11.5c-1.2-1.2-3-.4-3 1 0 1.2 1.5 2.2 3 3 1.5-.8 3-1.8 3-3 0-1.4-1.8-2.2-3-1z" fill="#d64545" transform="translate(0.6,-1.2) scale(0.9)" />
+          <path d="M17.5 11.5c-1.2-1.2-3-.4-3 1 0 1.2 1.5 2.2 3 3 1.5-.8 3-1.8 3-3 0-1.4-1.8-2.2-3-1z" fill="#d64545" transform="translate(-0.6,-1.2) scale(0.9)" />
+        </>
+      ) : kind === "koala-cool" ? (
+        <>
+          <rect x="4.5" y="9.5" width="6" height="3" rx="1.4" fill="#22252a" />
+          <rect x="13.5" y="9.5" width="6" height="3" rx="1.4" fill="#22252a" />
+        </>
+      ) : (
+        <>
+          <path d="M6 11.5c.8-.8 1.7-.8 2.5 0" stroke="#4a4f54" strokeWidth="1.4" fill="none" strokeLinecap="round" />
+          <path d="M15.5 11.5c.8-.8 1.7-.8 2.5 0" stroke="#4a4f54" strokeWidth="1.4" fill="none" strokeLinecap="round" />
+        </>
+      )}
+      {kind === "koala-party" ? (
+        <path d="M12 1.5 15 6.5H9z" fill="#e8b93e" />
+      ) : (
+        <path d="M9.5 18.5c1.5 1.2 3.5 1.2 5 0" stroke="#4a4f54" strokeWidth="1.4" fill="none" strokeLinecap="round" />
+      )}
+    </svg>
+  );
+}
+
+const EMOTE_KINDS = new Set(["koala-happy", "koala-love", "koala-cool", "koala-party"]);
+
+function RichText({
+  text,
+  mentions,
+  handleToUserId,
+}: {
+  text: string;
+  mentions?: string[];
+  handleToUserId: Map<string, string>;
+}) {
+  const parts = text.split(/(@[A-Za-z0-9_]{2,20}|:[a-z-]+:)/g);
+  return (
+    <>
+      {parts.map((part, i) => {
+        if (part.startsWith("@")) {
+          const uid = handleToUserId.get(part.slice(1).toLowerCase());
+          if (uid && mentions?.includes(uid)) {
+            return (
+              <span
+                key={i}
+                className="rounded bg-gold/30 px-0.5 font-semibold text-ink"
+              >
+                {part}
+              </span>
+            );
+          }
+          return <span key={i}>{part}</span>;
+        }
+        if (part.startsWith(":") && part.endsWith(":")) {
+          const kind = part.slice(1, -1);
+          if (EMOTE_KINDS.has(kind)) return <KoalaEmote key={i} kind={kind} />;
+        }
+        return <span key={i}>{part}</span>;
+      })}
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------ */
 
 export function TournamentChat({
   slug,
   messages,
   isCrew = false,
   onChanged,
+  onUnreadChange,
 }: {
   slug: string;
   messages: TournamentChatItem[];
   isCrew?: boolean;
   onChanged: () => void;
+  onUnreadChange?: (mentionCount: number) => void;
 }) {
   const { user } = useAuth();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const post = async () => {
-    const clean = text.trim();
-    if (!clean || busy) return;
-    if (!user) {
-      openAuthModal("signin");
-      return;
+  const [replyTo, setReplyTo] = useState<TournamentChatItem | null>(null);
+  const [reactForId, setReactForId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editText, setEditText] = useState("");
+  const [reportedIds, setReportedIds] = useState<Set<string>>(new Set());
+  const [pollOpen, setPollOpen] = useState(false);
+  const [pollQuestion, setPollQuestion] = useState("");
+  const [pollOptions, setPollOptions] = useState<string[]>(["", ""]);
+  const [lastReadAt, setLastReadAt] = useState<number>(() => {
+    if (typeof window === "undefined") return 0;
+    try {
+      return Number(window.localStorage.getItem(`koala-chat-lastread-${slug}`) ?? 0) || 0;
+    } catch {
+      return 0;
     }
-    setBusy(true);
+  });
+
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const stickRef = useRef(true);
+  const lastSeenIdRef = useRef<string | null>(null);
+
+  const visible = useMemo(() => [...messages].slice(-120), [messages]);
+  const handleToUserId = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const m of visible) if (m.userId) map.set(m.handle.toLowerCase(), m.userId);
+    return map;
+  }, [visible]);
+
+  const lastId = visible[visible.length - 1]?.id ?? null;
+  const newest = visible[visible.length - 1];
+
+  const markRead = () => {
+    const now = Date.now();
+    setLastReadAt((prev) => {
+      if (now <= prev) return prev;
+      try {
+        window.localStorage.setItem(`koala-chat-lastread-${slug}`, String(now));
+      } catch {
+        // ignore storage errors
+      }
+      return now;
+    });
+  };
+
+  // Sound cue + stick-to-bottom autoscroll + read marking on new messages.
+  useEffect(() => {
+    if (!lastId) return;
+    const firstMount = lastSeenIdRef.current === null;
+    const changed = lastSeenIdRef.current !== lastId;
+    lastSeenIdRef.current = lastId;
+    if (firstMount || !changed) return;
+    if (newest && user && newest.userId !== user.id) playGameSound("chat");
+    if (stickRef.current) {
+      const el = scrollRef.current;
+      if (el) el.scrollTop = el.scrollHeight;
+      markRead();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastId]);
+
+  // Mention badge for the room's Chat tab.
+  const mentionUnread = useMemo(() => {
+    if (!user) return 0;
+    return visible.filter(
+      (m) => m.userId !== user.id && m.createdAt > lastReadAt && m.mentions?.includes(user.id),
+    ).length;
+  }, [visible, user, lastReadAt]);
+  useEffect(() => {
+    onUnreadChange?.(mentionUnread);
+  }, [mentionUnread, onUnreadChange]);
+
+  const activeNow = useMemo(() => {
+    const cutoff = Date.now() - 5 * 60_000;
+    const seen = new Map<string, string>();
+    for (const m of visible) {
+      if (m.createdAt >= cutoff && m.userId) seen.set(m.userId, m.handle);
+    }
+    return [...seen.values()].slice(0, 6);
+  }, [visible]);
+
+  const call = async (body: Record<string, unknown>): Promise<boolean> => {
     setError(null);
     try {
       const res = await fetch(`/api/tournaments/${slug}/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: clean }),
+        body: JSON.stringify(body),
       });
-      const data = (await res.json()) as { error?: string };
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
         if (res.status === 401) {
           setError("Your session expired. Sign in again to chat.");
@@ -44,70 +212,353 @@ export function TournamentChat({
         } else {
           setError(data.error ?? "Could not send that message.");
         }
-        return;
+        return false;
       }
-      setText("");
       onChanged();
+      return true;
     } catch {
       setError("Network error — message not sent.");
-    } finally {
-      setBusy(false);
+      return false;
+    }
+  };
+
+  const sendMessage = async (content: string, parentId?: string) => {
+    const clean = content.trim();
+    if (!clean || busy) return;
+    if (!user) {
+      openAuthModal("signin");
+      return;
+    }
+    setBusy(true);
+    const ok = await call(
+      parentId ? { text: clean, parentId } : { text: clean },
+    );
+    setBusy(false);
+    if (ok) {
+      setText("");
+      setReplyTo(null);
+      stickRef.current = true;
     }
   };
 
   const remove = async (id: string) => {
-    try {
-      const res = await fetch(`/api/tournaments/${slug}/chat`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "delete", id }),
-      });
-      if (res.ok) onChanged();
-    } catch {
-      // Refresh will reconcile; deletion is best-effort from here.
-      onChanged();
+    await call({ action: "delete", id });
+  };
+
+  const react = async (id: string, emoji: string) => {
+    setReactForId(null);
+    await call({ action: "react", id, emoji });
+  };
+
+  const saveEdit = async (id: string) => {
+    if (await call({ action: "edit", id, text: editText })) {
+      setEditingId(null);
+      setEditText("");
     }
   };
 
-  const isCrewViewer = isCrew;
+  const report = async (id: string) => {
+    if (await call({ action: "report", id })) {
+      setReportedIds((prev) => new Set(prev).add(id));
+    }
+  };
+
+  const postPoll = async () => {
+    const ok = await call({
+      action: "poll_create",
+      question: pollQuestion,
+      options: pollOptions,
+    });
+    if (ok) {
+      setPollOpen(false);
+      setPollQuestion("");
+      setPollOptions(["", ""]);
+    }
+  };
+
+  const firstUnreadIdx = visible.findIndex(
+    (m) => m.createdAt > lastReadAt && m.userId !== user?.id,
+  );
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-4 py-3 max-lg:max-h-[320px]">
-        {messages.length === 0 ? (
+      {activeNow.length > 1 && (
+        <div className="flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-line px-4 py-1.5 text-[11px] text-muted-2">
+          <span className="shrink-0 font-semibold">Active now</span>
+          {activeNow.map((h) => (
+            <span key={h} className="shrink-0 font-semibold text-ink-2">
+              @{h}
+            </span>
+          ))}
+        </div>
+      )}
+      <div
+        ref={scrollRef}
+        onScroll={() => {
+          const el = scrollRef.current;
+          if (!el) return;
+          stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+          if (stickRef.current) markRead();
+        }}
+        className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-3 py-3 max-lg:max-h-[320px]"
+      >
+        {visible.length === 0 ? (
           <p className="text-[12.5px] text-muted">
             No messages yet. Say hello — pairings and results still appear in the room feed.
           </p>
         ) : (
-          [...messages].slice(-40).reverse().map((m) => {
+          visible.map((m, i) => {
+            const prev = visible[i - 1];
+            const grouped =
+              !!prev &&
+              prev.userId !== undefined &&
+              prev.userId === m.userId &&
+              !m.replyTo &&
+              m.kind !== "poll" &&
+              prev.kind !== "poll" &&
+              m.createdAt - prev.createdAt < 120_000;
             const mine = user?.id !== undefined && m.userId === user.id;
-            const canDelete = mine || isCrewViewer;
+            const canDelete = mine || isCrew;
+            const canEdit =
+              mine && Date.now() - m.createdAt < CHAT_EDIT_WINDOW_MS && m.kind !== "poll";
+            const showDivider = i === firstUnreadIdx && lastReadAt > 0;
+            const isPoll = m.kind === "poll" && m.poll;
+            const pollTotal = isPoll
+              ? Object.keys(m.poll!.votes).length
+              : 0;
             return (
-              <div key={m.id} className="group">
-                <div className="flex flex-wrap items-baseline gap-x-2">
-                  <span className={`text-[12px] font-bold ${m.isCrew ? "text-gold-ink" : "text-ink-2"}`}>
-                    @{m.handle}
-                  </span>
-                  {m.isCrew && (
-                    <span className="rounded-full bg-gold/15 px-1.5 py-px text-[9.5px] font-bold text-gold-ink">
-                      Director
-                    </span>
-                  )}
-                  <span className="text-[10.5px] tabular-nums text-muted-2">
-                    {formatRelativeAge(m.createdAt)}
-                  </span>
-                  {canDelete && (
-                    <button
-                      type="button"
-                      aria-label="Delete message"
-                      onClick={() => void remove(m.id)}
-                      className="cursor-pointer text-[10.5px] font-semibold text-muted-2 opacity-0 transition group-hover:opacity-100 hover:text-crimson-ink"
-                    >
-                      Delete
-                    </button>
-                  )}
+              <div key={m.id}>
+                {showDivider && (
+                  <div className="flex items-center gap-2 py-1 text-[10px] font-bold tracking-wide text-gold-ink uppercase">
+                    <span className="h-px flex-1 bg-gold/50" />
+                    New messages
+                    <span className="h-px flex-1 bg-gold/50" />
+                  </div>
+                )}
+                <div className={`group flex gap-2 ${grouped ? "" : "pt-1.5"}`}>
+                  <div className="w-7 shrink-0">
+                    {!grouped &&
+                      (m.userId ? (
+                        <PlayerAvatar src={m.avatarUrl} name={m.name || m.handle} size={28} />
+                      ) : (
+                        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-rail text-[11px] font-bold text-muted">
+                          {m.handle.slice(0, 1).toUpperCase()}
+                        </span>
+                      ))}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    {!grouped && (
+                      <div className="flex flex-wrap items-baseline gap-x-1.5">
+                        <span
+                          className={`text-[12px] font-bold ${m.isCrew ? "text-gold-ink" : "text-ink-2"}`}
+                        >
+                          @{m.handle}
+                        </span>
+                        {m.isCrew && (
+                          <span className="rounded-full bg-gold/15 px-1.5 py-px text-[9.5px] font-bold text-gold-ink">
+                            Director
+                          </span>
+                        )}
+                        {m.countryCode && (
+                          <span className="hidden min-[480px]:inline-flex">
+                            <CountryFlag code={m.countryCode} className="h-3 w-4 shrink-0" />
+                          </span>
+                        )}
+                        <span className="text-[10.5px] tabular-nums text-muted-2">
+                          {formatRelativeAge(m.createdAt)}
+                        </span>
+                        {m.editedAt && (
+                          <span className="text-[10px] text-muted-2 italic">edited</span>
+                        )}
+                      </div>
+                    )}
+                    {m.replyTo && (
+                      <div className="mb-1 rounded-[8px] border-l-2 border-gold bg-rail px-2 py-1 text-[11px] text-muted">
+                        <span className="font-semibold text-ink-2">@{m.replyTo.handle}</span>{" "}
+                        <span className={m.replyTo.text === "Message deleted" ? "italic" : ""}>
+                          {m.replyTo.text}
+                        </span>
+                      </div>
+                    )}
+                    {editingId === m.id ? (
+                      <div className="mt-1 flex items-center gap-1.5">
+                        <input
+                          value={editText}
+                          autoFocus
+                          maxLength={300}
+                          onChange={(e) => setEditText(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") void saveEdit(m.id);
+                            if (e.key === "Escape") setEditingId(null);
+                          }}
+                          className="min-h-[34px] min-w-0 flex-1 rounded-[8px] border border-line-strong bg-rail px-2.5 text-[13px] text-ink focus:border-gold focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => void saveEdit(m.id)}
+                          className="koala-btn-amber shrink-0 cursor-pointer rounded-[8px] px-2.5 py-1.5 text-[11px] font-extrabold"
+                        >
+                          Save
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingId(null)}
+                          className="shrink-0 cursor-pointer px-1.5 py-1.5 text-[11px] font-semibold text-muted"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : isPoll ? (
+                      <div className="mt-1 rounded-[10px] border border-line bg-rail/60 p-2.5">
+                        <p className="text-[13px] font-bold text-ink">
+                          <RichText text={m.text} mentions={m.mentions} handleToUserId={handleToUserId} />
+                        </p>
+                        <div className="mt-2 space-y-1.5">
+                          {m.poll!.options.map((opt) => {
+                            const count = Object.values(m.poll!.votes).filter(
+                              (v) => v === opt.id,
+                            ).length;
+                            const pct = pollTotal > 0 ? Math.round((count / pollTotal) * 100) : 0;
+                            const mine2 = user && m.poll!.votes[user.id] === opt.id;
+                            return (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                disabled={!user || !!m.poll!.closed}
+                                onClick={() =>
+                                  void call({ action: "poll_vote", id: m.id, optionId: opt.id })
+                                }
+                                className={`relative w-full cursor-pointer overflow-hidden rounded-[8px] border px-2.5 py-1.5 text-left text-[12px] font-semibold transition disabled:cursor-default ${
+                                  mine2
+                                    ? "border-gold bg-gold/10 text-ink"
+                                    : "border-line bg-surface text-ink-2 hover:border-line-strong"
+                                }`}
+                              >
+                                <span
+                                  className="absolute inset-y-0 left-0 bg-gold/20"
+                                  style={{ width: `${pct}%` }}
+                                  aria-hidden="true"
+                                />
+                                <span className="relative flex items-center justify-between gap-2">
+                                  <span className="truncate">{opt.text}</span>
+                                  <span className="shrink-0 tabular-nums text-muted">{pct}%</span>
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <div className="mt-1.5 flex items-center justify-between text-[10.5px] text-muted-2">
+                          <span>
+                            {pollTotal} vote{pollTotal === 1 ? "" : "s"}
+                            {m.poll!.closed ? " · Closed" : ""}
+                          </span>
+                          {isCrew && !m.poll!.closed && (
+                            <button
+                              type="button"
+                              onClick={() => void call({ action: "poll_close", id: m.id })}
+                              className="cursor-pointer font-semibold hover:text-ink"
+                            >
+                              Close poll
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="mt-0.5 text-[13px] leading-snug break-words text-ink-2">
+                        <RichText text={m.text} mentions={m.mentions} handleToUserId={handleToUserId} />
+                      </p>
+                    )}
+                    {m.reactions && Object.keys(m.reactions).length > 0 && (
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        {Object.entries(m.reactions).map(([emoji, userIds]) => (
+                          <button
+                            key={emoji}
+                            type="button"
+                            disabled={!user}
+                            onClick={() => void react(m.id, emoji)}
+                            className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-1.5 py-0.5 text-[11px] transition ${
+                              user && userIds.includes(user.id)
+                                ? "border-gold bg-gold/15 font-bold text-ink"
+                                : "border-line bg-surface text-ink-2 hover:border-line-strong"
+                            }`}
+                          >
+                            <span aria-hidden="true">{emoji}</span>
+                            <span className="tabular-nums">{userIds.length}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {reactForId === m.id && (
+                      <div className="mt-1 flex gap-0.5">
+                        {CHAT_REACTIONS.map((emoji) => (
+                          <button
+                            key={emoji}
+                            type="button"
+                            aria-label={`React ${emoji}`}
+                            onClick={() => void react(m.id, emoji)}
+                            className="cursor-pointer rounded-[8px] px-1.5 py-1 text-[15px] transition hover:bg-rail"
+                          >
+                            {emoji}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <div className="mt-0.5 flex items-center gap-2 text-[10.5px] font-semibold text-muted-2 opacity-100 transition lg:opacity-0 lg:group-hover:opacity-100 lg:focus-within:opacity-100">
+                      <button
+                        type="button"
+                        disabled={!user}
+                        onClick={() => setReactForId((cur) => (cur === m.id ? null : m.id))}
+                        className="cursor-pointer hover:text-ink disabled:cursor-default"
+                      >
+                        React
+                      </button>
+                      {!isPoll && (
+                        <button
+                          type="button"
+                          disabled={!user}
+                          onClick={() => {
+                            setReplyTo(m);
+                            inputRef.current?.focus();
+                          }}
+                          className="cursor-pointer hover:text-ink disabled:cursor-default"
+                        >
+                          Reply
+                        </button>
+                      )}
+                      {canEdit && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingId(m.id);
+                            setEditText(m.text);
+                          }}
+                          className="cursor-pointer hover:text-ink"
+                        >
+                          Edit
+                        </button>
+                      )}
+                      {!mine && user && !reportedIds.has(m.id) && (
+                        <button
+                          type="button"
+                          onClick={() => void report(m.id)}
+                          className="cursor-pointer hover:text-crimson-ink"
+                        >
+                          Report
+                        </button>
+                      )}
+                      {canDelete && (
+                        <button
+                          type="button"
+                          aria-label="Delete message"
+                          onClick={() => void remove(m.id)}
+                          className="cursor-pointer hover:text-crimson-ink"
+                        >
+                          Delete
+                        </button>
+                      )}
+                    </div>
+                  </div>
                 </div>
-                <p className="mt-0.5 text-[13px] leading-snug break-words text-ink-2">{m.text}</p>
               </div>
             );
           })
@@ -118,14 +569,101 @@ export function TournamentChat({
           {error}
         </p>
       )}
+      {replyTo && (
+        <div className="flex shrink-0 items-center gap-2 border-t border-line bg-rail/60 px-3 py-1.5 text-[11px] text-muted">
+          <span className="min-w-0 flex-1 truncate">
+            Replying to <span className="font-semibold text-ink-2">@{replyTo.handle}</span>:{" "}
+            {replyTo.text}
+          </span>
+          <button
+            type="button"
+            aria-label="Cancel reply"
+            onClick={() => setReplyTo(null)}
+            className="shrink-0 cursor-pointer font-bold hover:text-ink"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+      {pollOpen && isCrew && (
+        <div className="shrink-0 space-y-1.5 border-t border-line px-3 py-2.5">
+          <input
+            value={pollQuestion}
+            onChange={(e) => setPollQuestion(e.target.value)}
+            maxLength={120}
+            placeholder="Poll question"
+            aria-label="Poll question"
+            className="min-h-[38px] w-full rounded-[8px] border border-line-strong bg-rail px-3 text-[13px] text-ink placeholder:text-muted-2 focus:border-gold focus:outline-none"
+          />
+          {pollOptions.map((opt, i) => (
+            <div key={i} className="flex gap-1.5">
+              <input
+                value={opt}
+                onChange={(e) =>
+                  setPollOptions((cur) => cur.map((v, j) => (j === i ? e.target.value : v)))
+                }
+                maxLength={40}
+                placeholder={`Option ${i + 1}`}
+                aria-label={`Poll option ${i + 1}`}
+                className="min-h-[38px] min-w-0 flex-1 rounded-[8px] border border-line-strong bg-rail px-3 text-[13px] text-ink placeholder:text-muted-2 focus:border-gold focus:outline-none"
+              />
+              {pollOptions.length > 2 && (
+                <button
+                  type="button"
+                  aria-label={`Remove option ${i + 1}`}
+                  onClick={() => setPollOptions((cur) => cur.filter((_, j) => j !== i))}
+                  className="shrink-0 cursor-pointer px-2 font-bold text-muted hover:text-crimson-ink"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+          ))}
+          <div className="flex gap-1.5">
+            {pollOptions.length < 4 && (
+              <button
+                type="button"
+                onClick={() => setPollOptions((cur) => [...cur, ""])}
+                className="cursor-pointer rounded-[8px] border border-dashed border-line-strong px-2.5 py-1.5 text-[11.5px] font-bold text-muted hover:text-ink"
+              >
+                + Option
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={busy || !pollQuestion.trim() || pollOptions.filter((o) => o.trim()).length < 2}
+              onClick={() => void postPoll()}
+              className="koala-btn-amber ml-auto min-h-[38px] cursor-pointer rounded-[8px] px-4 text-[12.5px] font-extrabold disabled:opacity-50"
+            >
+              Post poll
+            </button>
+          </div>
+        </div>
+      )}
+      {!pollOpen && (
+        <div className="flex shrink-0 flex-wrap gap-1.5 px-3 pt-2">
+          {QUICK_CHATS.map((q) => (
+            <button
+              key={q}
+              type="button"
+              disabled={busy || !user}
+              onClick={() => void sendMessage(q)}
+              className="cursor-pointer rounded-full border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink-2 transition hover:border-gold hover:text-ink disabled:opacity-50"
+            >
+              {q}
+            </button>
+          ))}
+        </div>
+      )}
       <form
         className="flex shrink-0 items-center gap-2 border-t border-line px-3 py-2.5"
         onSubmit={(e) => {
           e.preventDefault();
-          void post();
+          void sendMessage(text, replyTo?.id);
         }}
       >
         <input
+          ref={inputRef}
           value={text}
           onChange={(e) => setText(e.target.value)}
           maxLength={300}
@@ -133,6 +671,29 @@ export function TournamentChat({
           aria-label="Message the room"
           className="min-h-[40px] min-w-0 flex-1 rounded-[8px] border border-line-strong bg-rail px-3 text-[13px] text-ink placeholder:text-muted-2 focus:border-gold focus:outline-none"
         />
+        <button
+          type="button"
+          aria-label="Insert Koala emote"
+          disabled={!user}
+          onClick={() => setText((t) => (t.trim() ? `${t} :koala-happy:` : ":koala-happy:"))}
+          className="shrink-0 cursor-pointer rounded-[8px] border border-line bg-surface px-2 py-1.5 disabled:opacity-50"
+        >
+          <KoalaEmote kind="koala-happy" />
+        </button>
+        {isCrew && (
+          <button
+            type="button"
+            aria-expanded={pollOpen}
+            onClick={() => setPollOpen((v) => !v)}
+            className={`shrink-0 cursor-pointer rounded-[8px] border px-2.5 py-2 text-[11px] font-bold transition ${
+              pollOpen
+                ? "border-gold bg-gold/15 text-ink"
+                : "border-line bg-surface text-muted hover:text-ink"
+            }`}
+          >
+            Poll
+          </button>
+        )}
         <button
           type="submit"
           disabled={busy || !text.trim()}

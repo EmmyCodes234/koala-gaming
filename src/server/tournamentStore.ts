@@ -50,6 +50,7 @@ import {
 import { dueStartReminder, type TournamentStartReminderKey } from "@/lib/tournaments";
 import { sanitizePrizeConfig } from "@/lib/tournaments";
 import { autoEjectWalkoverLimit, autoNoShowAfterMs, autoNoShowDue, countAutoWalkoverLosses } from "@/lib/tournaments";
+import { CHAT_EDIT_WINDOW_MS, CHAT_REACTIONS, parseChatMentions } from "@/lib/tournaments";
 import {
   buildExportPreflight,
   generateStandingsCsv,
@@ -630,6 +631,7 @@ export async function createTournament(
     walkoverAfterSec?: number;
     autoNoShowAfterSec?: number;
     autoEjectAfterWalkovers?: number;
+    slowModeSec?: number;
     prizes?: unknown;
   },
 ): Promise<{ ok: true; tournament: TournamentRecord } | { ok: false; error: string }> {
@@ -734,6 +736,9 @@ export async function createTournament(
       : {}),
     ...(typeof input.autoEjectAfterWalkovers === "number" && Number.isFinite(input.autoEjectAfterWalkovers)
       ? { autoEjectAfterWalkovers: Math.max(0, Math.min(10, Math.round(input.autoEjectAfterWalkovers))) }
+      : {}),
+    ...(typeof input.slowModeSec === "number" && Number.isFinite(input.slowModeSec)
+      ? { slowModeSec: Math.max(0, Math.min(3600, Math.round(input.slowModeSec))) }
       : {}),
     ...(sanitizePrizeConfig(input.prizes) ? { prizes: sanitizePrizeConfig(input.prizes) } : {}),
     ...(input.recurrence && input.recurrence !== "none"
@@ -3046,10 +3051,22 @@ export function stopTournamentSweeper(): void {
   }
 }
 
+/**
+ * Update a chat row in place. There is no patch mutation for chat yet, so
+ * this deletes + reinserts the same id/data (the row is briefly absent —
+ * acceptable for reactions/edits/votes). Swap for a patch mutation when a
+ * Convex deploy is next available.
+ */
+async function updateChatItem(next: TournamentChatItem): Promise<void> {
+  await convexMutation(api.tournaments.deleteChat, { id: next.id });
+  await convexMutation(api.tournaments.appendChat, { item: next });
+}
+
 export async function postTournamentChat(input: {
   slug: string;
   user: PublicUser;
   text: string;
+  parentId?: string;
 }): Promise<{ ok: true; item: TournamentChatItem } | { ok: false; error: string; status: number }> {
   if (input.user.isGuest) {
     return { ok: false, error: "Create an account to use the room chat.", status: 401 };
@@ -3058,20 +3075,239 @@ export async function postTournamentChat(input: {
   if (!text) return { ok: false, error: "Write a message first.", status: 400 };
   const tournament = await resolveTournamentBySlug(input.slug);
   if (!tournament) return { ok: false, error: "Event not found.", status: 404 };
-  const role = getCrewRole(tournament, input.user.id);
+  const bundle = await convexQuery<RawRoomBundle | null>(api.tournaments.getRoomBundle, {
+    tournamentId: tournament.id,
+  });
   const now = Date.now();
+
+  const slowSec = tournament.slowModeSec ?? 0;
+  if (slowSec > 0) {
+    const lastOwn = [...(bundle?.chat ?? [])]
+      .reverse()
+      .find((c) => c.userId === input.user.id && c.kind !== "poll");
+    if (lastOwn && now - lastOwn.createdAt < slowSec * 1000) {
+      const waitSec = Math.ceil((slowSec * 1000 - (now - lastOwn.createdAt)) / 1000);
+      return {
+        ok: false,
+        error: `Slow mode is on — you can chat again in ${waitSec}s.`,
+        status: 429,
+      };
+    }
+  }
+
+  let replyTo: TournamentChatItem["replyTo"];
+  if (input.parentId) {
+    const parent = (bundle?.chat ?? []).find((c) => c.id === input.parentId);
+    if (!parent) {
+      return { ok: false, error: "Original message unavailable.", status: 404 };
+    }
+    replyTo = { handle: parent.handle, text: parent.text.slice(0, 120) };
+  }
+
+  const role = getCrewRole(tournament, input.user.id);
+  const mentions = parseChatMentions(text, bundle?.entries ?? []);
   const item: TournamentChatItem = {
     id: `chat_${now}_${crypto.randomBytes(3).toString("hex")}`,
     tournamentId: tournament.id,
     userId: input.user.id,
     handle: input.user.handle,
     name: input.user.fullName,
+    avatarUrl: input.user.avatarUrl,
+    countryCode: input.user.countryCode,
     text,
     createdAt: now,
     isCrew: role !== null,
+    ...(mentions.length > 0 ? { mentions } : {}),
+    ...(input.parentId ? { parentId: input.parentId, replyTo } : {}),
   };
   await convexMutation(api.tournaments.appendChat, { item });
   return { ok: true, item };
+}
+
+async function loadChatMessage(
+  slug: string,
+  chatId: string,
+): Promise<
+  | { tournament: TournamentRecord; bundle: RawRoomBundle | null; message: TournamentChatItem }
+  | { error: string; status: number }
+> {
+  const tournament = await resolveTournamentBySlug(slug);
+  if (!tournament) return { error: "Event not found.", status: 404 };
+  const bundle = await convexQuery<RawRoomBundle | null>(api.tournaments.getRoomBundle, {
+    tournamentId: tournament.id,
+  });
+  const message = (bundle?.chat ?? []).find((c) => c.id === chatId);
+  if (!message) return { error: "Message not found.", status: 404 };
+  return { tournament, bundle, message };
+}
+
+export async function reactTournamentChat(input: {
+  slug: string;
+  user: PublicUser;
+  chatId: string;
+  emoji: string;
+}): Promise<{ ok: true } | { ok: false; error: string; status: number }> {
+  if (!(CHAT_REACTIONS as readonly string[]).includes(input.emoji)) {
+    return { ok: false, error: "Unsupported reaction.", status: 400 };
+  }
+  const loaded = await loadChatMessage(input.slug, input.chatId);
+  if ("error" in loaded) return { ok: false, error: loaded.error, status: loaded.status };
+  const { message } = loaded;
+  const reactions: Record<string, string[]> = { ...(message.reactions ?? {}) };
+  const existing = reactions[input.emoji] ?? [];
+  const nextList = existing.includes(input.user.id)
+    ? existing.filter((id) => id !== input.user.id)
+    : [...existing, input.user.id];
+  if (nextList.length === 0) delete reactions[input.emoji];
+  else reactions[input.emoji] = nextList;
+  await updateChatItem({ ...message, reactions });
+  return { ok: true };
+}
+
+export async function editTournamentChat(input: {
+  slug: string;
+  user: PublicUser;
+  chatId: string;
+  text: string;
+}): Promise<{ ok: true } | { ok: false; error: string; status: number }> {
+  const text = input.text.trim().slice(0, 300);
+  if (!text) return { ok: false, error: "Write a message first.", status: 400 };
+  const loaded = await loadChatMessage(input.slug, input.chatId);
+  if ("error" in loaded) return { ok: false, error: loaded.error, status: loaded.status };
+  const { bundle, message } = loaded;
+  if (message.kind === "poll") {
+    return { ok: false, error: "Polls can't be edited.", status: 400 };
+  }
+  if (message.userId !== input.user.id) {
+    return { ok: false, error: "Only the author can edit this message.", status: 403 };
+  }
+  const now = Date.now();
+  if (now - message.createdAt > CHAT_EDIT_WINDOW_MS) {
+    return { ok: false, error: "The 5-minute edit window has closed.", status: 400 };
+  }
+  const mentions = parseChatMentions(text, bundle?.entries ?? []);
+  await updateChatItem({
+    ...message,
+    text,
+    editedAt: now,
+    ...(mentions.length > 0 ? { mentions } : { mentions: undefined }),
+  });
+  return { ok: true };
+}
+
+export async function reportTournamentChat(input: {
+  slug: string;
+  user: PublicUser;
+  chatId: string;
+}): Promise<{ ok: true } | { ok: false; error: string; status: number }> {
+  const loaded = await loadChatMessage(input.slug, input.chatId);
+  if ("error" in loaded) return { ok: false, error: loaded.error, status: loaded.status };
+  const { tournament, message } = loaded;
+  if (message.userId === input.user.id) {
+    return { ok: false, error: "You can't report your own message.", status: 400 };
+  }
+  const reportedBy = [...new Set([...(message.reportedBy ?? []), input.user.id])];
+  if (reportedBy.length !== (message.reportedBy ?? []).length) {
+    await updateChatItem({ ...message, reportedBy });
+    await appendAuditLog(tournament.id, {
+      actorUserId: input.user.id,
+      actorHandle: input.user.handle,
+      role: "player",
+      action: "chat.reported",
+      target: message.id,
+      after: { handle: message.handle, excerpt: message.text.slice(0, 120) },
+    }).catch(() => null);
+  }
+  return { ok: true };
+}
+
+export async function createTournamentPoll(input: {
+  slug: string;
+  actor: PublicUser;
+  question: string;
+  options: string[];
+}): Promise<{ ok: true; item: TournamentChatItem } | { ok: false; error: string; status: number }> {
+  const tournament = await resolveTournamentBySlug(input.slug);
+  if (!tournament) return { ok: false, error: "Event not found.", status: 404 };
+  const role = getCrewRole(tournament, input.actor.id);
+  if (role !== "host" && role !== "director") {
+    return { ok: false, error: "Only the host or a director can post a poll.", status: 403 };
+  }
+  const question = input.question.trim().slice(0, 120);
+  const options = input.options
+    .map((o) => o.trim().slice(0, 40))
+    .filter(Boolean)
+    .slice(0, 4);
+  if (!question || options.length < 2) {
+    return { ok: false, error: "A poll needs a question and at least two options.", status: 400 };
+  }
+  const now = Date.now();
+  const item: TournamentChatItem = {
+    id: `chat_${now}_${crypto.randomBytes(3).toString("hex")}`,
+    tournamentId: tournament.id,
+    userId: input.actor.id,
+    handle: input.actor.handle,
+    name: input.actor.fullName,
+    avatarUrl: input.actor.avatarUrl,
+    countryCode: input.actor.countryCode,
+    text: question,
+    createdAt: now,
+    isCrew: true,
+    kind: "poll",
+    poll: {
+      options: options.map((text, i) => ({ id: `o${i + 1}`, text })),
+      votes: {},
+    },
+  };
+  await convexMutation(api.tournaments.appendChat, { item });
+  return { ok: true, item };
+}
+
+export async function voteTournamentPoll(input: {
+  slug: string;
+  user: PublicUser;
+  chatId: string;
+  optionId: string;
+}): Promise<{ ok: true } | { ok: false; error: string; status: number }> {
+  const loaded = await loadChatMessage(input.slug, input.chatId);
+  if ("error" in loaded) return { ok: false, error: loaded.error, status: loaded.status };
+  const { message } = loaded;
+  if (message.kind !== "poll" || !message.poll) {
+    return { ok: false, error: "That message is not a poll.", status: 400 };
+  }
+  if (message.poll.closed) {
+    return { ok: false, error: "This poll is closed.", status: 409 };
+  }
+  if (!message.poll.options.some((o) => o.id === input.optionId)) {
+    return { ok: false, error: "Unknown option.", status: 400 };
+  }
+  await updateChatItem({
+    ...message,
+    poll: {
+      ...message.poll,
+      votes: { ...message.poll.votes, [input.user.id]: input.optionId },
+    },
+  });
+  return { ok: true };
+}
+
+export async function closeTournamentPoll(input: {
+  slug: string;
+  actor: PublicUser;
+  chatId: string;
+}): Promise<{ ok: true } | { ok: false; error: string; status: number }> {
+  const loaded = await loadChatMessage(input.slug, input.chatId);
+  if ("error" in loaded) return { ok: false, error: loaded.error, status: loaded.status };
+  const { tournament, message } = loaded;
+  const role = getCrewRole(tournament, input.actor.id);
+  if (role !== "host" && role !== "director") {
+    return { ok: false, error: "Only the host or a director can close a poll.", status: 403 };
+  }
+  if (message.kind !== "poll" || !message.poll) {
+    return { ok: false, error: "That message is not a poll.", status: 400 };
+  }
+  await updateChatItem({ ...message, poll: { ...message.poll, closed: true } });
+  return { ok: true };
 }
 
 export async function deleteTournamentChat(input: {
@@ -3092,6 +3328,15 @@ export async function deleteTournamentChat(input: {
     return { ok: false, error: "Only the author or a director can delete this message.", status: 403 };
   }
   await convexMutation(api.tournaments.deleteChat, { id: input.chatId });
+  // Scrub reply snapshots pointing at the deleted message (bounded to the
+  // loaded chat window; older snapshots keep only a neutral placeholder).
+  const children = (bundle?.chat ?? []).filter((c) => c.parentId === input.chatId && c.replyTo);
+  for (const child of children) {
+    await updateChatItem({
+      ...child,
+      replyTo: { handle: child.replyTo!.handle, text: "Message deleted" },
+    }).catch(() => null);
+  }
   return { ok: true };
 }
 
@@ -3795,6 +4040,7 @@ export async function directorEventControl(input: {
     walkoverAfterSec: number;
     autoNoShowAfterSec: number;
     autoEjectAfterWalkovers: number;
+    slowModeSec?: number;
     prizes?: unknown;
   }>;
 }): Promise<
@@ -4001,6 +4247,9 @@ export async function directorEventControl(input: {
     }
     if (s.autoEjectAfterWalkovers !== undefined && Number.isFinite(s.autoEjectAfterWalkovers)) {
       next.autoEjectAfterWalkovers = Math.max(0, Math.min(10, Math.round(s.autoEjectAfterWalkovers)));
+    }
+    if (s.slowModeSec !== undefined && Number.isFinite(s.slowModeSec)) {
+      next.slowModeSec = Math.max(0, Math.min(3600, Math.round(s.slowModeSec)));
     }
     if (s.prizes !== undefined) {
       if (tournament.status === "final" || tournament.status === "archived") {

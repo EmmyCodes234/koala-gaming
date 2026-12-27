@@ -147,6 +147,8 @@ export interface TournamentRecord {
    * no-show and stops being paired. Default 2; 0 disables.
    */
   autoEjectAfterWalkovers?: number;
+  /** Room-chat slow mode: minimum seconds between a user's messages. 0/absent = off. */
+  slowModeSec?: number;
   /** Optional prize pool configuration (director-editable until final). */
   prizes?: PrizeConfig;
   /** Legacy marker for retired Canopy records; never written again. */
@@ -440,15 +442,60 @@ export interface TournamentFeedItem {
   createdAt: number;
 }
 
+export interface TournamentChatPollOption {
+  id: string;
+  text: string;
+}
+
 export interface TournamentChatItem {
   id: string;
   tournamentId: string;
   userId?: string;
   handle: string;
   name?: string;
+  avatarUrl?: string;
+  countryCode?: string;
   text: string;
   createdAt: number;
   isCrew?: boolean;
+  /** Emoji -> userIds who reacted (toggle). */
+  reactions?: Record<string, string[]>;
+  /** Entrant userIds @-mentioned in the text (server-resolved). */
+  mentions?: string[];
+  /** Reply threading: parent id + snapshot taken at post time. */
+  parentId?: string;
+  replyTo?: { handle: string; text: string };
+  editedAt?: number;
+  reportedBy?: string[];
+  kind?: "poll";
+  poll?: {
+    options: TournamentChatPollOption[];
+    votes: Record<string, string>;
+    closed?: boolean;
+  };
+}
+
+/** How long after posting the author may edit a room-chat message. */
+export const CHAT_EDIT_WINDOW_MS = 5 * 60_000;
+
+/** Reactions offered in room chat (toggle per user). */
+export const CHAT_REACTIONS = ["❤️", "🔥", "👏", "😂", "🎉", "👀"] as const;
+
+/** One-tap quick chats shown above the room-chat composer. */
+export const QUICK_CHATS = ["gl hf!", "gg", "Nice play!", "Good luck all", "Well played!"] as const;
+
+/** Resolve @handle mentions in chat text to entrant userIds. */
+export function parseChatMentions(
+  text: string,
+  entries: readonly { userId: string; handle: string }[],
+): string[] {
+  const byHandle = new Map(entries.map((e) => [e.handle.toLowerCase(), e.userId]));
+  const found = new Set<string>();
+  for (const m of text.matchAll(/@([A-Za-z0-9_]{2,20})/g)) {
+    const userId = byHandle.get(m[1].toLowerCase());
+    if (userId) found.add(userId);
+  }
+  return [...found];
 }
 
 export interface TournamentAuditEntry {
