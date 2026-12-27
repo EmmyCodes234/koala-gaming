@@ -19,6 +19,7 @@ import {
 } from "@/lib/tournaments";
 import type { TournamentRoomSnapshot } from "@/server/tournamentStore";
 import { ErrorBanner, Panel } from "../lobby/LobbyBits";
+import { HandleAutocompleteInput } from "../HandleAutocompleteInput";
 
 interface DirectorBundle {
   checklist: PublishChecklistItem[];
@@ -579,12 +580,14 @@ export function DirectorPanel({
         <Panel className="p-4">
           <div className="text-[13px] font-bold text-ink">Add player by handle</div>
           <div className="mt-2 flex gap-2">
-            <input
-              type="text"
+            <HandleAutocompleteInput
               value={addHandle}
-              onChange={(e) => setAddHandle(e.target.value)}
+              onChange={setAddHandle}
               placeholder="@handle"
-              className="min-h-[42px] flex-1 rounded-[10px] border border-line-strong bg-rail px-3 text-[16px] text-ink focus:border-gold focus:outline-none sm:text-[13px]"
+              disabled={busy}
+              wrapperClassName="flex-1"
+              className="min-h-[42px] w-full rounded-[10px] border border-line-strong bg-rail px-3 text-[16px] text-ink focus:border-gold focus:outline-none sm:text-[13px]"
+              ariaLabel="Player handle"
             />
             <button
               type="button"
@@ -1250,12 +1253,14 @@ export function DirectorPanel({
           </div>
           {canPairOrManage && (
             <div className="flex flex-wrap gap-2">
-              <input
-                type="text"
+              <HandleAutocompleteInput
                 value={crewHandle}
-                onChange={(e) => setCrewHandle(e.target.value)}
+                onChange={setCrewHandle}
                 placeholder="@handle"
-                className="min-h-[40px] flex-1 rounded-[8px] border border-line-strong bg-rail px-3 text-[12.5px] text-ink"
+                disabled={busy}
+                wrapperClassName="min-w-0 flex-1"
+                className="min-h-[40px] w-full rounded-[8px] border border-line-strong bg-rail px-3 text-[12.5px] text-ink"
+                ariaLabel="Crew handle"
               />
               <select
                 value={crewRole}
@@ -1449,12 +1454,14 @@ export function DirectorPanel({
 
           {canPairOrManage && (
             <div className="flex flex-wrap gap-2">
-              <input
-                type="text"
+              <HandleAutocompleteInput
                 value={walkInInput}
-                onChange={(e) => setWalkInInput(e.target.value)}
+                onChange={setWalkInInput}
                 placeholder="Walk-in @handle or guest name"
-                className="min-h-[40px] flex-1 rounded-[8px] border border-line-strong bg-rail px-3 text-[12.5px] text-ink"
+                disabled={busy}
+                wrapperClassName="min-w-0 flex-1"
+                className="min-h-[40px] w-full rounded-[8px] border border-line-strong bg-rail px-3 text-[12.5px] text-ink"
+                ariaLabel="Walk-in handle or guest name"
               />
               <button
                 type="button"
