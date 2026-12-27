@@ -460,17 +460,21 @@ function StandingsList({
         </p>
       )}
       <div className="divide-y divide-line">
-        <div className="grid grid-cols-[minmax(0,1fr)_52px_64px_24px] items-center gap-3 border-b border-line px-4 py-2.5 text-[10.5px] font-bold tracking-[0.08em] text-muted-2 uppercase sm:grid-cols-[minmax(0,1fr)_36px_36px_64px_24px] sm:px-5">
+        <div className="grid grid-cols-[minmax(0,1fr)_24px] items-center gap-3 border-b border-line px-4 py-2.5 text-[10.5px] font-bold tracking-[0.08em] text-muted-2 uppercase sm:grid-cols-[minmax(0,1fr)_auto_24px] sm:px-5">
           <span>Player</span>
-          <span className="text-center sm:hidden">W–L</span>
-          <span className="hidden text-center sm:block">W</span>
-          <span className="hidden text-center sm:block">L</span>
-          <span className="text-right">Spread</span>
+          <span className="hidden text-right sm:block">Spread</span>
           <span aria-hidden="true" />
         </div>
         {rows.map((row) => {
           const isMe = Boolean(viewerUserId && row.entry.userId === viewerUserId);
           const isOpen = expandedUserId === row.entry.userId;
+          const spreadPillClass = `rounded-full px-2.5 py-[3px] text-[13px] font-bold tabular-nums ${
+            row.entry.spread > 0
+              ? "bg-emerald/15 text-emerald-ink"
+              : row.entry.spread < 0
+                ? "bg-crimson/15 text-crimson-ink"
+                : "bg-wash text-muted"
+          }`;
           return (
             <div key={row.entry.userId} className={isMe ? "bg-gold/[0.06]" : ""}>
               <div
@@ -490,9 +494,9 @@ function StandingsList({
                     );
                   }
                 }}
-                className="grid w-full min-h-[60px] cursor-pointer grid-cols-[minmax(0,1fr)_52px_64px_24px] items-center gap-3 px-4 py-2 text-left transition hover:bg-surface-2 sm:grid-cols-[minmax(0,1fr)_36px_36px_64px_24px] sm:px-5"
+                className="grid w-full min-h-[60px] cursor-pointer grid-cols-[minmax(0,1fr)_24px] items-center gap-3 px-4 py-2 text-left transition hover:bg-surface-2 sm:grid-cols-[minmax(0,1fr)_auto_24px] sm:px-5"
               >
-                <div className="flex min-w-0 items-center gap-2.5">
+                <div className="flex min-w-0 items-center gap-3">
                   <span
                     className={
                       row.rank === 1
@@ -506,12 +510,14 @@ function StandingsList({
                   >
                     {formatStandingRank(row.rank, row.tied)}
                   </span>
-                  <PlayerAvatar
-                    src={row.entry.avatarUrl}
-                    name={row.entry.name}
-                    size={34}
-                  />
-                  <div className="flex min-w-0 items-center gap-1.5">
+                  <span className="hidden shrink-0 sm:block">
+                    <PlayerAvatar
+                      src={row.entry.avatarUrl}
+                      name={row.entry.name}
+                      size={36}
+                    />
+                  </span>
+                  <div className="min-w-0 flex-1 leading-tight">
                     <button
                       type="button"
                       disabled={!tables}
@@ -521,44 +527,35 @@ function StandingsList({
                       }}
                       aria-label={`Scorecard for @${row.entry.handle}`}
                       title={`@${row.entry.handle} scorecard`}
-                      className="min-w-0 cursor-pointer text-left disabled:cursor-default"
+                      className="block w-full max-w-full cursor-pointer text-left disabled:cursor-default"
                     >
-                      <span title={row.entry.name} className="block min-w-0 truncate text-[15px] font-semibold text-ink">
+                      <span title={row.entry.name} className="block min-w-0 text-[15.5px] font-bold break-all text-ink">
                         @{row.entry.handle}
                       </span>
                     </button>
-                    {row.entry.countryCode && (
-                      <CountryFlag
-                        code={row.entry.countryCode}
-                        className="h-3 w-4 shrink-0"
-                      />
-                    )}
-                    {row.entry.isFoundingPlayer && <FoundingBadge size={17} />}
-                    {row.entry.highestBadgeId && (
-                      <BadgeMedal badgeId={row.entry.highestBadgeId} size={17} />
-                    )}
+                    <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11.5px] font-medium tabular-nums text-muted">
+                      {row.entry.countryCode && (
+                        <CountryFlag
+                          code={row.entry.countryCode}
+                          className="h-3 w-4 shrink-0"
+                        />
+                      )}
+                      <span>
+                        {row.entry.wins}W–{row.entry.losses}L
+                        {row.entry.draws > 0 ? `\u2013${row.entry.draws}D` : ""}
+                      </span>
+                      {row.entry.isFoundingPlayer && <FoundingBadge size={14} />}
+                      {row.entry.highestBadgeId && (
+                        <BadgeMedal badgeId={row.entry.highestBadgeId} size={14} />
+                      )}
+                      <span className={`ml-auto shrink-0 sm:hidden ${spreadPillClass}`}>
+                        {formatSpread(row.entry.spread)}
+                      </span>
+                    </div>
                   </div>
                 </div>
 
-                <span className="text-center text-[13.5px] font-medium tabular-nums text-ink-2 sm:hidden">
-                  {row.entry.wins}–{row.entry.losses}
-                </span>
-                <span className="hidden text-center text-[14.5px] font-medium tabular-nums text-ink-2 sm:block">
-                  {row.entry.wins}
-                </span>
-                <span className="hidden text-center text-[14.5px] font-medium tabular-nums text-ink-2 sm:block">
-                  {row.entry.losses}
-                </span>
-
-                <span
-                  className={`justify-self-end rounded-full px-2 py-[3px] text-right text-[12.5px] font-bold tabular-nums sm:px-2.5 sm:text-[13px] ${
-                    row.entry.spread > 0
-                      ? "bg-emerald/15 text-emerald-ink"
-                      : row.entry.spread < 0
-                        ? "bg-crimson/15 text-crimson-ink"
-                        : "bg-wash text-muted"
-                  }`}
-                >
+                <span className={`hidden justify-self-end sm:block ${spreadPillClass}`}>
                   {formatSpread(row.entry.spread)}
                 </span>
                 <span

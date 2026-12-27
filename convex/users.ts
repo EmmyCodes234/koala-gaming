@@ -1,4 +1,4 @@
-import { internalMutation, mutation, query } from "./_generated/server";
+import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import { v } from "convex/values";
 import { assertServerKey, clean } from "./lib/guards";
 
@@ -296,14 +296,14 @@ export const searchRegistered = query({
  * Removes specified QA/test user IDs (plus their sessions, seeks, games, and lobby chat),
  * explicit game IDs, open seeks, and legacy waiting play-a-friend tables.
  */
-export const cleanupQaData = internalMutation({
-  args: {
-    userIds: v.array(v.string()),
-    gameIds: v.optional(v.array(v.string())),
-    clearOpenSeeks: v.optional(v.boolean()),
-    clearWaitingFriendGames: v.optional(v.boolean()),
-  },
-  handler: async (ctx, args) => {
+type CleanupQaArgs = {
+  userIds: string[];
+  gameIds?: string[];
+  clearOpenSeeks?: boolean;
+  clearWaitingFriendGames?: boolean;
+};
+
+async function cleanupQaDataImpl(ctx: MutationCtx, args: CleanupQaArgs) {
     const userSet = new Set(args.userIds);
     const deleted = {
       users: 0,
@@ -412,5 +412,43 @@ export const cleanupQaData = internalMutation({
     }
 
     return deleted;
+}
+
+export const cleanupQaData = internalMutation({
+  args: {
+    userIds: v.array(v.string()),
+    gameIds: v.optional(v.array(v.string())),
+    clearOpenSeeks: v.optional(v.boolean()),
+    clearWaitingFriendGames: v.optional(v.boolean()),
+  },
+  handler: async (ctx, args) => cleanupQaDataImpl(ctx, args),
+});
+
+/**
+ * Server-key-gated twin of cleanupQaData for use by the trusted Next server
+ * (same trust model as every other `serverKey` mutation). Defense in depth:
+ * only rows whose handle matches the QA smoke-test pattern can be deleted
+ * through this path — real accounts are unreachable even with the key.
+ */
+export const adminCleanupQaUsers = mutation({
+  args: {
+    serverKey: v.string(),
+    userIds: v.array(v.string()),
+  },
+  handler: async (ctx, args) => {
+    assertServerKey(args.serverKey);
+    if (args.userIds.length === 0 || args.userIds.length > 100) {
+      throw new Error("INVALID_USER_COUNT");
+    }
+    const eligible: string[] = [];
+    for (const userId of args.userIds) {
+      const row = await ctx.db
+        .query("users")
+        .withIndex("by_public_id", (q) => q.eq("id", userId))
+        .unique();
+      const handle = String((row?.data as AnyUser | undefined)?.handle ?? "");
+      if (/^qa(smoke|test)/i.test(handle)) eligible.push(userId);
+    }
+    return cleanupQaDataImpl(ctx, { userIds: eligible });
   },
 });

@@ -392,11 +392,11 @@ export function ReportClient({ slug }: { slug: string }) {
                         key={row.entry.userId}
                         className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-[13.5px] sm:px-5"
                       >
-                        <div className="flex min-w-0 items-center gap-3">
-                          <span className="w-20 shrink-0 font-bold tabular-nums text-ink-2">
+                        <div className="flex min-w-0 max-w-full items-center gap-3">
+                          <span className="min-w-7 shrink-0 text-center font-bold tabular-nums text-ink-2">
                             {formatStandingRank(row.rank, row.tied)}
                           </span>
-                          <span title={row.entry.name} className="min-w-0 truncate font-bold text-ink">
+                          <span title={row.entry.name} className="min-w-0 break-all font-bold text-ink">
                             @{row.entry.handle}
                           </span>
                         </div>
