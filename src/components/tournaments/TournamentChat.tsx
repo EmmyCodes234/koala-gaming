@@ -112,6 +112,41 @@ function MicIcon() {
   );
 }
 
+function PlusIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="h-[18px] w-[18px]"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      aria-hidden="true"
+    >
+      <path d="M12 5v14" />
+      <path d="M5 12h14" />
+    </svg>
+  );
+}
+
+function PollIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="h-[18px] w-[18px]"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      aria-hidden="true"
+    >
+      <path d="M5 20v-6" />
+      <path d="M12 20V6" />
+      <path d="M19 20v-9" />
+    </svg>
+  );
+}
+
 function RichText({
   text,
   mentions,
@@ -266,6 +301,7 @@ export function TournamentChat({
   const [reportedIds, setReportedIds] = useState<Set<string>>(new Set());
   const [failedSend, setFailedSend] = useState<{ text: string; parentId?: string } | null>(null);
   const [stickerOpen, setStickerOpen] = useState(false);
+  const [fabOpen, setFabOpen] = useState(false);
   const [recording, setRecording] = useState(false);
   const [recSeconds, setRecSeconds] = useState(0);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -942,78 +978,136 @@ export function TournamentChat({
             placeholder={user ? "Message the room…" : "Sign in to chat"}
             aria-label="Message the room"
             className={`min-h-[40px] w-full rounded-[10px] border border-line-strong bg-rail pl-3 text-[13px] text-ink placeholder:text-muted-2 focus:border-gold focus:outline-none ${
-              recording ? "pr-[96px]" : "pr-[76px]"
+              recording ? "pr-[100px]" : "pr-[52px]"
             }`}
           />
-          <div className="absolute top-1/2 right-1 flex -translate-y-1/2 items-center gap-0.5">
-            <span className="relative">
-              <button
-                type="button"
-                aria-label="Insert Nigerian sticker"
-                aria-expanded={stickerOpen}
-                disabled={!user}
-                onClick={() => setStickerOpen((v) => !v)}
-                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-[8px] text-muted transition hover:bg-surface hover:text-ink disabled:opacity-50"
-              >
-                <StickerIcon />
-              </button>
-              {stickerOpen && (
-                <span className="absolute right-0 bottom-full z-20 mb-2 grid w-[196px] grid-cols-4 gap-1 rounded-[12px] border border-line-strong bg-surface p-2 shadow-xl max-h-[280px] overflow-y-auto">
-                  {NAIJA_STICKER_IDS.map((id) => (
-                    <button
-                      key={id}
-                      type="button"
-                      aria-label={`Insert sticker ${id}`}
-                      title={id}
-                      onClick={() => {
-                        setText((t) => (t.trim() ? `${t} :${id}:` : `:${id}:`));
-                        setStickerOpen(false);
-                        inputRef.current?.focus();
-                      }}
-                      className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-[10px] transition hover:bg-rail"
-                    >
-                      <img src={`/stickers/naija/${id}.webp`} alt={id} className="h-8 w-8" />
-                    </button>
-                  ))}
-                  <span className="col-span-4 px-1 pt-0.5 text-[10px] leading-relaxed text-muted-2">
-                    Naija stickers — insert into your message
-                  </span>
-                </span>
-              )}
-            </span>
+          {recording ? (
             <button
               type="button"
-              aria-label={recording ? "Stop voice recording" : "Record voice message"}
-              onClick={() => (recording ? stopVoiceRecording() : void startVoiceRecording())}
-              disabled={!user || busy}
-              className={`flex h-8 cursor-pointer items-center justify-center rounded-[8px] transition disabled:opacity-50 ${
-                recording
-                  ? "bg-crimson/10 px-2 text-crimson-ink"
-                  : "w-8 text-muted hover:bg-surface hover:text-ink"
-              }`}
+              aria-label="Stop voice recording"
+              onClick={stopVoiceRecording}
+              className="absolute top-1/2 right-1 flex h-8 -translate-y-1/2 cursor-pointer items-center rounded-full bg-crimson/10 px-2.5 text-crimson-ink transition hover:bg-crimson/20"
             >
-              {recording ? (
-                <span className="text-[11px] font-extrabold tabular-nums">●{recSeconds}s</span>
-              ) : (
-                <MicIcon />
-              )}
+              <span className="text-[11px] font-extrabold tabular-nums">●{recSeconds}s</span>
             </button>
-          </div>
+          ) : (
+            <>
+              <button
+                type="button"
+                aria-label={fabOpen ? "Close chat options" : "More chat options"}
+                aria-expanded={fabOpen}
+                disabled={!user}
+                onClick={() => {
+                  setFabOpen((v) => !v);
+                  setStickerOpen(false);
+                }}
+                className={`absolute top-1/2 right-1 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-white shadow-sm transition disabled:opacity-50 ${
+                  fabOpen ? "rotate-45 bg-gold-ink" : "bg-ink hover:bg-ink-2"
+                }`}
+              >
+                <PlusIcon />
+              </button>
+              {fabOpen && (
+                <div className="absolute right-1 bottom-full z-20 mb-2 flex flex-col items-end gap-2">
+                  {canModerate && (
+                    <div
+                      className="animate-fab-rise flex items-center gap-2"
+                      style={{ animationDelay: "80ms" }}
+                    >
+                      <span className="rounded-full border border-line-strong bg-surface px-2 py-1 text-[10.5px] font-bold text-ink-2 shadow-sm">
+                        Poll
+                      </span>
+                      <button
+                        type="button"
+                        aria-label="Start a poll"
+                        aria-expanded={pollOpen}
+                        onClick={() => {
+                          setPollOpen((v) => !v);
+                          setFabOpen(false);
+                        }}
+                        className={`flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border shadow-md transition ${
+                          pollOpen
+                            ? "border-gold bg-gold/15 text-gold-ink"
+                            : "border-line-strong bg-surface text-ink-2 hover:text-ink"
+                        }`}
+                      >
+                        <PollIcon />
+                      </button>
+                    </div>
+                  )}
+                  <div
+                    className="animate-fab-rise flex items-center gap-2"
+                    style={{ animationDelay: "40ms" }}
+                  >
+                    <span className="rounded-full border border-line-strong bg-surface px-2 py-1 text-[10.5px] font-bold text-ink-2 shadow-sm">
+                      Voice note
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="Record voice message"
+                      disabled={!user || busy}
+                      onClick={() => {
+                        setFabOpen(false);
+                        void startVoiceRecording();
+                      }}
+                      className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-line-strong bg-surface text-ink-2 shadow-md transition hover:text-ink disabled:opacity-50"
+                    >
+                      <MicIcon />
+                    </button>
+                  </div>
+                  <div
+                    className="animate-fab-rise flex items-center gap-2"
+                    style={{ animationDelay: "0ms" }}
+                  >
+                    <span className="rounded-full border border-line-strong bg-surface px-2 py-1 text-[10.5px] font-bold text-ink-2 shadow-sm">
+                      Stickers
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="Insert Nigerian sticker"
+                      aria-expanded={stickerOpen}
+                      disabled={!user}
+                      onClick={() => setStickerOpen((v) => !v)}
+                      className={`flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border shadow-md transition disabled:opacity-50 ${
+                        stickerOpen
+                          ? "border-gold bg-gold/15 text-gold-ink"
+                          : "border-line-strong bg-surface text-ink-2 hover:text-ink"
+                      }`}
+                    >
+                      <StickerIcon />
+                    </button>
+                  </div>
+                  {stickerOpen && (
+                    <span className="absolute right-0 bottom-full z-20 mb-2 grid w-[196px] grid-cols-4 gap-1 rounded-[12px] border border-line-strong bg-surface p-2 shadow-xl max-h-[280px] overflow-y-auto">
+                      {NAIJA_STICKER_IDS.map((id) => (
+                        <button
+                          key={id}
+                          type="button"
+                          aria-label={`Insert sticker ${id}`}
+                          title={id}
+                          onClick={() => {
+                            setText((t) => (t.trim() ? `${t} :${id}:` : `:${id}:`));
+                            setStickerOpen(false);
+                            setFabOpen(false);
+                            inputRef.current?.focus();
+                          }}
+                          className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-[10px] transition hover:bg-rail"
+                        >
+                          <img src={`/stickers/naija/${id}.webp`} alt={id} className="h-8 w-8" />
+                        </button>
+                      ))}
+                      <span className="col-span-4 px-1 pt-0.5 text-[10px] leading-relaxed text-muted-2">
+                        Naija stickers — insert into your message
+                      </span>
+                    </span>
+                  )}
+                </div>
+              )}
+            </>
+          )}
         </div>
         {text.length > 240 && (
           <span className="shrink-0 text-[10px] tabular-nums text-muted-2">{text.length}/300</span>
-        )}
-        {canModerate && (
-          <button
-            type="button"
-            aria-expanded={pollOpen}
-            onClick={() => setPollOpen((v) => !v)}
-            className={`shrink-0 cursor-pointer px-1.5 py-2 text-[11.5px] font-bold transition ${
-              pollOpen ? "text-gold-ink" : "text-muted hover:text-ink"
-            }`}
-          >
-            Poll
-          </button>
         )}
         <button
           type="submit"
