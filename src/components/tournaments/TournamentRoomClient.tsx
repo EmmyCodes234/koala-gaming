@@ -460,12 +460,12 @@ function StandingsList({
         </p>
       )}
       <div className="divide-y divide-line">
-        <div className="grid grid-cols-[auto_minmax(0,1fr)_24px] items-stretch gap-x-3 border-b border-line px-4 py-2.5 text-[10.5px] font-bold tracking-[0.08em] text-muted-2 uppercase sm:grid-cols-[48px_minmax(0,1fr)_52px_52px_108px_28px] sm:gap-x-0 sm:px-5">
+        <div className="grid grid-cols-[auto_minmax(0,1fr)_28px_28px_auto_20px] items-stretch gap-x-1.5 border-b border-line px-4 py-2.5 text-[10.5px] font-bold tracking-[0.08em] text-muted-2 uppercase sm:grid-cols-[48px_minmax(0,1fr)_52px_52px_108px_28px] sm:gap-x-0 sm:px-5">
           <span aria-hidden="true" />
           <span className="flex items-center">Player</span>
-          <span className="hidden items-center justify-center border-l border-line sm:flex">W</span>
-          <span className="hidden items-center justify-center border-l border-line sm:flex">L</span>
-          <span className="hidden items-center justify-end border-l border-line pr-2 sm:flex">Spread</span>
+          <span className="flex items-center justify-center border-l border-line">W</span>
+          <span className="flex items-center justify-center border-l border-line">L</span>
+          <span className="flex items-center justify-end border-l border-line sm:pr-2">Spread</span>
           <span aria-hidden="true" />
         </div>
         {rows.map((row) => {
@@ -496,7 +496,7 @@ function StandingsList({
                     );
                   }
                 }}
-                className="grid w-full min-h-[56px] cursor-pointer grid-cols-[auto_minmax(0,1fr)_24px] items-stretch gap-x-3 px-4 py-2 text-left transition hover:bg-surface-2 sm:min-h-[48px] sm:grid-cols-[48px_minmax(0,1fr)_52px_52px_108px_28px] sm:gap-x-0 sm:px-5 sm:py-0"
+                className="grid w-full min-h-[48px] cursor-pointer grid-cols-[auto_minmax(0,1fr)_28px_28px_auto_20px] items-stretch gap-x-1.5 px-4 py-1.5 text-left transition hover:bg-surface-2 sm:grid-cols-[48px_minmax(0,1fr)_52px_52px_108px_28px] sm:gap-x-0 sm:px-5 sm:py-0"
               >
                 <span className="flex shrink-0 items-center justify-center sm:justify-start sm:pl-1">
                   <span
@@ -531,49 +531,33 @@ function StandingsList({
                         </span>
                       </button>
                       {row.entry.countryCode && (
-                        <span className="hidden shrink-0 sm:block">
+                        <span className="shrink-0">
                           <CountryFlag code={row.entry.countryCode} className="h-3 w-4 shrink-0" />
                         </span>
                       )}
                       {row.entry.isFoundingPlayer && (
-                        <span className="hidden shrink-0 sm:block">
+                        <span className="hidden shrink-0 min-[480px]:block">
                           <FoundingBadge size={15} />
                         </span>
                       )}
                       {row.entry.highestBadgeId && (
-                        <span className="hidden shrink-0 sm:block">
+                        <span className="hidden shrink-0 min-[480px]:block">
                           <BadgeMedal badgeId={row.entry.highestBadgeId} size={15} />
                         </span>
                       )}
                     </div>
-                    <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11.5px] font-medium tabular-nums text-muted sm:hidden">
-                      {row.entry.countryCode && (
-                        <CountryFlag code={row.entry.countryCode} className="h-3 w-4 shrink-0" />
-                      )}
-                      <span>
-                        {row.entry.wins}W–{row.entry.losses}L
-                        {row.entry.draws > 0 ? `\u2013${row.entry.draws}D` : ""}
-                      </span>
-                      {row.entry.isFoundingPlayer && <FoundingBadge size={14} />}
-                      {row.entry.highestBadgeId && (
-                        <BadgeMedal badgeId={row.entry.highestBadgeId} size={14} />
-                      )}
-                      <span className={`ml-auto shrink-0 text-[12.5px] font-bold tabular-nums ${spreadTextClass}`}>
-                        {formatSpread(row.entry.spread)}
-                      </span>
-                    </div>
                 </div>
 
-                <span className="hidden items-center justify-center border-l border-line text-[14px] font-semibold tabular-nums text-ink-2 sm:flex">
+                <span className="flex items-center justify-center border-l border-line text-[13px] font-semibold tabular-nums text-ink-2 sm:text-[14px]">
                   {row.entry.wins}
                 </span>
-                <span className="hidden items-center justify-center border-l border-line text-[14px] font-semibold tabular-nums text-ink-2 sm:flex">
+                <span className="flex items-center justify-center border-l border-line text-[13px] font-semibold tabular-nums text-ink-2 sm:text-[14px]">
                   {row.entry.losses}
                   {row.entry.draws > 0 && (
                     <span className="ml-1 text-[11px] font-medium text-muted">({row.entry.draws}D)</span>
                   )}
                 </span>
-                <span className={`hidden items-center justify-end border-l border-line pr-2 text-[14px] font-bold tabular-nums sm:flex ${spreadTextClass}`}>
+                <span className={`flex items-center justify-end border-l border-line text-[13px] font-bold tabular-nums sm:pr-2 sm:text-[14px] ${spreadTextClass}`}>
                   {formatSpread(row.entry.spread)}
                 </span>
                 <span
