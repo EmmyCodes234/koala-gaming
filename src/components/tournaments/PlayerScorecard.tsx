@@ -20,29 +20,37 @@ function fmtPoints(n: number): string {
   return Number.isInteger(n) ? String(n) : n.toFixed(1);
 }
 
-function ResultChip({ round }: { round: PlayerScorecardRound }) {
-  if (round.result === "W") {
-    return (
-      <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-emerald/15 px-1.5 text-[11px] font-extrabold text-emerald-ink">
-        W
-      </span>
-    );
+function ResultCell({ round }: { round: PlayerScorecardRound }) {
+  if (round.kind === "bye") {
+    return <span className="text-[11.5px] font-semibold text-muted">Bye</span>;
   }
-  if (round.result === "L") {
-    return (
-      <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-crimson/15 px-1.5 text-[11px] font-extrabold text-crimson-ink">
-        L
-      </span>
-    );
+  if (!round.result) {
+    return <span className="text-[11px] leading-tight text-muted">{round.label}</span>;
   }
-  if (round.result === "D") {
-    return (
-      <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-wash px-1.5 text-[11px] font-extrabold text-muted">
-        D
+  const qualifier =
+    round.kind === "forfeit-win" || round.kind === "forfeit-loss"
+      ? round.label.toLowerCase().replace(/\s+(win|loss)$/, "")
+      : round.kind === "suspended-bye" || round.kind === "suspended-loss"
+        ? "suspended"
+        : null;
+  const pill =
+    round.result === "W"
+      ? { text: "Win", cls: "bg-emerald/20 text-emerald-ink" }
+      : round.result === "L"
+        ? { text: "Loss", cls: "bg-crimson/15 text-crimson-ink" }
+        : { text: "Draw", cls: "bg-wash text-muted" };
+  return (
+    <span className="flex flex-col items-center gap-0.5">
+      <span
+        className={`inline-flex items-center justify-center rounded-[6px] px-2 py-[3px] text-[10.5px] leading-none font-extrabold ${pill.cls}`}
+      >
+        {pill.text}
       </span>
-    );
-  }
-  return <span className="text-[13px] text-muted-2">—</span>;
+      {qualifier && (
+        <span className="text-[9.5px] leading-none text-muted-2">{qualifier}</span>
+      )}
+    </span>
+  );
 }
 
 export function PlayerScorecard({
@@ -69,6 +77,15 @@ export function PlayerScorecard({
 
   const entry = row.entry;
   const { rounds, played } = buildPlayerScorecard({ entry, tables, totalRounds, divisions });
+  const scoredRounds = rounds.filter((r) => r.myScore !== null && r.oppScore !== null);
+  const avgMine =
+    scoredRounds.length > 0
+      ? scoredRounds.reduce((s, r) => s + (r.myScore ?? 0), 0) / scoredRounds.length
+      : null;
+  const avgOpp =
+    scoredRounds.length > 0
+      ? scoredRounds.reduce((s, r) => s + (r.oppScore ?? 0), 0) / scoredRounds.length
+      : null;
   const record = `${entry.wins}–${entry.losses}${entry.draws > 0 ? `–${entry.draws}` : ""}`;
 
   const stats = [
@@ -143,61 +160,104 @@ export function PlayerScorecard({
           ))}
         </div>
 
-        <div className="grid shrink-0 grid-cols-[46px_minmax(0,1fr)_52px_62px_44px] items-center gap-2 border-b border-line px-5 py-2.5 text-[10.5px] font-bold tracking-[0.08em] text-muted-2 uppercase">
+        <div className="grid shrink-0 grid-cols-[26px_minmax(0,1fr)_54px_auto_46px] items-center gap-x-2 border-b border-line px-4 py-2.5 text-[10.5px] font-bold tracking-[0.08em] text-muted-2 uppercase sm:grid-cols-[34px_minmax(0,1fr)_64px_minmax(96px,auto)_56px_38px] sm:px-5">
           <span>Rnd</span>
           <span>Opponent</span>
           <span className="text-center">Result</span>
+          <span className="text-right">Score</span>
           <span className="text-right">Spread</span>
-          <span className="text-right">Pts</span>
+          <span className="hidden text-right sm:block">Pts</span>
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto">
-          {rounds.map((r) => (
-            <div
-              key={r.roundNumber}
-              className="grid grid-cols-[46px_minmax(0,1fr)_52px_62px_44px] items-center gap-2 border-b border-line/70 px-5 py-2.5 last:border-b-0"
-            >
-              <span className="text-[13px] font-bold tabular-nums text-muted">{r.roundNumber}</span>
-              <div className="min-w-0 leading-tight">
-                <div className="truncate text-[14px] font-semibold text-ink">
-                  {r.opponentHandle ? `@${r.opponentHandle}` : r.label}
-                </div>
-                <div className="truncate text-[11.5px] text-muted">
-                  {r.myScore !== null && r.oppScore !== null
-                    ? `${r.myScore}–${r.oppScore} · ${r.label}`
-                    : r.label}
-                </div>
-              </div>
-              <span className="justify-self-center">
-                <ResultChip round={r} />
-              </span>
-              <span
-                className={`text-right text-[13px] font-semibold tabular-nums ${
-                  r.result
-                    ? r.spreadDelta > 0
-                      ? "text-emerald-ink"
-                      : r.spreadDelta < 0
-                        ? "text-crimson-ink"
-                        : "text-muted"
-                    : "text-muted-2"
-                }`}
+          {rounds.map((r) => {
+            const margin =
+              r.myScore !== null && r.oppScore !== null ? r.myScore - r.oppScore : null;
+            return (
+              <div
+                key={r.roundNumber}
+                className="grid grid-cols-[26px_minmax(0,1fr)_54px_auto_46px] items-center gap-x-2 border-b border-line/70 px-4 py-2 last:border-b-0 sm:grid-cols-[34px_minmax(0,1fr)_64px_minmax(96px,auto)_56px_38px] sm:px-5"
               >
-                {r.result ? formatSpread(r.spreadDelta) : "—"}
-              </span>
-              <span className="text-right text-[13px] font-bold tabular-nums text-ink">
-                {fmtPoints(r.pointsAfter)}
-              </span>
-            </div>
-          ))}
+                <span className="text-[13px] font-bold tabular-nums text-muted">
+                  {r.roundNumber}
+                </span>
+                <span
+                  title={r.opponentHandle ? `@${r.opponentHandle}` : undefined}
+                  className="min-w-0 text-[13.5px] leading-snug font-semibold break-all text-ink sm:text-[14px]"
+                >
+                  {r.opponentHandle ? (
+                    `@${r.opponentHandle}`
+                  ) : (
+                    <span className="font-medium text-muted-2">—</span>
+                  )}
+                </span>
+                <span className="justify-self-center">
+                  <ResultCell round={r} />
+                </span>
+                <span className="text-right text-[12.5px] whitespace-nowrap tabular-nums text-ink-2 sm:text-[13px]">
+                  {margin !== null ? (
+                    <>
+                      {r.myScore}–{r.oppScore}{" "}
+                      <span
+                        className={
+                          margin > 0
+                            ? "font-semibold text-emerald-ink"
+                            : margin < 0
+                              ? "font-semibold text-crimson-ink"
+                              : "text-muted"
+                        }
+                      >
+                        ({formatSpread(margin)})
+                      </span>
+                    </>
+                  ) : (
+                    <span className="text-muted-2">—</span>
+                  )}
+                </span>
+                <span
+                  className={`text-right text-[13px] font-semibold tabular-nums ${
+                    r.result
+                      ? r.spreadAfter > 0
+                        ? "text-emerald-ink"
+                        : r.spreadAfter < 0
+                          ? "text-crimson-ink"
+                          : "text-muted"
+                      : "text-muted-2"
+                  }`}
+                >
+                  {r.result ? formatSpread(r.spreadAfter) : "—"}
+                </span>
+                <span className="hidden text-right text-[13px] font-bold tabular-nums text-ink sm:block">
+                  {fmtPoints(r.pointsAfter)}
+                </span>
+              </div>
+            );
+          })}
         </div>
 
-        {entry.bestWord && (
-          <div className="shrink-0 border-t border-line bg-gold/[0.06] px-5 py-3 text-[12.5px] text-ink-2">
-            Best word:{" "}
-            <span className="font-extrabold tracking-wide text-ink">{entry.bestWord.word}</span>{" "}
-            <span className="font-bold text-gold-ink tabular-nums">+{entry.bestWord.points}</span>
+        {(avgMine !== null && avgOpp !== null) || entry.bestWord ? (
+          <div
+            className={`shrink-0 border-t border-line px-5 py-3 ${entry.bestWord ? "bg-gold/[0.06]" : ""}`}
+          >
+            {avgMine !== null && avgOpp !== null && (
+              <div className="text-[12px] text-muted">
+                Average score {avgMine.toFixed(2)}, average opponent score{" "}
+                {avgOpp.toFixed(2)}, over {scoredRounds.length} games.
+              </div>
+            )}
+            {entry.bestWord && (
+              <div className="mt-1 text-[12.5px] text-ink-2">
+                Best word:{" "}
+                <span className="font-extrabold tracking-wide text-ink">
+                  {entry.bestWord.word}
+                </span>{" "}
+                <span className="font-bold text-gold-ink tabular-nums">
+                  +{entry.bestWord.points}
+                </span>
+              </div>
+            )}
           </div>
-        )}
+        ) : null}
       </div>
     </div>
   );
