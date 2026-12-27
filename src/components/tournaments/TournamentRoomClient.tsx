@@ -30,6 +30,7 @@ import { useAuth } from "../AuthProvider";
 import { TournamentRoomWatcher } from "../ConvexRealtime";
 import { ErrorBanner, LexiconBadge, Panel } from "../lobby/LobbyBits";
 import { CountryFlag } from "../CountryFlag";
+import { PlayerScorecard } from "./PlayerScorecard";
 import { PlayerAvatar } from "../PlayerAvatar";
 import { NavKoalaLogo3D, TrophyTileIcon } from "../ScrabbleIcons";
 import { BadgeMedal } from "../badges/BadgeMedal";
@@ -417,12 +418,22 @@ function StandingsList({
   rows,
   viewerUserId,
   isComplete,
+  tables,
+  totalRounds,
+  divisions,
 }: {
   rows: StandingRow[];
   viewerUserId?: string;
   isComplete?: boolean;
+  tables?: TournamentTable[];
+  totalRounds?: number;
+  divisions?: TournamentRecord["divisions"];
 }) {
   const [expandedUserId, setExpandedUserId] = useState<string | null>(null);
+  const [scorecardUserId, setScorecardUserId] = useState<string | null>(null);
+  const scorecardRow = scorecardUserId
+    ? (rows.find((r) => r.entry.userId === scorecardUserId) ?? null)
+    : null;
 
   if (rows.length === 0) {
     return (
@@ -448,26 +459,37 @@ function StandingsList({
         </p>
       )}
       <div className="divide-y divide-line">
-        <div className="grid grid-cols-[minmax(0,1fr)_46px_56px] items-center gap-2 border-b border-line px-4 py-2 text-[11.5px] font-semibold text-muted-2 sm:grid-cols-[minmax(0,1fr)_36px_36px_64px]">
+        <div className="grid grid-cols-[minmax(0,1fr)_52px_64px_24px] items-center gap-3 border-b border-line px-4 py-2.5 text-[10.5px] font-bold tracking-[0.08em] text-muted-2 uppercase sm:grid-cols-[minmax(0,1fr)_36px_36px_64px_24px] sm:px-5">
           <span>Player</span>
           <span className="text-center sm:hidden">W–L</span>
           <span className="hidden text-center sm:block">W</span>
           <span className="hidden text-center sm:block">L</span>
           <span className="text-right">Spread</span>
+          <span aria-hidden="true" />
         </div>
         {rows.map((row) => {
           const isMe = Boolean(viewerUserId && row.entry.userId === viewerUserId);
           const isOpen = expandedUserId === row.entry.userId;
           return (
             <div key={row.entry.userId} className={isMe ? "bg-gold/[0.06]" : ""}>
-              <button
-                type="button"
+              <div
+                role="button"
+                tabIndex={0}
+                aria-expanded={isOpen}
                 onClick={() =>
                   setExpandedUserId((cur) =>
                     cur === row.entry.userId ? null : row.entry.userId,
                   )
                 }
-                className="grid w-full min-h-[54px] cursor-pointer grid-cols-[minmax(0,1fr)_46px_56px] items-center gap-2 px-4 py-2 text-left transition hover:bg-surface-2 sm:grid-cols-[minmax(0,1fr)_36px_36px_64px]"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setExpandedUserId((cur) =>
+                      cur === row.entry.userId ? null : row.entry.userId,
+                    );
+                  }
+                }}
+                className="grid w-full min-h-[60px] cursor-pointer grid-cols-[minmax(0,1fr)_52px_64px_24px] items-center gap-3 px-4 py-2 text-left transition hover:bg-surface-2 sm:grid-cols-[minmax(0,1fr)_36px_36px_64px_24px] sm:px-5"
               >
                 <div className="flex min-w-0 items-center gap-2.5">
                   <span
@@ -486,24 +508,34 @@ function StandingsList({
                   <PlayerAvatar
                     src={row.entry.avatarUrl}
                     name={row.entry.name}
-                    size={30}
+                    size={34}
                   />
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span title={row.entry.name} className="min-w-0 truncate text-[15px] font-semibold text-ink">
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={!tables}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setScorecardUserId(row.entry.userId);
+                      }}
+                      aria-label={`Scorecard for @${row.entry.handle}`}
+                      title={`@${row.entry.handle} scorecard`}
+                      className="min-w-0 cursor-pointer text-left disabled:cursor-default"
+                    >
+                      <span title={row.entry.name} className="block min-w-0 truncate text-[15px] font-semibold text-ink">
                         @{row.entry.handle}
                       </span>
-                      {row.entry.countryCode && (
-                        <CountryFlag
-                          code={row.entry.countryCode}
-                          className="h-3 w-4 shrink-0"
-                        />
-                      )}
-                      {row.entry.isFoundingPlayer && <FoundingBadge size={17} />}
-                      {row.entry.highestBadgeId && (
-                        <BadgeMedal badgeId={row.entry.highestBadgeId} size={17} />
-                      )}
-                    </div>
+                    </button>
+                    {row.entry.countryCode && (
+                      <CountryFlag
+                        code={row.entry.countryCode}
+                        className="h-3 w-4 shrink-0"
+                      />
+                    )}
+                    {row.entry.isFoundingPlayer && <FoundingBadge size={17} />}
+                    {row.entry.highestBadgeId && (
+                      <BadgeMedal badgeId={row.entry.highestBadgeId} size={17} />
+                    )}
                   </div>
                 </div>
 
@@ -528,10 +560,16 @@ function StandingsList({
                 >
                   {formatSpread(row.entry.spread)}
                 </span>
-              </button>
+                <span
+                  aria-hidden="true"
+                  className={`justify-self-center text-[13px] text-muted-2 transition-transform ${isOpen ? "rotate-180" : ""}`}
+                >
+                  ▾
+                </span>
+              </div>
 
               {isOpen && (
-                <div className="border-t border-line bg-rail/60 px-4 py-3 text-[12.5px] text-ink-3">
+                <div className="border-t border-line bg-rail/60 px-4 py-3.5 text-[12.5px] text-ink-3 sm:px-5">
                   <div>{row.tiebreakNote}</div>
                   <div className="mt-1 text-muted">
                     Firsts: {row.entry.firsts} · High game:{" "}
@@ -541,12 +579,30 @@ function StandingsList({
                       ? ` · Best word: ${row.entry.bestWord.word} (+${row.entry.bestWord.points})`
                       : ""}
                   </div>
+                  {tables && (
+                    <button
+                      type="button"
+                      onClick={() => setScorecardUserId(row.entry.userId)}
+                      className="mt-2.5 inline-flex min-h-[36px] cursor-pointer items-center rounded-[8px] bg-gold px-3.5 text-[12.5px] font-extrabold text-[#201806] transition hover:brightness-105"
+                    >
+                      View full scorecard
+                    </button>
+                  )}
                 </div>
               )}
             </div>
           );
         })}
       </div>
+      {scorecardRow && tables && totalRounds ? (
+        <PlayerScorecard
+          row={scorecardRow}
+          tables={tables}
+          totalRounds={totalRounds}
+          divisions={divisions}
+          onClose={() => setScorecardUserId(null)}
+        />
+      ) : null}
     </div>
   );
 }
@@ -1204,7 +1260,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
         {loadFailed && room && (
           <div
             role="status"
-            className="mx-auto mb-3 flex w-full max-w-[880px] flex-wrap items-center justify-between gap-2 rounded-[10px] border border-gold/40 bg-gold/10 px-3.5 py-2 text-[12px] font-semibold text-gold-ink"
+            className="mx-auto mb-3 flex w-full flex-wrap items-center justify-between gap-2 rounded-[10px] border border-gold/40 bg-gold/10 px-3.5 py-2 text-[12px] font-semibold text-gold-ink"
           >
             <span>Reconnecting &mdash; this room may be out of date.</span>
             <button
@@ -1220,7 +1276,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
         {pinnedAnnouncement && (
           <div
             role="status"
-            className="mx-auto mb-3 flex w-full max-w-[880px] flex-wrap items-baseline gap-x-2.5 gap-y-1 rounded-[10px] border border-gold/45 bg-gold/10 px-3.5 py-2 text-[12.5px] text-gold-ink"
+            className="mx-auto mb-3 flex w-full flex-wrap items-baseline gap-x-2.5 gap-y-1 rounded-[10px] border border-gold/45 bg-gold/10 px-3.5 py-2 text-[12.5px] text-gold-ink"
           >
             <span className="font-extrabold tracking-wide uppercase">Director announcement</span>
             <span className="min-w-0 flex-1 font-semibold break-words">{pinnedAnnouncement.text}</span>
@@ -1232,7 +1288,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
 
         {/* Dynamic state banner — one hero that morphs with the tournament state */}
         <section
-          className={`relative mx-auto mb-4 w-full max-w-[880px] overflow-hidden rounded-[14px] border shadow-[0_12px_32px_rgba(6,18,12,0.35)] ${
+          className={`relative mx-auto mb-5 w-full overflow-hidden rounded-[14px] border shadow-[0_12px_32px_rgba(6,18,12,0.35)] ${
             bannerKind === "champion"
               ? "border-[#e7c65a]/70 bg-gradient-to-r from-[#f7e7b4] via-[#fff3cf] to-[#eac96a] text-[#2a1e05]"
               : bannerKind === "paused"
@@ -1241,13 +1297,13 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
           }`}
           aria-label={bannerLabel}
         >
-          <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:gap-4 sm:px-5">
+          <div className="flex flex-col gap-4 px-5 py-5 sm:flex-row sm:items-center sm:gap-5 sm:px-7 sm:py-6">
             <div className="flex min-w-0 flex-1 items-center gap-3.5">
               <span
                 className={
                   bannerKind === "champion"
                     ? "flex h-[72px] w-[72px] shrink-0 items-center justify-center"
-                    : "flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/10 text-[#f2c14e] ring-1 ring-white/20"
+                    : "flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white/10 text-[#f2c14e] ring-1 ring-white/20 sm:h-16 sm:w-16"
                 }
                 aria-hidden="true"
               >
@@ -1261,12 +1317,12 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                 >
                   {bannerLabel}
                 </div>
-                <div className="mt-0.5 line-clamp-2 text-[18px] font-extrabold tracking-[-0.01em]">
+                <div className="mt-0.5 line-clamp-2 text-[21px] leading-[1.15] font-extrabold tracking-[-0.01em] sm:text-[26px]">
                   {bannerTitle}
                 </div>
                 {bannerSub && (
                   <div
-                    className={`mt-1 line-clamp-2 text-[12.5px] ${
+                    className={`mt-1.5 line-clamp-3 text-[13.5px] leading-relaxed ${
                       bannerKind === "champion" ? "text-[#6b5518]" : "text-[#d8cfba]"
                     }`}
                     title={bannerSub}
@@ -1565,7 +1621,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
             )}
 
             {/* Tabs */}
-            <div className="flex shrink-0 justify-center border-b border-line px-4 py-2.5">
+            <div className="flex shrink-0 justify-start overflow-x-auto border-b border-line px-4 py-2.5 sm:px-5">
               <div
                 className="inline-flex items-center gap-1 rounded-full bg-rail p-1"
                 role="tablist"
@@ -1584,7 +1640,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                     role="tab"
                     aria-selected={activeTab === tab.id}
                     onClick={() => setTabChoice(tab.id as "tables" | "standings" | "run")}
-                    className={`cursor-pointer rounded-full px-4 py-2 text-[12.5px] font-bold transition ${
+                    className={`min-h-[40px] shrink-0 cursor-pointer rounded-full px-5 py-2.5 text-[13px] font-bold transition ${
                       activeTab === tab.id
                         ? "bg-gold text-[#201806] shadow-sm"
                         : "text-muted hover:text-ink"
@@ -1752,6 +1808,9 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                   }
                   viewerUserId={user?.id}
                   isComplete={t.status === "final" || t.status === "archived"}
+                  tables={room.tables}
+                  totalRounds={shownRound}
+                  divisions={t.divisions}
                 />
               </section>
             ) : (

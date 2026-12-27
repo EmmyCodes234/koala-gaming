@@ -640,6 +640,220 @@ export function computeStandings(
   return rows;
 }
 
+export type PlayerScorecardKind =
+  | "game"
+  | "bye"
+  | "forfeit-win"
+  | "forfeit-loss"
+  | "suspended-bye"
+  | "suspended-loss"
+  | "void"
+  | "unplayed";
+
+export interface PlayerScorecardRound {
+  roundNumber: number;
+  opponentHandle: string | null;
+  kind: PlayerScorecardKind;
+  result: "W" | "L" | "D" | null;
+  myScore: number | null;
+  oppScore: number | null;
+  spreadDelta: number;
+  pointsDelta: number;
+  pointsAfter: number;
+  spreadAfter: number;
+  label: string;
+}
+
+/**
+ * Per-round scorecard for one entrant, derived from the canonical tables
+ * and slips with the same scoring as recomputeEntriesFromTables (including
+ * spread caps and suspended-result forms), so cumulative totals reconcile
+ * with the standings row.
+ */
+export function buildPlayerScorecard(input: {
+  entry: TournamentEntry;
+  tables: readonly TournamentTable[];
+  totalRounds: number;
+  divisions?: readonly DivisionConfig[];
+}): { rounds: PlayerScorecardRound[]; played: number } {
+  const { entry, totalRounds } = input;
+  const capFor = (divisionId: string): number | null => {
+    const cap = input.divisions?.find((d) => d.id === divisionId)?.spreadCap;
+    return cap && cap > 0 ? cap : null;
+  };
+  const clamp = (divisionId: string, diff: number): number => {
+    const cap = capFor(divisionId);
+    return cap === null ? diff : Math.max(-cap, Math.min(cap, diff));
+  };
+
+  let points = 0;
+  let spread = 0;
+  let played = 0;
+  const rounds: PlayerScorecardRound[] = [];
+
+  for (let r = 1; r <= totalRounds; r += 1) {
+    const tbl = input.tables.find(
+      (t) =>
+        t.roundNumber === r &&
+        (t.playerOneUserId === entry.userId || t.playerTwoUserId === entry.userId),
+    );
+    const base: Omit<PlayerScorecardRound, "pointsAfter" | "spreadAfter"> = {
+      roundNumber: r,
+      opponentHandle: null,
+      kind: "unplayed",
+      result: null,
+      myScore: null,
+      oppScore: null,
+      spreadDelta: 0,
+      pointsDelta: 0,
+      label: "Not yet played",
+    };
+    if (!tbl) {
+      rounds.push({ ...base, pointsAfter: points, spreadAfter: spread });
+      continue;
+    }
+    const mySeatIdx = tbl.playerOneUserId === entry.userId ? 0 : 1;
+    const oppSeat = tbl.seats[mySeatIdx === 0 ? 1 : 0];
+    base.opponentHandle = oppSeat?.handle ?? null;
+    const slip = tbl.scoreSlip;
+
+    if (tbl.isSuspended && tbl.byeUserId === entry.userId) {
+      if (slip?.winnerSeat === "forfeit") {
+        const delta = clamp(tbl.divisionId, -50);
+        spread += delta;
+        played += 1;
+        rounds.push({
+          ...base,
+          kind: "suspended-loss",
+          result: "L",
+          spreadDelta: delta,
+          pointsAfter: points,
+          spreadAfter: spread,
+          label: "Suspended result",
+        });
+      } else {
+        points += 1;
+        played += 1;
+        rounds.push({
+          ...base,
+          kind: "suspended-bye",
+          result: "W",
+          pointsDelta: 1,
+          pointsAfter: points,
+          spreadAfter: spread,
+          label: "Suspended result",
+        });
+      }
+      continue;
+    }
+
+    if (tbl.isBye && tbl.byeUserId === entry.userId) {
+      if (slip?.status === "voided") {
+        rounds.push({ ...base, kind: "void", label: "Voided", pointsAfter: points, spreadAfter: spread });
+      } else {
+        points += 1;
+        played += 1;
+        rounds.push({
+          ...base,
+          kind: "bye",
+          result: "W",
+          pointsDelta: 1,
+          pointsAfter: points,
+          spreadAfter: spread,
+          label: "Bye",
+        });
+      }
+      continue;
+    }
+
+    if (!slip || slip.status === "voided" || slip.winnerSeat === "void") {
+      const label =
+        slip?.status === "voided"
+          ? "Voided"
+          : tbl.status === "live"
+            ? "In play"
+            : tbl.status === "disputed"
+              ? "Disputed"
+              : "Not yet played";
+      rounds.push({
+        ...base,
+        kind: slip?.status === "voided" ? "void" : "unplayed",
+        label,
+        pointsAfter: points,
+        spreadAfter: spread,
+      });
+      continue;
+    }
+
+    const myScore = mySeatIdx === 0 ? slip.p1Score : slip.p2Score;
+    const oppScore = mySeatIdx === 0 ? slip.p2Score : slip.p1Score;
+    const delta = clamp(tbl.divisionId, myScore - oppScore);
+    spread += delta;
+    played += 1;
+
+    if (slip.winnerSeat === "forfeit") {
+      const won = slip.winnerUserId === entry.userId;
+      const isWalkover = slip.recordedBy === "engine";
+      if (won) points += 1;
+      rounds.push({
+        ...base,
+        kind: won ? "forfeit-win" : "forfeit-loss",
+        result: won ? "W" : "L",
+        myScore,
+        oppScore,
+        spreadDelta: delta,
+        pointsDelta: won ? 1 : 0,
+        pointsAfter: points,
+        spreadAfter: spread,
+        label: isWalkover
+          ? won
+            ? "Walkover win"
+            : "Walkover loss"
+          : won
+            ? "Forfeit win"
+            : "Forfeit loss",
+      });
+      continue;
+    }
+
+    if (slip.winnerSeat === "draw") {
+      points += 0.5;
+      rounds.push({
+        ...base,
+        kind: "game",
+        result: "D",
+        myScore,
+        oppScore,
+        spreadDelta: delta,
+        pointsDelta: 0.5,
+        pointsAfter: points,
+        spreadAfter: spread,
+        label: "Draw",
+      });
+      continue;
+    }
+
+    const won =
+      (slip.winnerSeat === 0 && mySeatIdx === 0) ||
+      (slip.winnerSeat === 1 && mySeatIdx === 1);
+    if (won) points += 1;
+    rounds.push({
+      ...base,
+      kind: "game",
+      result: won ? "W" : "L",
+      myScore,
+      oppScore,
+      spreadDelta: delta,
+      pointsDelta: won ? 1 : 0,
+      pointsAfter: points,
+      spreadAfter: spread,
+      label: won ? "Win" : "Loss",
+    });
+  }
+
+  return { rounds, played };
+}
+
 export type PairingMethod =
   | "auto"
   | "swiss"

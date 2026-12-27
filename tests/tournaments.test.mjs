@@ -295,6 +295,45 @@ test("auto no-show + walkover eject helpers honour defaults, disabling, and engi
   assert.equal(trn.countAutoWalkoverLosses(tables, "nobody"), 0);
 });
 
+test("buildPlayerScorecard reconciles games, byes, walkovers, suspended results and cumulative totals", async () => {
+  const trn = await loadBundle("src/lib/tournaments.ts");
+  const entry = makeEntry("ana", 1);
+  const slip = (p1Score, p2Score, winnerSeat, extra = {}) => ({
+    version: 1, status: "recorded", p1Score, p2Score, winnerSeat,
+    spread: Math.abs(p1Score - p2Score), firstSeat: 0, endReason: "x", recordedAt: 1, recordedBy: "engine", ...extra,
+  });
+  const tbl = (roundNumber, p1, p2, scoreSlip, extra = {}) => ({
+    id: `t${roundNumber}`, tournamentId: "trn_1", roundNumber, tableNumber: roundNumber,
+    divisionId: "div_1", status: scoreSlip ? "recorded" : "waiting",
+    playerOneUserId: p1, playerTwoUserId: p2,
+    seats: [
+      { seatIndex: 0, userId: p1, handle: p1, name: p1.toUpperCase(), avatarUrl: "", countryCode: "NG", rating: 1500 },
+      ...(p2 ? [{ seatIndex: 1, userId: p2, handle: p2, name: p2.toUpperCase(), avatarUrl: "", countryCode: "NG", rating: 1500 }] : []),
+    ],
+    nudges: [], lookers: [], scoreSlip, updatedAt: 1, ...extra,
+  });
+  const tables = [
+    tbl(1, "ana", "ben", slip(400, 350, 0)),
+    tbl(2, "cy", "ana", slip(300, 320, 1)),
+    tbl(3, "ana", null, slip(0, 0, "bye", { winnerUserId: "ana" }), { isBye: true, byeUserId: "ana" }),
+    tbl(4, "ana", "dee", slip(50, 0, "forfeit", { winnerUserId: "ana", recordedBy: "engine" })),
+    tbl(5, "eli", "ana", slip(50, 0, "forfeit", { winnerUserId: "eli", recordedBy: "engine" })),
+    tbl(6, "ana", null, slip(0, 50, "forfeit"), { isSuspended: true, byeUserId: "ana" }),
+  ];
+  const { rounds, played } = trn.buildPlayerScorecard({ entry, tables, totalRounds: 7 });
+  assert.equal(played, 6);
+  assert.deepEqual(rounds.map((r) => r.result), ["W", "W", "W", "W", "L", "L", null]);
+  assert.deepEqual(
+    rounds.map((r) => r.kind),
+    ["game", "game", "bye", "forfeit-win", "forfeit-loss", "suspended-loss", "unplayed"],
+  );
+  assert.equal(rounds[3].label, "Walkover win");
+  assert.equal(rounds[4].label, "Walkover loss");
+  assert.equal(rounds[1].opponentHandle, "cy");
+  assert.equal(rounds[6].pointsAfter, 4);
+  assert.equal(rounds[6].spreadAfter, 20); // +50 +20 +0 +50 -50 -50
+});
+
 test("buildPairingPreview surfaces repeats and buildChooserOptions gives real 2-round lines", async () => {
   const trn = await loadBundle("src/lib/tournaments.ts");
   const entries = [
