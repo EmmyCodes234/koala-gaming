@@ -10,7 +10,9 @@ import path from "path";
  */
 
 const VOICE_DIR =
-  process.env.KOALA_VOICE_DIR || path.join(process.cwd(), "data", "voice");
+  process.env.KOALA_VOICE_DIR ||
+  process.env.KOALA_DATA_DIR ||
+  path.join(process.cwd(), "data", "voice");
 
 export async function saveVoiceNote(fileId: string, data: Buffer): Promise<void> {
   await fs.mkdir(VOICE_DIR, { recursive: true });
