@@ -43,20 +43,20 @@ function SeatSlot({
     <div
       className={`flex flex-col items-center justify-center rounded-[14px] border p-5 text-center transition ${
         seated
-          ? "border-[#f5b800]/55 bg-white/[0.08]"
-          : "border-dashed border-white/20 bg-black/15"
+          ? "border-gold/60 bg-gold/[0.06]"
+          : "border-dashed border-line-strong bg-rail/50"
       }`}
     >
       {seat ? (
         <>
           <div
             className={`flex h-14 w-14 items-center justify-center rounded-[12px] transition duration-150 ${
-              seated ? "koala-tile-ivory shadow-card" : "bg-white/10"
+              seated ? "koala-tile-ivory" : "bg-rail"
             }`}
           >
             <PlayerAvatar src={seat.avatarUrl} name={seat.handle} size={38} />
           </div>
-          <div className="mt-3 flex items-center justify-center gap-1.5 text-[14.5px] font-semibold text-[#f8f4e8]">
+          <div className="mt-3 flex items-center justify-center gap-1.5 text-[14.5px] font-semibold text-ink">
             <span title={seat.name} className="max-w-full truncate">
               @{seat.handle} {isYou ? "(you)" : ""}
             </span>
@@ -64,11 +64,11 @@ function SeatSlot({
               <CountryFlag code={seat.countryCode} className="h-3 w-4 shrink-0" />
             )}
           </div>
-          <div className="mt-0.5 text-[12px] tabular-nums text-[#d8cfba]">
+          <div className="mt-0.5 text-[12px] tabular-nums text-muted">
             {seat.rating}
           </div>
-          <div className="mt-2 inline-flex items-center gap-1.5 text-[12px] font-medium text-[#d8cfba]">
-            {seated && <span className="h-1.5 w-1.5 rounded-full bg-[#4ee2a4]" />}
+          <div className="mt-2 inline-flex items-center gap-1.5 text-[12px] font-medium text-muted">
+            {seated && <span className="h-1.5 w-1.5 rounded-full bg-emerald" />}
             <span>
               {seated
                 ? "Seated"
@@ -80,15 +80,15 @@ function SeatSlot({
             </span>
           </div>
           {isYou && !seated && onTakeSeat && (
-            <span className="mt-2 text-[12px] font-semibold text-[#f5d77a]">
+            <span className="mt-2 text-[12px] font-semibold text-gold-ink">
               You can take this seat below.
             </span>
           )}
         </>
       ) : (
         <>
-          <div className="text-[13px] font-semibold text-[#f8f4e8]">Open seat</div>
-          <div className="mt-0.5 text-[12px] text-[#cdbf9b]">Waiting for a player</div>
+          <div className="text-[13px] font-semibold text-ink">Open seat</div>
+          <div className="mt-0.5 text-[12px] text-muted-2">Waiting for a player</div>
         </>
       )}
     </div>
@@ -426,30 +426,29 @@ export function WaitingRoomClient({
           </div>
         )}
 
-        <section className="tournament-hero relative overflow-hidden rounded-[16px] border border-[#2d624c]/70 shadow-card">
-          <div className="tournament-hero-grid absolute inset-0" />
+        <section className="relative overflow-hidden rounded-[12px] border border-line bg-surface">
           <div className="relative p-5 sm:p-7">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] text-[#d8cfba]">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] text-muted">
                   <LexiconBadge dictionary={tournament.rules.dictionary} />
                   <span>{tournament.rules.minutesPerSide} min</span>
-                  <span className="text-white/25">·</span>
+                  <span className="text-muted-2">·</span>
                   <span>{tournament.rated ? "Rated" : "Casual"}</span>
                 </div>
-                <h1 className="mt-2 break-words text-[clamp(1.45rem,3vw,1.95rem)] font-semibold tracking-[-0.025em] text-[#f8f4e8]">
+                <h1 className="mt-2 break-words text-[clamp(1.45rem,3vw,1.95rem)] font-semibold tracking-[-0.025em] text-ink">
                   Table {table.tableNumber}
                   {oppSeat ? ` · vs @${oppSeat.handle}` : ""}
                 </h1>
               </div>
 
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[12px] font-semibold text-[#f8f4e8]">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-rail px-3 py-1 text-[12px] font-semibold text-ink">
                 <span
                   className={`h-1.5 w-1.5 rounded-full ${
                     table.status === "live" || table.status === "set"
-                      ? "bg-[#4ee2a4]"
+                      ? "bg-emerald"
                       : table.status === "held"
-                        ? "bg-[#f5b800]"
+                        ? "bg-gold"
                         : "bg-[#cdbf9b]"
                   }`}
                 />
@@ -465,7 +464,7 @@ export function WaitingRoomClient({
               </span>
             </div>
 
-                <div className="text-[14px] font-semibold text-[#f8f4e8]">
+                <div className="text-[14px] font-semibold text-ink">
                   {table.status === "recorded"
                     ? "Result recorded."
                     : table.status === "live"
@@ -482,14 +481,14 @@ export function WaitingRoomClient({
                 </div>
 
                 {snap.walkoverForMe && snap.walkoverDueAt && mySeatIndex !== null && (
-                  <p className="mt-1.5 text-[12.5px] tabular-nums text-[#d8cfba]">
+                  <p className="mt-1.5 text-[12.5px] tabular-nums text-muted">
                     If your opponent doesn&apos;t arrive, this table is yours in{" "}
                     {formatCountdownClock(Math.max(0, snap.walkoverDueAt - now))}.
                   </p>
                 )}
 
                 {snap.walkoverAgainstMe && snap.walkoverDueAt && (
-                  <p className="mt-1.5 text-[12.5px] font-semibold text-[#f5d77a]">
+                  <p className="mt-1.5 text-[12.5px] font-semibold text-gold-ink">
                     Take your seat — if you don&apos;t arrive within{" "}
                     <span className="tabular-nums">
                       {formatCountdownClock(Math.max(0, snap.walkoverDueAt - now))}
@@ -517,19 +516,19 @@ export function WaitingRoomClient({
             {table.status === "set" && dealMsLeft !== null && (
               <div
                 aria-live="polite"
-                className="mt-5 rounded-[14px] border border-white/10 bg-black/20 px-5 py-4 text-center"
+                className="mt-5 rounded-[14px] border border-line bg-rail/60 px-5 py-4 text-center"
               >
-                <div className="text-[13.5px] font-medium text-[#e8e2d2]">
+                <div className="text-[13.5px] font-medium text-ink-2">
                   Table set · dealing your tiles in{" "}
                   <span className="tabular-nums">{countdownDigit}</span>
                   {countdownDigit === 1 ? " second" : " seconds"}
                 </div>
                 <div
                   aria-hidden="true"
-                  className="mx-auto mt-3 h-[3px] w-full max-w-[280px] overflow-hidden rounded-full bg-white/10"
+                  className="mx-auto mt-3 h-[3px] w-full max-w-[280px] overflow-hidden rounded-full bg-rail"
                 >
                   <div
-                    className="h-full rounded-full bg-[#4ee2a4]/70 transition-[width] duration-250 ease-linear"
+                    className="h-full rounded-full bg-emerald/70 transition-[width] duration-250 ease-linear"
                     style={{
                       width: `${Math.max(0, Math.min(100, (dealMsLeft / DEAL_COUNTDOWN_MS) * 100))}%`,
                     }}
@@ -540,7 +539,7 @@ export function WaitingRoomClient({
                     type="button"
                     disabled={busy}
                     onClick={() => void sendAction("hold")}
-                    className="mt-3.5 min-h-[42px] cursor-pointer rounded-[10px] border border-white/15 bg-white/10 px-4 text-[13px] font-semibold text-[#f8f4e8] transition hover:bg-white/15"
+                    className="mt-3.5 min-h-[42px] cursor-pointer rounded-[10px] border border-line bg-rail px-4 text-[13px] font-semibold text-ink transition hover:bg-surface-3"
                   >
                     Hold 2 minutes
                   </button>
@@ -550,11 +549,11 @@ export function WaitingRoomClient({
 
             {/* Hold timer (Flow D9) */}
             {table.status === "held" && table.hold && (
-              <div className="mt-5 rounded-[14px] border border-[#f5b800]/40 bg-black/25 p-4 text-center">
-                <div className="text-[14px] font-semibold text-[#f8f4e8]">
+              <div className="mt-5 rounded-[14px] border border-gold/50 bg-gold/10 p-4 text-center">
+                <div className="text-[14px] font-semibold text-ink">
                   @{table.hold.byHandle} needs a minute.
                 </div>
-                <div className="mt-1 text-[13px] tabular-nums text-[#d8cfba]">
+                <div className="mt-1 text-[13px] tabular-nums text-muted">
                   Resuming in {formatCountdownClock(holdMsLeft ?? 0)}
                 </div>
               </div>
@@ -562,12 +561,12 @@ export function WaitingRoomClient({
 
             {/* Recorded slip fallback if user visits a completed table */}
             {table.status === "recorded" && table.scoreSlip && (
-              <div className="mt-5 rounded-[14px] border border-white/15 bg-black/20 p-4 text-center">
-                <div className="text-[15px] font-bold tabular-nums text-[#f8f4e8]">
+              <div className="mt-5 rounded-[14px] border border-line bg-rail/60 p-4 text-center">
+                <div className="text-[15px] font-bold tabular-nums text-ink">
                   @{s1?.handle} {table.scoreSlip.p1Score}–{table.scoreSlip.p2Score} @
                   {s2?.handle}
                 </div>
-                <div className="mt-1 text-[12.5px] text-[#d8cfba]">
+                <div className="mt-1 text-[12.5px] text-muted">
                   {table.scoreSlip.endReason} · recorded{" "}
                   {formatRelativeAge(table.scoreSlip.recordedAt, now)}
                 </div>
@@ -585,7 +584,7 @@ export function WaitingRoomClient({
             {/* Waiting-room controls for seated / waiting players */}
             {mySeatIndex !== null &&
               (table.status === "waiting" || table.status === "half_seated") && (
-                <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5 border-t border-white/10 pt-5">
+                <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5 border-t border-line pt-5">
                   {!mySeat?.seatedAt ? (
                     <button
                       type="button"
@@ -614,7 +613,7 @@ export function WaitingRoomClient({
                           type="button"
                           disabled={busy}
                           onClick={() => void sendAction("hold")}
-                          className="min-h-[44px] cursor-pointer rounded-[10px] border border-white/15 bg-white/10 px-4 text-[13px] font-semibold text-[#f8f4e8] transition hover:bg-white/15"
+                          className="min-h-[44px] cursor-pointer rounded-[10px] border border-line bg-rail px-4 text-[13px] font-semibold text-ink transition hover:bg-surface-3"
                         >
                           Hold 2 minutes
                         </button>
@@ -623,7 +622,7 @@ export function WaitingRoomClient({
                         type="button"
                         disabled={busy || Boolean(table.escalatedAt)}
                         onClick={() => void sendAction("escalate")}
-                        className="min-h-[44px] cursor-pointer rounded-[10px] border border-white/15 bg-white/10 px-4 text-[13px] font-semibold text-[#f8f4e8] transition hover:bg-white/15 disabled:opacity-60"
+                        className="min-h-[44px] cursor-pointer rounded-[10px] border border-line bg-rail px-4 text-[13px] font-semibold text-ink transition hover:bg-surface-3 disabled:opacity-60"
                       >
                         {table.escalatedAt ? "Director asked" : "Ask a director"}
                       </button>
@@ -631,7 +630,7 @@ export function WaitingRoomClient({
                         type="button"
                         disabled={busy}
                         onClick={() => void sendAction("leave_seat")}
-                        className="min-h-[44px] cursor-pointer rounded-[10px] px-3 text-[12.5px] font-medium text-[#cdbf9b] hover:text-[#f8f4e8]"
+                        className="min-h-[44px] cursor-pointer rounded-[10px] px-3 text-[12.5px] font-medium text-muted-2 hover:text-ink"
                       >
                         Step away
                       </button>
@@ -641,7 +640,7 @@ export function WaitingRoomClient({
               )}
 
             {isLooker && table.status !== "recorded" && (
-              <div className="mt-5 border-t border-white/10 pt-4 text-center text-[13px] text-[#d8cfba]">
+              <div className="mt-5 border-t border-line pt-4 text-center text-[13px] text-muted">
                 You are looking on. The board opens automatically when both players deal.
               </div>
             )}
@@ -651,7 +650,7 @@ export function WaitingRoomClient({
                 <button
                   type="button"
                   onClick={() => openAuthModal("signin")}
-                  className="text-[12.5px] font-semibold text-[#f5d77a] hover:underline"
+                  className="text-[12.5px] font-semibold text-gold-ink hover:underline"
                 >
                   Sign in if one of these seats is yours
                 </button>

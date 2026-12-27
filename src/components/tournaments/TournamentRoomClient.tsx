@@ -618,7 +618,7 @@ function VerticalRoundLedger({
 }) {
   if (t.kind === "arena") {
     return (
-      <Panel className="overflow-hidden shadow-[0_12px_32px_rgba(6,18,12,0.35)]">
+      <Panel className="overflow-hidden">
         <div className="border-b border-line px-4 py-3 sm:px-5">
           <h2 className="text-[13.5px] font-semibold text-ink">Format & pace</h2>
         </div>
@@ -662,7 +662,7 @@ function VerticalRoundLedger({
   });
 
   return (
-    <Panel className="overflow-hidden shadow-[0_12px_32px_rgba(6,18,12,0.35)]">
+    <Panel className="overflow-hidden">
       <div className="flex items-center justify-between border-b border-line px-4 py-3 sm:px-5">
         <h2 className="text-[13.5px] font-semibold text-ink">Rounds</h2>
         <span className="text-[12px] tabular-nums text-muted">
@@ -1232,13 +1232,9 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
   return (
     <AppShell active="tournaments" focus>
       <TournamentRoomWatcher slug={t.slug} onChange={() => void refresh()} />
-      <div className="mx-auto flex w-full flex-col px-4 pt-2 pb-6 sm:px-6 lg:h-[calc(100dvh-1rem)] lg:px-8 lg:pb-3">
+      <div className="mx-auto flex w-full flex-col px-4 pt-2 pb-6 sm:px-6 xl:h-[calc(100dvh-1rem)] xl:px-8 xl:pb-3">
         {/* Gum-tree clubroom backdrop (generated art) */}
-        <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0">
-          <img src="/tournaments/room-bg.jpg" alt="" className="h-full w-full object-cover" />
-          <div className="absolute inset-0 bg-[#0d2419]/45" />
-          <div className="absolute inset-0 bg-gradient-to-b from-[#0d2419]/35 via-transparent to-[#0d2419]/60" />
-        </div>
+        <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 bg-[#0c2318]" />
         <div className="relative z-10 flex min-h-0 flex-1 flex-col">
         {/* Fullscreen tournament top bar (Woogles geometry, Koala branding) */}
         <div className="mb-1 flex h-12 items-center justify-between">
@@ -1292,7 +1288,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
 
         {/* Dynamic state banner — one hero that morphs with the tournament state */}
         <section
-          className={`relative mx-auto mb-5 hidden w-full overflow-hidden rounded-[14px] border shadow-[0_12px_32px_rgba(6,18,12,0.35)] ${
+          className={`relative mx-auto mb-5 hidden w-full overflow-hidden rounded-[14px] border ${
             bannerKind === "champion"
               ? "border-[#e7c65a]/70 bg-gradient-to-r from-[#f7e7b4] via-[#fff3cf] to-[#eac96a] text-[#2a1e05]"
               : bannerKind === "paused"
@@ -1398,17 +1394,16 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
           )}
         </section>
 
-        <div className="grid min-h-0 flex-1 gap-[18px] lg:grid-cols-[360px_minmax(0,1fr)_380px]">
+        <div className="grid min-h-0 flex-1 gap-[18px] xl:grid-cols-[320px_minmax(0,1fr)_340px]">
           {/* Left rail: Players / Room — Woogles pane, Koala contents (feed lives here now) */}
-          <aside className="order-2 flex min-h-0 min-w-0 flex-col lg:order-1 lg:h-full">
-            <section className="flex min-h-0 flex-col overflow-hidden rounded-[10px] border border-line bg-surface shadow-[0_12px_32px_rgba(6,18,12,0.35)] lg:h-full">
+          <aside className="order-2 flex min-h-0 min-w-0 flex-col xl:order-1 xl:h-full">
+            <section className="flex min-h-0 flex-col overflow-hidden rounded-[10px] border border-line bg-surface xl:h-full">
               <div className="shrink-0 border-b border-line px-4 py-2">
                 <Link href="/tournaments" className="text-[12px] font-semibold text-muted transition hover:text-ink">
                   ‹ All tournaments
                 </Link>
               </div>
-              <div className="shrink-0 border-b border-line px-4 py-3">
-              <div className="flex items-center gap-1 rounded-full bg-rail p-1" role="tablist" aria-label="Players and room">
+              <div className="flex shrink-0 items-stretch border-b border-line px-2" role="tablist" aria-label="Players and room">
                 {(
                   [
                     { id: "players", label: "Players" },
@@ -1422,9 +1417,9 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                     role="tab"
                     aria-selected={leftTab === tab.id}
                     onClick={() => setLeftTab(tab.id)}
-                    className={`flex-1 cursor-pointer rounded-full py-2 text-[12px] font-bold transition ${
+                    className={`relative flex-1 cursor-pointer py-2.5 text-[12.5px] font-bold whitespace-nowrap transition ${
                       leftTab === tab.id
-                        ? "bg-gold text-[#201806] shadow-sm"
+                        ? "text-ink after:absolute after:inset-x-6 after:bottom-0 after:h-[2.5px] after:rounded-full after:bg-gold"
                         : "text-muted hover:text-ink"
                     }`}
                   >
@@ -1432,10 +1427,9 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                   </button>
                 ))}
               </div>
-              </div>
 
               {leftTab === "players" ? (
-                <div className="min-h-0 flex-1 overflow-y-auto max-lg:max-h-[380px]">
+                <div className="min-h-0 flex-1 overflow-y-auto max-xl:max-h-[380px]">
                   <div className="flex items-center justify-between gap-2 px-4 py-2.5">
                     <span className="text-[13px] font-semibold break-words text-ink">{t.name}</span>
                     <span className="shrink-0 text-[11.5px] font-semibold text-muted-2">
@@ -1501,12 +1495,12 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                                     </div>
                                   </div>
                                   <span
-                                    className={`shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-bold ${
+                                    className={`shrink-0 text-[11px] font-semibold whitespace-nowrap ${
                                       here
-                                        ? "bg-emerald/15 text-emerald-ink"
+                                        ? "text-emerald-ink"
                                         : e.status === "no_show"
-                                          ? "bg-crimson/15 text-crimson-ink"
-                                          : "bg-wash text-muted"
+                                          ? "text-crimson-ink"
+                                          : "text-muted-2"
                                     }`}
                                   >
                                     {statusLabel}
@@ -1544,7 +1538,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                       </button>
                     )}
                   </div>
-                  <div className="min-h-0 flex-1 divide-y divide-line overflow-y-auto border-t border-line max-lg:max-h-[380px]">
+                  <div className="min-h-0 flex-1 divide-y divide-line overflow-y-auto border-t border-line max-xl:max-h-[380px]">
                     {room.feed.length === 0 ? (
                       <div className="px-4 py-4 text-[12.5px] text-muted">
                         Room opened. Score slips and round announcements appear here.
@@ -1583,7 +1577,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
           </aside>
 
           {/* Center pane: state line, tabs, surface, pinned round bar (Woogles geometry, Koala skin) */}
-          <section className="order-1 flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[10px] border border-line bg-surface shadow-[0_12px_32px_rgba(6,18,12,0.35)] lg:order-2 lg:h-full">
+          <section className="order-1 flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[10px] border border-line bg-surface xl:order-2 xl:h-full">
             {/* State line: only when it carries secondary actions */}
             {(canJoinAsCrew || canWithdraw) && (
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-line px-4 py-2">
@@ -1627,7 +1621,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
             {/* Mobile action row: the hero strip is gone at every width, so
                 the primary action lives here (compact) on small screens */}
             {(bannerKind === "champion" || canCheckIn || baton) && (
-              <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-4 py-2.5 sm:px-5 lg:hidden">
+              <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-4 py-2.5 sm:px-5 xl:hidden">
                 {bannerKind === "champion" ? (
                   <>
                     <button
@@ -1667,9 +1661,9 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
             )}
 
             {/* Tabs */}
-            <div className="flex shrink-0 items-center justify-start gap-3 overflow-x-auto border-b border-line px-4 py-2.5 sm:px-5">
+            <div className="flex shrink-0 items-stretch gap-3 border-b border-line px-4 sm:px-5">
               <div
-                className="inline-flex items-center gap-1 rounded-full bg-rail p-1"
+                className="flex min-w-0 flex-1 items-stretch"
                 role="tablist"
                 aria-label="Tournament room"
               >
@@ -1686,9 +1680,9 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                     role="tab"
                     aria-selected={activeTab === tab.id}
                     onClick={() => setTabChoice(tab.id as "tables" | "standings" | "run")}
-                    className={`min-h-[40px] shrink-0 cursor-pointer rounded-full px-5 py-2.5 text-[13px] font-bold transition ${
+                    className={`relative min-h-[46px] min-w-0 flex-1 cursor-pointer px-3 text-[13.5px] font-bold whitespace-nowrap transition ${
                       activeTab === tab.id
-                        ? "bg-gold text-[#201806] shadow-sm"
+                        ? "text-ink after:absolute after:inset-x-4 after:bottom-0 after:h-[2.5px] after:rounded-full after:bg-gold"
                         : "text-muted hover:text-ink"
                     }`}
                   >
@@ -1696,9 +1690,8 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                   </button>
                 ))}
               </div>
-              {/* Desktop home for the hero banner's actions (hero is hidden
-                  at lg so the tabs and standings move up, Woogles-style) */}
-              <div className="ml-auto hidden shrink-0 items-center gap-2 lg:flex">
+              {/* Desktop home for the retired hero banner's actions */}
+              <div className="ml-auto hidden shrink-0 items-center gap-2 xl:flex">
                 {bannerKind === "champion" ? (
                   <>
                     <button
@@ -1756,7 +1749,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
               </div>
             )}
 
-            <div ref={contentRef} className="min-h-0 flex-1 lg:overflow-y-auto">
+            <div ref={contentRef} className="min-h-0 flex-1 xl:overflow-y-auto">
             {room.myTable && t.status === "live" && (
               <section className="px-4 pt-4">
                 {room.myTable.isBye ? (
@@ -2049,8 +2042,8 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
           </section>
 
           {/* Right Summary Rail: About this event & round ledger */}
-          <aside className="order-3 min-h-0 space-y-5 lg:h-full lg:overflow-y-auto lg:pr-0.5">
-            <section className="overflow-hidden rounded-[10px] border border-line bg-surface shadow-[0_12px_32px_rgba(6,18,12,0.35)]">
+          <aside className="order-3 min-h-0 space-y-5 xl:h-full xl:overflow-y-auto xl:pr-0.5">
+            <section className="overflow-hidden rounded-[10px] border border-line bg-surface">
               <div className="px-5 py-4">
                 <div className="flex items-center gap-2">
                   <span

@@ -219,7 +219,7 @@ export function PrizePoolCard({
     isFinal && standings ? computePrizeAwards(prizes, standings, playerCount) : null;
 
   return (
-    <section className="overflow-hidden rounded-[10px] border border-line bg-surface shadow-[0_12px_32px_rgba(6,18,12,0.35)]">
+    <section className="overflow-hidden rounded-[10px] border border-line bg-surface">
       <div className="px-5 py-4">
         <div className="text-[12px] font-semibold text-muted-2">
           {isFinal ? "Final payouts" : "Prize pool"}
