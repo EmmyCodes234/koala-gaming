@@ -931,7 +931,12 @@ export async function joinTournament(
     ? "waitlisted"
     : tournament.status === "live"
       ? "active"
-      : "registered";
+      : // Online entrants are present by definition when they join (there is
+        // no self check-in button for online events); in-person entrants
+        // stay "registered" until the door/self check-in marks them here.
+        tournament.where === "online"
+        ? "checked_in"
+        : "registered";
 
   const rating = pickRating(user, tournament.rules.dictionary, tournament.rules.minutesPerSide);
   const entry: TournamentEntry = existing
@@ -1135,13 +1140,22 @@ async function markUncheckedNoShows(args: {
   role: CrewRole | "system";
   reason: string;
   feedText: (marked: number) => string;
+  /** When set (clock sweep), only entrants who joined before this instant
+   *  can be marked — late joiners entered after the door closed on paper
+   *  but the director kept entries open, so they are not instant no-shows. */
+  onlyJoinedBefore?: number;
 }): Promise<number> {
   let marked = 0;
   for (const e of args.entries) {
     if (e.status !== "registered" || e.gamesPlayed > 0) continue;
+    if (args.onlyJoinedBefore !== undefined && e.joinedAt >= args.onlyJoinedBefore) continue;
     if (args.excludeUserIds?.has(e.userId)) continue;
     await mutateEntry(e.id, (f) =>
-      f.status === "registered" && f.gamesPlayed === 0 ? { ...f, status: "no_show" } : null,
+      f.status === "registered" &&
+      f.gamesPlayed === 0 &&
+      (args.onlyJoinedBefore === undefined || f.joinedAt < args.onlyJoinedBefore)
+        ? { ...f, status: "no_show" }
+        : null,
     ).catch(() => null);
     const after = await convexQuery<TournamentEntry | null>(api.tournaments.getEntryById, {
       id: e.id,
@@ -2904,6 +2918,10 @@ async function sweepAutoNoShows(
   let total = 0;
   for (const t of candidates) {
     if (!autoNoShowDue(t, now)) continue;
+    // The clock door-close is an in-person concept. Online entrants are
+    // checked in at join, and online absence is handled per-round by the
+    // walkover auto-eject — never by branding present players no-show here.
+    if (t.where === "online") continue;
     const bundle = await convexQuery<RawRoomBundle | null>(api.tournaments.getRoomBundle, {
       tournamentId: t.id,
     }).catch(() => null);
@@ -2911,6 +2929,7 @@ async function sweepAutoNoShows(
     const marked = await markUncheckedNoShows({
       tournament: bundle.tournament,
       entries: bundle.entries,
+      onlyJoinedBefore: t.startsAt + autoNoShowAfterMs(t),
       actorUserId: "system_engine",
       actorHandle: "engine",
       role: "system",
