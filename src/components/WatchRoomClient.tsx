@@ -1405,7 +1405,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                   analyzing={analyzing}
                   curPly={curPly}
                   totalMoves={totalMoves}
-                  canAnalyze={game.status === "done" || game.mode === "arena" || game.mode === "bot"}
+                  canAnalyze
                   exitHref="/watch"
                   onStartAnalyze={enterAnalyzer}
                   onStepFirst={stepFirst}
@@ -1492,15 +1492,13 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
               </div>
             ) : (
               <div className="mt-2.5 flex items-center justify-center gap-2.5">
-                {(game.mode === "arena" || game.mode === "bot") && (
-                  <button
-                    type="button"
-                    onClick={enterAnalyzer}
-                    className="cursor-pointer rounded-[10px] border border-sky-ink/40 bg-surface px-5 py-1.5 text-xs font-extrabold text-sky-ink transition hover:bg-sky/10"
-                  >
-                    Analyze
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={enterAnalyzer}
+                  className="cursor-pointer rounded-[10px] border border-sky-ink/40 bg-surface px-5 py-1.5 text-xs font-extrabold text-sky-ink transition hover:bg-sky/10"
+                >
+                  Analyze
+                </button>
                 <Link
                   href="/watch"
                   className="rounded-[10px] border border-sky-ink/40 bg-surface px-5 py-1.5 text-xs font-bold text-sky-ink transition hover:bg-sky/10"
@@ -1521,7 +1519,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                   analyzing={analyzing}
                   curPly={curPly}
                   totalMoves={totalMoves}
-                  canAnalyze={game.status === "done" || game.mode === "arena" || game.mode === "bot"}
+                  canAnalyze
                   exitHref="/watch"
                   onStartAnalyze={enterAnalyzer}
                   onStepFirst={stepFirst}

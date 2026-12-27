@@ -41,10 +41,14 @@ export async function POST(
 
   const done = game.status === "done";
   const isExhibition = game.mode === "arena";
-  const isWatchBot = game.mode === "bot" && body.view === "watch";
+  const isSeatedPlayer =
+    !!user && (game.playerOne.userId === user.id || game.playerTwo.userId === user.id);
+  const isSpectatorWatch = body.view === "watch" && !isSeatedPlayer;
 
-  // Live human games (and player view) unlock analysis once finished; spectators on bot matches & arena exhibitions can analyze live.
-  if (!done && !isExhibition && !isWatchBot) {
+  // Spectators can analyze live positions in any watched game (bot, arena, or
+  // human vs human). Seated players only unlock analysis once finished
+  // (anti-cheat), including if they pass view:"watch" from the play room.
+  if (!done && !isExhibition && !isSpectatorWatch) {
     return NextResponse.json(
       { error: "Position analysis unlocks once the game finishes." },
       { status: 403 },
