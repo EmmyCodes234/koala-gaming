@@ -34,7 +34,8 @@ export function HandleAutocompleteInput({
 
   const q = value.trim().replace(/^@/, "");
   const results = useQuery(api.users.searchRegistered, q.length >= 2 ? { q, limit: 8 } : "skip");
-  const items = results ?? [];
+  // Never suggest QA smoke-test accounts to directors.
+  const items = (results ?? []).filter((u) => !/^qa(smoke|test)/i.test(u.handle));
 
   useEffect(() => {
     setActiveIndex(0);

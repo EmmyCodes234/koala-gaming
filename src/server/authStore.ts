@@ -851,6 +851,13 @@ export async function recordUserForgeResult(
   return { rating, solved, attempted, streak, bestStreak };
 }
 
+/** QA smoke-test accounts (handles starting qasmoke/qatest) must never surface in player lists. */
+export const QA_TEST_HANDLE_RE = /^qa(smoke|test)/i;
+
+export function isQaTestHandle(handle: string): boolean {
+  return QA_TEST_HANDLE_RE.test(handle);
+}
+
 export async function listForgeRankedPlayers(limit = 50): Promise<PublicUser[]> {
   const take = Math.max(1, Math.min(50, Math.floor(limit)));
   const rows = await convexPublicQuery<PublicUser[]>(api.users.listRegistered, {
@@ -861,6 +868,7 @@ export async function listForgeRankedPlayers(limit = 50): Promise<PublicUser[]> 
     .filter(
       (u) =>
         !u.isGuest &&
+        !isQaTestHandle(u.handle) &&
         !u.handle.toLowerCase().startsWith("guest_") &&
         typeof u.forgeRating === "number",
     )
@@ -875,7 +883,9 @@ export async function listRegisteredPlayers(excludeUserId?: string): Promise<Pub
     now: Date.now(),
   });
   return rows
-    .filter((u) => !u.isGuest && !u.handle.toLowerCase().startsWith("guest_"))
+    .filter(
+      (u) => !u.isGuest && !isQaTestHandle(u.handle) && !u.handle.toLowerCase().startsWith("guest_"),
+    )
     .slice(0, 20);
 }
 
@@ -897,7 +907,7 @@ export async function searchRegisteredPlayers(
     now: Date.now(),
   });
   return rows.filter(
-    (u) => !u.isGuest && !u.handle.toLowerCase().startsWith("guest_"),
+    (u) => !u.isGuest && !isQaTestHandle(u.handle) && !u.handle.toLowerCase().startsWith("guest_"),
   );
 }
 
@@ -912,7 +922,9 @@ export async function listRankedPlayers(limit = 50): Promise<PublicUser[]> {
     now: Date.now(),
   });
   return rows
-    .filter((u) => !u.isGuest && !u.handle.toLowerCase().startsWith("guest_"))
+    .filter(
+      (u) => !u.isGuest && !isQaTestHandle(u.handle) && !u.handle.toLowerCase().startsWith("guest_"),
+    )
     .slice(0, take);
 }
 
