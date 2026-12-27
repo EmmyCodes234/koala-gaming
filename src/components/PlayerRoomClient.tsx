@@ -38,6 +38,7 @@ import { CountryFlag } from "./CountryFlag";
 import { BadgeMedal } from "./badges/BadgeMedal";
 import { FoundingBadge } from "./badges/FoundingBadge";
 import { SeatNameLine } from "./SeatNameLine";
+import { SpotifyMusicPanel } from "./SpotifyMusicPanel";
 import { GameInfoStrip } from "./GameInfoStrip";
 import { GhostBoardTile, LiveGameBoard } from "./LiveGameBoard";
 import { ensureGuestSession } from "./lobby/lobbyApi";
@@ -2197,6 +2198,8 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               />
             ) : null}
 
+            {prefs.musicEnabled && <SpotifyMusicPanel uri={prefs.musicPlaylistUri} />}
+
             {!postGameAnalysis && (
             <div className="flex min-h-0 flex-1 flex-col rounded-[16px] border border-line bg-surface">
               <div className="grid shrink-0 grid-cols-3 border-b border-line text-[12.5px] font-bold">
@@ -3367,6 +3370,9 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 )}
                 {mobileTab === "chat" && (
                   <div className="flex flex-col gap-2.5">
+                    {prefs.musicEnabled && (
+                      <SpotifyMusicPanel uri={prefs.musicPlaylistUri} />
+                    )}
                     <div ref={mobileChatRef} className="max-h-52 space-y-2 overflow-y-auto pr-0.5">
                       {game.playerChat.length === 0 ? (
                         <p className="rounded-[10px] bg-surface-2 p-3 text-center text-xs text-muted">

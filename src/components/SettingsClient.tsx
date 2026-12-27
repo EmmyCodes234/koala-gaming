@@ -10,8 +10,10 @@ import {
   PreferredMinutes,
   SoundVolume,
   TileStyle,
+  normalizeSpotifyUri,
   tileStyleClassName,
 } from "@/lib/preferences";
+import { MUSIC_PRESETS, spotifyUriToUrl } from "./SpotifyMusicPanel";
 import { playGameSound, playTactileCue } from "@/lib/soundEffects";
 import { saveUserPreferences, useKoalaPreferences } from "@/lib/useKoalaPreferences";
 import { AppShell, openAuthModal } from "./AppShell";
@@ -739,6 +741,60 @@ export function SettingsClient() {
                     ))}
                   </div>
                 </div>
+              </div>
+
+              <div className="mt-4">
+                <ToggleSwitch
+                  id="pref-music"
+                  checked={prefs.musicEnabled}
+                  onChange={(next) => void applyPatch({ musicEnabled: next })}
+                  label="Show Spotify music player during games"
+                  description="Opt-in embed on board pages. Free Spotify accounts hear ads and playlists shuffle — that is Spotify's free tier, not a bug."
+                />
+                {prefs.musicEnabled && (
+                  <div className="mt-3 space-y-2.5">
+                    <div>
+                      <label htmlFor="music-preset" className="text-xs font-bold text-ink">
+                        Playlist
+                      </label>
+                      <select
+                        id="music-preset"
+                        value={prefs.musicPlaylistUri}
+                        onChange={(e) =>
+                          void applyPatch({ musicPlaylistUri: e.target.value })
+                        }
+                        className="mt-1.5 min-h-[42px] w-full rounded-[10px] border border-line-strong bg-surface px-3 text-[13px] font-semibold text-ink"
+                      >
+                        {MUSIC_PRESETS.map((p) => (
+                          <option key={p.uri} value={p.uri}>
+                            {p.label}
+                          </option>
+                        ))}
+                        {!MUSIC_PRESETS.some((p) => p.uri === prefs.musicPlaylistUri) && (
+                          <option value={prefs.musicPlaylistUri}>Your playlist</option>
+                        )}
+                      </select>
+                    </div>
+                    <div>
+                      <label htmlFor="music-custom" className="text-xs font-bold text-ink">
+                        Or paste your own Spotify playlist/album link
+                      </label>
+                      <input
+                        id="music-custom"
+                        key={prefs.musicPlaylistUri}
+                        defaultValue={spotifyUriToUrl(prefs.musicPlaylistUri)}
+                        placeholder="https://open.spotify.com/playlist/…"
+                        onBlur={(e) => {
+                          const next = normalizeSpotifyUri(e.target.value);
+                          if (next && next !== prefs.musicPlaylistUri) {
+                            void applyPatch({ musicPlaylistUri: next });
+                          }
+                        }}
+                        className="mt-1.5 min-h-[42px] w-full rounded-[10px] border border-line-strong bg-surface px-3 text-[13px] text-ink placeholder:text-muted-2 focus:border-gold focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
             </section>
           )}

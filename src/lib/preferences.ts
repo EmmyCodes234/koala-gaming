@@ -32,6 +32,11 @@ export interface KoalaPreferences {
   soundEnabled: boolean;
   soundVolume: SoundVolume;
   emailNotifications: boolean;
+
+  // Music (Spotify embed, opt-in; free accounts hear ads/shuffle)
+  musicEnabled: boolean;
+  /** Canonical `spotify:{playlist|album}:<id>` URI for the embed player. */
+  musicPlaylistUri: string;
 }
 
 export const DEFAULT_PREFERENCES: KoalaPreferences = {
@@ -51,6 +56,8 @@ export const DEFAULT_PREFERENCES: KoalaPreferences = {
   soundEnabled: true,
   soundVolume: "medium",
   emailNotifications: true,
+  musicEnabled: false,
+  musicPlaylistUri: "spotify:playlist:37i9dQZF1DWWQRwui0ExPn",
 };
 
 export const PREFERENCES_STORAGE_KEY = "koala-preferences-v1";
@@ -179,8 +186,25 @@ export function sanitizePreferences(raw: unknown): Partial<KoalaPreferences> {
   if (typeof obj.emailNotifications === "boolean") {
     out.emailNotifications = obj.emailNotifications;
   }
+  if (typeof obj.musicEnabled === "boolean") out.musicEnabled = obj.musicEnabled;
+  const musicUri = normalizeSpotifyUri(obj.musicPlaylistUri);
+  if (musicUri) out.musicPlaylistUri = musicUri;
 
   return out;
+}
+
+/**
+ * Accept a Spotify URI (`spotify:playlist:<id>`) or open.spotify.com URL
+ * (page or /embed/) for a playlist/album and return the canonical URI.
+ * Anything else is rejected so the embed src is always a Spotify origin.
+ */
+export function normalizeSpotifyUri(raw: unknown): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const m = raw.match(
+    /(?:spotify:(playlist|album):|open\.spotify\.com\/(?:embed\/)?(playlist|album)\/)([A-Za-z0-9]{22})/,
+  );
+  if (!m) return undefined;
+  return `spotify:${m[1] ?? m[2]}:${m[3]}`;
 }
 
 export function mergePreferences(

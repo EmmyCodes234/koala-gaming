@@ -198,6 +198,8 @@ test("preferences sanitizer validates themes, tile styles, clocks, and spectator
     showArenaRacks: false,
     confirmMoves: true,
     soundVolume: "crisp",
+    musicEnabled: true,
+    musicPlaylistUri: "https://open.spotify.com/playlist/37i9dQZF1DWWQRwui0ExPn?si=abc",
     // Invalid values should be ignored
     evilKey: "xss",
     defaultMinutesBad: 999,
@@ -214,4 +216,19 @@ test("preferences sanitizer validates themes, tile styles, clocks, and spectator
   const merged = mergePreferences(clean, { boardTheme: "invalid_theme" });
   assert.equal(merged.boardTheme, "walnut");
   assert.equal(merged.soundEnabled, DEFAULT_PREFERENCES.soundEnabled);
+
+  // Music prefs: opt-in embed, Spotify URI normalized, junk rejected.
+  assert.equal(clean.musicEnabled, true);
+  assert.equal(clean.musicPlaylistUri, "spotify:playlist:37i9dQZF1DWWQRwui0ExPn");
+  const junk = sanitizePreferences({
+    musicEnabled: "yes",
+    musicPlaylistUri: "https://evil.example/playlist/37i9dQZF1DWWQRwui0ExPn",
+  });
+  assert.equal("musicEnabled" in junk, false);
+  assert.equal("musicPlaylistUri" in junk, false);
+  assert.equal(mergePreferences({}, junk).musicEnabled, false);
+  assert.equal(
+    mergePreferences({}).musicPlaylistUri,
+    DEFAULT_PREFERENCES.musicPlaylistUri,
+  );
 });
