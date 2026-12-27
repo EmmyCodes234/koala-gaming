@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useState } from "react";
 import { badgeDefinition, type BadgeDefinition } from "@/lib/achievements";
+import { drawBoard } from "@/lib/boardImage";
+import { buildBoardAtPly, downloadGcgFile } from "@/lib/gcg";
+import { downloadBlob, encodeGif, quantizeFrame } from "@/lib/gif";
 import { buildPostGameShareText, formatRatingDelta } from "@/lib/gameFormat";
-import { downloadGcgFile } from "@/lib/gcg";
 import type { ClientGameView } from "@/server/gameStore";
 import { BadgeMedal } from "./badges/BadgeMedal";
 
@@ -64,6 +66,7 @@ export function PostGameCard({
   newBadges?: NewBadgeEntry[];
 }) {
   const [sharedCopied, setSharedCopied] = useState(false);
+  const [exportingGif, setExportingGif] = useState(false);
 
   const p1 = game.playerOne;
   const p2 = game.playerTwo;
@@ -138,6 +141,46 @@ export function PostGameCard({
       setTimeout(() => setSharedCopied(false), 2000);
     } catch {
       // ignore clipboard denial
+    }
+  };
+
+  const handleExportGif = async () => {
+    if (exportingGif) return;
+    setExportingGif(true);
+    try {
+      const size = 360;
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      const total = game.moves.length;
+      const step = Math.max(1, Math.ceil(total / 80));
+      const frames: { indices: Uint8Array }[] = [];
+      const pushFrame = (ply: number) => {
+        const view = buildBoardAtPly(game.moves, ply);
+        drawBoard(ctx, view.board, size, view.lastWordKeys);
+        const img = ctx.getImageData(0, 0, size, size);
+        frames.push({ indices: quantizeFrame(img.data, size * size) });
+      };
+
+      // Start with the empty board, then replay turn by turn.
+      pushFrame(0);
+      for (let ply = 1; ply <= total; ply += step) {
+        pushFrame(ply);
+      }
+      if (total % step !== 0) pushFrame(total);
+      // Hold the final position a bit longer.
+      for (let i = 0; i < 3; i++) pushFrame(total);
+
+      const bytes = encodeGif(frames, size, size, 45);
+      downloadBlob(
+        new Blob([new Uint8Array(bytes)], { type: "image/gif" }),
+        `koala-${p1.name.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-vs-${p2.name.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.gif`,
+      );
+    } finally {
+      setExportingGif(false);
     }
   };
 
@@ -312,14 +355,22 @@ export function PostGameCard({
         </div>
       )}
 
-      {/* Calm Secondary Utility Row: 3 equal understated buttons on mobile, compact links on sm+ */}
-      <div className="mt-2.5 grid grid-cols-3 gap-1.5 border-t border-line pt-2.5 sm:flex sm:items-center sm:justify-center sm:gap-2">
+      {/* Calm Secondary Utility Row: 2x2 on mobile, compact inline on sm+ */}
+      <div className="mt-2.5 grid grid-cols-2 gap-1.5 border-t border-line pt-2.5 sm:flex sm:items-center sm:justify-center sm:gap-2">
         <button
           type="button"
           onClick={() => downloadGcgFile(game)}
           className="flex min-h-[34px] cursor-pointer items-center justify-center whitespace-nowrap rounded-[8px] border border-line bg-rail px-3 text-[11.5px] font-semibold text-ink-3 transition hover:bg-surface-2 hover:text-ink"
         >
           Export .gcg
+        </button>
+        <button
+          type="button"
+          onClick={() => void handleExportGif()}
+          disabled={exportingGif}
+          className="flex min-h-[34px] cursor-pointer items-center justify-center whitespace-nowrap rounded-[8px] border border-line bg-rail px-3 text-[11.5px] font-semibold text-ink-3 transition hover:bg-surface-2 hover:text-ink disabled:cursor-default disabled:opacity-60"
+        >
+          {exportingGif ? "Building GIF…" : "Export GIF"}
         </button>
         <button
           type="button"
