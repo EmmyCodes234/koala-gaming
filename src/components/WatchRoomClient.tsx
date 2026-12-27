@@ -1310,20 +1310,19 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
               </div>
             ) : null}
 
-            {/* Spectator Single Active-Turn Rack — Cleanly Beneath the Board (just like Woogles) */}
+            {/* Spectator racks: both players in labeled rows (stable seat order) */}
             {(() => {
-              const seatIdx = viewState.activeSeat;
-              const activePlayer = seatIdx === 0 ? game.playerOne : game.playerTwo;
-              const rawActiveRack = seatIdx === 0 ? viewState.p1Rack : viewState.p2Rack;
-              const canShowLiveRacks = prefs.showArenaRacks;
-              const activeRack = game.status === "done" || canShowLiveRacks ? rawActiveRack : [];
+              const canShowRacks = game.status === "done" || prefs.showArenaRacks;
               const tileClass = tileStyleClassName(prefs.tileStyle);
+              const rackRows = [
+                { pl: game.playerOne, rack: viewState.p1Rack, seat: 0 },
+                { pl: game.playerTwo, rack: viewState.p2Rack, seat: 1 },
+              ];
               return (
                 <div className={`mt-2 flex w-full max-w-[540px] lg:max-w-[720px] flex-col items-center gap-1.5 ${centerWidthClass}`}>
-                  <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center text-[11px]">
-                    <PlayerAvatar src={activePlayer.avatarUrl} name={activePlayer.name} size={18} />
-                    <span className="font-semibold text-muted">{activePlayer.name}&apos;s rack</span>
-                    {game.status !== "done" && (
+                  {game.status !== "done" && (
+                    <div className="flex items-center justify-center gap-2 text-[11px]">
+                      <span className="font-semibold text-muted">Player racks</span>
                       <button
                         type="button"
                         onClick={() =>
@@ -1333,38 +1332,51 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                       >
                         {prefs.showArenaRacks ? "Hide racks" : "Show racks"}
                       </button>
-                    )}
-                  </div>
-                  <div className="flex items-center justify-center gap-1.5">
-                    {activeRack.length === 0 ? (
-                      <span className="py-1.5 text-xs text-muted-2">
-                        {game.status === "done" ? (
-                          "Empty rack"
-                        ) : (
-                          <>
-                            Racks are hidden.{" "}
-                            <Link href="/settings" className="font-bold text-gold-ink hover:underline">
-                              Show them in Settings
-                            </Link>
-                          </>
-                        )}
-                      </span>
-                    ) : (
-                      activeRack.map((t) => (
-                        <span
-                          key={t.id}
-                          className={`${tileClass} relative flex h-9 w-9 items-center justify-center rounded-[7px] text-sm font-extrabold leading-none`}
-                        >
-                          {t.letter === "?" ? "?" : t.letter}
-                          {t.letter !== "?" && (
-                            <span className="absolute right-[2.5px] bottom-[2px] text-[7px] font-bold opacity-65">
-                              {t.points}
+                    </div>
+                  )}
+                  {canShowRacks ? (
+                    rackRows.map(({ pl, rack, seat }) => {
+                      const isActive =
+                        viewState.activeSeat === seat &&
+                        game.status === "live" &&
+                        !viewState.isHistorical;
+                      return (
+                        <div key={seat} className="flex items-center gap-2">
+                          <span className="flex w-[92px] shrink-0 items-center gap-1.5">
+                            <PlayerAvatar src={pl.avatarUrl} name={pl.name} size={18} />
+                            <span
+                              className={`min-w-0 truncate text-[11px] ${
+                                isActive ? "font-bold text-ink" : "font-semibold text-muted"
+                              }`}
+                            >
+                              {pl.name}
                             </span>
-                          )}
-                        </span>
-                      ))
-                    )}
-                  </div>
+                          </span>
+                          <div className={`flex items-center gap-1 ${isActive ? "" : "opacity-70"}`}>
+                            {rack.length === 0 ? (
+                              <span className="text-[11px] text-muted-2">—</span>
+                            ) : (
+                              rack.map((t) => (
+                                <span
+                                  key={t.id}
+                                  className={`${tileClass} relative flex h-8 w-8 items-center justify-center rounded-[7px] text-[13px] font-extrabold leading-none`}
+                                >
+                                  {t.letter === "?" ? "?" : t.letter}
+                                  {t.letter !== "?" && (
+                                    <span className="absolute right-[2.5px] bottom-[2px] text-[7px] font-bold opacity-65">
+                                      {t.points}
+                                    </span>
+                                  )}
+                                </span>
+                              ))
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })
+                  ) : (
+                    <span className="text-[11px] text-muted-2">Racks hidden</span>
+                  )}
                 </div>
               );
             })()}

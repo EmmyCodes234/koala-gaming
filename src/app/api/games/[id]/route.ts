@@ -87,7 +87,7 @@ export async function GET(
     );
   }
 
-  // ---- Watch mode (no racks on live games; nothing that can mutate state) ----
+  // ---- Watch mode (spectators see both racks; nothing that can mutate state) ----
   const ip = getClientIp(req);
   const watchLimit = rateLimit(`watch::${user?.id ?? ip}`, 300, 60_000);
   if (!watchLimit.allowed) {
