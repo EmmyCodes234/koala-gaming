@@ -486,22 +486,22 @@ export function TournamentChat({
                         <RichText text={m.text} mentions={m.mentions} handleToUserId={handleToUserId} />
                       </p>
                     )}
-                    {m.reactions && Object.keys(m.reactions).length > 0 && (
+                    {m.reactions && m.reactions.length > 0 && (
                       <div className="mt-1 flex flex-wrap gap-1">
-                        {Object.entries(m.reactions).map(([emoji, userIds]) => (
+                        {m.reactions.map((r) => (
                           <button
-                            key={emoji}
+                            key={r.emoji}
                             type="button"
                             disabled={!user}
-                            onClick={() => void react(m.id, emoji)}
+                            onClick={() => void react(m.id, r.emoji)}
                             className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-1.5 py-0.5 text-[11px] transition ${
-                              user && userIds.includes(user.id)
+                              user && r.userIds.includes(user.id)
                                 ? "border-gold bg-gold/15 font-bold text-ink"
                                 : "border-line bg-surface text-ink-2 hover:border-line-strong"
                             }`}
                           >
-                            <span aria-hidden="true">{emoji}</span>
-                            <span className="tabular-nums">{userIds.length}</span>
+                            <span aria-hidden="true">{r.emoji}</span>
+                            <span className="tabular-nums">{r.userIds.length}</span>
                           </button>
                         ))}
                       </div>

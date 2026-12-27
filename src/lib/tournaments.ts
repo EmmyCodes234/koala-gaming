@@ -458,8 +458,11 @@ export interface TournamentChatItem {
   text: string;
   createdAt: number;
   isCrew?: boolean;
-  /** Emoji -> userIds who reacted (toggle). */
-  reactions?: Record<string, string[]>;
+  /**
+   * Reactions as a list — NOT a map keyed by emoji: Convex rejects emoji
+   * (non-identifier) object keys inside stored documents.
+   */
+  reactions?: Array<{ emoji: string; userIds: string[] }>;
   /** Entrant userIds @-mentioned in the text (server-resolved). */
   mentions?: string[];
   /** Reply threading: parent id + snapshot taken at post time. */

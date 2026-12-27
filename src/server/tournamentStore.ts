@@ -3068,9 +3068,22 @@ async function appendChatItem(item: TournamentChatItem): Promise<void> {
   }
 }
 
-async function updateChatItem(next: TournamentChatItem): Promise<void> {
+async function updateChatItem(
+  next: TournamentChatItem,
+  original?: TournamentChatItem,
+): Promise<void> {
   await convexMutation(api.tournaments.deleteChat, { id: next.id });
-  await appendChatItem(next);
+  try {
+    await appendChatItem(next);
+  } catch (err) {
+    // Never lose the message: put the original back before propagating.
+    if (original) {
+      await appendChatItem(original).catch((rollbackErr) => {
+        console.error("[chat] rollback re-insert failed", original.id, rollbackErr);
+      });
+    }
+    throw err;
+  }
 }
 
 export async function postTournamentChat(input: {
@@ -3164,14 +3177,22 @@ export async function reactTournamentChat(input: {
   const loaded = await loadChatMessage(input.slug, input.chatId);
   if ("error" in loaded) return { ok: false, error: loaded.error, status: loaded.status };
   const { message } = loaded;
-  const reactions: Record<string, string[]> = { ...(message.reactions ?? {}) };
-  const existing = reactions[input.emoji] ?? [];
-  const nextList = existing.includes(input.user.id)
-    ? existing.filter((id) => id !== input.user.id)
-    : [...existing, input.user.id];
-  if (nextList.length === 0) delete reactions[input.emoji];
-  else reactions[input.emoji] = nextList;
-  await updateChatItem({ ...message, reactions });
+  const reactions = (message.reactions ?? []).map((r) => ({
+    emoji: r.emoji,
+    userIds: [...r.userIds],
+  }));
+  const entry = reactions.find((r) => r.emoji === input.emoji);
+  if (entry) {
+    entry.userIds = entry.userIds.includes(input.user.id)
+      ? entry.userIds.filter((id) => id !== input.user.id)
+      : [...entry.userIds, input.user.id];
+    if (entry.userIds.length === 0) {
+      reactions.splice(reactions.indexOf(entry), 1);
+    }
+  } else {
+    reactions.push({ emoji: input.emoji, userIds: [input.user.id] });
+  }
+  await updateChatItem({ ...message, reactions }, message);
   return { ok: true };
 }
 
@@ -3197,12 +3218,15 @@ export async function editTournamentChat(input: {
     return { ok: false, error: "The 5-minute edit window has closed.", status: 400 };
   }
   const mentions = parseChatMentions(text, bundle?.entries ?? []);
-  await updateChatItem({
-    ...message,
-    text,
-    editedAt: now,
-    ...(mentions.length > 0 ? { mentions } : { mentions: undefined }),
-  });
+  await updateChatItem(
+    {
+      ...message,
+      text,
+      editedAt: now,
+      ...(mentions.length > 0 ? { mentions } : { mentions: undefined }),
+    },
+    message,
+  );
   return { ok: true };
 }
 
@@ -3219,7 +3243,7 @@ export async function reportTournamentChat(input: {
   }
   const reportedBy = [...new Set([...(message.reportedBy ?? []), input.user.id])];
   if (reportedBy.length !== (message.reportedBy ?? []).length) {
-    await updateChatItem({ ...message, reportedBy });
+    await updateChatItem({ ...message, reportedBy }, message);
     await appendAuditLog(tournament.id, {
       actorUserId: input.user.id,
       actorHandle: input.user.handle,
@@ -3292,13 +3316,16 @@ export async function voteTournamentPoll(input: {
   if (!message.poll.options.some((o) => o.id === input.optionId)) {
     return { ok: false, error: "Unknown option.", status: 400 };
   }
-  await updateChatItem({
-    ...message,
-    poll: {
-      ...message.poll,
-      votes: { ...message.poll.votes, [input.user.id]: input.optionId },
+  await updateChatItem(
+    {
+      ...message,
+      poll: {
+        ...message.poll,
+        votes: { ...message.poll.votes, [input.user.id]: input.optionId },
+      },
     },
-  });
+    message,
+  );
   return { ok: true };
 }
 
@@ -3317,7 +3344,7 @@ export async function closeTournamentPoll(input: {
   if (message.kind !== "poll" || !message.poll) {
     return { ok: false, error: "That message is not a poll.", status: 400 };
   }
-  await updateChatItem({ ...message, poll: { ...message.poll, closed: true } });
+  await updateChatItem({ ...message, poll: { ...message.poll, closed: true } }, message);
   return { ok: true };
 }
 
@@ -3343,10 +3370,13 @@ export async function deleteTournamentChat(input: {
   // loaded chat window; older snapshots keep only a neutral placeholder).
   const children = (bundle?.chat ?? []).filter((c) => c.parentId === input.chatId && c.replyTo);
   for (const child of children) {
-    await updateChatItem({
-      ...child,
-      replyTo: { handle: child.replyTo!.handle, text: "Message deleted" },
-    }).catch(() => null);
+    await updateChatItem(
+      {
+        ...child,
+        replyTo: { handle: child.replyTo!.handle, text: "Message deleted" },
+      },
+      child,
+    ).catch(() => null);
   }
   return { ok: true };
 }
