@@ -3057,9 +3057,20 @@ export function stopTournamentSweeper(): void {
  * acceptable for reactions/edits/votes). Swap for a patch mutation when a
  * Convex deploy is next available.
  */
+async function appendChatItem(item: TournamentChatItem): Promise<void> {
+  try {
+    await convexMutation(api.tournaments.appendChat, { item });
+  } catch {
+    // One retry for transient Convex hiccups (the insert is transactional —
+    // a failed call means nothing landed, so a retry cannot duplicate).
+    await new Promise((r) => setTimeout(r, 250));
+    await convexMutation(api.tournaments.appendChat, { item });
+  }
+}
+
 async function updateChatItem(next: TournamentChatItem): Promise<void> {
   await convexMutation(api.tournaments.deleteChat, { id: next.id });
-  await convexMutation(api.tournaments.appendChat, { item: next });
+  await appendChatItem(next);
 }
 
 export async function postTournamentChat(input: {
@@ -3120,7 +3131,7 @@ export async function postTournamentChat(input: {
     ...(mentions.length > 0 ? { mentions } : {}),
     ...(input.parentId ? { parentId: input.parentId, replyTo } : {}),
   };
-  await convexMutation(api.tournaments.appendChat, { item });
+  await appendChatItem(item);
   return { ok: true, item };
 }
 
@@ -3259,7 +3270,7 @@ export async function createTournamentPoll(input: {
       votes: {},
     },
   };
-  await convexMutation(api.tournaments.appendChat, { item });
+  await appendChatItem(item);
   return { ok: true, item };
 }
 

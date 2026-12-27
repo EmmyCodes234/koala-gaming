@@ -102,12 +102,15 @@ export function TournamentChat({
   slug,
   messages,
   isCrew = false,
+  canModerate = false,
   onChanged,
   onUnreadChange,
 }: {
   slug: string;
   messages: TournamentChatItem[];
   isCrew?: boolean;
+  /** Host/director: server-side permission for delete-any, polls. */
+  canModerate?: boolean;
   onChanged: () => void;
   onUnreadChange?: (mentionCount: number) => void;
 }) {
@@ -120,6 +123,8 @@ export function TournamentChat({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editText, setEditText] = useState("");
   const [reportedIds, setReportedIds] = useState<Set<string>>(new Set());
+  const [failedSend, setFailedSend] = useState<{ text: string; parentId?: string } | null>(null);
+  const [emoteOpen, setEmoteOpen] = useState(false);
   const [pollOpen, setPollOpen] = useState(false);
   const [pollQuestion, setPollQuestion] = useState("");
   const [pollOptions, setPollOptions] = useState<string[]>(["", ""]);
@@ -237,7 +242,10 @@ export function TournamentChat({
     if (ok) {
       setText("");
       setReplyTo(null);
+      setFailedSend(null);
       stickRef.current = true;
+    } else {
+      setFailedSend({ text: clean, parentId });
     }
   };
 
@@ -303,9 +311,16 @@ export function TournamentChat({
         className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-3 py-3 max-lg:max-h-[320px]"
       >
         {visible.length === 0 ? (
-          <p className="text-[12.5px] text-muted">
-            No messages yet. Say hello — pairings and results still appear in the room feed.
-          </p>
+          <div className="flex h-full flex-col items-center justify-center px-6 py-10 text-center">
+            <span className="text-[52px] leading-none">
+              <KoalaEmote kind="koala-happy" />
+            </span>
+            <p className="mt-3 text-[14px] font-bold text-ink">Say hello to the room</p>
+            <p className="mt-1 max-w-[260px] text-[12px] leading-relaxed text-muted">
+              Pairings and results still appear in the room feed. Be the first to break the ice
+              below.
+            </p>
+          </div>
         ) : (
           visible.map((m, i) => {
             const prev = visible[i - 1];
@@ -318,7 +333,7 @@ export function TournamentChat({
               prev.kind !== "poll" &&
               m.createdAt - prev.createdAt < 120_000;
             const mine = user?.id !== undefined && m.userId === user.id;
-            const canDelete = mine || isCrew;
+            const canDelete = mine || canModerate;
             const canEdit =
               mine && Date.now() - m.createdAt < CHAT_EDIT_WINDOW_MS && m.kind !== "poll";
             const showDivider = i === firstUnreadIdx && lastReadAt > 0;
@@ -364,7 +379,10 @@ export function TournamentChat({
                             <CountryFlag code={m.countryCode} className="h-3 w-4 shrink-0" />
                           </span>
                         )}
-                        <span className="text-[10.5px] tabular-nums text-muted-2">
+                        <span
+                          className="text-[10.5px] tabular-nums text-muted-2"
+                          title={new Date(m.createdAt).toLocaleString()}
+                        >
                           {formatRelativeAge(m.createdAt)}
                         </span>
                         {m.editedAt && (
@@ -452,7 +470,7 @@ export function TournamentChat({
                             {pollTotal} vote{pollTotal === 1 ? "" : "s"}
                             {m.poll!.closed ? " · Closed" : ""}
                           </span>
-                          {isCrew && !m.poll!.closed && (
+                          {canModerate && !m.poll!.closed && (
                             <button
                               type="button"
                               onClick={() => void call({ action: "poll_close", id: m.id })}
@@ -565,9 +583,33 @@ export function TournamentChat({
         )}
       </div>
       {error && (
-        <p role="alert" className="px-4 pb-1 text-[11.5px] font-semibold text-crimson-ink">
-          {error}
-        </p>
+        <div
+          role="alert"
+          className="mx-3 mb-2 flex shrink-0 items-center gap-2 rounded-[10px] border border-crimson/30 bg-crimson/10 px-3 py-2 text-[12px] font-semibold text-crimson-ink"
+        >
+          <span className="min-w-0 flex-1">{error}</span>
+          {failedSend && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void sendMessage(failedSend.text, failedSend.parentId)}
+              className="shrink-0 cursor-pointer font-extrabold underline underline-offset-2 disabled:opacity-50"
+            >
+              Retry
+            </button>
+          )}
+          <button
+            type="button"
+            aria-label="Dismiss"
+            onClick={() => {
+              setError(null);
+              setFailedSend(null);
+            }}
+            className="shrink-0 cursor-pointer font-bold"
+          >
+            ✕
+          </button>
+        </div>
       )}
       {replyTo && (
         <div className="flex shrink-0 items-center gap-2 border-t border-line bg-rail/60 px-3 py-1.5 text-[11px] text-muted">
@@ -585,7 +627,7 @@ export function TournamentChat({
           </button>
         </div>
       )}
-      {pollOpen && isCrew && (
+      {pollOpen && canModerate && (
         <div className="shrink-0 space-y-1.5 border-t border-line px-3 py-2.5">
           <input
             value={pollQuestion}
@@ -671,16 +713,45 @@ export function TournamentChat({
           aria-label="Message the room"
           className="min-h-[40px] min-w-0 flex-1 rounded-[8px] border border-line-strong bg-rail px-3 text-[13px] text-ink placeholder:text-muted-2 focus:border-gold focus:outline-none"
         />
-        <button
-          type="button"
-          aria-label="Insert Koala emote"
-          disabled={!user}
-          onClick={() => setText((t) => (t.trim() ? `${t} :koala-happy:` : ":koala-happy:"))}
-          className="shrink-0 cursor-pointer rounded-[8px] border border-line bg-surface px-2 py-1.5 disabled:opacity-50"
-        >
-          <KoalaEmote kind="koala-happy" />
-        </button>
-        {isCrew && (
+        {text.length > 240 && (
+          <span className="shrink-0 text-[10px] tabular-nums text-muted-2">{text.length}/300</span>
+        )}
+        <span className="relative shrink-0">
+          <button
+            type="button"
+            aria-label="Insert Koala emote"
+            aria-expanded={emoteOpen}
+            disabled={!user}
+            onClick={() => setEmoteOpen((v) => !v)}
+            className="flex cursor-pointer items-center justify-center rounded-[8px] border border-line bg-surface px-2 py-1.5 text-[18px] disabled:opacity-50"
+          >
+            <KoalaEmote kind="koala-happy" />
+          </button>
+          {emoteOpen && (
+            <span className="absolute right-0 bottom-full z-20 mb-2 grid w-[196px] grid-cols-4 gap-1 rounded-[12px] border border-line-strong bg-surface p-2 shadow-xl">
+              {[...EMOTE_KINDS].map((kind) => (
+                <button
+                  key={kind}
+                  type="button"
+                  aria-label={`Insert ${kind}`}
+                  title={kind}
+                  onClick={() => {
+                    setText((t) => (t.trim() ? `${t} :${kind}:` : `:${kind}:`));
+                    setEmoteOpen(false);
+                    inputRef.current?.focus();
+                  }}
+                  className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-[10px] text-[26px] transition hover:bg-rail"
+                >
+                  <KoalaEmote kind={kind} />
+                </button>
+              ))}
+              <span className="col-span-4 px-1 pt-0.5 text-[10px] leading-relaxed text-muted-2">
+                Koala emotes — insert into your message
+              </span>
+            </span>
+          )}
+        </span>
+        {canModerate && (
           <button
             type="button"
             aria-expanded={pollOpen}

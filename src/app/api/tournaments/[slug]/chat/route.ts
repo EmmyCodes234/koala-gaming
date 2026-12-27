@@ -37,6 +37,31 @@ export async function POST(
     question?: string;
     options?: string[];
   };
+  try {
+    return await dispatchChatAction(body, slug, user);
+  } catch (err) {
+    console.error("[chat] unhandled error", err);
+    return NextResponse.json(
+      { error: "Chat had a hiccup — please try sending again." },
+      { status: 500 },
+    );
+  }
+}
+
+async function dispatchChatAction(
+  body: {
+    text?: string;
+    action?: string;
+    id?: string;
+    emoji?: string;
+    optionId?: string;
+    parentId?: string;
+    question?: string;
+    options?: string[];
+  },
+  slug: string,
+  user: NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>,
+) {
   const fail = (res: { error: string; status: number }) =>
     NextResponse.json({ error: res.error }, { status: res.status });
   const ok = (extra?: Record<string, unknown>) =>

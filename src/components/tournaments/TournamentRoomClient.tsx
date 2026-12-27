@@ -1525,6 +1525,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                   slug={slug}
                   messages={room.chat ?? []}
                   isCrew={room.isCrew}
+                  canModerate={room.myRole === "host" || room.myRole === "director"}
                   onChanged={() => void refresh()}
                   onUnreadChange={setChatMentionCount}
                 />

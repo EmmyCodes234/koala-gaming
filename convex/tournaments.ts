@@ -157,7 +157,7 @@ export const getRoomBundle = query({
       .query("tournamentChat")
       .withIndex("by_tournamentId_and_createdAt", (q) => q.eq("tournamentId", args.tournamentId))
       .order("desc")
-      .take(60);
+      .take(250);
 
     return {
       tournament: tournament.data,
