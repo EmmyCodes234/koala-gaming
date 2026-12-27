@@ -460,12 +460,12 @@ function StandingsList({
         </p>
       )}
       <div className="divide-y divide-line">
-        <div className="grid grid-cols-[auto_minmax(0,1fr)_28px_28px_auto_20px] items-stretch gap-x-1.5 border-b border-line px-4 py-2.5 text-[10.5px] font-bold tracking-[0.08em] text-muted-2 uppercase sm:grid-cols-[48px_minmax(0,1fr)_52px_52px_108px_28px] sm:gap-x-0 sm:px-5">
+        <div className="grid grid-cols-[28px_minmax(0,1fr)_30px_30px_52px_20px] items-stretch border-b border-line px-4 py-2.5 text-[10.5px] font-bold tracking-[0.08em] text-muted-2 uppercase sm:grid-cols-[48px_minmax(0,1fr)_52px_52px_108px_28px] sm:px-5">
           <span aria-hidden="true" />
-          <span className="flex items-center">Player</span>
+          <span className="flex items-center pr-2">Player</span>
           <span className="flex items-center justify-center border-l border-line">W</span>
           <span className="flex items-center justify-center border-l border-line">L</span>
-          <span className="flex items-center justify-end border-l border-line sm:pr-2">Spread</span>
+          <span className="flex items-center justify-end border-l border-line pr-1 pl-2 sm:pr-2">Spread</span>
           <span aria-hidden="true" />
         </div>
         {rows.map((row) => {
@@ -496,16 +496,16 @@ function StandingsList({
                     );
                   }
                 }}
-                className="grid w-full min-h-[48px] cursor-pointer grid-cols-[auto_minmax(0,1fr)_28px_28px_auto_20px] items-stretch gap-x-1.5 px-4 py-1.5 text-left transition hover:bg-surface-2 sm:grid-cols-[48px_minmax(0,1fr)_52px_52px_108px_28px] sm:gap-x-0 sm:px-5 sm:py-0"
+                className="grid w-full min-h-[48px] cursor-pointer grid-cols-[28px_minmax(0,1fr)_30px_30px_52px_20px] items-stretch px-4 py-1.5 text-left transition hover:bg-surface-2 sm:grid-cols-[48px_minmax(0,1fr)_52px_52px_108px_28px] sm:px-5 sm:py-0"
               >
                 <span className="flex shrink-0 items-center justify-center sm:justify-start sm:pl-1">
                   <span
                     className={
-                      row.rank === 1
+                      row.rank === 1 && !row.tied
                         ? "flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-gold px-1 text-[11px] font-extrabold tabular-nums text-[#201806]"
-                        : row.rank === 2
+                        : row.rank === 2 && !row.tied
                           ? "flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-[#dcdcdc] px-1 text-[11px] font-extrabold tabular-nums text-[#333333]"
-                          : row.rank === 3
+                          : row.rank === 3 && !row.tied
                             ? "flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-[#e3a76f] px-1 text-[11px] font-extrabold tabular-nums text-[#3a2110]"
                             : "min-w-6 shrink-0 px-1 text-center text-[13.5px] font-bold tabular-nums text-ink"
                     }
@@ -513,7 +513,7 @@ function StandingsList({
                     {formatStandingRank(row.rank, row.tied)}
                   </span>
                 </span>
-                <div className="flex min-w-0 flex-col justify-center">
+                <div className="flex min-w-0 flex-col justify-center pr-2">
                     <div className="flex min-w-0 items-center gap-1.5">
                       <button
                         type="button"
@@ -531,7 +531,7 @@ function StandingsList({
                         </span>
                       </button>
                       {row.entry.countryCode && (
-                        <span className="shrink-0">
+                        <span className="hidden shrink-0 min-[480px]:block">
                           <CountryFlag code={row.entry.countryCode} className="h-3 w-4 shrink-0" />
                         </span>
                       )}
@@ -557,7 +557,7 @@ function StandingsList({
                     <span className="ml-1 text-[11px] font-medium text-muted">({row.entry.draws}D)</span>
                   )}
                 </span>
-                <span className={`flex items-center justify-end border-l border-line text-[13px] font-bold tabular-nums sm:pr-2 sm:text-[14px] ${spreadTextClass}`}>
+                <span className={`flex items-center justify-end border-l border-line pr-1 pl-2 text-[13px] font-bold tabular-nums sm:pr-2 sm:text-[14px] ${spreadTextClass}`}>
                   {formatSpread(row.entry.spread)}
                 </span>
                 <span
