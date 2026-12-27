@@ -624,12 +624,18 @@ export async function getPlayerActivitySnapshot(
 async function putGame(game: StoredGameRecord, expectedUpdatedAt?: number): Promise<void> {
   await convexMutation(api.games.put, { game, expectedUpdatedAt });
   if (game.status === "done" && game.tournamentMeta) {
-    try {
+    // Filing (table slip + standings recompute) must not block the move
+    // response: the finishing player's board settles from the game write
+    // itself, and filing is idempotent per game (recordTableResult dedupes
+    // by gameId; crew slips are never overwritten), so fire-and-forget here
+    // keeps the final move instant while standings catch up ~1s later.
+    const snapshot = game;
+    void (async () => {
       const { recordTournamentGameResult } = await import("./tournamentStore");
-      await recordTournamentGameResult(game);
-    } catch (err) {
+      await recordTournamentGameResult(snapshot);
+    })().catch((err) => {
       console.error("Failed to file tournament score slip:", err);
-    }
+    });
   }
 }
 

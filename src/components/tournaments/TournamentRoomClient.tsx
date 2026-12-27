@@ -712,6 +712,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
   const [leftTab, setLeftTab] = useState<"players" | "room" | "chat">("players");
   const [copiedLink, setCopiedLink] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
+  const refreshSeqRef = useRef(0);
   const disputeDialogRef = useRef<HTMLDivElement>(null);
   useDialogFocus(disputeDialogRef, {
     enabled: Boolean(disputeTable),
@@ -719,14 +720,17 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
   });
 
   const refresh = useCallback(async () => {
+    const seq = ++refreshSeqRef.current;
     try {
       const res = await fetch(`/api/tournaments/${slug}`, { cache: "no-store" });
+      if (seq !== refreshSeqRef.current) return;
       if (!res.ok) {
         if (res.status === 404) setError("Tournament not found.");
         else setLoadFailed(true);
         return;
       }
       const data = (await res.json()) as TournamentRoomSnapshot;
+      if (seq !== refreshSeqRef.current) return;
       setRoom(data);
       setLoadFailed(false);
       if (data.tournament.status === "draft" && data.isCrew) {
@@ -734,7 +738,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
       }
     } catch {
       // Keep last known snapshot but say we're out of touch.
-      setLoadFailed(true);
+      if (seq === refreshSeqRef.current) setLoadFailed(true);
     } finally {
       setLoading(false);
     }

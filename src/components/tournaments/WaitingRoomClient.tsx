@@ -114,6 +114,7 @@ export function WaitingRoomClient({
   const autoSeatedRef = useRef(false);
   const redirectedGameIdRef = useRef<string | null>(null);
   const fetchInFlightRef = useRef(false);
+  const fetchQueuedRef = useRef(false);
   const beatInFlightRef = useRef(false);
 
   const syncOfflineCount = useCallback(() => {
@@ -144,9 +145,16 @@ export function WaitingRoomClient({
   const fetchSnapshotRef = useRef<() => Promise<void>>(async () => {});
 
   const fetchSnapshot = useCallback(async () => {
-    if (fetchInFlightRef.current) return;
-    fetchInFlightRef.current = true;
-    try {
+    if (fetchInFlightRef.current) {
+      // Queue one trailing fetch instead of dropping the update (dropped
+      // updates previously waited for the next poll/watcher event).
+      fetchQueuedRef.current = true;
+      return;
+    }
+    do {
+      fetchQueuedRef.current = false;
+      fetchInFlightRef.current = true;
+      try {
       const res = await fetch(`/api/tournaments/${slug}/tables/${tableNumber}`, {
         cache: "no-store",
       });
@@ -163,13 +171,14 @@ export function WaitingRoomClient({
       setSnap(data);
       setLoadFailed(false);
       setNow(Date.now());
-    } catch {
-      // Keep last known snapshot, but don't pretend we're connected.
-      setLoadFailed(true);
-    } finally {
-      fetchInFlightRef.current = false;
-      setLoading(false);
-    }
+      } catch {
+        // Keep last known snapshot, but don't pretend we're connected.
+        setLoadFailed(true);
+      } finally {
+        fetchInFlightRef.current = false;
+        setLoading(false);
+      }
+    } while (fetchQueuedRef.current);
   }, [slug, tableNumber]);
 
   fetchSnapshotRef.current = fetchSnapshot;

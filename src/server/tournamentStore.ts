@@ -1857,25 +1857,27 @@ export async function recordTournamentGameResult(game: StoredGameRecord): Promis
     { userId: game.playerOne.userId, idx: 0 },
     { userId: game.playerTwo.userId, idx: 1 },
   ];
-  for (const u of players) {
-    if (!u.userId) continue;
-    const entry = bundle.entries.find((e) => e.userId === u.userId);
-    if (!entry) continue;
-    const myBestMove = game.moves
-      .filter(
-        (m) =>
-          m.kind === "play" &&
-          m.playerIndex === u.idx &&
-          !(m.challenged && m.challengeResult === "upheld"),
-      )
-      .sort((a, b) => b.points - a.points)[0];
-    if (!myBestMove) continue;
-    await mutateEntry(entry.id, (fresh) =>
-      !fresh.bestWord || myBestMove.points > fresh.bestWord.points
-        ? { ...fresh, bestWord: { word: myBestMove.word, points: myBestMove.points } }
-        : null,
-    );
-  }
+  await Promise.all(
+    players.map(async (u) => {
+      if (!u.userId) return;
+      const entry = bundle.entries.find((e) => e.userId === u.userId);
+      if (!entry) return;
+      const myBestMove = game.moves
+        .filter(
+          (m) =>
+            m.kind === "play" &&
+            m.playerIndex === u.idx &&
+            !(m.challenged && m.challengeResult === "upheld"),
+        )
+        .sort((a, b) => b.points - a.points)[0];
+      if (!myBestMove) return;
+      await mutateEntry(entry.id, (fresh) =>
+        !fresh.bestWord || myBestMove.points > fresh.bestWord.points
+          ? { ...fresh, bestWord: { word: myBestMove.word, points: myBestMove.points } }
+          : null,
+      );
+    }),
+  );
   await recomputeAndSaveStandings(tournamentId);
 
   await appendFeedItem(tournamentId, {
@@ -2260,6 +2262,7 @@ export async function publishCustomRound(
   }
 
   const createdTables: TournamentTable[] = [];
+  const pairTables: TournamentTable[] = [];
   let tableNumber = 1;
   for (const pair of resolvedPairs) {
     const k =
@@ -2305,12 +2308,20 @@ export async function publishCustomRound(
       lookers: [],
       updatedAt: now,
     };
-    createdTables.push(
-      await convexMutation<TournamentTable>(api.tournaments.putTable, { table: tbl }),
-    );
+    pairTables.push(tbl);
     tableNumber += 1;
   }
+  // Independent rows: write them concurrently instead of one Convex
+  // round-trip per table (the sequential version made Publish feel hung).
+  createdTables.push(
+    ...(await Promise.all(
+      pairTables.map((tbl) =>
+        convexMutation<TournamentTable>(api.tournaments.putTable, { table: tbl }),
+      ),
+    )),
+  );
 
+  const byeTables: TournamentTable[] = [];
   for (const byeEntry of byeEntries) {
     const byeSlip: ScoreSlip = {
       version: 1,
@@ -2354,11 +2365,16 @@ export async function publishCustomRound(
       slipsHistory: [byeSlip],
       updatedAt: now,
     };
-    createdTables.push(
-      await convexMutation<TournamentTable>(api.tournaments.putTable, { table: byeTable }),
-    );
+    byeTables.push(byeTable);
     tableNumber += 1;
   }
+  createdTables.push(
+    ...(await Promise.all(
+      byeTables.map((tbl) =>
+        convexMutation<TournamentTable>(api.tournaments.putTable, { table: tbl }),
+      ),
+    )),
+  );
 
   await recomputeAndSaveStandings(tournament.id);
 
@@ -2502,11 +2518,14 @@ export async function repairUnstartedRound(
 
 const recomputeChains = new Map<string, Promise<void>>();
 
-async function recomputeAndSaveStandings(tournamentId: string): Promise<void> {
+async function recomputeAndSaveStandings(
+  tournamentId: string,
+  opts?: { repair?: boolean },
+): Promise<void> {
   const prev = recomputeChains.get(tournamentId) ?? Promise.resolve();
   const next: Promise<void> = prev
     .catch(() => undefined)
-    .then(() => recomputeAndSaveStandingsOnce(tournamentId));
+    .then(() => recomputeAndSaveStandingsOnce(tournamentId, opts?.repair ?? false));
   const tracked = next.catch(() => undefined);
   recomputeChains.set(tournamentId, tracked);
   void tracked.then(() => {
@@ -2515,7 +2534,10 @@ async function recomputeAndSaveStandings(tournamentId: string): Promise<void> {
   return next;
 }
 
-async function recomputeAndSaveStandingsOnce(tournamentId: string): Promise<void> {
+async function recomputeAndSaveStandingsOnce(
+  tournamentId: string,
+  isRepairPass = false,
+): Promise<void> {
   const bundle = await convexQuery<RawRoomBundle | null>(api.tournaments.getRoomBundle, {
     tournamentId,
   });
@@ -2553,29 +2575,56 @@ async function recomputeAndSaveStandingsOnce(tournamentId: string): Promise<void
   // loop must survive the recompute instead of being overwritten by it.
   // Entries are independent rows: patch concurrently instead of queueing
   // a dozen sequential round-trips ahead of live player actions.
+  // Diff-first: a single finished game changes exactly two entries, so the
+  // usual recompute writes 2 patches instead of storming every entry (each
+  // patch also touches the tournament row, which fired a room refresh per
+  // patch — the mid-storm partial-standings symptom). Failed patches retry
+  // a few times and then queue one repair pass (below) instead of being
+  // silently dropped until some later result happens to re-trigger us.
+  const beforeById = new Map(bundle.entries.map((e) => [e.id, e]));
+  let patchFailures = 0;
   await Promise.all(
     recomputed.map(async (e) => {
+      const before = beforeById.get(e.id);
+      const patch: Record<string, number> = {};
+      const statFields = [
+        "wins",
+        "losses",
+        "draws",
+        "points",
+        "spread",
+        "firsts",
+        "byes",
+        "gamesPlayed",
+        "highGame",
+      ] as const;
+      for (const f of statFields) {
+        if (!before || before[f] !== e[f]) patch[f] = e[f];
+      }
       const live = liveRatings[e.userId]?.[bucket];
-      try {
-        await convexMutation(api.tournaments.patchEntry, {
-          entryId: e.id,
-          patch: {
-            wins: e.wins,
-            losses: e.losses,
-            draws: e.draws,
-            points: e.points,
-            spread: e.spread,
-            firsts: e.firsts,
-            byes: e.byes,
-            gamesPlayed: e.gamesPlayed,
-            highGame: e.highGame,
-            ...(typeof live === "number" && Number.isFinite(live)
-              ? { currentRating: live }
-              : {}),
-          },
-        });
-      } catch (err) {
-        console.error("[tournaments] standings patch failed for entry", e.id, err);
+      if (
+        typeof live === "number" &&
+        Number.isFinite(live) &&
+        (!before || before.currentRating !== live)
+      ) {
+        patch.currentRating = live;
+      }
+      if (Object.keys(patch).length === 0) return;
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        try {
+          await convexMutation(api.tournaments.patchEntry, {
+            entryId: e.id,
+            patch,
+          });
+          return;
+        } catch (err) {
+          if (attempt < 2) {
+            await new Promise((r) => setTimeout(r, 120 * (attempt + 1)));
+          } else {
+            patchFailures += 1;
+            console.error("[tournaments] standings patch failed for entry", e.id, err);
+          }
+        }
       }
     }),
   );
@@ -2584,6 +2633,14 @@ async function recomputeAndSaveStandingsOnce(tournamentId: string): Promise<void
       const rTables = bundle.tables.filter((t) => t.roundNumber === round.roundNumber);
       const doneCount = rTables.filter((t) => t.status === "recorded").length;
       const allDone = rTables.length > 0 && doneCount === rTables.length;
+      const nextStatus = allDone ? "complete" : "open";
+      if (
+        round.totalTables === rTables.length &&
+        round.completedTables === doneCount &&
+        round.status === nextStatus
+      ) {
+        return;
+      }
       try {
         await convexMutation(api.tournaments.putRound, {
           round: {
@@ -2603,6 +2660,21 @@ async function recomputeAndSaveStandingsOnce(tournamentId: string): Promise<void
       }
     }),
   );
+
+  // Self-heal: if any entry patch still failed after retries, queue exactly
+  // one repair pass through the same per-tournament chain (fresh bundle, so
+  // it re-derives and re-patches only what is still stale). Fire-and-forget:
+  // awaiting a chained recompute from inside the chain would deadlock.
+  if (patchFailures > 0 && !isRepairPass) {
+    console.error(
+      "[tournaments] queueing standings repair pass",
+      tournamentId,
+      `${patchFailures} patch(es) failed`,
+    );
+    void recomputeAndSaveStandings(tournamentId, { repair: true }).catch((err) => {
+      console.error("[tournaments] standings repair pass failed", tournamentId, err);
+    });
+  }
 }
 
 /**

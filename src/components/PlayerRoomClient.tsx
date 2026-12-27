@@ -273,6 +273,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   const badgesClaimedRef = useRef<string>("");
   const pollErrorsRef = useRef(0);
   const fetchInFlightRef = useRef(false);
+  const fetchQueuedRef = useRef(false);
   const readySentGameRef = useRef<string>("");
   const lowTimeSoundRef = useRef<string>("");
   const timeoutCheckRef = useRef<string>("");
@@ -416,9 +417,17 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   // Fetch initial game + poll for friend joins, opponent moves, or chat
   const fetchGame = useCallback(
     async (withJoin = false) => {
-      if (fetchInFlightRef.current) return;
-      fetchInFlightRef.current = true;
-      try {
+      if (fetchInFlightRef.current) {
+        // A revision landed mid-fetch: queue one trailing fetch instead of
+        // dropping the update (the dropped update previously waited for the
+        // 8s fallback poll — the "move appears late" symptom).
+        fetchQueuedRef.current = true;
+        return;
+      }
+      do {
+        fetchQueuedRef.current = false;
+        fetchInFlightRef.current = true;
+        try {
         const res = await fetch(
           `/api/games/${encodeURIComponent(gameId)}?view=play`,
           { cache: "no-store" },
@@ -506,12 +515,13 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
           }
           return next;
         });
-      } catch {
-        pollErrorsRef.current += 1;
-        if (pollErrorsRef.current >= 2) setSyncDegraded(true);
-      } finally {
-        fetchInFlightRef.current = false;
-      }
+        } catch {
+          pollErrorsRef.current += 1;
+          if (pollErrorsRef.current >= 2) setSyncDegraded(true);
+        } finally {
+          fetchInFlightRef.current = false;
+        }
+      } while (fetchQueuedRef.current);
     },
     [gameId, inviteToken],
   );
