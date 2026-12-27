@@ -8,6 +8,7 @@ import {
   formatEventStateWord,
   formatTournamentSummaryLine,
   intentLabel,
+  prizePoolForPlayers,
   type HostHouseRules,
   type PairingIntent,
   type TournamentRecord,
@@ -21,7 +22,7 @@ import type { NoticeboardSnapshot } from "@/server/tournamentStore";
 import { AppShell, openAuthModal } from "../AppShell";
 import { useAuth } from "../AuthProvider";
 import { TournamentNoticeboardWatcher } from "../ConvexRealtime";
-import { ErrorBanner, LexiconBadge, PageHeader, Panel } from "../lobby/LobbyBits";
+import { ErrorBanner, LexiconBadge, Panel } from "../lobby/LobbyBits";
 import { NextUpStrip } from "./NextUpStrip";
 
 type FilterState = {
@@ -46,7 +47,23 @@ function formatStartsLabel(startsAt: number, status: TournamentRecord["status"])
   });
 }
 
-function EventRow({
+function relativeStartLabel(startsAt: number, status: TournamentRecord["status"]): string {
+  if (status === "live") return "Live now";
+  const diff = startsAt - Date.now();
+  if (diff <= 0) return formatStartsLabel(startsAt, status);
+  const mins = Math.round(diff / 60_000);
+  if (mins < 60) return `Starts in ${mins}m`;
+  const hours = Math.round(diff / 3_600_000);
+  if (hours < 24) return `Starts in ${hours}h`;
+  const days = Math.round(diff / 86_400_000);
+  return `Starts in ${days}d`;
+}
+
+function fmtNgn(n: number): string {
+  return `\u20a6${Math.round(n).toLocaleString("en-US")}`;
+}
+
+function EventCard({
   tournament,
   playerCount,
 }: {
@@ -57,56 +74,85 @@ function EventRow({
   const stateWord = formatEventStateWord(tournament.status);
   const isLive = tournament.status === "live";
   const isOpen = tournament.status === "registration";
+  const full = tournament.capacity > 0 && playerCount >= tournament.capacity;
+  const pct =
+    tournament.capacity > 0
+      ? Math.min(100, Math.round((playerCount / tournament.capacity) * 100))
+      : 0;
+  const summary = formatTournamentSummaryLine(tournament);
+  const pool = tournament.prizes ? prizePoolForPlayers(tournament.prizes, playerCount) : null;
 
   return (
     <Link
       href={href}
       onClick={() => playTactileCue("tick")}
-      className="group flex items-center gap-3 px-4 py-3.5 transition hover:bg-surface-2 sm:gap-4 sm:px-5"
+      className="group block rounded-[16px] border border-line bg-surface p-4 shadow-[0_2px_10px_rgba(6,18,12,0.06)] transition hover:border-gold/60 hover:shadow-[0_10px_28px_rgba(6,18,12,0.12)] sm:p-5"
     >
-      <div className="min-w-0 flex-1">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="break-words text-[15px] font-semibold text-ink">
-            {tournament.name}
-          </span>
-          <LexiconBadge dictionary={tournament.rules.dictionary === "NWL23" ? "NWL23" : "CSW24"} />
-        </div>
-        <p className="mt-1 break-words text-[12px] leading-relaxed text-muted">
-          {formatStartsLabel(tournament.startsAt, tournament.status)} &middot;{" "}
-          {formatTournamentSummaryLine(tournament)}
-        </p>
-      </div>
-
-      <div className="flex shrink-0 flex-col items-end gap-0.5 text-right">
+      <div className="flex items-center gap-2">
         <span
-          className={`inline-flex items-center gap-1 text-[11px] font-bold whitespace-nowrap ${
-            isLive ? "text-emerald-ink" : isOpen ? "text-gold-ink" : "text-muted-2"
+          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-extrabold ${
+            isLive
+              ? "bg-emerald/15 text-emerald-ink"
+              : isOpen
+                ? "bg-gold/15 text-gold-ink"
+                : "bg-wash text-muted"
           }`}
         >
           {isLive && <span className="h-1.5 w-1.5 animate-live-breath rounded-full bg-emerald" />}
           {stateWord}
         </span>
-        <span className="text-[11px] font-semibold tabular-nums whitespace-nowrap text-muted-2">
-          {playerCount}/{tournament.capacity} players
-        </span>
+        <LexiconBadge dictionary={tournament.rules.dictionary === "NWL23" ? "NWL23" : "CSW24"} />
+        <svg
+          width="15"
+          height="15"
+          viewBox="0 0 24 24"
+          fill="none"
+          aria-hidden="true"
+          className="ml-auto shrink-0 text-muted-2 transition group-hover:translate-x-0.5 group-hover:text-ink"
+        >
+          <path
+            d="M5 12h13M13 6l6 6-6 6"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
       </div>
 
-      <svg
-        width="15"
-        height="15"
-        viewBox="0 0 24 24"
-        fill="none"
-        aria-hidden="true"
-        className="shrink-0 text-muted-2 transition group-hover:translate-x-0.5 group-hover:text-ink"
-      >
-        <path
-          d="M5 12h13M13 6l6 6-6 6"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
+      <div className="mt-2.5 line-clamp-2 text-[17px] leading-snug font-extrabold text-ink transition-colors group-hover:text-gold-ink">
+        {tournament.name}
+      </div>
+      <p className="mt-1 truncate text-[12.5px] text-muted" title={summary}>
+        {relativeStartLabel(tournament.startsAt, tournament.status)} &middot; {summary}
+      </p>
+
+      <div className="mt-3.5 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="flex min-w-[150px] flex-1 items-center gap-2 sm:flex-none">
+          <div className="h-1.5 w-24 overflow-hidden rounded-full bg-rail" aria-hidden="true">
+            <div
+              className={`h-full rounded-full ${full ? "bg-emerald" : "bg-gold"}`}
+              style={{ width: `${pct}%` }}
+            />
+          </div>
+          <span className="text-[11.5px] font-semibold whitespace-nowrap tabular-nums text-muted">
+            {playerCount}/{tournament.capacity}
+            {full ? " · Full" : " players"}
+          </span>
+        </div>
+        {pool !== null && tournament.prizes && (
+          <span
+            className="inline-flex items-center rounded-full border border-gold/50 bg-gold/10 px-2.5 py-1 text-[11.5px] font-extrabold whitespace-nowrap tabular-nums text-gold-ink"
+            title={`${fmtNgn(tournament.prizes.baseAmountNgn)} + ${fmtNgn(tournament.prizes.perPlayerAmountNgn)} per player`}
+          >
+            {fmtNgn(pool)}
+            {tournament.prizes.perPlayerAmountNgn > 0 && playerCount < tournament.capacity
+              ? "+"
+              : ""}{" "}
+            prize pool
+          </span>
+        )}
+      </div>
     </Link>
   );
 }
@@ -835,10 +881,30 @@ export function NoticeboardClient({ initialCreateOpen = false }: { initialCreate
     <AppShell active="tournaments">
       <TournamentNoticeboardWatcher onChange={() => void refresh()} />
       <div className="mx-auto w-full max-w-[1120px] px-5 pt-6 pb-14 sm:px-7 sm:pt-8">
-        <PageHeader
-          title="Tournaments"
-          description="Online arenas and in-person club nights. Find one to join, or start your own."
-        />
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+          <div className="min-w-0">
+            <span className="inline-flex items-center rounded-full bg-gold px-3 py-1 text-[11px] font-extrabold tracking-[0.08em] text-[#201806] uppercase">
+              Clubroom tournaments
+            </span>
+            <h1 className="mt-3 text-[32px] leading-[1.05] font-extrabold tracking-[-0.02em] text-ink sm:text-[40px]">
+              Find your next game.
+            </h1>
+            <p className="mt-2 max-w-[520px] text-[14px] leading-relaxed text-muted">
+              Rated Swiss nights, weekend arenas and live rooms. Pick one, check in, take your
+              seat.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              if (!user || user.isGuest) openAuthModal("signup");
+              else setCreateOpen(true);
+            }}
+            className="koala-btn-amber inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[12px] px-5 text-[13.5px] font-extrabold"
+          >
+            Start an event
+          </button>
+        </div>
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_316px]">
           {/* Primary Noticeboard Column */}
@@ -855,7 +921,7 @@ export function NoticeboardClient({ initialCreateOpen = false }: { initialCreate
             />
 
             {/* Filters: explicit options, never a hidden cycling state. */}
-            <div className="mb-5 flex flex-wrap items-center gap-2">
+            <div className="sticky top-3 z-20 mb-5 flex flex-wrap items-center gap-2 rounded-[14px] border border-line bg-surface/90 p-2 shadow-[0_8px_24px_rgba(6,18,12,0.10)] backdrop-blur">
               <div className="inline-flex rounded-[11px] border border-line bg-rail p-1">
                 {(
                   [
@@ -872,7 +938,7 @@ export function NoticeboardClient({ initialCreateOpen = false }: { initialCreate
                       playTactileCue("tick");
                       setFilters((f) => ({ ...f, where: opt.id }));
                     }}
-                    className={`min-h-[34px] cursor-pointer rounded-[8px] px-3 text-[11.5px] font-bold transition ${
+                    className={`min-h-[40px] cursor-pointer rounded-[8px] px-4 text-[12.5px] font-bold transition ${
                       filters.where === opt.id
                         ? "bg-wash text-ink"
                         : "text-muted hover:text-ink"
@@ -899,7 +965,7 @@ export function NoticeboardClient({ initialCreateOpen = false }: { initialCreate
                       playTactileCue("tick");
                       setFilters((f) => ({ ...f, rated: opt.id }));
                     }}
-                    className={`min-h-[34px] cursor-pointer rounded-[8px] px-3 text-[11.5px] font-bold transition ${
+                    className={`min-h-[40px] cursor-pointer rounded-[8px] px-4 text-[12.5px] font-bold transition ${
                       filters.rated === opt.id
                         ? "bg-wash text-ink"
                         : "text-muted hover:text-ink"
@@ -917,7 +983,7 @@ export function NoticeboardClient({ initialCreateOpen = false }: { initialCreate
                   playTactileCue("tick");
                   setFilters((f) => ({ ...f, openOnly: !f.openOnly }));
                 }}
-                className={`min-h-[42px] cursor-pointer rounded-[11px] border px-3.5 text-[11.5px] font-bold transition ${
+                className={`min-h-[40px] cursor-pointer rounded-[11px] border px-4 text-[12.5px] font-bold transition ${
                   filters.openOnly
                     ? "border-transparent bg-wash text-ink"
                     : "border-line bg-rail text-muted hover:text-ink"
@@ -939,11 +1005,11 @@ export function NoticeboardClient({ initialCreateOpen = false }: { initialCreate
                         {data.yourEvents.length}
                       </span>
                     </h2>
-                    <Panel className="divide-y divide-line overflow-hidden">
+                    <div className="space-y-3">
                       {data.yourEvents.map((t) => (
-                        <EventRow key={t.id} tournament={t} playerCount={counts[t.id] ?? 0} />
+                        <EventCard key={t.id} tournament={t} playerCount={counts[t.id] ?? 0} />
                       ))}
-                    </Panel>
+                    </div>
                   </section>
                 )}
 
@@ -986,15 +1052,15 @@ export function NoticeboardClient({ initialCreateOpen = false }: { initialCreate
                           {section.items.length}
                         </span>
                       </h2>
-                      <Panel className="divide-y divide-line overflow-hidden">
+                      <div className="space-y-3">
                         {section.items.map((t) => (
-                          <EventRow
+                          <EventCard
                             key={t.id}
                             tournament={t}
                             playerCount={counts[t.id] ?? 0}
                           />
                         ))}
-                      </Panel>
+                      </div>
                     </section>
                   ))
                 )}

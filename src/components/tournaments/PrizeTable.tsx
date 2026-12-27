@@ -156,6 +156,7 @@ function PrizeBreakdownSheet({
               </div>
               <div className="mt-1 text-[32px] leading-none font-extrabold tabular-nums text-ink">
                 {fmtMoney(pool)}
+                {prizes.perPlayerAmountNgn > 0 && selected < capacity ? "+" : ""}
               </div>
               <div className="mt-1.5 text-[12px] text-muted">
                 {fmtMoney(prizes.baseAmountNgn)} + {fmtMoney(prizes.perPlayerAmountNgn)} × {selected}
@@ -226,14 +227,20 @@ export function PrizePoolCard({
         <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
           <span className="text-[26px] leading-none font-extrabold tabular-nums text-ink">
             {fmtMoney(pool)}
+            {!isFinal && prizes.perPlayerAmountNgn > 0 && playerCount < capacity ? "+" : ""}
           </span>
           <span className="text-[12px] font-medium text-muted">
-            {isFinal ? "paid out" : `at ${playerCount} player${playerCount === 1 ? "" : "s"}`}
+            {isFinal
+              ? "paid out"
+              : playerCount === 0
+                ? "starting pool"
+                : `at ${playerCount} player${playerCount === 1 ? "" : "s"}`}
           </span>
         </div>
-        <div className="mt-1.5 text-[12.5px] text-muted">
-          {fmtMoney(prizes.baseAmountNgn)} + {fmtMoney(prizes.perPlayerAmountNgn)} per player ·
-          paid to {ordinal(prizes.places.length)}
+        <div className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
+          {isFinal || playerCount >= capacity
+            ? `${fmtMoney(prizes.baseAmountNgn)} + ${fmtMoney(prizes.perPlayerAmountNgn)} per player · paid to ${ordinal(prizes.places.length)}`
+            : `Grows by ${fmtMoney(prizes.perPlayerAmountNgn)} for every player who enters — up to ${fmtMoney(prizePoolForPlayers(prizes, capacity))} at a full house of ${capacity}. Paid to ${ordinal(prizes.places.length)}.`}
         </div>
 
         <div className="mt-3 space-y-1.5">
