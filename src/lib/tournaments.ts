@@ -147,6 +147,8 @@ export interface TournamentRecord {
    * no-show and stops being paired. Default 2; 0 disables.
    */
   autoEjectAfterWalkovers?: number;
+  /** Optional prize pool configuration (director-editable until final). */
+  prizes?: PrizeConfig;
   /** Legacy marker for retired Canopy records; never written again. */
   canopyEventId?: string;
   seriesId?: string;
@@ -852,6 +854,142 @@ export function buildPlayerScorecard(input: {
   }
 
   return { rounds, played };
+}
+
+export interface PrizePlace {
+  place: number;
+  percent: number;
+}
+
+export interface PrizeConfig {
+  baseAmountNgn: number;
+  perPlayerAmountNgn: number;
+  places: PrizePlace[];
+  /** Round each place amount to the nearest multiple; 0 = no rounding. */
+  roundToNgn: number;
+  currency: "NGN";
+}
+
+/** Validate/normalize director-supplied prize config; undefined when unusable. */
+export function sanitizePrizeConfig(input: unknown): PrizeConfig | undefined {
+  if (!input || typeof input !== "object") return undefined;
+  const raw = input as Record<string, unknown>;
+  const num = (v: unknown, min: number, max: number): number | undefined => {
+    const n = typeof v === "number" ? v : Number(v);
+    return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : undefined;
+  };
+  const baseAmountNgn = num(raw.baseAmountNgn, 0, 10_000_000);
+  const perPlayerAmountNgn = num(raw.perPlayerAmountNgn, 0, 1_000_000);
+  if (baseAmountNgn === undefined || perPlayerAmountNgn === undefined) return undefined;
+  if (!Array.isArray(raw.places) || raw.places.length === 0 || raw.places.length > 20) {
+    return undefined;
+  }
+  const places: PrizePlace[] = [];
+  for (let i = 0; i < raw.places.length; i += 1) {
+    const entry = raw.places[i] as { percent?: unknown } | null;
+    const pct = num(entry?.percent, 0, 100);
+    if (pct === undefined) return undefined;
+    places.push({ place: i + 1, percent: Math.round(pct * 10) / 10 });
+  }
+  const roundRaw = num(raw.roundToNgn, 0, 1000) ?? 0;
+  const roundToNgn = [0, 100, 500, 1000].includes(roundRaw) ? roundRaw : 500;
+  return {
+    baseAmountNgn: Math.round(baseAmountNgn),
+    perPlayerAmountNgn: Math.round(perPlayerAmountNgn),
+    places,
+    roundToNgn,
+    currency: "NGN",
+  };
+}
+
+export function prizePoolForPlayers(config: PrizeConfig, playerCount: number): number {
+  const n = Math.max(0, Math.floor(playerCount));
+  return Math.round(config.baseAmountNgn + config.perPlayerAmountNgn * n);
+}
+
+export interface PrizePlaceAmount {
+  place: number;
+  percent: number;
+  amountNgn: number;
+}
+
+/**
+ * Per-place amounts for a given field size. Each amount rounds to the
+ * nearest `roundToNgn` and any rounding remainder lands on 1st place, so
+ * the table always sums exactly to the pool.
+ */
+export function prizeTableForFieldSize(
+  config: PrizeConfig,
+  playerCount: number,
+): PrizePlaceAmount[] {
+  const pool = prizePoolForPlayers(config, playerCount);
+  const unit = config.roundToNgn;
+  const rows = config.places.map((p) => {
+    const rawAmt = (pool * p.percent) / 100;
+    const amountNgn = unit > 0 ? Math.round(rawAmt / unit) * unit : Math.round(rawAmt);
+    return { place: p.place, percent: p.percent, amountNgn };
+  });
+  const summed = rows.reduce((s, r) => s + r.amountNgn, 0);
+  const diff = pool - summed;
+  if (rows.length > 0 && diff !== 0) {
+    rows[0] = { ...rows[0], amountNgn: Math.max(0, rows[0].amountNgn + diff) };
+  }
+  return rows;
+}
+
+export interface PrizeAward {
+  userId: string;
+  handle: string;
+  rank: number;
+  tied: boolean;
+  placesCovered: number[];
+  amountNgn: number;
+}
+
+/**
+ * Resolve final payouts from standings. Players sharing a rank split the
+ * combined money for the places they cover equally (to the naira, dust to
+ * the first name in the group).
+ */
+export function computePrizeAwards(
+  config: PrizeConfig,
+  standings: readonly StandingRow[],
+  playerCount: number,
+): PrizeAward[] {
+  if (standings.length === 0) return [];
+  const table = prizeTableForFieldSize(config, playerCount);
+  const amountByPlace = new Map(table.map((r) => [r.place, r.amountNgn]));
+  const awards: PrizeAward[] = [];
+  let i = 0;
+  while (i < standings.length) {
+    const row = standings[i];
+    let j = i + 1;
+    while (j < standings.length && standings[j].rank === row.rank) j += 1;
+    const placesCovered: number[] = [];
+    let total = 0;
+    for (let p = row.rank; p < row.rank + (j - i); p += 1) {
+      placesCovered.push(p);
+      total += amountByPlace.get(p) ?? 0;
+    }
+    if (total > 0) {
+      const share = Math.floor(total / (j - i));
+      let remainder = total - share * (j - i);
+      for (let k = i; k < j; k += 1) {
+        const extra = remainder > 0 ? 1 : 0;
+        if (extra) remainder -= 1;
+        awards.push({
+          userId: standings[k].entry.userId,
+          handle: standings[k].entry.handle,
+          rank: row.rank,
+          tied: j - i > 1,
+          placesCovered,
+          amountNgn: share + extra,
+        });
+      }
+    }
+    i = j;
+  }
+  return awards;
 }
 
 export type PairingMethod =

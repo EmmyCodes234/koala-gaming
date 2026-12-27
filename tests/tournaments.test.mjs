@@ -334,6 +334,41 @@ test("buildPlayerScorecard reconciles games, byes, walkovers, suspended results 
   assert.equal(rounds[6].spreadAfter, 20); // +50 +20 +0 +50 -50 -50
 });
 
+test("prize config: pool math, nearest-500 rounding sums exact, ties split combined places", async () => {
+  const trn = await loadBundle("src/lib/tournaments.ts");
+  const cfg = trn.sanitizePrizeConfig({
+    baseAmountNgn: 35000,
+    perPlayerAmountNgn: 500,
+    roundToNgn: 500,
+    places: [28, 20, 14, 12, 10, 8, 8].map((percent, i) => ({ place: i + 1, percent })),
+  });
+  assert.ok(cfg);
+  assert.equal(trn.prizePoolForPlayers(cfg, 32), 51000);
+  assert.equal(trn.prizePoolForPlayers(cfg, 20), 45000);
+  const t32 = trn.prizeTableForFieldSize(cfg, 32);
+  assert.deepEqual(t32.map((r) => r.amountNgn), [15000, 10000, 7000, 6000, 5000, 4000, 4000]);
+  assert.equal(t32.reduce((s, r) => s + r.amountNgn, 0), 51000);
+  const t20 = trn.prizeTableForFieldSize(cfg, 20);
+  assert.deepEqual(t20.map((r) => r.amountNgn), [12500, 9000, 6500, 5500, 4500, 3500, 3500]);
+  assert.equal(t20.reduce((s, r) => s + r.amountNgn, 0), 45000);
+
+  const mkRow = (userId, rank, tied) => ({ rank, tied, entry: { userId, handle: userId } });
+  const awards = trn.computePrizeAwards(
+    cfg,
+    [mkRow("a", 1, false), mkRow("b", 2, true), mkRow("c", 2, true), mkRow("d", 4, false)],
+    20,
+  );
+  const byUser = Object.fromEntries(awards.map((a) => [a.userId, a.amountNgn]));
+  assert.equal(byUser.a, 12500);
+  assert.equal(byUser.b, 7750); // (9000 + 6500) / 2
+  assert.equal(byUser.c, 7750);
+  assert.equal(byUser.d, 5500);
+
+  assert.equal(trn.sanitizePrizeConfig(null), undefined);
+  assert.equal(trn.sanitizePrizeConfig({ baseAmountNgn: "x" }), undefined);
+  assert.equal(trn.sanitizePrizeConfig({ baseAmountNgn: 100, perPlayerAmountNgn: 0, places: [] }), undefined);
+});
+
 test("buildPairingPreview surfaces repeats and buildChooserOptions gives real 2-round lines", async () => {
   const trn = await loadBundle("src/lib/tournaments.ts");
   const entries = [

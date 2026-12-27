@@ -48,6 +48,7 @@ import {
   type WhereMode,
 } from "@/lib/tournaments";
 import { dueStartReminder, type TournamentStartReminderKey } from "@/lib/tournaments";
+import { sanitizePrizeConfig } from "@/lib/tournaments";
 import { autoEjectWalkoverLimit, autoNoShowAfterMs, autoNoShowDue, countAutoWalkoverLosses } from "@/lib/tournaments";
 import {
   buildExportPreflight,
@@ -629,6 +630,7 @@ export async function createTournament(
     walkoverAfterSec?: number;
     autoNoShowAfterSec?: number;
     autoEjectAfterWalkovers?: number;
+    prizes?: unknown;
   },
 ): Promise<{ ok: true; tournament: TournamentRecord } | { ok: false; error: string }> {
   if (host.isGuest) {
@@ -733,6 +735,7 @@ export async function createTournament(
     ...(typeof input.autoEjectAfterWalkovers === "number" && Number.isFinite(input.autoEjectAfterWalkovers)
       ? { autoEjectAfterWalkovers: Math.max(0, Math.min(10, Math.round(input.autoEjectAfterWalkovers))) }
       : {}),
+    ...(sanitizePrizeConfig(input.prizes) ? { prizes: sanitizePrizeConfig(input.prizes) } : {}),
     ...(input.recurrence && input.recurrence !== "none"
       ? {
           recurrence: input.recurrence,
@@ -3701,6 +3704,7 @@ export async function directorEventControl(input: {
     walkoverAfterSec: number;
     autoNoShowAfterSec: number;
     autoEjectAfterWalkovers: number;
+    prizes?: unknown;
   }>;
 }): Promise<
   | { ok: true; tournament?: TournamentRecord; deleted?: boolean }
@@ -3906,6 +3910,16 @@ export async function directorEventControl(input: {
     }
     if (s.autoEjectAfterWalkovers !== undefined && Number.isFinite(s.autoEjectAfterWalkovers)) {
       next.autoEjectAfterWalkovers = Math.max(0, Math.min(10, Math.round(s.autoEjectAfterWalkovers)));
+    }
+    if (s.prizes !== undefined) {
+      if (tournament.status === "final" || tournament.status === "archived") {
+        return { ok: false, error: "Prizes are locked once the event has finished.", status: 409 };
+      }
+      const cleanPrizes = sanitizePrizeConfig(s.prizes);
+      if (!cleanPrizes) {
+        return { ok: false, error: "Invalid prize configuration.", status: 400 };
+      }
+      next.prizes = cleanPrizes;
     }
 
     const updated = await convexMutation<TournamentRecord>(api.tournaments.putTournament, {

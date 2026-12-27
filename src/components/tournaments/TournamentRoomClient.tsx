@@ -31,6 +31,7 @@ import { TournamentRoomWatcher } from "../ConvexRealtime";
 import { ErrorBanner, LexiconBadge, Panel } from "../lobby/LobbyBits";
 import { CountryFlag } from "../CountryFlag";
 import { PlayerScorecard } from "./PlayerScorecard";
+import { PrizePoolCard } from "./PrizeTable";
 import { PlayerAvatar } from "../PlayerAvatar";
 import { NavKoalaLogo3D, TrophyTileIcon } from "../ScrabbleIcons";
 import { BadgeMedal } from "../badges/BadgeMedal";
@@ -2049,6 +2050,24 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                 </div>
               </div>
             </section>
+
+            {t.prizes && (
+              <PrizePoolCard
+                prizes={t.prizes}
+                playerCount={
+                  room.entries.filter(
+                    (e) =>
+                      e.status !== "withdrawn" &&
+                      e.status !== "removed" &&
+                      e.status !== "disqualified" &&
+                      e.status !== "invited",
+                  ).length
+                }
+                capacity={t.capacity}
+                standings={room.standings}
+                isFinal={t.status === "final" || t.status === "archived"}
+              />
+            )}
 
             <VerticalRoundLedger
               t={t}

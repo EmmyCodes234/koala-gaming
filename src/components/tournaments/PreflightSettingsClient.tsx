@@ -55,6 +55,10 @@ export function PreflightSettingsClient({ slug }: { slug: string }) {
   const [walkoverAfterSec, setWalkoverAfterSec] = useState(WALKOVER_DEFAULT_SEC);
   const [autoNoShowAfterSec, setAutoNoShowAfterSec] = useState(AUTO_NO_SHOW_DEFAULT_SEC);
   const [autoEjectAfterWalkovers, setAutoEjectAfterWalkovers] = useState(AUTO_EJECT_DEFAULT_WALKOVERS);
+  const [prizesBase, setPrizesBase] = useState(0);
+  const [prizesPerPlayer, setPrizesPerPlayer] = useState(0);
+  const [prizesRoundTo, setPrizesRoundTo] = useState(500);
+  const [prizesPercents, setPrizesPercents] = useState<number[]>([28, 20, 14, 12, 10, 8, 8]);
   const [autoPair, setAutoPair] = useState(false);
   const [pairingLag, setPairingLag] = useState<0 | 1>(0);
   const [divDraft, setDivDraft] = useState<DivisionConfig[]>([]);
@@ -89,6 +93,12 @@ export function PreflightSettingsClient({ slug }: { slug: string }) {
       setWalkoverAfterSec(t.walkoverAfterSec ?? WALKOVER_DEFAULT_SEC);
       setAutoNoShowAfterSec(t.autoNoShowAfterSec ?? AUTO_NO_SHOW_DEFAULT_SEC);
       setAutoEjectAfterWalkovers(t.autoEjectAfterWalkovers ?? AUTO_EJECT_DEFAULT_WALKOVERS);
+      if (t.prizes) {
+        setPrizesBase(t.prizes.baseAmountNgn);
+        setPrizesPerPlayer(t.prizes.perPlayerAmountNgn);
+        setPrizesRoundTo(t.prizes.roundToNgn);
+        setPrizesPercents(t.prizes.places.map((p) => p.percent));
+      }
       setAutoPair(Boolean(t.autoPair));
       setPairingLag(t.pairingLag === 1 ? 1 : 0);
       setDivDraft(t.divisions.map((d) => ({ ...d })));
@@ -489,6 +499,112 @@ export function PreflightSettingsClient({ slug }: { slug: string }) {
                   </select>
                 </div>
               </div>
+            </div>
+          </section>
+
+          <section id="prizes" className="space-y-3 border-t border-line pt-4">
+            <div>
+              <div className="text-[13px] font-bold text-ink">Prize pool</div>
+              <div className="text-[12px] text-muted">
+                Optional pool shown in the room with a live breakdown by field size. Locked once
+                the event finishes.
+              </div>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div>
+                <label className="text-[12px] font-semibold text-muted">Base amount (₦)</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={prizesBase}
+                  onChange={(e) => setPrizesBase(Number(e.target.value) || 0)}
+                  className="mt-1 min-h-[42px] w-full rounded-[10px] border border-line-strong bg-rail px-3 text-[13px] font-semibold text-ink"
+                />
+              </div>
+              <div>
+                <label className="text-[12px] font-semibold text-muted">Per player (₦)</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={prizesPerPlayer}
+                  onChange={(e) => setPrizesPerPlayer(Number(e.target.value) || 0)}
+                  className="mt-1 min-h-[42px] w-full rounded-[10px] border border-line-strong bg-rail px-3 text-[13px] font-semibold text-ink"
+                />
+              </div>
+              <div>
+                <label className="text-[12px] font-semibold text-muted">Round prizes to</label>
+                <select
+                  value={prizesRoundTo}
+                  onChange={(e) => setPrizesRoundTo(Number(e.target.value))}
+                  className="mt-1 min-h-[42px] w-full rounded-[10px] border border-line-strong bg-rail px-3 text-[13px] font-semibold text-ink"
+                >
+                  <option value={0}>Exact amounts</option>
+                  <option value={100}>₦100</option>
+                  <option value={500}>₦500</option>
+                  <option value={1000}>₦1,000</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[12px] font-semibold text-muted">Payout by place (%)</span>
+                <span
+                  className={`text-[12px] font-bold tabular-nums ${
+                    prizesPercents.reduce((s, p) => s + p, 0) === 100
+                      ? "text-emerald-ink"
+                      : "text-crimson-ink"
+                  }`}
+                >
+                  Total {prizesPercents.reduce((s, p) => s + p, 0)}%
+                </span>
+              </div>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {prizesPercents.map((pct, i) => (
+                  <label
+                    key={i}
+                    className="flex items-center gap-1.5 rounded-[10px] border border-line bg-rail px-2.5 py-1.5 text-[12.5px] font-semibold text-ink"
+                  >
+                    {i + 1}
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={pct}
+                      aria-label={`Place ${i + 1} percent`}
+                      onChange={(e) => {
+                        const v = Number(e.target.value) || 0;
+                        setPrizesPercents((cur) => cur.map((p, j) => (j === i ? v : p)));
+                      }}
+                      className="w-[52px] bg-transparent text-right font-bold tabular-nums outline-none"
+                    />
+                    <span className="text-muted">%</span>
+                    {prizesPercents.length > 1 && (
+                      <button
+                        type="button"
+                        aria-label={`Remove place ${i + 1}`}
+                        onClick={() =>
+                          setPrizesPercents((cur) => cur.filter((_, j) => j !== i))
+                        }
+                        className="cursor-pointer font-bold text-crimson-ink"
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </label>
+                ))}
+                <button
+                  type="button"
+                  disabled={prizesPercents.length >= 20}
+                  onClick={() => setPrizesPercents((cur) => [...cur, 0])}
+                  className="min-h-[36px] cursor-pointer rounded-[10px] border border-dashed border-line-strong px-3 text-[12.5px] font-bold text-muted transition hover:text-ink disabled:opacity-50"
+                >
+                  + Add place
+                </button>
+              </div>
+              <p className="mt-2 text-[11.5px] text-muted">
+                Tied places split their combined money equally. Leave base and per-player at ₦0 for
+                no prize pool.
+              </p>
             </div>
           </section>
 
@@ -938,6 +1054,19 @@ export function PreflightSettingsClient({ slug }: { slug: string }) {
                     walkoverAfterSec,
                     autoNoShowAfterSec,
                     autoEjectAfterWalkovers,
+                    ...(prizesBase > 0 || prizesPerPlayer > 0
+                      ? {
+                          prizes: {
+                            baseAmountNgn: prizesBase,
+                            perPlayerAmountNgn: prizesPerPlayer,
+                            roundToNgn: prizesRoundTo,
+                            places: prizesPercents.map((percent, i) => ({
+                              place: i + 1,
+                              percent,
+                            })),
+                          },
+                        }
+                      : {}),
                     autoPair,
                     pairingLag,
                     divisions: divDraft,
