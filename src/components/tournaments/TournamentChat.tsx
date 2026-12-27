@@ -918,7 +918,7 @@ export function TournamentChat({
           </button>
           {stickerOpen && (
             <span className="absolute right-0 bottom-full z-20 mb-2 grid w-[196px] grid-cols-4 gap-1 rounded-[12px] border border-line-strong bg-surface p-2 shadow-xl max-h-[280px] overflow-y-auto">
-              {NAIAJA_STICKER_IDS.map((id) => (
+              {NAIJA_STICKER_IDS.map((id) => (
                 <button
                   key={id}
                   type="button"
