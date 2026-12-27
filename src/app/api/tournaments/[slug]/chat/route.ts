@@ -7,6 +7,7 @@ import {
   deleteTournamentChat,
   editTournamentChat,
   postTournamentChat,
+  postTournamentVoice,
   reactTournamentChat,
   reportTournamentChat,
   voteTournamentPoll,
@@ -36,6 +37,8 @@ export async function POST(
     parentId?: string;
     question?: string;
     options?: string[];
+    audio?: string;
+    durationSec?: number;
   };
   try {
     return await dispatchChatAction(body, slug, user);
@@ -58,6 +61,8 @@ async function dispatchChatAction(
     parentId?: string;
     question?: string;
     options?: string[];
+    audio?: string;
+    durationSec?: number;
   },
   slug: string,
   user: NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>,
@@ -80,6 +85,15 @@ async function dispatchChatAction(
         emoji: body.emoji ?? "",
       });
       return res.ok ? ok() : fail(res);
+    }
+    case "voice": {
+      const res = await postTournamentVoice({
+        slug,
+        user,
+        audio: body.audio ?? "",
+        durationSec: typeof body.durationSec === "number" ? body.durationSec : 0,
+      });
+      return res.ok ? ok({ item: res.item }) : fail(res);
     }
     case "edit": {
       const res = await editTournamentChat({

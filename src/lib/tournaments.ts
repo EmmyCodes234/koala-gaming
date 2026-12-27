@@ -476,7 +476,22 @@ export interface TournamentChatItem {
     votes: Record<string, string>;
     closed?: boolean;
   };
+  /**
+   * Voice message (WhatsApp-style): audio stored server-side; the chat row
+   * only keeps a reference (fileId, duration, createdAt).
+   */
+  voice?: {
+    fileId: string;
+    durationSec: number;
+    createdAt: number;
+  };
 }
+
+/** Naija sticker ids shipped from the "Naija reality" pack (public/stickers/naija). */
+export const NAIJA_STICKER_IDS: readonly string[] = Array.from(
+  { length: 90 },
+  (_, i) => `naija-${String(i).padStart(2, "0")}`,
+);
 
 /** How long after posting the author may edit a room-chat message. */
 export const CHAT_EDIT_WINDOW_MS = 5 * 60_000;

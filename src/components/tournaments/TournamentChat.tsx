@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CHAT_REACTIONS,
   CHAT_EDIT_WINDOW_MS,
+  NAIJA_STICKER_IDS,
   QUICK_CHATS,
   formatRelativeAge,
   type TournamentChatItem,
@@ -13,6 +14,18 @@ import { openAuthModal } from "../AppShell";
 import { useAuth } from "../AuthProvider";
 import { PlayerAvatar } from "../PlayerAvatar";
 import { CountryFlag } from "../CountryFlag";
+
+/* Convert a Blob to a base64 string (without the data: URI prefix). */
+const blobToBase64 = (blob: Blob): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onload = () => {
+      const s = String(fr.result);
+      resolve(s.includes(",") ? s.split(",")[1] : s);
+    };
+    fr.onerror = () => reject(fr.error);
+    fr.readAsDataURL(blob);
+  });
 
 /* ------------------------------------------------------------------ */
 /* Koala emotes: tiny inline SVGs, whitelist-rendered from shortcodes  */
@@ -68,7 +81,7 @@ function RichText({
   mentions?: string[];
   handleToUserId: Map<string, string>;
 }) {
-  const parts = text.split(/(@[A-Za-z0-9_]{2,20}|:[a-z-]+:)/g);
+  const parts = text.split(/(@[A-Za-z0-9_]{2,20}|:[a-z0-9-]+:)/g);
   return (
     <>
       {parts.map((part, i) => {
@@ -89,10 +102,98 @@ function RichText({
         if (part.startsWith(":") && part.endsWith(":")) {
           const kind = part.slice(1, -1);
           if (EMOTE_KINDS.has(kind)) return <KoalaEmote key={i} kind={kind} />;
+          if ((NAIJA_STICKER_IDS as readonly string[]).includes(kind)) {
+            return (
+              <img
+                key={i}
+                src={`/stickers/naija/${kind}.webp`}
+                alt={kind}
+                title={kind}
+                className="mx-0.5 inline-block h-[1.4em] w-[1.4em] align-[-0.28em]"
+              />
+            );
+          }
         }
         return <span key={i}>{part}</span>;
       })}
     </>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Voice note player (WhatsApp-style): play, pause, speed control.    */
+/* ------------------------------------------------------------------ */
+
+function VoiceNotePlayer({
+  fileId,
+  durationSec,
+}: {
+  fileId: string;
+  durationSec: number;
+}) {
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [rate, setRate] = useState(1);
+  const [playing, setPlaying] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+
+  useEffect(() => {
+    const el = audioRef.current;
+    if (!el) return;
+    const onTime = () => setElapsed(el.currentTime);
+    const onPlay = () => setPlaying(true);
+    const onPause = () => setPlaying(false);
+    const onEnded = () => setPlaying(false);
+    el.addEventListener("timeupdate", onTime);
+    el.addEventListener("play", onPlay);
+    el.addEventListener("pause", onPause);
+    el.addEventListener("ended", onEnded);
+    return () => {
+      el.removeEventListener("timeupdate", onTime);
+      el.removeEventListener("play", onPlay);
+      el.removeEventListener("pause", onPause);
+      el.removeEventListener("ended", onEnded);
+    };
+  }, []);
+
+  const toggle = () => {
+    const el = audioRef.current;
+    if (!el) return;
+    if (el.paused) void el.play();
+    else el.pause();
+  };
+
+  return (
+    <div className="flex items-center gap-2">
+      <button
+        type="button"
+        onClick={toggle}
+        aria-label={playing ? "Pause voice message" : "Play voice message"}
+        className="shrink-0 cursor-pointer rounded-[8px] border border-line bg-surface px-2 text-[13px]"
+      >
+        {playing ? "⏸" : "▶"}
+      </button>
+      <audio ref={audioRef} src={`/api/voice/${fileId}`} preload="metadata" />
+      <span className="text-[10.5px] tabular-nums text-muted-2">
+        {Math.floor(elapsed)}s / {durationSec}s
+      </span>
+      <span className="flex gap-1">
+        {[1, 1.5, 2].map((r) => (
+          <button
+            key={r}
+            type="button"
+            onClick={() => {
+              if (audioRef.current) audioRef.current.playbackRate = r;
+              setRate(r);
+            }}
+            className={`cursor-pointer rounded-[6px] px-1 text-[10px] font-semibold ${
+              rate === r ? "bg-rail text-ink" : "text-muted-2"
+            }`}
+          >
+            {r}×
+          </button>
+        ))}
+      </span>
+    </div>
   );
 }
 
@@ -124,7 +225,12 @@ export function TournamentChat({
   const [editText, setEditText] = useState("");
   const [reportedIds, setReportedIds] = useState<Set<string>>(new Set());
   const [failedSend, setFailedSend] = useState<{ text: string; parentId?: string } | null>(null);
-  const [emoteOpen, setEmoteOpen] = useState(false);
+  const [stickerOpen, setStickerOpen] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [recSeconds, setRecSeconds] = useState(0);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const recStartRef = useRef(0);
   const [pollOpen, setPollOpen] = useState(false);
   const [pollQuestion, setPollQuestion] = useState("");
   const [pollOptions, setPollOptions] = useState<string[]>(["", ""]);
@@ -141,6 +247,22 @@ export function TournamentChat({
   const inputRef = useRef<HTMLInputElement>(null);
   const stickRef = useRef(true);
   const lastSeenIdRef = useRef<string | null>(null);
+
+  const stopVoiceRecording = () => {
+    mediaRecorderRef.current?.stop();
+  };
+
+  // Voice recording timer + 1-minute cap.
+  useEffect(() => {
+    if (!recording) return;
+    const iv = setInterval(() => {
+      const elapsed = Math.floor((Date.now() - recStartRef.current) / 1000);
+      setRecSeconds(elapsed);
+      if (elapsed >= 60) stopVoiceRecording();
+    }, 250);
+    return () => clearInterval(iv);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recording]);
 
   const visible = useMemo(() => [...messages].slice(-120), [messages]);
   const handleToUserId = useMemo(() => {
@@ -249,6 +371,63 @@ export function TournamentChat({
     }
   };
 
+  const startVoiceRecording = async () => {
+    if (!user || recording || busy) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const rec = new MediaRecorder(stream);
+      mediaRecorderRef.current = rec;
+      audioChunksRef.current = [];
+      rec.ondataavailable = (e: BlobEvent) => {
+        if (e.data && e.data.size > 0) audioChunksRef.current.push(e.data);
+      };
+      rec.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        setRecording(false);
+        const blob = new Blob(audioChunksRef.current, { type: rec.mimeType || "audio/webm" });
+        const base64 = await blobToBase64(blob);
+        const durationSec = Math.max(1, Math.round((Date.now() - recStartRef.current) / 1000));
+        if (durationSec > 60) return; // max 1 minute
+        await sendVoiceNote(base64, durationSec);
+      };
+      recStartRef.current = Date.now();
+      rec.start();
+      setRecording(true);
+    } catch {
+      setError("Microphone unavailable.");
+    }
+  };
+
+  const sendVoiceNote = async (audioBase64: string, durationSec: number) => {
+    if (!user) {
+      openAuthModal("signin");
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/tournaments/${slug}/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "voice", audio: audioBase64, durationSec }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        if (res.status === 401) {
+          setError("Your session expired. Sign in again to chat.");
+          openAuthModal("signin");
+        } else {
+          setError(data.error ?? "Could not send that message.");
+        }
+        return;
+      }
+      onChanged();
+    } catch {
+      setError("Network error — voice message not sent.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const remove = async (id: string) => {
     await call({ action: "delete", id });
   };
@@ -335,7 +514,10 @@ export function TournamentChat({
             const mine = user?.id !== undefined && m.userId === user.id;
             const canDelete = mine || canModerate;
             const canEdit =
-              mine && Date.now() - m.createdAt < CHAT_EDIT_WINDOW_MS && m.kind !== "poll";
+              mine &&
+              Date.now() - m.createdAt < CHAT_EDIT_WINDOW_MS &&
+              m.kind !== "poll" &&
+              !m.voice;
             const showDivider = i === firstUnreadIdx && lastReadAt > 0;
             const isPoll = m.kind === "poll" && m.poll;
             const pollTotal = isPoll
@@ -480,6 +662,13 @@ export function TournamentChat({
                             </button>
                           )}
                         </div>
+                      </div>
+                    ) : m.voice ? (
+                      <div className="mt-0.5">
+                        <VoiceNotePlayer
+                          fileId={m.voice.fileId}
+                          durationSec={m.voice.durationSec}
+                        />
                       </div>
                     ) : (
                       <p className="mt-0.5 text-[13px] leading-snug break-words text-ink-2">
@@ -719,37 +908,50 @@ export function TournamentChat({
         <span className="relative shrink-0">
           <button
             type="button"
-            aria-label="Insert Koala emote"
-            aria-expanded={emoteOpen}
+            aria-label="Insert Nigerian sticker"
+            aria-expanded={stickerOpen}
             disabled={!user}
-            onClick={() => setEmoteOpen((v) => !v)}
+            onClick={() => setStickerOpen((v) => !v)}
             className="flex cursor-pointer items-center justify-center rounded-[8px] border border-line bg-surface px-2 py-1.5 text-[18px] disabled:opacity-50"
           >
-            <KoalaEmote kind="koala-happy" />
+            🖼️
           </button>
-          {emoteOpen && (
-            <span className="absolute right-0 bottom-full z-20 mb-2 grid w-[196px] grid-cols-4 gap-1 rounded-[12px] border border-line-strong bg-surface p-2 shadow-xl">
-              {[...EMOTE_KINDS].map((kind) => (
+          {stickerOpen && (
+            <span className="absolute right-0 bottom-full z-20 mb-2 grid w-[196px] grid-cols-4 gap-1 rounded-[12px] border border-line-strong bg-surface p-2 shadow-xl max-h-[280px] overflow-y-auto">
+              {NAIAJA_STICKER_IDS.map((id) => (
                 <button
-                  key={kind}
+                  key={id}
                   type="button"
-                  aria-label={`Insert ${kind}`}
-                  title={kind}
+                  aria-label={`Insert sticker ${id}`}
+                  title={id}
                   onClick={() => {
-                    setText((t) => (t.trim() ? `${t} :${kind}:` : `:${kind}:`));
-                    setEmoteOpen(false);
+                    setText((t) => (t.trim() ? `${t} :${id}:` : `:${id}:`));
+                    setStickerOpen(false);
                     inputRef.current?.focus();
                   }}
-                  className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-[10px] text-[26px] transition hover:bg-rail"
+                  className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-[10px] transition hover:bg-rail"
                 >
-                  <KoalaEmote kind={kind} />
+                  <img src={`/stickers/naija/${id}.webp`} alt={id} className="h-8 w-8" />
                 </button>
               ))}
               <span className="col-span-4 px-1 pt-0.5 text-[10px] leading-relaxed text-muted-2">
-                Koala emotes — insert into your message
+                Naija stickers — insert into your message
               </span>
             </span>
           )}
+        </span>
+        <span className="relative shrink-0">
+          <button
+            type="button"
+            aria-label={recording ? "Stop voice recording" : "Record voice message"}
+            onClick={() => (recording ? stopVoiceRecording() : void startVoiceRecording())}
+            disabled={!user || busy}
+            className={`flex cursor-pointer items-center justify-center rounded-[8px] border px-2 py-1.5 text-[18px] disabled:opacity-50 ${
+              recording ? "border-crimson/50 bg-crimson/10" : "border-line bg-surface"
+            }`}
+          >
+            {recording ? `●${recSeconds}s` : "🎤"}
+          </button>
         </span>
         {canModerate && (
           <button

@@ -64,6 +64,7 @@ import type { DictionaryName } from "./ackeePool";
 import { adjustUserRatingBy, getPrivateUserByHandle, getUserByHandle, getUserById, type PublicUser } from "./authStore";
 import { correctedGameEloDeltas } from "@/lib/elo";
 import { convexMutation, convexQuery } from "./convex";
+import { deleteVoiceNote, saveVoiceNote } from "./voiceStore";
 import {
   createGameRecord,
   pickRating,
@@ -3148,6 +3149,69 @@ export async function postTournamentChat(input: {
   return { ok: true, item };
 }
 
+/**
+ * Post a voice note (WhatsApp-style, max 1 minute). The audio is stored on
+ * server disk behind the voiceStore adapter; the chat row only keeps a
+ * reference (fileId + duration).
+ */
+export async function postTournamentVoice(input: {
+  slug: string;
+  user: PublicUser;
+  /** Base64 audio (no data: URI prefix). */
+  audio: string;
+  durationSec: number;
+}): Promise<{ ok: true; item: TournamentChatItem } | { ok: false; error: string; status: number }> {
+  if (input.user.isGuest) {
+    return { ok: false, error: "Create an account to use voice chat.", status: 401 };
+  }
+  if (typeof input.audio !== "string" || input.audio.length === 0) {
+    return { ok: false, error: "Voice data missing.", status: 400 };
+  }
+  const durationSec = Math.floor(input.durationSec ?? 0);
+  if (!Number.isFinite(durationSec) || durationSec < 1 || durationSec > 60) {
+    return { ok: false, error: "Voice notes are limited to 1 minute.", status: 400 };
+  }
+  const tournament = await resolveTournamentBySlug(input.slug);
+  if (!tournament) return { ok: false, error: "Event not found.", status: 404 };
+  const bytes = Buffer.from(input.audio, "base64");
+  if (bytes.length === 0) return { ok: false, error: "Voice data missing.", status: 400 };
+  const bundle = await convexQuery<RawRoomBundle | null>(api.tournaments.getRoomBundle, {
+    tournamentId: tournament.id,
+  });
+  const slowSec = tournament.slowModeSec ?? 0;
+  if (slowSec > 0) {
+    const lastOwn = [...(bundle?.chat ?? [])]
+      .reverse()
+      .find((c) => c.userId === input.user.id && c.kind !== "poll");
+    if (lastOwn && Date.now() - lastOwn.createdAt < slowSec * 1000) {
+      const waitSec = Math.ceil((slowSec * 1000 - (Date.now() - lastOwn.createdAt)) / 1000);
+      return {
+        ok: false,
+        error: `Slow mode is on — you can chat again in ${waitSec}s.`,
+        status: 429,
+      };
+    }
+  }
+  const fileId = `voice_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
+  await saveVoiceNote(fileId, bytes);
+  const now = Date.now();
+  const item: TournamentChatItem = {
+    id: `chat_${now}_${crypto.randomBytes(3).toString("hex")}`,
+    tournamentId: tournament.id,
+    userId: input.user.id,
+    handle: input.user.handle,
+    name: input.user.fullName,
+    avatarUrl: input.user.avatarUrl,
+    countryCode: input.user.countryCode,
+    text: "",
+    createdAt: now,
+    isCrew: false,
+    voice: { fileId, durationSec, createdAt: now },
+  };
+  await appendChatItem(item);
+  return { ok: true, item };
+}
+
 async function loadChatMessage(
   slug: string,
   chatId: string,
@@ -3209,6 +3273,9 @@ export async function editTournamentChat(input: {
   const { bundle, message } = loaded;
   if (message.kind === "poll") {
     return { ok: false, error: "Polls can't be edited.", status: 400 };
+  }
+  if (message.voice) {
+    return { ok: false, error: "Voice messages can't be edited.", status: 400 };
   }
   if (message.userId !== input.user.id) {
     return { ok: false, error: "Only the author can edit this message.", status: 403 };
@@ -3366,6 +3433,10 @@ export async function deleteTournamentChat(input: {
     return { ok: false, error: "Only the author or a director can delete this message.", status: 403 };
   }
   await convexMutation(api.tournaments.deleteChat, { id: input.chatId });
+  // Voice notes live on server disk: remove the audio with the message.
+  if (message.voice?.fileId) {
+    await deleteVoiceNote(message.voice.fileId).catch(() => null);
+  }
   // Scrub reply snapshots pointing at the deleted message (bounded to the
   // loaded chat window; older snapshots keep only a neutral placeholder).
   const children = (bundle?.chat ?? []).filter((c) => c.parentId === input.chatId && c.replyTo);
