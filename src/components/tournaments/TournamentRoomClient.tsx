@@ -1633,13 +1633,13 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                     <button
                       type="button"
                       onClick={() => void handleShareCeremony(myStanding ?? room.champion, t)}
-                      className="koala-btn-amber inline-flex min-h-[40px] cursor-pointer items-center justify-center rounded-[10px] px-4 text-[12.5px] font-extrabold whitespace-nowrap"
+                      className="koala-btn-amber inline-flex min-h-[40px] flex-1 cursor-pointer items-center justify-center rounded-[10px] px-4 text-[12.5px] font-extrabold whitespace-nowrap"
                     >
                       {copiedShare ? "Copied!" : "Share your result"}
                     </button>
                     <Link
                       href={`/tournaments/${t.slug}/report`}
-                      className="inline-flex min-h-[40px] items-center justify-center rounded-[10px] bg-rail px-4 text-[12.5px] font-semibold whitespace-nowrap text-ink-2 transition hover:text-ink"
+                      className="inline-flex min-h-[40px] flex-1 items-center justify-center rounded-[10px] bg-rail px-4 text-[12.5px] font-semibold whitespace-nowrap text-ink-2 transition hover:text-ink"
                     >
                       View report
                     </Link>
@@ -1651,12 +1651,16 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                         type="button"
                         disabled={busy}
                         onClick={() => void runAction("check_in")}
-                        className="koala-btn-emerald inline-flex min-h-[40px] cursor-pointer items-center justify-center rounded-[10px] px-4 text-[12.5px] font-extrabold whitespace-nowrap disabled:opacity-50"
+                        className="koala-btn-emerald inline-flex min-h-[40px] flex-1 cursor-pointer items-center justify-center rounded-[10px] px-4 text-[12.5px] font-extrabold whitespace-nowrap disabled:opacity-50"
                       >
                         I&apos;m here
                       </button>
                     )}
-                    {baton && <BatonButton baton={baton} busy={busy} />}
+                    {baton && (
+                      <span className="flex flex-1 [&>*]:flex-1">
+                        <BatonButton baton={baton} busy={busy} />
+                      </span>
+                    )}
                   </>
                 )}
               </div>
