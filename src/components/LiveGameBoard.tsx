@@ -31,6 +31,7 @@ export const LiveGameBoard = memo(function LiveGameBoard({
   onDraftDragStart,
   draftTitle,
   forceLastMoveHighlight = false,
+  flat = false,
 }: {
   board: BoardMap;
   ghostBoard?: Record<string, GhostBoardTile>;
@@ -57,6 +58,8 @@ export const LiveGameBoard = memo(function LiveGameBoard({
   draftTitle?: string;
   /** Outline the last move even when the viewer disabled that preference. */
   forceLastMoveHighlight?: boolean;
+  /** Watch-room presentation: no frame/shadow; coordinates sit on the page background. */
+  flat?: boolean;
 }) {
   const [prefs] = useKoalaPreferences();
   const theme = BOARD_THEMES[prefs.boardTheme];
@@ -77,13 +80,19 @@ export const LiveGameBoard = memo(function LiveGameBoard({
 
   return (
     <div
-      className="w-full rounded-[12px] border border-line p-1.5 shadow-card sm:p-2"
-      style={{ backgroundColor: theme.frameBg }}
+      className={
+        flat
+          ? "w-full"
+          : "w-full rounded-[12px] border border-line p-1.5 shadow-card sm:p-2"
+      }
+      style={flat ? undefined : { backgroundColor: theme.frameBg }}
     >
       {/* Column labels A-O */}
       {prefs.showBoardCoords && (
         <div
-          className="mb-0.5 grid pl-[13px] text-center text-[8px] font-bold tracking-wide text-white/45 sm:pl-[17px] sm:text-[9.5px]"
+          className={`mb-0.5 grid text-center text-[8px] font-bold tracking-wide sm:text-[9.5px] ${
+            flat ? "pl-[13px] text-muted-2 sm:pl-[17px]" : "pl-[13px] text-white/45 sm:pl-[17px]"
+          }`}
           style={{ gridTemplateColumns: "repeat(15, minmax(0, 1fr))" }}
         >
           {(flipped ? [...cols].reverse() : cols).map((col) => (
@@ -96,7 +105,9 @@ export const LiveGameBoard = memo(function LiveGameBoard({
         {/* Row numbers 1-15 */}
         {prefs.showBoardCoords && (
           <div
-            className="grid w-[12px] shrink-0 items-center text-right text-[7.5px] font-bold tabular-nums text-white/45 sm:w-[15px] sm:text-[9.5px]"
+            className={`grid w-[12px] shrink-0 items-center text-right text-[7.5px] font-bold tabular-nums sm:w-[15px] sm:text-[9.5px] ${
+              flat ? "text-muted-2" : "text-white/45"
+            }`}
             style={{ gridTemplateRows: "repeat(15, minmax(0, 1fr))" }}
           >
             {Array.from({ length: 15 }, (_, r) => (
@@ -107,7 +118,9 @@ export const LiveGameBoard = memo(function LiveGameBoard({
 
         {/* 15x15 Board Squares */}
         <div
-          className="relative grid aspect-square flex-1 overflow-visible rounded-[8px] border border-black/30"
+          className={`relative grid aspect-square flex-1 overflow-visible rounded-[8px] border ${
+            flat ? "border-line-strong" : "border-black/30"
+          }`}
           style={{
             backgroundColor: theme.gridBg,
             gridTemplateColumns: "repeat(15, minmax(0, 1fr))",

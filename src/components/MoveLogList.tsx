@@ -100,7 +100,7 @@ export const MoveLogList = memo(function MoveLogList({
               if (!interactive || !onSelectMove) return;
               onSelectMove(idx + 1);
             }}
-            className={`flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-2.5 text-left transition ${
+            className={`flex w-full items-center gap-2.5 rounded-[10px] px-2 py-2 text-left transition ${
               isActive
                 ? "bg-wash ring-1 ring-line-strong"
                 : interactive
@@ -108,7 +108,7 @@ export const MoveLogList = memo(function MoveLogList({
                   : "cursor-default hover:bg-surface-3"
             }`}
           >
-            <PlayerAvatar src={m.avatarUrl} name={m.playerName} size={34} />
+            <PlayerAvatar src={m.avatarUrl} name={m.playerName} size={32} />
             <div className="w-[44px] shrink-0 leading-tight">
               {isOvertime ? (
                 <span className="text-[12.5px] font-bold tabular-nums text-crimson-ink">
@@ -154,7 +154,7 @@ export const MoveLogList = memo(function MoveLogList({
                 </div>
               )}
             </div>
-            <div className="shrink-0 text-right leading-tight tabular-nums">
+            <div className="w-[54px] shrink-0 text-right leading-tight tabular-nums">
               <div
                 className={`text-[12px] font-medium whitespace-nowrap ${
                   isNegative ? "text-crimson-ink" : "text-muted"
