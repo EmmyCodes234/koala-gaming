@@ -64,9 +64,12 @@ export async function POST(req: NextRequest) {
         text: msg.text,
       });
       if (!sent.ok && !sent.skipped) {
+        // 503 (not 502): Cloudflare replaces origin 502 responses with its own
+        // HTML error page, so the JSON error never reaches the client.
+        console.error(`[forgot-password] reset email failed for=${res.user.handle} error="${sent.error ?? "unknown"}"`);
         return NextResponse.json(
           { error: "Could not deliver the reset email right now. Please try again in a moment." },
-          { status: 502 },
+          { status: 503 },
         );
       }
     }

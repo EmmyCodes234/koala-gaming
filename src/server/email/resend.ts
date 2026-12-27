@@ -34,9 +34,11 @@ function getFromEmail(): string {
 export async function sendKoalaEmail(input: SendEmailInput): Promise<SendEmailResult> {
   const apiKey = process.env.RESEND_API_KEY?.trim().replace(/^["']|["']$/g, "").trim();
   if (!apiKey) {
-    if (process.env.NODE_ENV !== "production") {
-      console.info(`[koala-email:skipped] to=${input.to} subject="${input.subject}"`);
-    }
+    // Log in every environment: silently skipping mail in production is how
+    // password-reset outages go unnoticed.
+    console.error(
+      `[koala-email:skipped] email not configured (missing RESEND_API_KEY) to=${input.to} subject="${input.subject}"`,
+    );
     return { ok: false, skipped: true, error: "Email delivery is not configured." };
   }
 
@@ -72,6 +74,10 @@ export async function sendKoalaEmail(input: SendEmailInput): Promise<SendEmailRe
     };
 
     if (!res.ok) {
+      const detail = data.name ? `${data.name}: ${data.message ?? ""}` : data.message ?? "";
+      console.error(
+        `[koala-email:failed] status=${res.status} to=${input.to} subject="${input.subject}" error="${detail.trim()}"`,
+      );
       return {
         ok: false,
         error: data.message ?? `Email send failed (${res.status})`,
@@ -80,6 +86,9 @@ export async function sendKoalaEmail(input: SendEmailInput): Promise<SendEmailRe
 
     return { ok: true, id: data.id };
   } catch (err) {
+    console.error(
+      `[koala-email:failed] to=${input.to} subject="${input.subject}" exception="${(err as Error).message}"`,
+    );
     return {
       ok: false,
       error: (err as Error).message || "Network error sending email.",
