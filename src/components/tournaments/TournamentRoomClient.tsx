@@ -1292,7 +1292,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
 
         {/* Dynamic state banner — one hero that morphs with the tournament state */}
         <section
-          className={`relative mx-auto mb-5 w-full overflow-hidden rounded-[14px] border shadow-[0_12px_32px_rgba(6,18,12,0.35)] lg:hidden ${
+          className={`relative mx-auto mb-5 hidden w-full overflow-hidden rounded-[14px] border shadow-[0_12px_32px_rgba(6,18,12,0.35)] ${
             bannerKind === "champion"
               ? "border-[#e7c65a]/70 bg-gradient-to-r from-[#f7e7b4] via-[#fff3cf] to-[#eac96a] text-[#2a1e05]"
               : bannerKind === "paused"
@@ -1584,7 +1584,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
 
           {/* Center pane: state line, tabs, surface, pinned round bar (Woogles geometry, Koala skin) */}
           <section className="order-1 flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[10px] border border-line bg-surface shadow-[0_12px_32px_rgba(6,18,12,0.35)] lg:order-2 lg:h-full">
-            {/* State line: only when it carries secondary actions (banner owns the story) */}
+            {/* State line: only when it carries secondary actions */}
             {(canJoinAsCrew || canWithdraw) && (
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-line px-4 py-2">
               <span className="min-w-0 truncate text-[13px] font-semibold tabular-nums text-ink-2">
@@ -1622,6 +1622,44 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                   )}
               </div>
             </div>
+            )}
+
+            {/* Mobile action row: the hero strip is gone at every width, so
+                the primary action lives here (compact) on small screens */}
+            {(bannerKind === "champion" || canCheckIn || baton) && (
+              <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-4 py-2.5 sm:px-5 lg:hidden">
+                {bannerKind === "champion" ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => void handleShareCeremony(myStanding ?? room.champion, t)}
+                      className="koala-btn-amber inline-flex min-h-[40px] cursor-pointer items-center justify-center rounded-[10px] px-4 text-[12.5px] font-extrabold whitespace-nowrap"
+                    >
+                      {copiedShare ? "Copied!" : "Share your result"}
+                    </button>
+                    <Link
+                      href={`/tournaments/${t.slug}/report`}
+                      className="inline-flex min-h-[40px] items-center justify-center rounded-[10px] bg-rail px-4 text-[12.5px] font-semibold whitespace-nowrap text-ink-2 transition hover:text-ink"
+                    >
+                      View report
+                    </Link>
+                  </>
+                ) : (
+                  <>
+                    {canCheckIn && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void runAction("check_in")}
+                        className="koala-btn-emerald inline-flex min-h-[40px] cursor-pointer items-center justify-center rounded-[10px] px-4 text-[12.5px] font-extrabold whitespace-nowrap disabled:opacity-50"
+                      >
+                        I&apos;m here
+                      </button>
+                    )}
+                    {baton && <BatonButton baton={baton} busy={busy} />}
+                  </>
+                )}
+              </div>
             )}
 
             {/* Tabs */}
