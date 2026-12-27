@@ -1292,7 +1292,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
 
         {/* Dynamic state banner — one hero that morphs with the tournament state */}
         <section
-          className={`relative mx-auto mb-5 w-full overflow-hidden rounded-[14px] border shadow-[0_12px_32px_rgba(6,18,12,0.35)] ${
+          className={`relative mx-auto mb-5 w-full overflow-hidden rounded-[14px] border shadow-[0_12px_32px_rgba(6,18,12,0.35)] lg:hidden ${
             bannerKind === "champion"
               ? "border-[#e7c65a]/70 bg-gradient-to-r from-[#f7e7b4] via-[#fff3cf] to-[#eac96a] text-[#2a1e05]"
               : bannerKind === "paused"
@@ -1625,7 +1625,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
             )}
 
             {/* Tabs */}
-            <div className="flex shrink-0 justify-start overflow-x-auto border-b border-line px-4 py-2.5 sm:px-5">
+            <div className="flex shrink-0 items-center justify-start gap-3 overflow-x-auto border-b border-line px-4 py-2.5 sm:px-5">
               <div
                 className="inline-flex items-center gap-1 rounded-full bg-rail p-1"
                 role="tablist"
@@ -1653,6 +1653,46 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                     {tab.label}
                   </button>
                 ))}
+              </div>
+              {/* Desktop home for the hero banner's actions (hero is hidden
+                  at lg so the tabs and standings move up, Woogles-style) */}
+              <div className="ml-auto hidden shrink-0 items-center gap-2 lg:flex">
+                {bannerKind === "champion" ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => void handleShareCeremony(myStanding ?? room.champion, t)}
+                      className="koala-btn-amber inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-[10px] px-4 text-[12.5px] font-extrabold whitespace-nowrap"
+                    >
+                      {copiedShare ? "Copied!" : "Share your result"}
+                    </button>
+                    <Link
+                      href={`/tournaments/${t.slug}/report`}
+                      className="inline-flex min-h-[38px] items-center justify-center rounded-[10px] bg-rail px-4 text-[12.5px] font-semibold whitespace-nowrap text-ink-2 transition hover:text-ink"
+                    >
+                      View report
+                    </Link>
+                  </>
+                ) : (
+                  <>
+                    {canCheckIn && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void runAction("check_in")}
+                        className="koala-btn-emerald inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-[10px] px-4 text-[12.5px] font-extrabold whitespace-nowrap disabled:opacity-50"
+                      >
+                        I&apos;m here
+                      </button>
+                    )}
+                    {baton && <BatonButton baton={baton} busy={busy} />}
+                    {!canCheckIn && !baton && (
+                      <span className="inline-flex items-center rounded-full bg-wash px-3 py-1 text-[11.5px] font-bold whitespace-nowrap text-muted">
+                        {bannerPill}
+                      </span>
+                    )}
+                  </>
+                )}
               </div>
             </div>
 
