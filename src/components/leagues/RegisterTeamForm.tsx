@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { HandleAutocompleteInput } from "../HandleAutocompleteInput";
 
 type RegisterTeamFormProps = {
   captainHandle: string | null;
@@ -20,6 +21,7 @@ export function RegisterTeamForm({ captainHandle, isGuest, registeredTeamName, r
   const [teamName, setTeamName] = useState("");
   const [contact, setContact] = useState("");
   const [others, setOthers] = useState<string[]>(["", "", "", "", ""]);
+  const [captainInput, setCaptainInput] = useState(captainHandle ?? "");
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -45,7 +47,12 @@ export function RegisterTeamForm({ captainHandle, isGuest, registeredTeamName, r
     event.preventDefault();
     if (!captainHandle) return;
     setError(null);
-    const handles = [normalize(captainHandle), ...others.map(normalize)];
+    const captainEntered = normalize(captainInput);
+    if (captainEntered !== normalize(captainHandle)) {
+      setError(`Captain handle must match your logged-in account (@${captainHandle}). Log in as the captain to register them.`);
+      return;
+    }
+    const handles = [captainEntered, ...others.map(normalize)];
     if (teamName.trim().length < 2 || teamName.trim().length > 40) {
       setError("Team name must be 2–40 characters.");
       return;
@@ -166,21 +173,27 @@ export function RegisterTeamForm({ captainHandle, isGuest, registeredTeamName, r
       />
 
       <p className="mt-6 text-xs font-bold tracking-[0.14em] text-[#111111]/60">YOUR SIX — CAPTAIN FIRST</p>
+      <p className="mt-1 text-xs text-[#111111]/50">Captain must match your logged-in account — you’re logged in as @{captainHandle}.</p>
       <div className="mt-2 grid gap-2 sm:grid-cols-2">
-        <input className="lg-input" value={`@${captainHandle}`} disabled aria-label="Captain handle" />
+        <HandleAutocompleteInput
+          value={captainInput}
+          onChange={setCaptainInput}
+          placeholder="Captain: @handle"
+          ariaLabel="Captain handle"
+          className="lg-input"
+        />
         {others.map((value, i) => (
-          <input
+          <HandleAutocompleteInput
             key={i}
-            className="lg-input"
             value={value}
-            onChange={(e) => {
+            onChange={(nextValue) => {
               const next = [...others];
-              next[i] = e.target.value;
+              next[i] = nextValue;
               setOthers(next);
             }}
             placeholder={`Player ${i + 2}: @handle`}
-            autoComplete="off"
-            aria-label={`Player ${i + 2} handle`}
+            ariaLabel={`Player ${i + 2} handle`}
+            className="lg-input"
           />
         ))}
       </div>
