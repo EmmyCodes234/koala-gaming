@@ -2,10 +2,10 @@ import type { ReactNode } from "react";
 import "./leagues.css";
 
 const NAV: [string, string][] = [
-  ["/leagues#album", "Album"],
+  ["/leagues/album", "Album"],
   ["/leagues/format", "Format"],
-  ["/leagues/format#calendar", "Calendar"],
-  ["/leagues/format#rules", "Rules"],
+  ["/leagues/calendar", "Calendar"],
+  ["/leagues/rules", "Rules"],
 ];
 
 export default function LeaguesLayout({ children }: { children: ReactNode }) {

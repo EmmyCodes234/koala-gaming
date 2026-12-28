@@ -90,7 +90,6 @@ function TeamCard({ team, index }: { team: PublicLeagueTeam; index: number }) {
 export default async function LeaguesPage() {
   const teams = await listLeagueRegistrationsPublic();
   const registeredCount = teams.filter((t) => t.status === "registered").length;
-  const emptySlots = Math.max(0, 12 - registeredCount);
 
   return (
     <main>
@@ -148,7 +147,7 @@ export default async function LeaguesPage() {
         </div>
       </div>
 
-      {/* Album */}
+      {/* Album teaser */}
       <section id="album" className="mx-auto w-full max-w-6xl scroll-mt-24 px-4 py-16 sm:px-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -166,25 +165,24 @@ export default async function LeaguesPage() {
           <div className="h-full rounded-full bg-[#005A37] transition-all" style={{ width: `${Math.min(100, (registeredCount / 12) * 100)}%` }} />
         </div>
 
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {teams.map((team, i) => (
-            <TeamCard key={`${team.teamName}-${i}`} team={team} index={i} />
-          ))}
-          {Array.from({ length: emptySlots }).map((_, i) => (
-            <div
-              key={`empty-${i}`}
-              className="flex min-h-[150px] flex-col items-start justify-between rounded-[26px] border-2 border-dashed border-[#111111]/15 p-5 text-[#111111]/35"
-            >
-              <span className="lg-display text-2xl">No. {teams.length + i + 1}</span>
-              <p className="text-sm font-semibold">Empty — for now. Be sticker No. {teams.length + i + 1}.</p>
-            </div>
-          ))}
-        </div>
-        {teams.length === 0 ? (
+        {teams.length > 0 ? (
+          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {teams.slice(0, 3).map((team, i) => (
+              <TeamCard key={`${team.teamName}-${i}`} team={team} index={i} />
+            ))}
+          </div>
+        ) : (
           <p className="mt-6 text-[15px] text-[#111111]/60">
             The album is still blank — the first captain to register gets sticker No. 1 and permanent bragging rights.
           </p>
-        ) : null}
+        )}
+
+        <a
+          href="/leagues/album"
+          className="mt-6 inline-block rounded-full bg-[#08251A] px-6 py-3 text-[15px] font-bold text-white shadow-[0_0_0_3px_#ffffff,0_2px_8px_rgba(17,17,17,0.18)] transition-transform hover:-rotate-1"
+        >
+          Open the full Album →
+        </a>
       </section>
 
       {/* Krown / money band */}
@@ -214,11 +212,12 @@ export default async function LeaguesPage() {
 
       {/* Explore */}
       <section className="mx-auto w-full max-w-6xl px-4 pb-20 sm:px-6" aria-label="Explore the league">
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {[
-            ["/leagues/format", "How it works", "Pots, matchdays, the table, playoffs and the Shield — the whole format on one page.", "#005A37"],
-            ["/leagues/format#calendar", "Calendar & rules", "Every Sunday that matters, from signups on 29 Dec to Final Day on 2 May.", "#006470"],
-            ["/leagues/register", "Register your squad", "Captains only: six handles, one form, sticker No. next — free entry.", "#FF3980"],
+            ["/leagues/format", "The format", "Pots, matchdays, the table and the road to the Krown — every rule of the competition.", "#005A37"],
+            ["/leagues/album", "The Album", "All 12 sticker slots: confirmed squads, captains, and who’s still waiting for a spot.", "#FF3980"],
+            ["/leagues/calendar", "Calendar", "Every Sunday that matters, from the 15 January draw to Final Day on 2 May.", "#006470"],
+            ["/leagues/register", "Register your squad", "Captains only: six handles, one form, sticker No. next — free entry.", "#732500"],
           ].map(([href, titleText, body, accent]) => (
             <a key={titleText} href={href} className="lg-card group bg-white p-6 transition-transform hover:-rotate-1">
               <span className="inline-block rounded-full px-3 py-1 text-[11px] font-bold tracking-wide text-white" style={{ background: accent }}>
