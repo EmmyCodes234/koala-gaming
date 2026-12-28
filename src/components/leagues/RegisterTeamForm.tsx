@@ -1,0 +1,219 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+
+type RegisterTeamFormProps = {
+  captainHandle: string | null;
+  isGuest: boolean;
+  registeredTeamName: string | null;
+  registeredStatus: string | null;
+};
+
+type Success = { teamName: string; position: number; status: string };
+
+function normalize(raw: string): string {
+  return raw.trim().replace(/^@/, "").toLowerCase();
+}
+
+export function RegisterTeamForm({ captainHandle, isGuest, registeredTeamName, registeredStatus }: RegisterTeamFormProps) {
+  const [registered, setRegistered] = useState<string | null>(registeredTeamName);
+  const [teamName, setTeamName] = useState("");
+  const [contact, setContact] = useState("");
+  const [others, setOthers] = useState<string[]>(["", "", "", "", ""]);
+  const [agreed, setAgreed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<Success | null>(null);
+
+  async function withdraw() {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/leagues/register", { method: "DELETE" });
+      const data = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+      if (!res.ok || !data?.ok) throw new Error(data?.error ?? "Could not withdraw the registration.");
+      setRegistered(null);
+      setSuccess(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not withdraw the registration.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    if (!captainHandle) return;
+    setError(null);
+    const handles = [normalize(captainHandle), ...others.map(normalize)];
+    if (teamName.trim().length < 2 || teamName.trim().length > 40) {
+      setError("Team name must be 2–40 characters.");
+      return;
+    }
+    if (contact.trim().length < 7) {
+      setError("Add the captain’s WhatsApp number or email so the director can reach you.");
+      return;
+    }
+    if (handles.some((h) => !/^[a-z0-9_]{3,20}$/.test(h))) {
+      setError("Enter exactly six Koala handles (letters, numbers, underscores) — one per squad slot.");
+      return;
+    }
+    if (new Set(handles).size !== handles.length) {
+      setError("A squad cannot contain the same player twice.");
+      return;
+    }
+    if (!agreed) {
+      setError("Captains tick the box — that’s how we know the squad has read the rules.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await fetch("/api/leagues/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ teamName: teamName.trim(), contact: contact.trim(), handles }),
+      });
+      const data = (await res.json().catch(() => null)) as
+        | { ok?: boolean; error?: string; teamName?: string; position?: number; status?: string }
+        | null;
+      if (!res.ok || !data?.ok) throw new Error(data?.error ?? "Registration failed. Try again in a moment.");
+      setSuccess({
+        teamName: data.teamName ?? teamName.trim(),
+        position: typeof data.position === "number" ? data.position : 0,
+        status: data.status ?? "registered",
+      });
+      setRegistered(data.teamName ?? teamName.trim());
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Registration failed. Try again in a moment.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!captainHandle || isGuest) {
+    return (
+      <div className="lg-card bg-white p-6 sm:p-8" style={{ borderRadius: 26 }}>
+        <p className="lg-display text-2xl leading-tight">Captains register with their Koala account.</p>
+        <p className="mt-3 text-[15px] leading-relaxed text-[#111111]/70">
+          Create a free Koala account (or log in), then come back and stick your team in the album.
+          Squads need six registered players — guest accounts can’t play league matches.
+        </p>
+        <a
+          href="https://koalas.lol/"
+          className="mt-5 inline-block rounded-full bg-[#F1D100] px-6 py-3 text-[15px] font-bold text-[#111111] shadow-[0_0_0_3px_#ffffff,0_2px_8px_rgba(17,17,17,0.2)] transition-transform hover:-rotate-1"
+        >
+          Create your free account on Koala
+        </a>
+      </div>
+    );
+  }
+
+  if (success || registered) {
+    const name = success?.teamName ?? registered ?? "";
+    const status = success?.status ?? registeredStatus;
+    return (
+      <div className="lg-card bg-white p-6 text-center sm:p-8" style={{ borderRadius: 26 }}>
+        <span className="lg-burst inline-block bg-[#005A37] px-6 py-4 text-sm font-bold tracking-wide text-white">
+          {status === "waitlist"
+            ? "WAITLISTED"
+            : success && success.position > 0
+              ? `STICKER No. ${success.position}`
+              : "YOU’RE IN"}
+        </span>
+        <p className="lg-display mt-5 text-3xl leading-tight">{name}</p>
+        <p className="mx-auto mt-3 max-w-sm text-[15px] leading-relaxed text-[#111111]/70">
+          {status === "waitlist"
+            ? "The first 12 complete squads are in. You’re on the waitlist — if a spot opens before the draw, the director will message you."
+            : "Your sticker is stuck in the album above. Logo due by Wednesday 13 January — the director will message you, captain. Draw: Friday 15 January."}
+        </p>
+        <button
+          type="button"
+          onClick={withdraw}
+          disabled={busy}
+          className="mt-6 text-sm font-semibold text-[#C11F00] underline underline-offset-4 disabled:opacity-50"
+        >
+          {busy ? "Withdrawing…" : "Withdraw this registration"}
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="lg-card bg-white p-6 sm:p-8" style={{ borderRadius: 26 }} noValidate>
+      <label className="block text-xs font-bold tracking-[0.14em] text-[#111111]/60" htmlFor="lg-team-name">
+        TEAM NAME
+      </label>
+      <input
+        id="lg-team-name"
+        className="lg-input mt-2"
+        value={teamName}
+        onChange={(e) => setTeamName(e.target.value)}
+        placeholder="e.g. Mushin Rovers"
+        maxLength={40}
+        autoComplete="off"
+      />
+
+      <label className="mt-5 block text-xs font-bold tracking-[0.14em] text-[#111111]/60" htmlFor="lg-contact">
+        CAPTAIN CONTACT — PRIVATE, NEVER PUBLISHED
+      </label>
+      <input
+        id="lg-contact"
+        className="lg-input mt-2"
+        value={contact}
+        onChange={(e) => setContact(e.target.value)}
+        placeholder="WhatsApp number or email"
+        autoComplete="off"
+      />
+
+      <p className="mt-6 text-xs font-bold tracking-[0.14em] text-[#111111]/60">YOUR SIX — CAPTAIN FIRST</p>
+      <div className="mt-2 grid gap-2 sm:grid-cols-2">
+        <input className="lg-input" value={`@${captainHandle}`} disabled aria-label="Captain handle" />
+        {others.map((value, i) => (
+          <input
+            key={i}
+            className="lg-input"
+            value={value}
+            onChange={(e) => {
+              const next = [...others];
+              next[i] = e.target.value;
+              setOthers(next);
+            }}
+            placeholder={`Player ${i + 2}: @handle`}
+            autoComplete="off"
+            aria-label={`Player ${i + 2} handle`}
+          />
+        ))}
+      </div>
+
+      <label className="mt-5 flex cursor-pointer items-start gap-3 text-[14px] leading-relaxed text-[#111111]/75">
+        <input
+          type="checkbox"
+          checked={agreed}
+          onChange={(e) => setAgreed(e.target.checked)}
+          className="mt-1 h-4 w-4 shrink-0 accent-[#005A37]"
+        />
+        <span>
+          We’ve read the rules — open book, Sunday matchdays, captains responsible for lineups and kickoff times.
+          Squad of six, locked at the draw.
+        </span>
+      </label>
+
+      {error ? (
+        <p role="alert" className="mt-4 rounded-xl bg-[#C11F00]/10 px-4 py-3 text-[14px] font-semibold text-[#C11F00]">
+          {error}
+        </p>
+      ) : null}
+
+      <button
+        type="submit"
+        disabled={busy}
+        className="mt-6 w-full rounded-full bg-[#F1D100] px-6 py-3.5 text-[16px] font-bold text-[#111111] shadow-[0_0_0_3px_#ffffff,0_2px_8px_rgba(17,17,17,0.2)] transition-transform hover:-rotate-1 disabled:opacity-60"
+      >
+        {busy ? "Sticking your team in…" : "Register team — it’s free"}
+      </button>
+      <p className="mt-3 text-center text-xs text-[#111111]/50">
+        Logos are due by 13 January. No logo? We assign a tile crest at the draw.
+      </p>
+    </form>
+  );
+}

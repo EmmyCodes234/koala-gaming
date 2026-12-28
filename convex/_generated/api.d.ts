@@ -12,6 +12,7 @@ import type * as chat from "../chat.js";
 import type * as crons from "../crons.js";
 import type * as donations from "../donations.js";
 import type * as games from "../games.js";
+import type * as leagues from "../leagues.js";
 import type * as lib_guards from "../lib/guards.js";
 import type * as passwordResets from "../passwordResets.js";
 import type * as seeks from "../seeks.js";
@@ -30,6 +31,7 @@ declare const fullApi: ApiFromModules<{
   crons: typeof crons;
   donations: typeof donations;
   games: typeof games;
+  leagues: typeof leagues;
   "lib/guards": typeof lib_guards;
   passwordResets: typeof passwordResets;
   seeks: typeof seeks;

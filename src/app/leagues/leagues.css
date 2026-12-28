@@ -1,0 +1,108 @@
+/* Koala League — scoped design tokens (Allo system, calmer register).
+   Loaded only by /leagues; the main site keeps its own tokens in globals.css. */
+
+.league-scope {
+  --lg-paper: #fcfcfc;
+  --lg-ink: #111111;
+  --lg-deep: #08251a;
+  --lg-pitch: #005a37;
+  --lg-grass: #006211;
+  --lg-bronze: #732500;
+  --lg-gold: #f1d100;
+  --lg-live: #ff3980;
+  --lg-alert: #ff7d00;
+  --lg-danger: #c11f00;
+  --lg-info: #006470;
+
+  background: var(--lg-paper);
+  color: var(--lg-ink);
+  font-family: "Allo", system-ui, sans-serif;
+  overflow-x: clip;
+}
+
+.league-scope ::selection {
+  background: var(--lg-gold);
+  color: var(--lg-ink);
+}
+
+.lg-display {
+  font-family: "Allo", system-ui, sans-serif;
+  font-variation-settings: "wght" 800, "ROND" 65;
+  letter-spacing: -0.02em;
+}
+
+.lg-oblique {
+  font-family: "Allo Oblique", "Allo", system-ui, sans-serif;
+  font-variation-settings: "wght" 600, "ROND" 65;
+}
+
+.lg-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.lg-card {
+  border-radius: 26px;
+  border: 1px solid rgba(17, 17, 17, 0.08);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+.lg-sticker {
+  box-shadow: 0 0 0 3px #ffffff, 0 2px 8px rgba(17, 17, 17, 0.22);
+}
+
+.lg-burst {
+  clip-path: polygon(
+    50% 0%, 59% 12%, 72% 5%, 76% 19%, 90% 17%, 89% 31%, 100% 38%, 94% 50%,
+    100% 62%, 89% 69%, 90% 83%, 76% 81%, 72% 95%, 59% 88%, 50% 100%,
+    41% 88%, 28% 95%, 24% 81%, 10% 83%, 11% 69%, 0% 62%, 6% 50%,
+    0% 38%, 11% 31%, 10% 17%, 24% 19%, 28% 5%, 41% 12%
+  );
+}
+
+.lg-input {
+  width: 100%;
+  border-radius: 12px;
+  border: 1px solid rgba(17, 17, 17, 0.14);
+  background: #ffffff;
+  padding: 10px 14px;
+  font-size: 15px;
+  color: var(--lg-ink);
+  outline: none;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.lg-input::placeholder {
+  color: rgba(17, 17, 17, 0.35);
+}
+
+.lg-input:focus-visible {
+  border-color: var(--lg-pitch);
+  box-shadow: 0 0 0 3px rgba(241, 209, 0, 0.55);
+}
+
+.lg-input:disabled {
+  background: #f4f1e8;
+  color: var(--lg-bronze);
+  font-weight: 700;
+}
+
+.lg-ticker-track {
+  display: flex;
+  width: max-content;
+  animation: lg-ticker 30s linear infinite;
+}
+
+@keyframes lg-ticker {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lg-ticker-track {
+    animation: none;
+  }
+  .league-scope * {
+    transition-duration: 0.01ms !important;
+  }
+}

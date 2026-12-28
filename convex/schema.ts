@@ -218,4 +218,25 @@ export default defineSchema({
     userId: v.string(),
     updatedAt: v.number(),
   }).index("by_userId", ["userId"]),
+
+  /**
+   * Koala League Season 1 team registrations. `contact` is private (captain
+   * WhatsApp/email) and is only ever returned by the server-key admin query;
+   * the public query exposes team name, captain handle, and squad handles.
+   */
+  leagueRegistrations: defineTable({
+    season: v.string(),
+    teamName: v.string(),
+    teamNameLower: v.string(),
+    captainUserId: v.string(),
+    captainHandle: v.string(),
+    contact: v.string(),
+    playerUserIds: v.array(v.string()),
+    playerHandles: v.array(v.string()),
+    status: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_season_and_teamNameLower", ["season", "teamNameLower"])
+    .index("by_season_and_createdAt", ["season", "createdAt"])
+    .index("by_captainUserId_and_season", ["captainUserId", "season"]),
 });
