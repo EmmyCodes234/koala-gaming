@@ -19,7 +19,7 @@ const securityHeaders = [
       `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
       "style-src 'self' 'unsafe-inline'",
       "font-src 'self' data:",
-      "connect-src 'self' https://*.convex.cloud wss://*.convex.cloud https://*.convex.site wss://*.convex.site",
+      "connect-src 'self' https://*.convex.cloud wss://*.convex.cloud https://*.convex.site wss://*.convex.site https://convex.koalas.lol wss://convex.koalas.lol https://convex-site.koalas.lol wss://convex-site.koalas.lol",
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "form-action 'self'",
