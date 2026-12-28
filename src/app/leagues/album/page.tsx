@@ -32,10 +32,14 @@ function TeamSticker({ team, stickerNo }: { team: PublicLeagueTeam; stickerNo: n
     >
       <span
         className={`absolute right-4 top-4 rounded-full px-2.5 py-1 text-[11px] font-bold tracking-wide text-white ${
-          waitlist ? "bg-[#732500]" : "bg-[#005A37]"
+          team.status === "registered" ? "bg-[#005A37]" : "bg-[#732500]"
         }`}
       >
-        {waitlist ? "WAITLIST" : `STICKER No. ${stickerNo}`}
+        {team.status === "interest"
+          ? `INTEREST ${team.playerHandles.length}/6`
+          : waitlist
+            ? "WAITLIST"
+            : `STICKER No. ${stickerNo}`}
       </span>
       <div className="flex items-center gap-3 pr-24">
         {team.logoUrl ? (
@@ -82,6 +86,7 @@ export default async function LeagueAlbumPage() {
   const teams = await listLeagueRegistrationsPublic();
   const registered = teams.filter((t) => t.status === "registered");
   const waitlist = teams.filter((t) => t.status === "waitlist");
+  const interest = teams.filter((t) => t.status === "interest");
   const emptySlots = Math.max(0, 12 - registered.length);
 
   return (
@@ -157,6 +162,21 @@ export default async function LeagueAlbumPage() {
           <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {waitlist.map((team, i) => (
               <TeamSticker key={`${team.teamName}-w-${i}`} team={team} stickerNo={registered.length + i + 1} />
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {interest.length > 0 ? (
+        <section className="mx-auto w-full max-w-6xl px-4 pb-10 sm:px-6" aria-label="Showing interest">
+          <h2 className="lg-display text-3xl">Showing interest</h2>
+          <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-[#111111]/65">
+            Squads still being assembled. An interest sticker holds nobody’s league spot — complete all six by
+            10 January to join the Album proper.
+          </p>
+          <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {interest.map((team, i) => (
+              <TeamSticker key={`${team.teamName}-i-${i}`} team={team} stickerNo={registered.length + i + 1} />
             ))}
           </div>
         </section>

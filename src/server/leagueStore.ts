@@ -32,11 +32,11 @@ function normalizeHandle(raw: unknown): string {
 }
 
 export type RegisterResult =
-  | { ok: true; teamName: string; position: number; status: string; teamsRegistered: number }
+  | { ok: true; teamName: string; position: number; status: string; teamsRegistered: number; claimed: boolean }
   | { ok: false; error: string; status: number };
 
 export async function registerLeagueTeam(
-  user: PrivateUser,
+  user: PrivateUser | null,
   input: { teamName: unknown; contact: unknown; handles: unknown },
 ): Promise<RegisterResult> {
   if (Date.now() > REGISTRATION_CLOSE_MS) {
@@ -51,20 +51,28 @@ export async function registerLeagueTeam(
     return { ok: false, error: "Captain contact must be a WhatsApp number or email (7–120 characters).", status: 400 };
   }
   const rawHandles = Array.isArray(input.handles) ? input.handles : [];
-  const handles = rawHandles.map(normalizeHandle);
-  if (handles.length !== SQUAD_SIZE || handles.some((h) => !/^[a-z0-9_]{3,20}$/.test(h))) {
-    return { ok: false, error: `Enter exactly ${SQUAD_SIZE} Koala handles (letters, numbers, underscores).`, status: 400 };
+  const handles = rawHandles.map(normalizeHandle).filter(Boolean);
+  if (handles.length < 1 || handles.length > SQUAD_SIZE || handles.some((h) => !/^[a-z0-9_]{3,20}$/.test(h))) {
+    return {
+      ok: false,
+      error: `Add the captain now, plus up to ${SQUAD_SIZE - 1} more squad handles — interest first, complete six by 10 January.`,
+      status: 400,
+    };
   }
   if (new Set(handles).size !== handles.length) {
     return { ok: false, error: "A squad cannot contain the same player twice.", status: 400 };
   }
-  const captainLower = normalizeHandle(user.handle);
-  if (!handles.includes(captainLower)) {
-    return { ok: false, error: "The captain must be one of the six squad players — put yourself first.", status: 400 };
+  const captainLower = handles[0] ?? "";
+  if (user && captainLower !== normalizeHandle(user.handle)) {
+    return {
+      ok: false,
+      error: `Captain handle must match your logged-in account (@${user.handle}). Log in as the captain to register them.`,
+      status: 400,
+    };
   }
 
   const players: { userId: string; handle: string }[] = [];
-  let captainHandle = user.handle;
+  let captainHandle = handles[0] ?? "";
   for (const handleLower of handles) {
     const data = (await convexQuery<UserData>(api.users.getByHandle, { handleLower })) ?? null;
     const id = data && typeof data.id === "string" ? data.id : "";
@@ -82,11 +90,12 @@ export async function registerLeagueTeam(
   const res = (await convexMutation<Record<string, unknown>>(api.leagues.registerTeam, {
     season: LEAGUE_SEASON,
     teamName,
-    captainUserId: user.id,
+    captainUserId: user?.id ?? "",
     captainHandle,
     contact,
     players,
-  })) as { ok?: unknown; error?: unknown; position?: unknown; status?: unknown; teamsRegistered?: unknown };
+    claimed: Boolean(user),
+  })) as { ok?: unknown; error?: unknown; position?: unknown; status?: unknown; teamsRegistered?: unknown; claimed?: unknown };
 
   if (res?.ok !== true) {
     return {
@@ -101,6 +110,7 @@ export async function registerLeagueTeam(
     position: typeof res.position === "number" ? res.position : 0,
     status: typeof res.status === "string" ? res.status : "registered",
     teamsRegistered: typeof res.teamsRegistered === "number" ? res.teamsRegistered : 0,
+    claimed: typeof res.claimed === "boolean" ? res.claimed : Boolean(user),
   };
 }
 
@@ -110,6 +120,7 @@ export async function withdrawLeagueTeam(
   const res = (await convexMutation<Record<string, unknown>>(api.leagues.withdrawTeam, {
     season: LEAGUE_SEASON,
     captainUserId: user.id,
+    captainHandle: user.handle,
   })) as { ok?: unknown; error?: unknown; teamName?: unknown };
   if (res?.ok !== true) {
     return { ok: false, error: typeof res?.error === "string" ? res.error : "Nothing to withdraw." };
@@ -144,6 +155,7 @@ export async function attachTeamLogo(
   const res = (await convexMutation<Record<string, unknown>>(api.leagues.attachLogo, {
     season: LEAGUE_SEASON,
     captainUserId: user.id,
+    captainHandle: user.handle,
     storageId,
   })) as { ok?: unknown; error?: unknown; teamName?: unknown };
   if (res?.ok !== true) {

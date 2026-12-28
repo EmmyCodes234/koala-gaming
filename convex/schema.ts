@@ -234,6 +234,8 @@ export default defineSchema({
     playerUserIds: v.array(v.string()),
     playerHandles: v.array(v.string()),
     status: v.string(),
+    claimed: v.optional(v.boolean()),
+    completedAt: v.optional(v.number()),
     logoStorageId: v.optional(v.id("_storage")),
     logoStatus: v.optional(v.string()),
     createdAt: v.number(),

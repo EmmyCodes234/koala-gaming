@@ -27,11 +27,15 @@ async function requireCaptain(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const gate = await requireCaptain(req);
-  if ("error" in gate) return gate.error;
-  const user = gate.user;
+  if (!isSameOriginRequest(req)) {
+    return NextResponse.json({ ok: false, error: "Invalid request origin." }, { status: 403 });
+  }
+  // Registration is open without an account: captains can stake interest
+  // first and claim the team later by logging in as the captain.
+  const sessionUser = await getCurrentUser().catch(() => null);
+  const user = sessionUser && !sessionUser.isGuest ? sessionUser : null;
 
-  const limited = rateLimit(`league_register::${user.id}::${getClientIp(req)}`, 10, 60_000);
+  const limited = rateLimit(`league_register::${user?.id ?? getClientIp(req)}::${getClientIp(req)}`, 10, 60_000);
   if (!limited.allowed) {
     return NextResponse.json({ ok: false, error: "Slow down — too many attempts." }, { status: 429 });
   }

@@ -11,13 +11,13 @@ type RegisterTeamFormProps = {
   registeredStatus: string | null;
 };
 
-type Success = { teamName: string; position: number; status: string };
+type Success = { teamName: string; position: number; status: string; claimed?: boolean };
 
 function normalize(raw: string): string {
   return raw.trim().replace(/^@/, "").toLowerCase();
 }
 
-export function RegisterTeamForm({ captainHandle, isGuest, registeredTeamName, registeredStatus }: RegisterTeamFormProps) {
+export function RegisterTeamForm({ captainHandle, registeredTeamName, registeredStatus }: RegisterTeamFormProps) {
   const [registered, setRegistered] = useState<string | null>(registeredTeamName);
   const [teamName, setTeamName] = useState("");
   const [contact, setContact] = useState("");
@@ -46,14 +46,13 @@ export function RegisterTeamForm({ captainHandle, isGuest, registeredTeamName, r
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
-    if (!captainHandle) return;
     setError(null);
     const captainEntered = normalize(captainInput);
-    if (captainEntered !== normalize(captainHandle)) {
+    if (captainHandle && captainEntered !== normalize(captainHandle)) {
       setError(`Captain handle must match your logged-in account (@${captainHandle}). Log in as the captain to register them.`);
       return;
     }
-    const handles = [captainEntered, ...others.map(normalize)];
+    const handles = [captainEntered, ...others.map(normalize)].filter(Boolean);
     if (teamName.trim().length < 2 || teamName.trim().length > 40) {
       setError("Team name must be 2–40 characters.");
       return;
@@ -62,8 +61,8 @@ export function RegisterTeamForm({ captainHandle, isGuest, registeredTeamName, r
       setError("Add the captain’s WhatsApp number or email so the director can reach you.");
       return;
     }
-    if (handles.some((h) => !/^[a-z0-9_]{3,20}$/.test(h))) {
-      setError("Enter exactly six Koala handles (letters, numbers, underscores) — one per squad slot.");
+    if (handles.length < 1 || handles.length > 6 || handles.some((h) => !/^[a-z0-9_]{3,20}$/.test(h))) {
+      setError("Add the captain now, plus up to five more squad handles — interest first, complete six by 10 January.");
       return;
     }
     if (new Set(handles).size !== handles.length) {
@@ -82,13 +81,14 @@ export function RegisterTeamForm({ captainHandle, isGuest, registeredTeamName, r
         body: JSON.stringify({ teamName: teamName.trim(), contact: contact.trim(), handles }),
       });
       const data = (await res.json().catch(() => null)) as
-        | { ok?: boolean; error?: string; teamName?: string; position?: number; status?: string }
+        | { ok?: boolean; error?: string; teamName?: string; position?: number; status?: string; claimed?: boolean }
         | null;
       if (!res.ok || !data?.ok) throw new Error(data?.error ?? "Registration failed. Try again in a moment.");
       setSuccess({
         teamName: data.teamName ?? teamName.trim(),
         position: typeof data.position === "number" ? data.position : 0,
         status: data.status ?? "registered",
+        claimed: data.claimed,
       });
       setRegistered(data.teamName ?? teamName.trim());
     } catch (e) {
@@ -98,42 +98,34 @@ export function RegisterTeamForm({ captainHandle, isGuest, registeredTeamName, r
     }
   }
 
-  if (!captainHandle || isGuest) {
-    return (
-      <div className="lg-card bg-white p-6 sm:p-8" style={{ borderRadius: 26 }}>
-        <p className="lg-display text-2xl leading-tight">Captains register with their Koala account.</p>
-        <p className="mt-3 text-[15px] leading-relaxed text-[#111111]/70">
-          Create a free Koala account (or log in), then come back and stick your team in the album.
-          Squads need six registered players — guest accounts can’t play league matches.
-        </p>
-        <a
-          href="https://koalas.lol/"
-          className="mt-5 inline-block rounded-full bg-[#F1D100] px-6 py-3 text-[15px] font-bold text-[#111111] shadow-[0_0_0_3px_#ffffff,0_2px_8px_rgba(17,17,17,0.2)] transition-transform hover:-rotate-1"
-        >
-          Create your free account on Koala
-        </a>
-      </div>
-    );
-  }
-
   if (success || registered) {
     const name = success?.teamName ?? registered ?? "";
     const status = success?.status ?? registeredStatus;
     return (
       <div className="lg-card bg-white p-6 text-center sm:p-8" style={{ borderRadius: 26 }}>
         <span className="lg-burst inline-block bg-[#005A37] px-6 py-4 text-sm font-bold tracking-wide text-white">
-          {status === "waitlist"
-            ? "WAITLISTED"
-            : success && success.position > 0
-              ? `STICKER No. ${success.position}`
-              : "YOU’RE IN"}
+          {status === "interest"
+            ? "INTEREST NOTED"
+            : status === "waitlist"
+              ? "WAITLISTED"
+              : success && success.position > 0
+                ? `STICKER No. ${success.position}`
+                : "YOU’RE IN"}
         </span>
         <p className="lg-display mt-5 text-3xl leading-tight">{name}</p>
         <p className="mx-auto mt-3 max-w-sm text-[15px] leading-relaxed text-[#111111]/70">
-          {status === "waitlist"
-            ? "The first 12 complete squads are in. You’re on the waitlist — if a spot opens before the draw, the director will message you."
-            : "Your sticker is stuck in the album above. Logo due by Wednesday 13 January — the director will message you, captain. Draw: Friday 15 January."}
+          {status === "interest"
+            ? "That’s your interest staked — no league spot is held until the squad is complete. Add the rest any time before 10 January by resubmitting this form with all six handles."
+            : status === "waitlist"
+              ? "The first 12 complete squads are in. You’re on the waitlist — if a spot opens before the draw, the director will message you."
+              : "Your sticker is stuck in the album above. Logo due by Wednesday 13 January — the director will message you, captain. Draw: Friday 15 January."}
         </p>
+        {success?.claimed === false ? (
+          <p className="mx-auto mt-3 max-w-sm text-[14px] leading-relaxed text-[#732500]">
+            You submitted without logging in — the director will confirm with the captain at the contact you gave
+            before the draw. Log in later with the captain account to upload the logo.
+          </p>
+        ) : null}
         <div className="mx-auto mt-6 max-w-sm text-left">
           <TeamLogoUpload />
         </div>
@@ -177,7 +169,11 @@ export function RegisterTeamForm({ captainHandle, isGuest, registeredTeamName, r
       />
 
       <p className="mt-6 text-xs font-bold tracking-[0.14em] text-[#111111]/60">YOUR SIX — CAPTAIN FIRST</p>
-      <p className="mt-1 text-xs text-[#111111]/50">Captain must match your logged-in account — you’re logged in as @{captainHandle}.</p>
+      <p className="mt-1 text-xs text-[#111111]/50">
+        {captainHandle
+          ? `Captain must match your logged-in account — you’re logged in as @${captainHandle}.`
+          : "No Koala login needed yet — we’ll confirm with the captain at the contact above before the draw. Log in later with the captain account to add the logo."}
+      </p>
       <div className="mt-2 grid gap-2 sm:grid-cols-2">
         <HandleAutocompleteInput
           value={captainInput}

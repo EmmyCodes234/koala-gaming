@@ -60,10 +60,14 @@ function TeamCard({ team, index }: { team: PublicLeagueTeam; index: number }) {
     >
       <span
         className={`absolute right-4 top-4 rounded-full px-2.5 py-1 text-[11px] font-bold tracking-wide text-white ${
-          waitlist ? "bg-[#732500]" : "bg-[#005A37]"
+          team.status === "registered" ? "bg-[#005A37]" : "bg-[#732500]"
         }`}
       >
-        {waitlist ? "WAITLIST" : `STICKER No. ${index + 1}`}
+        {team.status === "interest"
+          ? `INTEREST ${team.playerHandles.length}/6`
+          : waitlist
+            ? "WAITLIST"
+            : `STICKER No. ${index + 1}`}
       </span>
       <div className="flex items-center gap-3 pr-24">
         {team.logoUrl ? (
