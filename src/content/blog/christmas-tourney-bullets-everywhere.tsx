@@ -1,6 +1,7 @@
 ﻿import {
   Divider,
   Em,
+  Figure,
   H2,
   Lead,
   Note,
