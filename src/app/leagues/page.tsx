@@ -93,50 +93,45 @@ export default async function LeaguesPage() {
 
   return (
     <main>
-      {/* Hero — text first, framed collage beside/below. Never text over art. */}
-      <section id="top" className="mx-auto w-full max-w-6xl px-4 pb-14 pt-12 sm:px-6 lg:pt-16">
-        <div className="grid items-center gap-10 lg:grid-cols-2">
-          <div className="max-w-xl">
-            <span className="lg-burst inline-block -rotate-3 bg-[#005A37] px-5 py-3 text-xs font-bold tracking-widest text-white">
-              SEASON 1 · 2027
-            </span>
-            <h1 className="lg-display mt-6 text-6xl leading-[0.95] sm:text-7xl">
-              The Koala
-              <br />
-              League<span className="text-[#FF3980]">.</span>
-            </h1>
-            <p className="mt-5 text-lg font-semibold leading-relaxed">
-              12 teams. Six players a squad. Four boards a tie. One trophy — The Krown.
-            </p>
-            <p className="mt-3 text-[16px] leading-relaxed text-[#111111]/70">
-              Club Scrabble, done properly: fixed Sunday matchdays, home and away, a live table,
-              and best-of-3 board battles where deciders are worth shouting about.
-            </p>
-            <div className="mt-7 flex flex-wrap items-center gap-3">
-              <a
-                href="/leagues/register"
-                className="rounded-full bg-[#F1D100] px-6 py-3 text-[15px] font-bold text-[#111111] shadow-[0_0_0_3px_#ffffff,0_2px_8px_rgba(17,17,17,0.2)] transition-transform hover:-rotate-1"
-              >
-                Register your team — free
-              </a>
-              <a
-                href="/leagues/format"
-                className="rounded-full border border-[#111111]/15 bg-white px-6 py-3 text-[15px] font-bold transition-transform hover:rotate-1"
-              >
-                How it works
-              </a>
-            </div>
-            <p className="mt-6 text-[11px] font-bold tracking-[0.18em] text-[#732500]">
-              CSW24 · OPEN BOOK · DRAWN TIES STAND · SIGNUPS CLOSE 10 JAN
-            </p>
-          </div>
-          <img
-            src="/illustrations/league-hero-collage.jpg"
-            alt="Koala League sticker collage — the captain koala holding The Krown trophy, surrounded by league stickers"
-            className="lg-card w-full bg-white object-cover"
-            style={{ borderRadius: 26 }}
-          />
+      {/* Hero — centred type, cutout collage as the star. No frame, no backdrop box. */}
+      <section id="top" className="mx-auto flex w-full max-w-4xl flex-col items-center px-4 pb-16 pt-14 text-center sm:px-6 lg:pt-20">
+        <span className="lg-burst inline-block -rotate-3 bg-[#005A37] px-5 py-3 text-xs font-bold tracking-widest text-white">
+          SEASON 1 · 2027
+        </span>
+        <h1 className="lg-display mt-6 text-6xl leading-[0.95] sm:text-7xl lg:text-8xl">
+          The Koala
+          <br />
+          League<span className="text-[#FF3980]">.</span>
+        </h1>
+        <img
+          src="/illustrations/league-hero-cutout.webp"
+          alt="Koala League sticker collage — the captain koala holding The Krown trophy, surrounded by league stickers"
+          className="mt-8 w-full max-w-2xl [filter:drop-shadow(0_24px_34px_rgba(17,17,17,0.20))]"
+        />
+        <p className="mt-8 max-w-xl text-xl font-semibold leading-relaxed">
+          12 teams. Six players a squad. Four boards a tie. One trophy — The Krown.
+        </p>
+        <p className="mt-3 max-w-xl text-[16px] leading-relaxed text-[#111111]/70">
+          Club Scrabble, done properly: fixed Sunday matchdays, home and away, a live table,
+          and best-of-3 board battles where deciders are worth shouting about.
+        </p>
+        <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+          <a
+            href="/leagues/register"
+            className="rounded-full bg-[#F1D100] px-6 py-3 text-[15px] font-bold text-[#111111] shadow-[0_0_0_3px_#ffffff,0_2px_8px_rgba(17,17,17,0.2)] transition-transform hover:-rotate-1"
+          >
+            Register your team — free
+          </a>
+          <a
+            href="/leagues/format"
+            className="rounded-full border border-[#111111]/15 bg-white px-6 py-3 text-[15px] font-bold transition-transform hover:rotate-1"
+          >
+            How it works
+          </a>
         </div>
+        <p className="mt-6 text-[11px] font-bold tracking-[0.18em] text-[#732500]">
+          CSW24 · OPEN BOOK · DRAWN TIES STAND · SIGNUPS CLOSE 10 JAN
+        </p>
       </section>
 
       {/* Ticker */}

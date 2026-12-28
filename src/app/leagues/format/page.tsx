@@ -68,10 +68,9 @@ export default function LeagueFormatPage() {
             </div>
           </div>
           <img
-            src="/illustrations/league-format-art.jpg"
+            src="/illustrations/league-format-cutout.webp"
             alt="The captain koala holding a tournament bracket board, surrounded by league stickers"
-            className="lg-card w-full bg-white object-cover"
-            style={{ borderRadius: 26 }}
+            className="w-full [filter:drop-shadow(0_18px_28px_rgba(17,17,17,0.18))]"
           />
         </div>
       </section>

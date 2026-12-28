@@ -36,6 +36,18 @@
   font-variation-settings: "wght" 600, "ROND" 65;
 }
 
+/* Editorial wrapping: balanced headings, no orphaned last lines in prose. */
+.league-scope h1,
+.league-scope h2,
+.league-scope h3 {
+  text-wrap: balance;
+}
+
+.league-scope p,
+.league-scope li {
+  text-wrap: pretty;
+}
+
 .lg-num {
   font-variant-numeric: tabular-nums;
 }

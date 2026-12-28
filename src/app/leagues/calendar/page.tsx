@@ -32,10 +32,9 @@ export default function LeagueCalendarPage() {
             </p>
           </div>
           <img
-            src="/illustrations/league-calendar-art.jpg"
+            src="/illustrations/league-calendar-cutout.webp"
             alt="The koala holding a giant calendar page circled with a gold star, surrounded by date ticket stubs"
-            className="lg-card w-full bg-white object-cover"
-            style={{ borderRadius: 26 }}
+            className="w-full [filter:drop-shadow(0_18px_28px_rgba(17,17,17,0.18))]"
           />
         </div>
       </section>

@@ -172,10 +172,9 @@ export default function LeagueRulesPage() {
             </p>
           </div>
           <img
-            src="/illustrations/league-rules-art.jpg"
+            src="/illustrations/league-rules-cutout.webp"
             alt="The referee koala holding the league rulebook, surrounded by rule stickers"
-            className="lg-card w-full bg-white object-cover"
-            style={{ borderRadius: 26 }}
+            className="w-full [filter:drop-shadow(0_18px_28px_rgba(17,17,17,0.18))]"
           />
         </div>
       </section>

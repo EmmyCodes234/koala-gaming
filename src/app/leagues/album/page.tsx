@@ -106,10 +106,9 @@ export default async function LeagueAlbumPage() {
             </div>
           </div>
           <img
-            src="/illustrations/league-album-art.jpg"
+            src="/illustrations/league-album-cutout.webp"
             alt="The koala opening a sticker album book with stickers flying out"
-            className="lg-card w-full bg-white object-cover"
-            style={{ borderRadius: 26 }}
+            className="w-full [filter:drop-shadow(0_18px_28px_rgba(17,17,17,0.18))]"
           />
         </div>
         <div className="mt-6 h-3 overflow-hidden rounded-full bg-[#111111]/10" role="progressbar" aria-valuenow={registered.length} aria-valuemin={0} aria-valuemax={12}>
