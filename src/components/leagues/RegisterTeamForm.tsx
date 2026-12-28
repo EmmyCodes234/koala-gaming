@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { HandleAutocompleteInput } from "../HandleAutocompleteInput";
+import { TeamLogoUpload } from "./TeamLogoUpload";
 
 type RegisterTeamFormProps = {
   captainHandle: string | null;
@@ -133,6 +134,9 @@ export function RegisterTeamForm({ captainHandle, isGuest, registeredTeamName, r
             ? "The first 12 complete squads are in. You’re on the waitlist — if a spot opens before the draw, the director will message you."
             : "Your sticker is stuck in the album above. Logo due by Wednesday 13 January — the director will message you, captain. Draw: Friday 15 January."}
         </p>
+        <div className="mx-auto mt-6 max-w-sm text-left">
+          <TeamLogoUpload />
+        </div>
         <button
           type="button"
           onClick={withdraw}

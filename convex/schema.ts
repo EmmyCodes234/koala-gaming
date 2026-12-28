@@ -234,6 +234,8 @@ export default defineSchema({
     playerUserIds: v.array(v.string()),
     playerHandles: v.array(v.string()),
     status: v.string(),
+    logoStorageId: v.optional(v.id("_storage")),
+    logoStatus: v.optional(v.string()),
     createdAt: v.number(),
   })
     .index("by_season_and_teamNameLower", ["season", "teamNameLower"])

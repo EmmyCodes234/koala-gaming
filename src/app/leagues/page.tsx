@@ -63,7 +63,11 @@ function TeamCard({ team, index }: { team: PublicLeagueTeam; index: number }) {
         {waitlist ? "WAITLIST" : `STICKER No. ${index + 1}`}
       </span>
       <div className="flex items-center gap-3 pr-24">
-        <Tiles word={initialsOf(team.teamName)} size={36} />
+        {team.logoUrl ? (
+          <img src={team.logoUrl} alt="" className="h-12 w-12 shrink-0 rounded-2xl border border-[#111111]/10 bg-white object-contain p-1" />
+        ) : (
+          <Tiles word={initialsOf(team.teamName)} size={36} />
+        )}
         <h3 className="lg-display text-[22px] leading-tight">{team.teamName}</h3>
       </div>
       <p className="mt-3 text-[13px] font-semibold text-[#111111]/60">

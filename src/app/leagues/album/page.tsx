@@ -35,7 +35,11 @@ function TeamSticker({ team, stickerNo }: { team: PublicLeagueTeam; stickerNo: n
         {waitlist ? "WAITLIST" : `STICKER No. ${stickerNo}`}
       </span>
       <div className="flex items-center gap-3 pr-24">
-        <Tiles word={initialsOf(team.teamName)} size={48} />
+        {team.logoUrl ? (
+          <img src={team.logoUrl} alt="" className="h-14 w-14 shrink-0 rounded-2xl border border-[#111111]/10 bg-white object-contain p-1" />
+        ) : (
+          <Tiles word={initialsOf(team.teamName)} size={48} />
+        )}
         <div>
           <h3 className="lg-display text-2xl leading-tight">{team.teamName}</h3>
           <p className="mt-0.5 text-[13px] font-semibold text-[#111111]/55">

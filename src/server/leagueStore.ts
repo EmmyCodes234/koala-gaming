@@ -17,6 +17,7 @@ export type PublicLeagueTeam = {
   captainHandle: string;
   playerHandles: string[];
   status: string;
+  logoUrl: string | null;
   createdAt: number;
 };
 
@@ -125,4 +126,28 @@ export async function listLeagueRegistrationsPublic(): Promise<PublicLeagueTeam[
   } catch {
     return [];
   }
+}
+
+/** Signed Convex storage URL for a captain logo upload (browser uploads direct). */
+export async function signTeamLogoUpload(user: PrivateUser): Promise<string> {
+  void user;
+  return convexMutation<string>(api.leagues.generateLogoUploadUrl, {});
+}
+
+export async function attachTeamLogo(
+  user: PrivateUser,
+  storageId: unknown,
+): Promise<{ ok: boolean; error?: string; teamName?: string }> {
+  if (typeof storageId !== "string" || !storageId || storageId.length > 128) {
+    return { ok: false, error: "Invalid upload reference. Please upload the logo again." };
+  }
+  const res = (await convexMutation<Record<string, unknown>>(api.leagues.attachLogo, {
+    season: LEAGUE_SEASON,
+    captainUserId: user.id,
+    storageId,
+  })) as { ok?: unknown; error?: unknown; teamName?: unknown };
+  if (res?.ok !== true) {
+    return { ok: false, error: typeof res?.error === "string" ? res.error : "Could not attach the logo." };
+  }
+  return { ok: true, teamName: typeof res.teamName === "string" ? res.teamName : undefined };
 }

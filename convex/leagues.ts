@@ -1,4 +1,4 @@
-import { mutation, query } from "./_generated/server";
+import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { v } from "convex/values";
 import { assertServerKey } from "./lib/guards";
 
@@ -93,15 +93,29 @@ export const listPublicRegistrations = query({
       .withIndex("by_season_and_createdAt", (q) => q.eq("season", args.season))
       .order("asc")
       .collect();
-    return rows
-      .filter((r) => r.status !== "withdrawn")
-      .map((r) => ({
+    const active = rows.filter((r) => r.status !== "withdrawn");
+    const out: {
+      teamName: string;
+      captainHandle: string;
+      playerHandles: string[];
+      status: string;
+      logoUrl: string | null;
+      createdAt: number;
+    }[] = [];
+    for (const r of active) {
+      out.push({
         teamName: r.teamName,
         captainHandle: r.captainHandle,
         playerHandles: r.playerHandles,
         status: r.status,
+        logoUrl:
+          r.logoStorageId && r.logoStatus === "approved"
+            ? await ctx.storage.getUrl(r.logoStorageId)
+            : null,
         createdAt: r.createdAt,
-      }));
+      });
+    }
+    return out;
   },
 });
 
@@ -138,5 +152,87 @@ export const withdrawTeam = mutation({
     if (!active) return { ok: false, error: "No active registration found for this captain." };
     await ctx.db.patch(active._id, { status: "withdrawn" });
     return { ok: true, teamName: active.teamName };
+  },
+});
+
+/** Logo deadline: Wednesday 13 January 2027, 20:00 WAT. */
+const LOGO_DEADLINE_MS = Date.parse("2027-01-13T20:00:00+01:00");
+
+export const generateLogoUploadUrl = mutation({
+  args: { serverKey: v.string() },
+  handler: async (ctx, args) => {
+    assertServerKey(args.serverKey);
+    return await ctx.storage.generateUploadUrl();
+  },
+});
+
+/** Captain attaches an uploaded logo to their active registration (pending director approval). */
+export const attachLogo = mutation({
+  args: {
+    serverKey: v.string(),
+    season: v.string(),
+    captainUserId: v.string(),
+    storageId: v.id("_storage"),
+  },
+  handler: async (ctx, args) => {
+    assertServerKey(args.serverKey);
+    if (Date.now() > LOGO_DEADLINE_MS) {
+      return { ok: false, error: "The logo deadline was 13 January, 20:00. Tile crests are locked in at the draw." };
+    }
+    const rows = await ctx.db
+      .query("leagueRegistrations")
+      .withIndex("by_captainUserId_and_season", (q) =>
+        q.eq("captainUserId", args.captainUserId).eq("season", args.season),
+      )
+      .collect();
+    const active = rows.find((r) => r.status !== "withdrawn");
+    if (!active) return { ok: false, error: "No active registration found for this captain." };
+    if (active.logoStatus === "approved") {
+      return { ok: false, error: "Your logo is already approved and locked for the season." };
+    }
+    await ctx.db.patch(active._id, { logoStorageId: args.storageId, logoStatus: "pending" });
+    return { ok: true, teamName: active.teamName };
+  },
+});
+
+/** Director approval queue listing — internal only, run via Convex CLI with the admin key. */
+export const adminListLogos = internalQuery({
+  args: { season: v.string() },
+  handler: async (ctx, args) => {
+    const rows = await ctx.db
+      .query("leagueRegistrations")
+      .withIndex("by_season_and_createdAt", (q) => q.eq("season", args.season))
+      .order("asc")
+      .collect();
+    return rows
+      .filter((r) => r.status !== "withdrawn")
+      .map((r) => ({
+        id: r._id,
+        teamName: r.teamName,
+        captainHandle: r.captainHandle,
+        status: r.status,
+        logoStatus: r.logoStatus ?? null,
+        hasLogo: Boolean(r.logoStorageId),
+      }));
+  },
+});
+
+export const approveLogo = internalMutation({
+  args: { id: v.id("leagueRegistrations") },
+  handler: async (ctx, args) => {
+    const row = await ctx.db.get(args.id);
+    if (!row?.logoStorageId) return { ok: false, error: "No logo file on this registration." };
+    await ctx.db.patch(args.id, { logoStatus: "approved" });
+    return { ok: true, teamName: row.teamName };
+  },
+});
+
+export const rejectLogo = internalMutation({
+  args: { id: v.id("leagueRegistrations") },
+  handler: async (ctx, args) => {
+    const row = await ctx.db.get(args.id);
+    if (!row) return { ok: false, error: "Registration not found." };
+    await ctx.db.patch(args.id, { logoStatus: "rejected" });
+    return { ok: true, teamName: row.teamName };
   },
 });
