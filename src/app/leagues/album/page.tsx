@@ -9,6 +9,9 @@ export const metadata: Metadata = {
   alternates: { canonical: "/leagues/album" },
 };
 
+// Registrations change between deploys — never prerender the Album.
+export const dynamic = "force-dynamic";
+
 function initialsOf(name: string): string {
   const letters = name
     .replace(/[^a-zA-Z0-9 ]/g, "")

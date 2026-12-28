@@ -9,6 +9,12 @@ export function middleware(req: NextRequest) {
     host === "leagues.koalas.lol" &&
     !leaguePath.startsWith("/api/") &&
     !leaguePath.startsWith("/_next/") &&
+    !leaguePath.startsWith("/illustrations/") &&
+    !leaguePath.startsWith("/og/") &&
+    !leaguePath.startsWith("/stickers/") &&
+    !leaguePath.startsWith("/icons/") &&
+    !leaguePath.startsWith("/team/") &&
+    !/\.[a-z0-9]+$/i.test(leaguePath) &&
     !leaguePath.startsWith("/leagues")
   ) {
     const url = req.nextUrl.clone();

@@ -26,6 +26,9 @@ export const metadata: Metadata = {
   },
 };
 
+// Registrations change between deploys — never prerender the Album count.
+export const dynamic = "force-dynamic";
+
 function initialsOf(name: string): string {
   const letters = name
     .replace(/[^a-zA-Z0-9 ]/g, "")
