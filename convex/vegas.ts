@@ -1,4 +1,4 @@
-import { mutation, query, type QueryCtx } from "./_generated/server";
+import { internalMutation, mutation, query, type QueryCtx } from "./_generated/server";
 import { v } from "convex/values";
 import { assertServerKey } from "./lib/guards";
 import type { Id } from "./_generated/dataModel";
