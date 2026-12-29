@@ -9,8 +9,6 @@ import type {
 } from "@/lib/ackee/analyzer";
 import { LETTER_SCORES } from "@/lib/ackee/constants";
 import { OVERTIME_MAX_SEC } from "@/lib/clock";
-import { isKoachEligibleGame, type KoachAnalysis, type KoachKeyMoment } from "@/lib/koach";
-import { useKoachBoardCompare } from "@/lib/useKoachBoardCompare";
 import { VOWELS } from "@/lib/scrabbleData";
 import { tileStyleClassName } from "@/lib/preferences";
 import { groupAlphabetical, rackStrToTiles } from "@/lib/rack";
@@ -34,9 +32,6 @@ import { FoundingBadge } from "./badges/FoundingBadge";
 import { GameInfoStrip } from "./GameInfoStrip";
 import { GhostBoardTile, LiveGameBoard } from "./LiveGameBoard";
 import { MoveLogList } from "./MoveLogList";
-import { KoachCard } from "./KoachCard";
-import { KoachPostGame } from "./KoachPostGame";
-import { KoachBoardCompareBar } from "./KoachBoardCompareBar";
 import { PlayerAvatar } from "./PlayerAvatar";
 import {
   PlayerProfilePeek,
@@ -161,12 +156,6 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
   const [deepAnalysis, setDeepAnalysis] = useState(false);
   const [analysisMeta, setAnalysisMeta] = useState<{ simIterations?: number; endgameSolved?: boolean }>({});
   const boardRef = useRef<HTMLDivElement>(null);
-  const [koachBySeat, setKoachBySeat] = useState<Partial<Record<0 | 1, KoachAnalysis>>>({});
-  const [koachSeat, setKoachSeat] = useState<0 | 1>(0);
-  const [koachLoading, setKoachLoading] = useState(false);
-  const [koachError, setKoachError] = useState<string | null>(null);
-  const [koachLeaksSaved, setKoachLeaksSaved] = useState(0);
-  const koachFetchedRef = useRef<string>("");
   const [hoveredCandIdx, setHoveredCandIdx] = useState<number | null>(null);
   const [pinnedCandIdx, setPinnedCandIdx] = useState<number | null>(null);
 
@@ -193,12 +182,6 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
     setAnalysisLoading(false);
     setDeepAnalysis(false);
     setAnalysisMeta({});
-    setKoachBySeat({});
-    setKoachSeat(0);
-    setKoachLoading(false);
-    setKoachError(null);
-    setKoachLeaksSaved(0);
-    koachFetchedRef.current = "";
     setHoveredCandIdx(null);
     setPinnedCandIdx(null);
     setSeriesStats(null);
@@ -529,19 +512,6 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
     };
   }, [game, viewPly]);
 
-  const {
-    compare: koachCompareActive,
-    overlay: koachOverlay,
-    show: showKoachMoment,
-    toggleMode: toggleKoachCompareMode,
-    close: closeKoachCompare,
-  } = useKoachBoardCompare({
-    board: viewState?.board ?? {},
-    moveCount: game?.moves.length ?? 0,
-    viewPly,
-    setViewPly,
-  });
-
   useEffect(() => {
     if (!game || game.mode === "arena") {
       setSeriesStats(null);
@@ -670,87 +640,17 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
       });
   }, [analyzing, resolvedGameId, activeTargetPly, activeTurnSeat, watchedMovesCount, deepAnalysis]);
 
-  const koachEligible = !!game && !game.boutMeta && !game.vegasScoring && isKoachEligibleGame(game);
-  const humanSeats = useMemo(() => {
-    if (!game) return [] as Array<{ index: 0 | 1; name: string }>;
-    const list: Array<{ index: 0 | 1; name: string }> = [];
-    if (!game.playerOne.botId) list.push({ index: 0, name: game.playerOne.name });
-    if (!game.playerTwo.botId) list.push({ index: 1, name: game.playerTwo.name });
-    return list;
-  }, [game]);
-  const viewingSeat = useMemo<0 | 1 | null>(() => {
-    if (!game || !currentUser?.id) return null;
-    if (game.playerOne.userId === currentUser.id && !game.playerOne.botId) return 0;
-    if (game.playerTwo.userId === currentUser.id && !game.playerTwo.botId) return 1;
-    return null;
-  }, [game, currentUser?.id]);
-  const activeKoachSeat: 0 | 1 = useMemo(() => {
-    if (viewingSeat !== null) return viewingSeat;
-    if (humanSeats.some((s) => s.index === koachSeat)) return koachSeat;
-    return humanSeats[0]?.index ?? 0;
-  }, [viewingSeat, humanSeats, koachSeat]);
-
-  const loadKoach = useCallback(() => {
-    if (!game || game.status !== "done" || !koachEligible) return;
-    const seat = activeKoachSeat;
-    koachFetchedRef.current = `${resolvedGameId}:${seat}`;
-    setKoachLoading(true);
-    setKoachError(null);
-    void fetch(`/api/games/${encodeURIComponent(resolvedGameId)}/koach`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ seat }),
-    })
-      .then(async (res) => {
-        const data = (await res.json().catch(() => ({}))) as {
-          eligible?: boolean;
-          analysis?: KoachAnalysis | null;
-          message?: string | null;
-          savedLeaksCount?: number;
-          error?: string;
-        };
-        if (!res.ok) {
-          setKoachError(data.error ?? "Koach could not load right now.");
-          return;
-        }
-        if (data.eligible && data.analysis) {
-          setKoachBySeat((prev) => ({ ...prev, [seat]: data.analysis! }));
-          if (typeof data.savedLeaksCount === "number" && data.savedLeaksCount > 0) {
-            setKoachLeaksSaved(data.savedLeaksCount);
-          }
-        } else if (data.eligible && data.message) {
-          setKoachError(data.message);
-        }
-      })
-      .catch(() => {
-        setKoachError("Koach could not reach the server.");
-      })
-      .finally(() => setKoachLoading(false));
-  }, [game, koachEligible, resolvedGameId, activeKoachSeat]);
-
-  useEffect(() => {
-    // Load the post-game read as soon as the game ends so the Koach moment is
-    // ready before the viewer has to ask for it.
-    if (!game || game.status !== "done" || !koachEligible) return;
-    const key = `${resolvedGameId}:${activeKoachSeat}`;
-    if (koachFetchedRef.current === key || koachBySeat[activeKoachSeat]) return;
-    loadKoach();
-  }, [game, koachEligible, resolvedGameId, activeKoachSeat, koachBySeat, loadKoach]);
-
   const handleSelectCandidate = useCallback((idx: number) => {
-    closeKoachCompare();
     setPinnedCandIdx((prev) => (prev === idx ? null : idx));
-  }, [closeKoachCompare]);
+  }, []);
 
   const enterAnalyzer = () => {
     if (game?.boutMeta || game?.vegasScoring) return;
-    closeKoachCompare();
     setAnalyzing(true);
     setViewPly(game ? game.moves.length : null);
   };
 
   const exitAnalyzer = () => {
-    closeKoachCompare();
     setAnalyzing(false);
     setViewPly(null);
     lastAnalyzedKeyRef.current = "";
@@ -831,19 +731,6 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
     <GameRevisionWatcher gameId={resolvedGameId} includeViewers onChange={() => void fetchWatchGame()} />
   );
 
-  const jumpToPly = useCallback(
-    (ply: number) => {
-      const max = game?.moves.length ?? 0;
-      setViewPly(Math.max(0, Math.min(ply, max)));
-      requestAnimationFrame(() => {
-        if (window.innerWidth < 1024) {
-          boardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-        }
-      });
-    },
-    [game?.moves.length],
-  );
-
   if (loadError) {
     return (
       <AppShell active="watch" compact lockDesktopHeight focus>
@@ -876,40 +763,14 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
   }
   const curPly = viewPly === null ? totalMoves : viewPly;
   const postGameAnalysis = game.status === "done" && analyzing;
-  const handleShowKoachMoment = (moment: KoachKeyMoment) => {
-    setHoveredCandIdx(null);
-    setPinnedCandIdx(null);
-    showKoachMoment(moment);
-    requestAnimationFrame(() => {
-      boardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
-  };
-  const handleShowPostGameMoment = (moment: KoachKeyMoment) => {
-    closeKoachCompare();
-    setAnalyzing(true);
-    handleShowKoachMoment(moment);
-  };
   const handleCandHover = (idx: number | null) => {
-    if (idx !== null) closeKoachCompare();
     setHoveredCandIdx(idx);
-  };
-  const handleSelectKoachSeat = (seat: 0 | 1) => {
-    closeKoachCompare();
-    setKoachSeat(seat);
   };
   const candidateGhostIdx = hoveredCandIdx ?? pinnedCandIdx;
   const analyzerGhostActive =
     analyzing && candidateGhostIdx !== null && !!candidates[candidateGhostIdx];
-  const compareActive = analyzing ? koachCompareActive : null;
-  const boardGhost = analyzerGhostActive
-    ? activeGhostBoard
-    : compareActive
-      ? (koachOverlay?.ghostBoard ?? {})
-      : {};
-  const bestCompareMode = compareActive?.mode === "best";
-  const centerWidthClass = compareActive
-    ? "lg:w-[min(100%,calc(100dvh-235px))]"
-    : "lg:w-[min(100%,calc(100dvh-180px))]";
+  const boardGhost = analyzerGhostActive ? activeGhostBoard : {};
+  const centerWidthClass = "lg:w-[min(100%,calc(100dvh-180px))]";
   const stepFirst = () => setViewPly(0);
   const stepPrev = () => setViewPly(Math.max(0, curPly - 1));
   const stepNext = () => {
@@ -1296,35 +1157,10 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                 flat
                 board={viewState.board}
                 ghostBoard={boardGhost}
-                ghostTone={compareActive && koachOverlay && !analyzerGhostActive ? "best" : "analyzer"}
-                sharedBestKeys={compareActive && !analyzerGhostActive && koachOverlay ? koachOverlay.sharedKeys : []}
-                conflictBoard={compareActive && !analyzerGhostActive && koachOverlay ? koachOverlay.conflictBoard : {}}
-                lastWordKeys={bestCompareMode ? [] : viewState.lastWordKeys}
-                forceLastMoveHighlight={analyzing && !bestCompareMode}
+                lastWordKeys={viewState.lastWordKeys}
+                forceLastMoveHighlight={analyzing}
               />
             </div>
-
-            {compareActive ? (
-              <div className={`w-full max-w-[540px] lg:max-w-[720px] ${centerWidthClass}`}>
-                <KoachBoardCompareBar
-                  played={compareActive.moment.playedMove}
-                  best={compareActive.moment.bestMove}
-                  playedSummary={compareActive.moment.playedSummary}
-                  bestSummary={compareActive.moment.bestSummary}
-                  mode={compareActive.mode}
-                  conflicts={koachOverlay?.conflicts ?? 0}
-                  onToggleMode={toggleKoachCompareMode}
-                  onClose={() => {
-                    if (bestCompareMode) {
-                      setViewPly(
-                        Math.min(totalMoves, (compareActive.moment.ply ?? 0) + 1),
-                      );
-                    }
-                    closeKoachCompare();
-                  }}
-                />
-              </div>
-            ) : null}
 
             {/* Spectator racks: both players in labeled rows (stable seat order) */}
             {(() => {
@@ -1442,24 +1278,6 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                   }
                 />
                 </div>
-                {!analyzing && (
-                  <div className="lg:hidden">
-                    <KoachPostGame
-                      gameId={resolvedGameId}
-                      analysis={koachBySeat[activeKoachSeat] ?? null}
-                      loading={koachLoading}
-                      error={koachError}
-                      eligible={koachEligible}
-                      seats={viewingSeat === null && humanSeats.length > 1 ? humanSeats : undefined}
-                      activeSeat={activeKoachSeat}
-                      onSelectSeat={viewingSeat === null ? handleSelectKoachSeat : undefined}
-                      onShowMoment={handleShowPostGameMoment}
-                      savedLeaksCount={koachLeaksSaved}
-                      canDrill={!currentUser?.isGuest && !!currentUser}
-                      onRetry={loadKoach}
-                    />
-                  </div>
-                )}
               </>
             ) : analyzing ? (
               <div className="mt-2.5 flex items-center justify-center gap-1.5 tabular-nums">
@@ -1559,46 +1377,6 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                 />
               </div>
             )}
-            {game.status === "done" && !postGameAnalysis && (
-              <div className="hidden lg:block">
-                <KoachPostGame
-                  gameId={resolvedGameId}
-                  analysis={koachBySeat[activeKoachSeat] ?? null}
-                  loading={koachLoading}
-                  error={koachError}
-                  eligible={koachEligible}
-                  seats={viewingSeat === null && humanSeats.length > 1 ? humanSeats : undefined}
-                  activeSeat={activeKoachSeat}
-                  onSelectSeat={viewingSeat === null ? handleSelectKoachSeat : undefined}
-                  onShowMoment={handleShowPostGameMoment}
-                  savedLeaksCount={koachLeaksSaved}
-                  canDrill={!currentUser?.isGuest && !!currentUser}
-                  onRetry={loadKoach}
-                />
-              </div>
-            )}
-            {postGameAnalysis && (
-              <div className="hidden shrink-0 lg:block">
-                <KoachCard
-                  gameId={resolvedGameId}
-                  analysis={koachBySeat[activeKoachSeat] ?? null}
-                  loading={koachLoading}
-                  error={koachError}
-                  eligible={koachEligible}
-                  seats={viewingSeat === null && humanSeats.length > 1 ? humanSeats : undefined}
-                  activeSeat={activeKoachSeat}
-                  onSelectSeat={viewingSeat === null ? handleSelectKoachSeat : undefined}
-                  onJumpToPly={jumpToPly}
-                  onShowMoment={handleShowKoachMoment}
-                  activePly={viewPly ?? totalMoves}
-                  activeMomentPly={compareActive?.moment.ply ?? null}
-                  comparing={Boolean(compareActive)}
-                  savedLeaksCount={koachLeaksSaved}
-                  canDrillLeaks={!currentUser?.isGuest && !!currentUser}
-                />
-              </div>
-            )}
-
             {!postGameAnalysis && (
               <div className="hidden shrink-0 lg:block">
                 <GameInfoStrip
@@ -1667,27 +1445,6 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                   onHover={handleCandHover}
                   onSelect={handleSelectCandidate}
                 />
-                {game.status === "done" && (
-                  <>
-                    <KoachCard
-                      gameId={resolvedGameId}
-                      analysis={koachBySeat[activeKoachSeat] ?? null}
-                      loading={koachLoading}
-                      error={koachError}
-                      eligible={koachEligible}
-                      seats={viewingSeat === null && humanSeats.length > 1 ? humanSeats : undefined}
-                      activeSeat={activeKoachSeat}
-                      onSelectSeat={viewingSeat === null ? handleSelectKoachSeat : undefined}
-                      onJumpToPly={jumpToPly}
-                      onShowMoment={handleShowKoachMoment}
-                      activePly={viewPly ?? totalMoves}
-                      activeMomentPly={compareActive?.moment.ply ?? null}
-                      comparing={Boolean(compareActive)}
-                      savedLeaksCount={koachLeaksSaved}
-                      canDrillLeaks={!currentUser?.isGuest && !!currentUser}
-                    />
-                  </>
-                )}
               </div>
             )}
 

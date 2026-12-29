@@ -10,7 +10,6 @@ import type {
 import { LETTER_SCORES, TilePlacement } from "@/lib/ackee/constants";
 import { isLowTimeClock, OVERTIME_MAX_SEC } from "@/lib/clock";
 import { formatChallengeDescription } from "@/lib/gameFormat";
-import { isKoachEligibleGame, type KoachAnalysis, type KoachKeyMoment } from "@/lib/koach";
 import { KOALA_BOTS, VOWELS } from "@/lib/scrabbleData";
 import { isSantaSeriesId, SANTA_SERIES_TARGET } from "@/lib/santa";
 import { tileStyleClassName } from "@/lib/preferences";
@@ -27,7 +26,6 @@ import {
 } from "@/lib/rack";
 import { playGameSound, playTactileCue } from "@/lib/soundEffects";
 import { useKoalaPreferences } from "@/lib/useKoalaPreferences";
-import { useKoachBoardCompare } from "@/lib/useKoachBoardCompare";
 import type { BoardMap, ClientGameView, HeadToHeadSummary, RackTile } from "@/server/gameStore";
 import { AnalyzedTurnMove, AnalyzerCard, toAnalyzedTurnMove } from "./AnalyzerCard";
 import { AppShell, openAuthModal } from "./AppShell";
@@ -43,9 +41,6 @@ import { GameInfoStrip } from "./GameInfoStrip";
 import { GhostBoardTile, LiveGameBoard } from "./LiveGameBoard";
 import { ensureGuestSession } from "./lobby/lobbyApi";
 import { MoveLogList } from "./MoveLogList";
-import { KoachCard } from "./KoachCard";
-import { KoachPostGame } from "./KoachPostGame";
-import { KoachBoardCompareBar } from "./KoachBoardCompareBar";
 import { PlayerAvatar } from "./PlayerAvatar";
 import { WatchingNow } from "./WatchingNow";
 import { BoutGamePanel } from "./vegas/BoutGamePanel";
@@ -239,11 +234,6 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   const [analysisLoading, setAnalysisLoading] = useState(false);
   const [deepAnalysis, setDeepAnalysis] = useState(false);
   const [analysisMeta, setAnalysisMeta] = useState<{ simIterations?: number; endgameSolved?: boolean }>({});
-  const [koachBySeat, setKoachBySeat] = useState<Partial<Record<0 | 1, KoachAnalysis>>>({});
-  const [koachLoading, setKoachLoading] = useState(false);
-  const [koachError, setKoachError] = useState<string | null>(null);
-  const [koachLeaksSaved, setKoachLeaksSaved] = useState(0);
-  const koachFetchedRef = useRef<string>("");
   const [hoveredCandIdx, setHoveredCandIdx] = useState<number | null>(null);
   const [pinnedCandIdx, setPinnedCandIdx] = useState<number | null>(null);
   const optionsRef = useRef<HTMLDivElement>(null);
@@ -719,61 +709,6 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
       });
   }, [analyzing, isGameDone, postGameActivePly, gameId, deepAnalysis]);
 
-  const koachEligible = !!game && isKoachEligibleGame(game);
-  const humanSeats = useMemo(() => {
-    if (!game) return [] as Array<{ index: 0 | 1; name: string }>;
-    const list: Array<{ index: 0 | 1; name: string }> = [];
-    if (!game.playerOne.botId) list.push({ index: 0, name: game.playerOne.name });
-    if (!game.playerTwo.botId) list.push({ index: 1, name: game.playerTwo.name });
-    return list;
-  }, [game]);
-  const activeKoachSeat: 0 | 1 = useMemo(() => {
-    if (!game) return 0;
-    if (isSeatedPlayer && humanSeats.some((s) => s.index === mySeat)) return mySeat;
-    return humanSeats[0]?.index ?? 0;
-  }, [game, humanSeats, isSeatedPlayer, mySeat]);
-
-  useEffect(() => {
-    // Load the post-game read as soon as the game ends so the Koach moment is
-    // ready before the player has to ask for it.
-    if (!isGameDone || !koachEligible) return;
-    const key = `${gameId}:${activeKoachSeat}`;
-    if (koachFetchedRef.current === key || koachBySeat[activeKoachSeat]) return;
-    koachFetchedRef.current = key;
-    setKoachLoading(true);
-    setKoachError(null);
-    void fetch(`/api/games/${encodeURIComponent(gameId)}/koach`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ seat: activeKoachSeat }),
-    })
-      .then(async (res) => {
-        const data = (await res.json().catch(() => ({}))) as {
-          eligible?: boolean;
-          analysis?: KoachAnalysis | null;
-          message?: string | null;
-          savedLeaksCount?: number;
-          error?: string;
-        };
-        if (!res.ok) {
-          setKoachError(data.error ?? "Koach could not load right now.");
-          return;
-        }
-        if (data.eligible && data.analysis) {
-          setKoachBySeat((prev) => ({ ...prev, [activeKoachSeat]: data.analysis! }));
-          if (typeof data.savedLeaksCount === "number" && data.savedLeaksCount > 0) {
-            setKoachLeaksSaved(data.savedLeaksCount);
-          }
-        } else if (data.eligible && data.message) {
-          setKoachError(data.message);
-        }
-      })
-      .catch(() => {
-        setKoachError("Koach could not reach the server.");
-      })
-      .finally(() => setKoachLoading(false));
-  }, [isGameDone, koachEligible, gameId, activeKoachSeat, koachBySeat]);
-
   const handleSelectCandidate = useCallback((idx: number) => {
     setPinnedCandIdx((prev) => (prev === idx ? null : idx));
   }, []);
@@ -1001,19 +936,6 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     }
     return b;
   }, [game, drafted, replayState]);
-
-  const {
-    compare: koachCompareActive,
-    overlay: koachOverlay,
-    show: showKoachMoment,
-    toggleMode: toggleKoachCompareMode,
-    close: closeKoachCompare,
-  } = useKoachBoardCompare({
-    board: mergedBoard,
-    moveCount: game?.moves.length ?? 0,
-    viewPly,
-    setViewPly,
-  });
 
   // Pre-move support: placing tiles is allowed on any live turn. Cancelled/recalled logic
   // needs game status, seat, and analyze state rather than "is it my turn".
@@ -1991,17 +1913,6 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     <GameRevisionWatcher gameId={gameId} onChange={() => void fetchGame(false)} />
   );
 
-  const jumpToPly = useCallback(
-    (ply: number) => {
-      const max = game?.moves.length ?? 0;
-      setViewPly(Math.max(0, Math.min(ply, max)));
-      requestAnimationFrame(() => {
-        boardRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-      });
-    },
-    [game?.moves.length],
-  );
-
   if (!game || !myPlayer || !oppPlayer) {
     if (authGateMsg) {
       return (
@@ -2078,41 +1989,17 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   const totalMoves = game.moves.length;
   const curPly = viewPly === null ? totalMoves : viewPly;
   const postGameAnalysis = game.status === "done" && analyzing;
-  const compareActive = analyzing ? koachCompareActive : null;
-  const handleShowKoachMoment = (moment: KoachKeyMoment) => {
-    setHoveredCandIdx(null);
-    setPinnedCandIdx(null);
-    showKoachMoment(moment);
-    requestAnimationFrame(() => {
-      boardRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-    });
-  };
-  // From the post-game card: enter review mode, then land on the exact turn.
-  const handleShowPostGameMoment = (moment: KoachKeyMoment) => {
-    closeKoachCompare();
-    setAnalyzing(true);
-    handleShowKoachMoment(moment);
-  };
   const handleCandHover = (idx: number | null) => {
-    if (idx !== null) closeKoachCompare();
     setHoveredCandIdx(idx);
   };
   const handleCandSelect = (idx: number) => {
-    closeKoachCompare();
     handleSelectCandidate(idx);
   };
   const candidateGhostIdx = hoveredCandIdx ?? pinnedCandIdx;
   const analyzerGhostActive =
     analyzing && candidateGhostIdx !== null && !!analysisCandidates[candidateGhostIdx];
-  const boardGhost = analyzerGhostActive
-    ? activeGhostBoard
-    : compareActive
-      ? (koachOverlay?.ghostBoard ?? {})
-      : {};
-  const bestCompareMode = compareActive?.mode === "best";
-  const centerWidthClass = compareActive
-    ? "lg:w-[min(100%,calc(100dvh-224px))]"
-    : "lg:w-[min(100%,calc(100dvh-180px))]";
+  const boardGhost = analyzerGhostActive ? activeGhostBoard : {};
+  const centerWidthClass = "lg:w-[min(100%,calc(100dvh-180px))]";
   const displayedRack: (RackTile | null)[] = replayState
     ? replayState.rackTiles
     : buildRackSlots(localRack, drafted);
@@ -2156,12 +2043,10 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   };
 
   const startAnalyzeMode = () => {
-    closeKoachCompare();
     setAnalyzing(true);
     setViewPly(totalMoves > 0 && myPlayer.rack.length === 0 ? totalMoves - 1 : totalMoves);
   };
   const exitAnalyzeMode = () => {
-    closeKoachCompare();
     setAnalyzing(false);
     setViewPly(null);
     lastAnalyzedKeyRef.current = "";
@@ -2359,18 +2244,6 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
             {/* Post-game analysis lives in the (otherwise empty) left rail on
                 desktop so it is visible without scrolling past the board. */}
             <div className="order-first flex shrink-0 flex-col gap-3">
-            {game.status === "done" && !analyzing && !game.boutMeta && (
-              <KoachPostGame
-                gameId={game.id}
-                analysis={koachBySeat[activeKoachSeat] ?? null}
-                loading={koachLoading}
-                error={koachError}
-                eligible={koachEligible}
-                onShowMoment={handleShowPostGameMoment}
-                savedLeaksCount={koachLeaksSaved}
-              />
-            )}
-
             {game.status === "done" && analyzing && (
               <>
                 <AnalyzerCard
@@ -2385,20 +2258,6 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   onToggleDeep={() => setDeepAnalysis((v) => !v)}
                   onHover={handleCandHover}
                   onSelect={handleCandSelect}
-                />
-                <KoachCard
-                  gameId={game.id}
-                  analysis={koachBySeat[activeKoachSeat] ?? null}
-                  loading={koachLoading}
-                  error={koachError}
-                  eligible={koachEligible}
-                  onJumpToPly={jumpToPly}
-                  onShowMoment={handleShowKoachMoment}
-                  activePly={viewPly ?? totalMoves}
-                  activeMomentPly={compareActive?.moment.ply ?? null}
-                  comparing={Boolean(compareActive)}
-                  savedLeaksCount={koachLeaksSaved}
-                  canDrillLeaks={!currentUser?.isGuest && !!currentUser}
                 />
               </>
             )}
@@ -2593,21 +2452,12 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               <LiveGameBoard
                 board={mergedBoard}
                 ghostBoard={boardGhost}
-                ghostTone={compareActive && koachOverlay && !analyzerGhostActive ? "best" : "analyzer"}
-                sharedBestKeys={compareActive && !analyzerGhostActive && koachOverlay ? koachOverlay.sharedKeys : []}
-                conflictBoard={compareActive && !analyzerGhostActive && koachOverlay ? koachOverlay.conflictBoard : {}}
-                lastWordKeys={
-                  bestCompareMode
-                    ? []
-                    : replayState
-                      ? replayState.lastWordKeys
-                      : game.lastWordKeys
-                }
+                lastWordKeys={replayState ? replayState.lastWordKeys : game.lastWordKeys}
                 aimCell={canDraft ? aimCell : null}
                 interactive={canDraft}
                 flipped={boardFlipped}
                 blindfold={blindfold}
-                forceLastMoveHighlight={analyzing && viewPly !== null && !bestCompareMode}
+                forceLastMoveHighlight={analyzing && viewPly !== null}
                 draftTitle="Click, or drag back to your rack, to withdraw this tile"
                 onCellClick={handleCellClick}
                 onTileDrop={handleBoardDrop}
@@ -2616,28 +2466,6 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 }}
               />
             </div>
-
-            {compareActive ? (
-              <div className={`w-full max-w-[540px] lg:max-w-[720px] ${centerWidthClass}`}>
-                <KoachBoardCompareBar
-                  played={compareActive.moment.playedMove}
-                  best={compareActive.moment.bestMove}
-                  playedSummary={compareActive.moment.playedSummary}
-                  bestSummary={compareActive.moment.bestSummary}
-                  mode={compareActive.mode}
-                  conflicts={koachOverlay?.conflicts ?? 0}
-                  onToggleMode={toggleKoachCompareMode}
-                  onClose={() => {
-                    if (bestCompareMode) {
-                      setViewPly(
-                        Math.min(totalMoves, (compareActive?.moment.ply ?? 0) + 1),
-                      );
-                    }
-                    closeKoachCompare();
-                  }}
-                />
-              </div>
-            ) : null}
 
             {notice && (
               <div className="mt-1.5 w-full max-w-[540px] lg:max-w-[720px] rounded-[10px] bg-rail px-3 py-1.5 text-center text-[11px] font-bold leading-snug text-gold-ink ring-1 ring-line lg:w-[min(100%,calc(100dvh-180px))]">
@@ -2859,19 +2687,6 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                     ) : null
                   }
                 />
-                {!analyzing && (
-                  <div className="flex w-full justify-center lg:hidden">
-                    <KoachPostGame
-                      gameId={game.id}
-                      analysis={koachBySeat[activeKoachSeat] ?? null}
-                      loading={koachLoading}
-                      error={koachError}
-                      eligible={koachEligible}
-                      onShowMoment={handleShowPostGameMoment}
-                      savedLeaksCount={koachLeaksSaved}
-                    />
-                  </div>
-                )}
                 {currentUser?.isGuest && (
                   <div className="mt-2 flex w-full max-w-[540px] lg:max-w-[720px] flex-col gap-2 rounded-[12px] border border-line bg-rail px-4 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between lg:w-[min(100%,calc(100dvh-180px))]">
                     <span className="text-ink-3">
@@ -3323,20 +3138,6 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   onToggleDeep={() => setDeepAnalysis((v) => !v)}
                   onHover={handleCandHover}
                   onSelect={handleCandSelect}
-                />
-                <KoachCard
-                  gameId={game.id}
-                  analysis={koachBySeat[activeKoachSeat] ?? null}
-                  loading={koachLoading}
-                  error={koachError}
-                  eligible={koachEligible}
-                  onJumpToPly={jumpToPly}
-                  onShowMoment={handleShowKoachMoment}
-                  activePly={viewPly ?? totalMoves}
-                  activeMomentPly={compareActive?.moment.ply ?? null}
-                  comparing={Boolean(compareActive)}
-                  savedLeaksCount={koachLeaksSaved}
-                  canDrillLeaks={!currentUser?.isGuest && !!currentUser}
                 />
               </div>
             )}
