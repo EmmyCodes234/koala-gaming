@@ -2359,7 +2359,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
             {/* Post-game analysis lives in the (otherwise empty) left rail on
                 desktop so it is visible without scrolling past the board. */}
             <div className="order-first flex shrink-0 flex-col gap-3">
-            {game.status === "done" && !analyzing && (
+            {game.status === "done" && !analyzing && !game.boutMeta && (
               <KoachPostGame
                 gameId={game.id}
                 analysis={koachBySeat[activeKoachSeat] ?? null}
@@ -2535,7 +2535,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               />
             ) : null}
 
-            {seriesStats &&
+            {!game.boutMeta && seriesStats &&
               (seriesStats.totalGames > 0 ||
                 Boolean(game.seriesId) ||
                 (game.seriesGameNumber ?? 1) > 1) && (
@@ -3611,6 +3611,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
 
             {/* Desktop: Series / Head-to-Head Scoreboard + Symmetrical HUD (Turn-order: 1st Top, 2nd Bottom) */}
             {!postGameAnalysis &&
+              !game.boutMeta &&
               seriesStats &&
               (seriesStats.totalGames > 0 ||
                 Boolean(game.seriesId) ||
