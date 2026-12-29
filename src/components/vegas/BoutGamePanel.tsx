@@ -20,7 +20,7 @@ type PanelCentre = {
   liveAwards?: { boutGameId: string; awards: PanelAward[] } | null;
 };
 
-const CATEGORIES: { key: string; label: string; face: string; points?: number }[] = [
+const CATEGORIES: { key: string; label: string; face: string; points?: number; bingo?: boolean }[] = [
   { key: "J", label: "J", face: "J", points: 10 },
   { key: "K", label: "K", face: "K", points: 5 },
   { key: "Q", label: "Q", face: "Q", points: 10 },
@@ -28,8 +28,8 @@ const CATEGORIES: { key: string; label: string; face: string; points?: number }[
   { key: "Z", label: "Z", face: "Z", points: 10 },
   { key: "FIRST_BLANK", label: "Blank 1", face: "?" },
   { key: "SECOND_BLANK", label: "Blank 2", face: "?" },
-  { key: "FIRST_BINGO", label: "Bingo 1", face: "7" },
-  { key: "SECOND_BINGO", label: "Bingo 2", face: "7" },
+  { key: "FIRST_BINGO", label: "Bingo 1", face: "★", bingo: true },
+  { key: "SECOND_BINGO", label: "Bingo 2", face: "★", bingo: true },
 ];
 
 function fmtNaira(kobo: number): string {
@@ -130,8 +130,14 @@ export function BoutGamePanel({ boutId, gameNumber }: { boutId: string; gameNumb
         </span>
       </p>
 
-      <div className="mt-3 grid grid-cols-3 gap-1.5">
-        {CATEGORIES.map(({ key, label, face, points }) => {
+      <div className="mt-3 flex items-baseline justify-between gap-2">
+        <span className="text-[11px] font-bold text-muted">Biggies in this game</span>
+        <span className="text-[11px] font-semibold text-faint tabular-nums">
+          {[...awards.values()].filter((a) => a.boutPlayerIndex === 0).length}–{[...awards.values()].filter((a) => a.boutPlayerIndex === 1).length} here
+        </span>
+      </div>
+      <div className="mt-1.5 grid grid-cols-3 gap-1.5">
+        {CATEGORIES.map(({ key, label, face, points, bingo }) => {
           const award = awards.get(key);
           const holder =
             award && (award.boutPlayerIndex === 0 || award.boutPlayerIndex === 1)
@@ -144,7 +150,7 @@ export function BoutGamePanel({ boutId, gameNumber }: { boutId: string; gameNumb
               key={key}
               className="flex min-h-[76px] flex-col items-center rounded-[10px] border border-line bg-surface-2 px-1.5 py-2 text-center"
             >
-              <span className="koala-tile-ivory relative grid h-7 w-7 place-items-center rounded-[7px] text-[13px] leading-none font-black">
+              <span className={`${bingo ? "koala-tile-gold" : "koala-tile-ivory"} relative grid h-7 w-7 place-items-center rounded-[7px] text-[13px] leading-none font-black`}>
                 {face}
                 {points ? <span className="absolute right-0.5 bottom-0 text-[7px] font-bold text-[#7a6d53]">{points}</span> : null}
               </span>
