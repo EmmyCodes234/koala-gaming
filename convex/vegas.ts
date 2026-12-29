@@ -566,3 +566,31 @@ export const getBoutPublic = query({
     return { bout: sanitizeBout(bout), players, games, biggieTotals: totals };
   },
 });
+
+/** Internal cleanup (admin CLI only): removes a bout, its games, Biggie
+ * events, and the underlying Koala game records. Used for test bouts. */
+export const deleteBoutCascade = internalMutation({
+  args: { boutId: v.id("bouts") },
+  handler: async (ctx, args) => {
+    const bout = await ctx.db.get(args.boutId);
+    if (!bout) return { ok: false, error: "Bout not found." };
+    const games = await ctx.db
+      .query("boutGames")
+      .withIndex("by_boutId_and_gameNumber", (q) => q.eq("boutId", args.boutId))
+      .collect();
+    const events = await ctx.db.query("biggieEvents").withIndex("by_boutId", (q) => q.eq("boutId", args.boutId)).collect();
+    for (const e of events) await ctx.db.delete(e._id);
+    for (const g of games) {
+      if (g.gameId) {
+        const koalaGames = await ctx.db
+          .query("games")
+          .withIndex("by_public_id", (q) => q.eq("id", g.gameId))
+          .collect();
+        for (const kg of koalaGames) await ctx.db.delete(kg._id);
+      }
+      await ctx.db.delete(g._id);
+    }
+    await ctx.db.delete(bout._id);
+    return { ok: true, gamesRemoved: games.length, eventsRemoved: events.length };
+  },
+});

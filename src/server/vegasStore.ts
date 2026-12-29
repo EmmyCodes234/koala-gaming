@@ -410,7 +410,7 @@ export async function getBoutCentre(
   await syncBout(boutId).catch(() => undefined);
   const centre = await fetchCentre(boutId, viewerUserId, token);
   if (!centre) return null;
-  const bout = centre.bout as BoutDoc;
+  const bout = (await loadBout(boutId).catch(() => null)) ?? (centre.bout as BoutDoc);
   const centrePlayers = (centre.players as [PublicUser | null, PublicUser | null] | undefined) ?? [null, null];
   const [p1, p2] = centrePlayers;
   const viewerBoutPlayerIndex: 0 | 1 | null = viewerUserId
