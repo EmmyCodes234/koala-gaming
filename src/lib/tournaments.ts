@@ -96,6 +96,7 @@ export interface TournamentRulesSnapshot {
   challengeRule: ChallengeRule;
   allowLookers: boolean;
   allowTableTalk: boolean;
+  vegasScoring?: boolean;
 }
 
 export interface TournamentRecord {
@@ -290,6 +291,7 @@ export interface HostHouseRules {
   defaultWhere: WhereMode;
   allowLookers: boolean;
   allowTableTalk: boolean;
+  vegasScoring?: boolean;
   isDefault?: boolean;
   updatedAt?: number;
 }

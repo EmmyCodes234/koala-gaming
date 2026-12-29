@@ -243,4 +243,79 @@ export default defineSchema({
     .index("by_season_and_teamNameLower", ["season", "teamNameLower"])
     .index("by_season_and_createdAt", ["season", "createdAt"])
     .index("by_captainUserId_and_season", ["captainUserId", "season"]),
+
+  /**
+   * Koala Vegas bouts: two-player best-of-X with agreed stake/Biggie value.
+   * Koala never custodies money — these fields record the conditions both
+   * players accepted (versioned) and the calculated Biggie advantage.
+   * Invite tokens are stored only as SHA-256 hashes.
+   */
+  bouts: defineTable({
+    creatorId: v.string(),
+    playerOneId: v.string(),
+    playerTwoId: v.optional(v.string()),
+    invitedPlayerId: v.optional(v.string()),
+    inviteTokenHash: v.string(),
+    title: v.optional(v.string()),
+    description: v.optional(v.string()),
+    formatBestOf: v.number(),
+    gamesRequiredToWin: v.number(),
+    matchStakeKobo: v.number(),
+    biggieValueKobo: v.number(),
+    rated: v.boolean(),
+    dictionary: v.string(),
+    minutesPerSide: v.number(),
+    challengeRule: v.string(),
+    visibility: v.string(),
+    status: v.string(),
+    conditionsVersion: v.number(),
+    acceptedVersionP1: v.number(),
+    acceptedVersionP2: v.number(),
+    firstPlayerIndex: v.optional(v.number()),
+    currentGameNumber: v.number(),
+    playerOneWins: v.number(),
+    playerTwoWins: v.number(),
+    scheduledStartAt: v.optional(v.number()),
+    expiresAt: v.number(),
+    startedAt: v.optional(v.number()),
+    completedAt: v.optional(v.number()),
+    declinedBy: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_creatorId_and_createdAt", ["creatorId", "createdAt"])
+    .index("by_playerOneId_and_updatedAt", ["playerOneId", "updatedAt"])
+    .index("by_playerTwoId_and_updatedAt", ["playerTwoId", "updatedAt"])
+    .index("by_status_and_updatedAt", ["status", "updatedAt"]),
+
+  boutGames: defineTable({
+    boutId: v.id("bouts"),
+    gameId: v.optional(v.string()),
+    gameNumber: v.number(),
+    seatPlayerIds: v.array(v.string()),
+    status: v.string(),
+    playerOneScore: v.optional(v.number()),
+    playerTwoScore: v.optional(v.number()),
+    winnerBoutPlayer: v.optional(v.number()),
+    resolutionType: v.optional(v.string()),
+    endReason: v.optional(v.string()),
+    startedAt: v.optional(v.number()),
+    completedAt: v.optional(v.number()),
+    createdAt: v.number(),
+  })
+    .index("by_boutId_and_gameNumber", ["boutId", "gameNumber"])
+    .index("by_gameId", ["gameId"]),
+
+  biggieEvents: defineTable({
+    boutId: v.id("bouts"),
+    boutGameId: v.id("boutGames"),
+    gameId: v.string(),
+    category: v.string(),
+    boutPlayerIndex: v.number(),
+    resolutionType: v.string(),
+    sourceTurn: v.optional(v.number()),
+    createdAt: v.number(),
+  })
+    .index("by_boutGameId_and_category", ["boutGameId", "category"])
+    .index("by_boutId", ["boutId"]),
 });

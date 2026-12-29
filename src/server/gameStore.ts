@@ -120,6 +120,12 @@ export interface TournamentGameMeta {
   tableId: string;
 }
 
+export interface BoutGameMeta {
+  boutId: string;
+  boutGameId: string;
+  gameNumber: number;
+}
+
 export interface StoredGameRecord {
   id: string;
   mode: "bot" | "friend" | "seek" | "arena" | "tournament";
@@ -148,6 +154,10 @@ export interface StoredGameRecord {
   arenaSummary?: ArenaSummary;
   /** When set, this game belongs to a Koala tournament table. */
   tournamentMeta?: TournamentGameMeta;
+  /** When set, this game is one game of a Koala Vegas bout. */
+  boutMeta?: BoutGameMeta;
+  /** Vegas scoring on: Biggies tracked, spectator racks hidden. */
+  vegasScoring?: boolean;
   initialP1Rack?: string;
   initialP2Rack?: string;
   botThinkStartedAt?: number | null;
@@ -1634,6 +1644,8 @@ type CreateGameRecordInput = {
   swapSeatsOnJoin?: boolean;
   rematchTargetUserId?: string;
   tournamentMeta?: TournamentGameMeta;
+  boutMeta?: BoutGameMeta;
+  vegasScoring?: boolean;
 };
 
 /**
@@ -1747,6 +1759,8 @@ async function createGameRecordInner(input: CreateGameRecordInput): Promise<Stor
     ...(input.swapSeatsOnJoin ? { swapSeatsOnJoin: true } : {}),
     ...(input.rematchTargetUserId ? { rematchTargetUserId: input.rematchTargetUserId } : {}),
     ...(input.tournamentMeta ? { tournamentMeta: input.tournamentMeta } : {}),
+    ...(input.boutMeta ? { boutMeta: input.boutMeta } : {}),
+    ...(input.vegasScoring ? { vegasScoring: true } : {}),
   };
 
   if (input.mode === "bot" && record.playerOne.botId) {
@@ -2661,8 +2675,16 @@ export async function sanitizeGameForViewer(
   const done = game.status === "done";
   const isArena = game.mode === "arena";
   const isWatchView = mode === "watch";
-  const showP1Rack = done || isArena || isWatchView || isAnnotator || viewerSeat === 0;
-  const showP2Rack = done || isArena || isWatchView || isAnnotator || viewerSeat === 1;
+  // Vegas bouts/tournaments: racks are never exposed to spectators (or via
+  // move-history snapshots), including after the game ends. Seated players
+  // still see their own rack in play mode.
+  const hideSpectatorRacks = Boolean(game.boutMeta) || Boolean(game.vegasScoring);
+  const showP1Rack =
+    (viewerSeat === 0 && game.playerOne.userId === viewerUserId) ||
+    (!hideSpectatorRacks && (done || isArena || isWatchView || isAnnotator));
+  const showP2Rack =
+    (viewerSeat === 1 && game.playerTwo.userId === viewerUserId) ||
+    (!hideSpectatorRacks && (done || isArena || isWatchView || isAnnotator));
 
   // Player view unseen = bag + hidden opponent rack. Spectator view unseen = strictly tiles in bag.
   const unseenPool = [...game.bag];
@@ -2671,13 +2693,22 @@ export async function sanitizeGameForViewer(
   unseenPool.sort();
 
   const sanitizedMoves = game.moves.map((m) => {
-    const canSeeAll = done || isArena || isWatchView || isAnnotator;
-    const canSeeRack = canSeeAll || viewerSeat === m.playerIndex;
+    const canSeeAll = !hideSpectatorRacks && (done || isArena || isWatchView || isAnnotator);
+    const seatUserId = m.playerIndex === 0 ? game.playerOne.userId : game.playerTwo.userId;
+    const canSeeRack = canSeeAll || (viewerSeat === m.playerIndex && seatUserId === viewerUserId);
     return {
       ...m,
       rackStr: canSeeRack ? m.rackStr : "",
-      p1RackAfter: canSeeAll ? m.p1RackAfter : viewerSeat === 0 ? m.p1RackAfter : undefined,
-      p2RackAfter: canSeeAll ? m.p2RackAfter : viewerSeat === 1 ? m.p2RackAfter : undefined,
+      p1RackAfter: canSeeAll
+        ? m.p1RackAfter
+        : viewerSeat === 0 && game.playerOne.userId === viewerUserId
+          ? m.p1RackAfter
+          : undefined,
+      p2RackAfter: canSeeAll
+        ? m.p2RackAfter
+        : viewerSeat === 1 && game.playerTwo.userId === viewerUserId
+          ? m.p2RackAfter
+          : undefined,
       bagLettersAfter: canSeeAll ? m.bagLettersAfter : undefined,
     };
   });
@@ -2758,8 +2789,8 @@ export async function sanitizeGameForViewer(
     bagCount: game.bag.length,
     unseenCount: unseenPool.length,
     unseenLetters: unseenPool,
-    initialP1Rack: done || isArena ? game.initialP1Rack : undefined,
-    initialP2Rack: done || isArena ? game.initialP2Rack : undefined,
+    initialP1Rack: !hideSpectatorRacks && (done || isArena) ? game.initialP1Rack : undefined,
+    initialP2Rack: !hideSpectatorRacks && (done || isArena) ? game.initialP2Rack : undefined,
     isBotThinking: activeThinking,
     botThinkUntil: activeThinking ? (game.botThinkUntil ?? null) : null,
     board: game.board,
@@ -2771,6 +2802,10 @@ export async function sanitizeGameForViewer(
     activeViewers,
     nextArenaMatchId,
     tournamentMeta: game.tournamentMeta,
+    boutMeta: game.boutMeta,
+    vegasScoring: game.vegasScoring,
+    boutMeta: game.boutMeta,
+    vegasScoring: game.vegasScoring,
     inviteToken:
       viewerSeat === 0 && game.mode === "friend" && game.status === "waiting"
         ? game.inviteToken

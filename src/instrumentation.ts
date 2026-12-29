@@ -37,5 +37,14 @@ export async function register() {
         console.error("[koala] could not start tournament sweeper", err);
       }
     }
+    if (!isBuildPhase && process.env.KOALA_VEGAS_SWEEP !== "0") {
+      try {
+        const { startVegasSweeper } = await import("./server/vegasStore");
+        startVegasSweeper();
+      } catch (err) {
+        // eslint-disable-next-line no-console
+        console.error("[koala] could not start vegas sweeper", err);
+      }
+    }
   }
 }

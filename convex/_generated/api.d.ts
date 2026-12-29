@@ -19,6 +19,7 @@ import type * as seeks from "../seeks.js";
 import type * as sessions from "../sessions.js";
 import type * as tournaments from "../tournaments.js";
 import type * as users from "../users.js";
+import type * as vegas from "../vegas.js";
 
 import type {
   ApiFromModules,
@@ -38,6 +39,7 @@ declare const fullApi: ApiFromModules<{
   sessions: typeof sessions;
   tournaments: typeof tournaments;
   users: typeof users;
+  vegas: typeof vegas;
 }>;
 
 /**

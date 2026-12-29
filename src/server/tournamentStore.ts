@@ -622,6 +622,7 @@ export async function createTournament(
     challengeRule?: ChallengeRule;
     allowLookers?: boolean;
     allowTableTalk?: boolean;
+    vegasScoring?: boolean;
     publishNow?: boolean;
     recurrence?: "none" | "weekly" | "biweekly" | "monthly";
     seriesId?: string;
@@ -720,6 +721,7 @@ export async function createTournament(
       challengeRule,
       allowLookers: input.allowLookers ?? true,
       allowTableTalk: input.allowTableTalk ?? false,
+      vegasScoring: input.vegasScoring === true,
     },
     divisions: sanitizeDivisions(input.divisions) ?? [
       { id: DIVISION_DEFAULT_ID, name: DIVISION_DEFAULT_NAME },
@@ -1505,6 +1507,7 @@ async function maybeDealTable(
       tableNumber: table.tableNumber,
       tableId: table.id,
     },
+    ...(divRules.vegasScoring ? { vegasScoring: true } : {}),
   });
 
   const finalTable = await convexMutation<TournamentTable>(api.tournaments.patchTable, {
@@ -1997,6 +2000,7 @@ export async function saveHostHouseRules(
     defaultWhere: input.defaultWhere ?? current.defaultWhere,
     allowLookers: input.allowLookers ?? current.allowLookers,
     allowTableTalk: input.allowTableTalk ?? current.allowTableTalk,
+    vegasScoring: input.vegasScoring ?? current.vegasScoring,
     isDefault: false,
   };
   const saved = await convexMutation<HostHouseRules>(api.tournaments.putHostRules, {
@@ -2040,6 +2044,7 @@ export async function cloneTournamentFromPast(
     overtimeMaxSec: source.rules.overtimeMaxSec,
     challengeRule: source.rules.challengeRule,
     allowLookers: source.rules.allowLookers,
+    vegasScoring: source.rules.vegasScoring,
     allowTableTalk: source.rules.allowTableTalk,
     publishNow: false,
   });
@@ -4853,6 +4858,7 @@ export async function createNextSeriesOccurrence(
     overtimeMaxSec: source.rules.overtimeMaxSec,
     challengeRule: source.rules.challengeRule,
     allowLookers: source.rules.allowLookers,
+    vegasScoring: source.rules.vegasScoring,
     allowTableTalk: source.rules.allowTableTalk,
     publishNow: false,
     recurrence: source.recurrence ?? "weekly",
