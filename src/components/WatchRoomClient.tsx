@@ -770,7 +770,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
   const analyzerGhostActive =
     analyzing && candidateGhostIdx !== null && !!candidates[candidateGhostIdx];
   const boardGhost = analyzerGhostActive ? activeGhostBoard : {};
-  const centerWidthClass = "lg:w-[min(100%,calc(100dvh-180px))]";
+  const centerWidthClass = "lg:w-[min(100%,calc(100dvh-150px))]";
   const stepFirst = () => setViewPly(0);
   const stepPrev = () => setViewPly(Math.max(0, curPly - 1));
   const stepNext = () => {

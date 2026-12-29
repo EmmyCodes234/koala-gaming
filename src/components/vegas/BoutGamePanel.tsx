@@ -130,14 +130,16 @@ export function BoutGamePanel({ boutId, gameNumber }: { boutId: string; gameNumb
     bout.status === "completed" || row?.status === "resolved" || row?.status === "drawn" || row?.status === "void";
 
   return (
-    <section className="rounded-[16px] border border-line bg-surface p-4" aria-label="Vegas bout scorecard">
-      <h3 className="text-[13px] font-extrabold text-ink">Vegas bout</h3>
-      <p className="mt-1.5 text-[13.5px] leading-relaxed font-semibold text-ink tabular-nums [overflow-wrap:anywhere]">
-        @{handle0} {bout.playerOneWins}–{bout.playerTwoWins} @{handle1}
-        <span className="ml-1.5 font-medium text-muted">
-          {bout.formatBestOf === 1 ? "· One game" : `· Best of ${bout.formatBestOf}`}
-        </span>
-      </p>
+    <section className="rounded-[16px] border border-line bg-surface px-3.5 py-3" aria-label="Vegas bout scorecard">
+      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+        <h3 className="text-[13px] font-extrabold text-ink">Vegas bout</h3>
+        <p className="text-[13px] font-semibold text-ink tabular-nums [overflow-wrap:anywhere]">
+          @{handle0} {bout.playerOneWins}–{bout.playerTwoWins} @{handle1}
+          <span className="ml-1.5 font-medium text-muted">
+            {bout.formatBestOf === 1 ? "· One game" : `· Best of ${bout.formatBestOf}`}
+          </span>
+        </p>
+      </div>
 
       <div className="mt-2 space-y-1 text-[12.5px] leading-snug">
         <p className="flex items-baseline justify-between gap-2">
@@ -172,7 +174,7 @@ export function BoutGamePanel({ boutId, gameNumber }: { boutId: string; gameNumb
         ) : null}
       </div>
 
-      <dl className="mt-3 space-y-1.5 text-[12.5px]">
+      <dl className="mt-2.5 space-y-1.5 text-[12.5px]">
         <div className="flex items-center justify-between gap-3">
           <dt className="text-muted">Biggies, all games</dt>
           <dd className="shrink-0 font-bold tabular-nums text-ink">
