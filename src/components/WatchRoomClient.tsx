@@ -1198,7 +1198,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
 
           {/* ================= CENTER COLUMN: Mobile Top HUD + 15x15 Board + Racks Beneath + Simple << < > >> Bar ================= */}
           <section className="flex min-h-0 flex-col items-center justify-start lg:col-span-6 lg:min-h-0 lg:justify-start lg:overflow-y-auto">
-            <div className="mb-1 flex w-full max-w-[540px] lg:max-w-[720px] lg:hidden">
+            <div className="mb-1 flex w-full max-w-[540px] flex-wrap items-center gap-2 lg:max-w-[720px] lg:hidden">
               <Link
                 href={backTarget.href}
                 className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-ink-3 transition hover:text-ink"
@@ -1207,7 +1207,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                 {backTarget.label}
               </Link>
               {game.boutMeta || game.vegasScoring ? (
-                <span className="inline-block rounded-full bg-[#F1D100] px-2.5 py-1 text-[10px] font-extrabold tracking-[0.14em] text-black">
+                <span className="inline-block shrink-0 whitespace-nowrap rounded-full bg-[#F1D100] px-2.5 py-1 text-[10px] font-extrabold tracking-[0.14em] text-black">
                   {game.boutMeta ? "KOALA VEGAS BOUT" : "VEGAS SCORING"}
                 </span>
               ) : null}

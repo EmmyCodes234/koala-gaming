@@ -2176,25 +2176,27 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               }
               className="flex shrink-0 items-center justify-between rounded-[16px] border border-line bg-surface px-4 py-3 text-[12.5px] font-bold text-ink transition hover:bg-surface-3"
             >
-              <span className="inline-flex items-center gap-2">
+              <span className="inline-flex min-w-0 items-center gap-2">
                 <ArrowTileIcon size={15} direction="left" />
-                <span>
+                <span className="truncate">
                   {game.tournamentMeta
                     ? `Back to ${game.tournamentMeta.name}`
                     : "Back to lobby"}
                 </span>
               </span>
-              <span className="text-[11px] font-semibold text-muted-2">
-                {game.tournamentMeta
-                  ? `Round ${game.tournamentMeta.roundNumber} · Table ${game.tournamentMeta.tableNumber}`
-                  : game.dictionary}
+              <span className="flex shrink-0 flex-col items-end gap-1">
+                {game.boutMeta || game.vegasScoring ? (
+                  <span className="rounded-full bg-[#F1D100] px-2 py-0.5 text-[9px] font-extrabold tracking-[0.12em] whitespace-nowrap text-black">
+                    {game.boutMeta ? "VEGAS BOUT" : "VEGAS SCORING"}
+                  </span>
+                ) : null}
+                <span className="text-[11px] font-semibold whitespace-nowrap text-muted-2">
+                  {game.tournamentMeta
+                    ? `Round ${game.tournamentMeta.roundNumber} · Table ${game.tournamentMeta.tableNumber}`
+                    : game.dictionary}
+                </span>
               </span>
             </Link>
-            {game.boutMeta || game.vegasScoring ? (
-              <span className="inline-block w-fit rounded-full bg-[#F1D100] px-2.5 py-1 text-[10px] font-extrabold tracking-[0.14em] text-black">
-                {game.boutMeta ? "KOALA VEGAS BOUT" : "VEGAS SCORING"}
-              </span>
-            ) : null}
 
             {game.activeViewers && game.activeViewers.length > 0 ? (
               <WatchingNow

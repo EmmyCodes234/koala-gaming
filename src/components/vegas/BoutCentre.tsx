@@ -226,7 +226,7 @@ export function BoutCentre({
       <div className="sticky top-[60px] z-30 -mx-4 border-b border-line bg-rail/95 px-4 py-3 backdrop-blur lg:top-0">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
           <PlayerChip player={players[0]} />
-          <div className="text-center leading-none">
+          <div className="shrink-0 text-center leading-none">
             <div className="lg-num text-2xl font-black tabular-nums text-ink">
               {bout.playerOneWins} <span className="text-faint">—</span> {bout.playerTwoWins}
             </div>

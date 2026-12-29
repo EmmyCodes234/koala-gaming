@@ -96,17 +96,17 @@ export function LeagueCalendar() {
               type="button"
               disabled={monthIdx === 0}
               onClick={() => setMonthIdx((i) => Math.max(0, i - 1))}
-              className="rounded-full border border-[#111111]/15 px-4 py-2 text-sm font-bold disabled:opacity-35"
+              className="rounded-full border border-[#111111]/15 px-3 py-2 text-xs font-bold disabled:opacity-35 sm:px-4 sm:text-sm"
               aria-label="Previous month"
             >
               ← Prev
             </button>
-            <h3 className="lg-display text-3xl">{MONTHS[monthIdx]} <span className="text-[#FF3980]">2027</span></h3>
+            <h3 className="lg-display text-2xl sm:text-3xl">{MONTHS[monthIdx]} <span className="text-[#FF3980]">2027</span></h3>
             <button
               type="button"
               disabled={monthIdx === MONTHS.length - 1}
               onClick={() => setMonthIdx((i) => Math.min(MONTHS.length - 1, i + 1))}
-              className="rounded-full border border-[#111111]/15 px-4 py-2 text-sm font-bold disabled:opacity-35"
+              className="rounded-full border border-[#111111]/15 px-3 py-2 text-xs font-bold disabled:opacity-35 sm:px-4 sm:text-sm"
               aria-label="Next month"
             >
               Next →
