@@ -3,15 +3,12 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type { PublicUser } from "@/server/authStore";
-import { DEFAULT_FORGE_RATING } from "@/lib/elo";
 import { RATING_BUCKETS, type RatingBucketKey } from "@/lib/gameFormat";
-import { loadTrainingStats, weeklyTrainingAccuracy, type TrainingStats } from "@/lib/trainingStats";
 import { playTactileCue } from "@/lib/soundEffects";
 import { AppShell } from "./AppShell";
 import { useAuth } from "./AuthProvider";
 import { CountryFlag } from "./CountryFlag";
 import { PlayerAvatar } from "./PlayerAvatar";
-import { TrophyTileIcon } from "./ScrabbleIcons";
 import { PageHeader } from "./lobby/LobbyBits";
 
 type Category = RatingBucketKey;
@@ -26,17 +23,13 @@ const CATEGORY_LABELS = RATING_BUCKETS.map((bucket) => ({
 
 export function RanksClient({ initialScope = "club" }: { initialScope?: Scope }) {
   const { user } = useAuth();
-  const forgeOnly = initialScope === "forge";
-  const [scope, setScope] = useState<Scope>(initialScope);
+  const forgeOnly = false;
+  const [scope] = useState<Scope>("club");
+  void initialScope;
   const [category, setCategory] = useState<Category>("cswRapid");
   const [players, setPlayers] = useState<RankedPlayer[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [stats, setStats] = useState<TrainingStats | null>(null);
-
-  useEffect(() => {
-    setStats(loadTrainingStats());
-  }, []);
 
   const load = useCallback(async (nextScope: Scope, nextCategory: Category) => {
     setLoading(true);
@@ -95,32 +88,6 @@ export function RanksClient({ initialScope = "club" }: { initialScope?: Scope })
           }
         />
 
-        {!forgeOnly && (
-          <div className="mb-3 inline-flex rounded-[11px] border border-line bg-rail p-1">
-            {(
-              [
-                { id: "club" as const, label: "Clubhouse" },
-                { id: "forge" as const, label: "Forge" },
-              ]
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => {
-                  playTactileCue("tick");
-                  setScope(tab.id);
-                }}
-                className={`min-h-[38px] cursor-pointer rounded-[8px] px-3.5 text-[11.5px] font-bold transition ${
-                  scope === tab.id
-                    ? "bg-wash text-ink"
-                    : "text-muted hover:text-ink"
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-        )}
 
         {scope === "club" && (
           <div className="mb-5 flex items-center gap-1 overflow-x-auto rounded-[11px] border border-line bg-rail p-1">
@@ -144,8 +111,8 @@ export function RanksClient({ initialScope = "club" }: { initialScope?: Scope })
           </div>
         )}
 
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <div className="lg:col-span-8">
+        <div className="grid grid-cols-1 gap-5">
+          <div>
             {loading ? (
               <div className="rounded-[16px] border border-line bg-surface p-8 text-center text-xs text-muted-2">
                 Loading the clubhouse table…
@@ -196,52 +163,7 @@ export function RanksClient({ initialScope = "club" }: { initialScope?: Scope })
             )}
           </div>
 
-          <div className="space-y-3 lg:col-span-4">
-            <div className="rounded-[16px] border border-line bg-surface p-4">
-              <div className="flex items-center justify-between">
-                <span className="text-[12.5px] font-bold text-ink">Forge rating</span>
-                <TrophyTileIcon size={18} className="text-gold-ink" />
-              </div>
-              <div className="mt-1 flex items-end gap-2">
-                <span className="text-[34px] leading-none font-extrabold tabular-nums text-ink">
-                  {stats?.rating ?? DEFAULT_FORGE_RATING}
-                </span>
-                <span className="pb-1 text-[11px] font-bold text-muted-2">
-                  {stats?.solved ?? 0}/{stats?.attempted ?? 0} won
-                </span>
-              </div>
-              <div className="mt-3 grid grid-cols-2 gap-2">
-                <div className="rounded-[10px] border border-line bg-rail px-2.5 py-2 text-center">
-                  <div className="text-[10px] font-semibold text-muted-2">
-                    Forge streak
-                  </div>
-                  <div className="text-base font-extrabold tabular-nums text-ink">
-                    {stats?.streak ?? 0}d
-                  </div>
-                </div>
-                <div className="rounded-[10px] border border-line bg-rail px-2.5 py-2 text-center">
-                  <div className="text-[10px] font-semibold text-muted-2">
-                    This week
-                  </div>
-                  <div className="text-base font-extrabold tabular-nums text-ink">
-                    {stats && stats.attempted > 0 ? `${weeklyTrainingAccuracy(stats)}%` : "—"}
-                  </div>
-                </div>
-              </div>
-              <Link
-                href="/train"
-                className="mt-4 flex min-h-[40px] items-center justify-center rounded-[9px] bg-wash text-[12px] font-bold text-ink transition hover:bg-wash-strong"
-              >
-                Train a position
-              </Link>
-              {!user && (
-                <p className="mt-2 text-center text-[10.5px] leading-relaxed text-faint">
-                  Forge progress is saved on this device. Sign in to keep clubhouse ratings.
-                </p>
-              )}
-            </div>
 
-          </div>
         </div>
       </div>
     </AppShell>

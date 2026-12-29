@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { RanksClient } from "@/components/RanksClient";
 
 export const metadata: Metadata = {
-  title: "Ranks — Koala Clubhouse & Forge Ratings",
+  title: "Ranks — Koala Clubhouse Ratings",
   description:
-    "See the clubhouse rankings by rating category and the Forge-only endgame leaderboard.",
+    "See the clubhouse rankings by rating category. Recently active members only.",
 };
 
 export default async function RanksPage({

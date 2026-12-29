@@ -14,7 +14,6 @@ import { FoundingBadge } from "./badges/FoundingBadge";
 import { PlayerAvatar } from "./PlayerAvatar";
 import {
   NavBots3DIcon,
-  NavDaily3DIcon,
   NavKoalaLogo3D,
   NavPlay3DIcon,
   NavWatch3DIcon,
@@ -25,7 +24,7 @@ import {
   TrophyTileIcon,
 } from "./ScrabbleIcons";
 
-export type NavSection = "play" | "watch" | "bots" | "daily" | "tournaments" | "streams" | "profile" | "settings";
+export type NavSection = "play" | "watch" | "bots" | "daily" | "vegas" | "tournaments" | "streams" | "profile" | "settings";
 
 export function openAuthModal(tab: "signin" | "signup" = "signup") {
   window.dispatchEvent(new CustomEvent("koala-open-auth", { detail: { tab } }));
@@ -34,6 +33,22 @@ export function openAuthModal(tab: "signin" | "signup" = "signup") {
 /** Open the clubroom player roster (online-first) from anywhere in the app. */
 export function openPlayersDrawer() {
   window.dispatchEvent(new CustomEvent("koala-open-players"));
+}
+
+function VegasCrownIcon({ size = 28, className }: { size?: number; className?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <path
+        d="M4 8l3.2 2.6L12 5.5l4.8 5.1L20 8l-1.1 7.2H5.1L4 8z"
+        fill="#F5B800"
+        stroke="#111111"
+        strokeWidth={1.1}
+        strokeLinejoin="round"
+      />
+      <rect x="5" y="16.6" width="14" height="2.1" rx="1" fill="#F5B800" stroke="#111111" strokeWidth={1.1} />
+      <circle cx="12" cy="12.1" r="1.4" fill="#08251A" />
+    </svg>
+  );
 }
 
 export function AppShell({
@@ -112,7 +127,7 @@ export function AppShell({
     { id: "play", label: "Play", href: "/play", Icon: NavPlay3DIcon },
     { id: "watch", label: "Watch", href: "/watch", Icon: NavWatch3DIcon },
     { id: "bots", label: "Bots", href: "/bots", Icon: NavBots3DIcon },
-    { id: "daily", label: "Daily", href: "/daily", Icon: NavDaily3DIcon },
+    { id: "vegas", label: "Vegas", href: "/vegas", Icon: VegasCrownIcon },
   ];
 
   const roster = useMemo(

@@ -9,7 +9,7 @@ import { playTactileCue } from "@/lib/soundEffects";
 import { AppShell, openAuthModal } from "./AppShell";
 import { CountryFlag } from "./CountryFlag";
 import { PlayerAvatar } from "./PlayerAvatar";
-import { ArrowTileIcon, KoalaIcon, StarSquareIcon, TrophyTileIcon } from "./ScrabbleIcons";
+import { ArrowTileIcon, KoalaIcon, TrophyTileIcon } from "./ScrabbleIcons";
 import { ErrorBanner, PageHeader, Panel, RuleLabel } from "./lobby/LobbyBits";
 import { TimeControlPicker } from "./lobby/TimeControlPicker";
 import { useGameSetup } from "./lobby/useGameSetup";
@@ -91,16 +91,6 @@ export function BotsClient() {
         <PageHeader
           title="Play a Koala"
           description="Seven house bots, from first-friendly Pebble and bluffing Baloney to a genuine endgame test. Bot games are rated for registered players, except Santa: his games never touch your rating."
-          action={
-            <Link
-              href="/train"
-              onClick={() => playTactileCue("tick")}
-              className="inline-flex min-h-[42px] items-center gap-2 text-xs font-bold text-muted transition hover:text-ink"
-            >
-              <StarSquareIcon size={14} className="text-gold-ink" />
-              The Forge
-            </Link>
-          }
         />
 
         <ErrorBanner message={error} onDismiss={() => setError(null)} />
