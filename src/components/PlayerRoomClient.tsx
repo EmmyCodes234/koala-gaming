@@ -48,6 +48,7 @@ import { KoachPostGame } from "./KoachPostGame";
 import { KoachBoardCompareBar } from "./KoachBoardCompareBar";
 import { PlayerAvatar } from "./PlayerAvatar";
 import { WatchingNow } from "./WatchingNow";
+import { BoutGamePanel } from "./vegas/BoutGamePanel";
 import {
   PlayerProfilePeek,
   type PlayerPeekTarget,
@@ -1894,6 +1895,13 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
 
   const handleRematch = async () => {
     if (!game) return;
+    // In a Vegas bout the next official game is created by the bout itself,
+    // so "continue" goes back to the bout centre instead of starting an
+    // off-the-books friendly rematch.
+    if (game.boutMeta) {
+      router.push(`/vegas/bout/${game.boutMeta.boutId}`);
+      return;
+    }
     try {
       const res = await fetch("/api/games", {
         method: "POST",
@@ -2170,18 +2178,22 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
           <aside className="hidden flex-col gap-3 lg:col-span-3 lg:flex lg:min-h-0 lg:overflow-y-auto">
             <Link
               href={
-                game.tournamentMeta
-                  ? `/tournaments/${game.tournamentMeta.slug}`
-                  : "/play"
+                game.boutMeta
+                  ? `/vegas/bout/${game.boutMeta.boutId}`
+                  : game.tournamentMeta
+                    ? `/tournaments/${game.tournamentMeta.slug}`
+                    : "/play"
               }
               className="flex shrink-0 items-center justify-between rounded-[16px] border border-line bg-surface px-4 py-3 text-[12.5px] font-bold text-ink transition hover:bg-surface-3"
             >
               <span className="inline-flex min-w-0 items-center gap-2">
                 <ArrowTileIcon size={15} direction="left" />
                 <span className="truncate">
-                  {game.tournamentMeta
-                    ? `Back to ${game.tournamentMeta.name}`
-                    : "Back to lobby"}
+                  {game.boutMeta
+                    ? "Back to bout"
+                    : game.tournamentMeta
+                      ? `Back to ${game.tournamentMeta.name}`
+                      : "Back to lobby"}
                 </span>
               </span>
               <span className="flex shrink-0 flex-col items-end gap-1">
@@ -2191,12 +2203,18 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   </span>
                 ) : null}
                 <span className="text-[11px] font-semibold whitespace-nowrap text-muted-2">
-                  {game.tournamentMeta
-                    ? `Round ${game.tournamentMeta.roundNumber} · Table ${game.tournamentMeta.tableNumber}`
-                    : game.dictionary}
+                  {game.boutMeta
+                    ? `Game ${game.boutMeta.gameNumber} · ${game.dictionary}`
+                    : game.tournamentMeta
+                      ? `Round ${game.tournamentMeta.roundNumber} · Table ${game.tournamentMeta.tableNumber}`
+                      : game.dictionary}
                 </span>
               </span>
             </Link>
+
+            {game.boutMeta ? (
+              <BoutGamePanel boutId={game.boutMeta.boutId} gameNumber={game.boutMeta.gameNumber} />
+            ) : null}
 
             {game.activeViewers && game.activeViewers.length > 0 ? (
               <WatchingNow
@@ -2785,14 +2803,18 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   curPly={curPly}
                   totalMoves={totalMoves}
                   exitHref={
-                    game.tournamentMeta
-                      ? `/tournaments/${game.tournamentMeta.slug}`
-                      : "/play"
+                    game.boutMeta
+                      ? `/vegas/bout/${game.boutMeta.boutId}`
+                      : game.tournamentMeta
+                        ? `/tournaments/${game.tournamentMeta.slug}`
+                        : "/play"
                   }
                   exitLabel={
-                    game.tournamentMeta
-                      ? "Return to room"
-                      : "Exit"
+                    game.boutMeta
+                      ? "Back to bout"
+                      : game.tournamentMeta
+                        ? "Return to room"
+                        : "Exit"
                   }
                   onStartAnalyze={startAnalyzeMode}
                   onStepFirst={() => setViewPly(0)}
@@ -2810,11 +2832,13 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                       : handleRematch
                   }
                   rematchLabel={
-                    isSantaSeriesId(game.seriesId)
-                      ? "Next game →"
-                      : game.mode !== "bot" && game.rematchGameId
-                        ? "Accept Rematch →"
-                        : "Rematch"
+                    game.boutMeta
+                      ? "Continue bout →"
+                      : isSantaSeriesId(game.seriesId)
+                        ? "Next game →"
+                        : game.mode !== "bot" && game.rematchGameId
+                          ? "Accept Rematch →"
+                          : "Rematch"
                   }
                   extraAction={
                     isSantaSeriesId(game.seriesId) ? (
@@ -3260,19 +3284,29 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
 
             <Link
               href={
-                game.tournamentMeta
-                  ? `/tournaments/${game.tournamentMeta.slug}`
-                  : "/play"
+                game.boutMeta
+                  ? `/vegas/bout/${game.boutMeta.boutId}`
+                  : game.tournamentMeta
+                    ? `/tournaments/${game.tournamentMeta.slug}`
+                    : "/play"
               }
               className="flex items-center justify-center gap-2 rounded-[14px] border border-line bg-surface py-3 text-[12.5px] font-bold text-ink lg:hidden"
             >
               <ArrowTileIcon size={14} direction="left" />
               <span>
-                {game.tournamentMeta
-                  ? `Back to ${game.tournamentMeta.name}`
-                  : "Back to lobby"}
+                {game.boutMeta
+                  ? "Back to bout"
+                  : game.tournamentMeta
+                    ? `Back to ${game.tournamentMeta.name}`
+                    : "Back to lobby"}
               </span>
             </Link>
+
+            {game.boutMeta ? (
+              <div className="lg:hidden">
+                <BoutGamePanel boutId={game.boutMeta.boutId} gameNumber={game.boutMeta.gameNumber} />
+              </div>
+            ) : null}
 
             {/* Mobile analyzer sits above the turns/chat tabs once Analyze is triggered to cut scrolling. */}
             {game.status === "done" && analyzing && (

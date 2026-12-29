@@ -11,7 +11,7 @@ import { listMyBouts, type BoutDoc } from "@/server/vegasStore";
 export const metadata: Metadata = {
   title: "Koala Vegas — Every Biggie Counts",
   description:
-    "Best-of-X Scrabble bouts with automatic Biggie tracking: J, K, Q, X, Z, both blanks, and both bingos scored live from the game itself. Spectate any public bout, or create your own.",
+    "Head-to-head Scrabble bouts with automatic Biggie tracking: J, K, Q, X, Z, both blanks, and both bingos counted from the game itself. Watch a public bout or create your own.",
 };
 
 function fmtNaira(kobo: number): string {
@@ -22,13 +22,33 @@ function fmtDate(ms: number): string {
   return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }).format(new Date(ms));
 }
 
-const STATUS_STYLES: Record<string, string> = {
-  awaiting_opponent: "border-gold/50 text-gold-ink",
-  ready: "border-emerald/50 text-emerald-ink",
-  in_progress: "border-emerald/50 text-emerald-ink",
-  completed: "border-line text-muted",
-  cancelled: "border-crimson/40 text-crimson-ink",
+const STATUS_WORDS: Record<string, string> = {
+  awaiting_opponent: "Waiting for opponent",
+  ready: "Ready to start",
+  in_progress: "Live now",
+  completed: "Finished",
+  cancelled: "Cancelled",
 };
+
+const STATUS_DOTS: Record<string, string> = {
+  awaiting_opponent: "bg-gold",
+  ready: "bg-emerald",
+  in_progress: "bg-emerald animate-live-breath",
+  completed: "bg-faint",
+  cancelled: "bg-crimson",
+};
+
+const BIGGIE_TILES: { face: string; label: string; points?: number }[] = [
+  { face: "J", label: "J", points: 10 },
+  { face: "K", label: "K", points: 5 },
+  { face: "Q", label: "Q", points: 10 },
+  { face: "X", label: "X", points: 8 },
+  { face: "Z", label: "Z", points: 10 },
+  { face: "?", label: "Blank 1" },
+  { face: "?", label: "Blank 2" },
+  { face: "7", label: "Bingo 1" },
+  { face: "7", label: "Bingo 2" },
+];
 
 type PublicBout = {
   id: string;
@@ -43,17 +63,39 @@ type PublicBout = {
   players: [{ handle: string } | null, { handle: string } | null];
 };
 
-function BoutCard({ href, title, subtitle, status, meta }: { href: string; title: string; subtitle: string; status: string; meta: string }) {
+function BoutCard({
+  href,
+  title,
+  matchup,
+  status,
+  score,
+  terms,
+  meta,
+}: {
+  href: string;
+  title: string;
+  matchup?: string;
+  status: string;
+  score?: string;
+  terms: string;
+  meta: string;
+}) {
   return (
-    <Link href={href} className="block rounded-[18px] border border-line bg-surface p-5 transition hover:-translate-y-0.5 hover:border-gold/60">
-      <div className="flex items-start justify-between gap-3">
-        <h3 className="text-[17px] font-extrabold leading-tight text-ink">{title}</h3>
-        <span className={`shrink-0 rounded-full border px-2.5 py-1 text-[10.5px] font-bold tracking-wide ${STATUS_STYLES[status] ?? "border-line text-muted"}`}>
-          {status.replace("_", " ").toUpperCase()}
+    <Link
+      href={href}
+      className="block rounded-[20px] border border-line-strong bg-surface p-5 shadow-card transition-colors hover:border-gold/60"
+    >
+      <div className="flex items-center justify-between gap-3">
+        <span className="flex min-w-0 items-center gap-2 text-[12.5px] font-bold text-muted">
+          <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${STATUS_DOTS[status] ?? "bg-faint"}`} aria-hidden="true" />
+          <span className="truncate">{STATUS_WORDS[status] ?? status.replace(/_/g, " ")}</span>
         </span>
+        {score ? <span className="shrink-0 text-[16px] font-black tabular-nums text-ink">{score}</span> : null}
       </div>
-      <p className="mt-1.5 text-[13.5px] text-muted">{subtitle}</p>
-      <p className="mt-3 text-[12.5px] font-semibold text-faint">{meta}</p>
+      <h3 className="mt-2.5 text-[17px] leading-tight font-extrabold text-ink [overflow-wrap:anywhere]">{title}</h3>
+      {matchup ? <p className="mt-1 text-[14px] font-semibold text-muted [overflow-wrap:anywhere]">{matchup}</p> : null}
+      <p className="mt-3 text-[13.5px] font-medium text-muted tabular-nums">{terms}</p>
+      <p className="mt-1 text-[12.5px] text-faint">{meta}</p>
     </Link>
   );
 }
@@ -83,6 +125,15 @@ export default async function VegasHubPage() {
     const handle = otherId ? handleById.get(otherId) : undefined;
     return otherId ? `vs @${handle ?? "…"}` : b.invitedPlayerId ? "Opponent invited" : "Open invite";
   };
+  const matchupFor = (b: BoutDoc): string => {
+    const p1 = handleById.get(b.playerOneId) ?? "Player 1";
+    const p2 = b.playerTwoId ? (handleById.get(b.playerTwoId) ?? "Player 2") : "Waiting…";
+    return `@${p1} vs @${p2}`;
+  };
+  const termsFor = (b: { formatBestOf: number; matchStakeKobo: number; biggieValueKobo: number }): string =>
+    `${b.formatBestOf === 1 ? "One game" : `Best of ${b.formatBestOf}`} · ${fmtNaira(b.matchStakeKobo)} each · ${fmtNaira(b.biggieValueKobo)} per Biggie`;
+  const scoreFor = (b: { playerOneWins: number; playerTwoWins: number }): string | undefined =>
+    b.playerOneWins + b.playerTwoWins > 0 ? `${b.playerOneWins}–${b.playerTwoWins}` : undefined;
 
   const publicBouts = await convexPublicQuery<PublicBout[]>(api.vegas.listPublicBouts, {}).catch(() => []);
   const challenges = registeredUser
@@ -92,42 +143,49 @@ export default async function VegasHubPage() {
   return (
     <AppShell active="vegas">
       <div className="mx-auto w-full max-w-[1080px] px-5 pb-16 pt-8 sm:px-7 sm:pt-10 lg:pb-20">
-        <span className="inline-block rounded-full border border-gold/40 bg-gold/10 px-3 py-1 text-[11px] font-bold tracking-[0.18em] text-gold-ink">
-          KOALA VEGAS
-        </span>
-        <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
-          <div className="max-w-2xl">
-            <h1 className="text-4xl font-black leading-[1.05] tracking-tight text-ink sm:text-5xl">
-              Every bout has a story. Every Biggie counts.
-            </h1>
-            <p className="mt-3 text-[16px] leading-relaxed text-muted">
-              Best-of-X Scrabble bouts with automatic Biggie tracking — played or held at the end,
-              every category counted, no scorekeeper in the group chat.
-            </p>
-          </div>
-          <Link href="/vegas/new" className="koala-btn-amber inline-flex min-h-[48px] items-center rounded-full px-6 text-[15px] font-extrabold">
+        <div className="max-w-2xl">
+          <h1 className="text-[38px] leading-[1.08] font-black tracking-tight text-ink sm:text-5xl">Every Biggie counts.</h1>
+          <p className="mt-3 max-w-xl text-[16px] leading-relaxed text-muted">
+            Head-to-head Scrabble matches on Koala. Play a J, K, Q, X or Z — or still be holding it when the game ends — and Koala
+            counts it for you. Both blanks and both bingos count too.
+          </p>
+        </div>
+        <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
+          <Link href="/vegas/new" className="koala-btn-amber inline-flex min-h-[50px] items-center rounded-full px-6 text-[15px] font-extrabold">
             Create a bout
           </Link>
+          <a href="#biggies" className="text-[14px] font-bold text-muted underline-offset-4 hover:text-ink hover:underline">
+            How Biggies work
+          </a>
         </div>
 
-        <div className="mt-8 flex flex-wrap gap-2" aria-label="The nine Biggies">
-          {["J", "K", "Q", "X", "Z", "Blank 1", "Blank 2", "Bingo 1", "Bingo 2"].map((label) => (
-            <span key={label} className="rounded-[10px] border border-line bg-surface px-3 py-2 text-[13px] font-extrabold text-ink lg-num tabular-nums">
-              {label}
-            </span>
-          ))}
-          <span className="px-1 py-2 text-[13px] text-muted">Play it or finish holding it — that’s how a Biggie is won.</span>
-        </div>
+        <section id="biggies" className="mt-10 scroll-mt-24" aria-label="The nine Biggies">
+          <h2 className="text-[15px] font-extrabold text-ink">The nine Biggies</h2>
+          <div className="mt-3.5 flex flex-wrap gap-x-4 gap-y-3">
+            {BIGGIE_TILES.map((t) => (
+              <div key={t.label} className="flex w-[52px] flex-col items-center gap-1.5">
+                <span className="koala-tile-ivory relative grid h-11 w-11 place-items-center rounded-[9px] text-[18px] leading-none font-black">
+                  {t.face}
+                  {t.points ? <span className="absolute right-1 bottom-0.5 text-[8px] font-bold text-[#7a6d53]">{t.points}</span> : null}
+                </span>
+                <span className="text-[11px] font-semibold text-muted">{t.label}</span>
+              </div>
+            ))}
+          </div>
+          <p className="mt-3 max-w-xl text-[13.5px] leading-relaxed text-faint">
+            Each Biggie can be won once per game: by playing the tile, or by holding it on your rack when the game ends. The two bingos
+            are the first two 7-tile plays.
+          </p>
+        </section>
 
         {!registeredUser ? (
-          <section className="mt-10 rounded-[18px] border border-line bg-surface p-6">
+          <section className="mt-10 rounded-[20px] border border-line-strong bg-surface p-6 shadow-card">
             <h2 className="text-xl font-extrabold text-ink">Log in to play a bout</h2>
             <p className="mt-2 max-w-xl text-[14.5px] leading-relaxed text-muted">
-              Bouts are agreement-based: both players need registered Koala accounts so conditions,
-              acceptances, and scorecards are tied to real identities. Spectating public bouts needs no account at all.
+              You need a Koala account to agree the terms and play. Watching a public bout needs no account — open any bout below.
             </p>
-            <Link href="/" className="koala-btn-amber mt-4 inline-flex min-h-[44px] items-center rounded-full px-5 text-sm font-extrabold">
-              Create free account / Log in
+            <Link href="/" className="koala-btn-amber mt-4 inline-flex min-h-[46px] items-center rounded-full px-5 text-sm font-extrabold">
+              Log in to play
             </Link>
           </section>
         ) : null}
@@ -135,15 +193,17 @@ export default async function VegasHubPage() {
         {registeredUser && challenges.length > 0 ? (
           <section className="mt-10">
             <h2 className="text-xl font-extrabold text-ink">Challenges for you</h2>
+            <p className="mt-1 text-[14px] text-muted">Someone is waiting for you to accept these terms.</p>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               {challenges.map((b) => (
                 <BoutCard
                   key={b._id}
                   href={`/vegas/bout/${b._id}`}
-                  title={b.title || `Bout ${opponentLabel(b)}`}
-                  subtitle={`Best of ${b.formatBestOf} · Stake ${fmtNaira(b.matchStakeKobo)} · Biggie ${fmtNaira(b.biggieValueKobo)}`}
+                  title={b.title || matchupFor(b)}
+                  matchup={b.title ? matchupFor(b) : undefined}
                   status={b.status}
-                  meta={`Conditions v${b.conditionsVersion} · waiting for your acceptance`}
+                  terms={termsFor(b)}
+                  meta="Waiting for your acceptance"
                 />
               ))}
             </div>
@@ -152,9 +212,15 @@ export default async function VegasHubPage() {
 
         {registeredUser ? (
           <section className="mt-10">
-            <h2 className="text-xl font-extrabold text-ink">My bouts</h2>
+            <h2 className="text-xl font-extrabold text-ink">Your bouts</h2>
             {myBouts.length === 0 ? (
-              <p className="mt-3 text-[14.5px] text-muted">None yet. Create one — it takes a minute, and the Biggies engine does the accounting.</p>
+              <p className="mt-2 max-w-lg text-[14.5px] leading-relaxed text-muted">
+                None yet.{" "}
+                <Link href="/vegas/new" className="font-bold text-gold-ink underline-offset-4 hover:underline">
+                  Create your first bout
+                </Link>{" "}
+                — Koala does the counting.
+              </p>
             ) : (
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 {myBouts.map((b) => (
@@ -162,9 +228,11 @@ export default async function VegasHubPage() {
                     key={b._id}
                     href={`/vegas/bout/${b._id}`}
                     title={b.title || `Bout ${opponentLabel(b)}`}
-                    subtitle={`Best of ${b.formatBestOf} · Stake ${fmtNaira(b.matchStakeKobo)} · Biggie ${fmtNaira(b.biggieValueKobo)}`}
+                    matchup={b.title && b.playerTwoId ? matchupFor(b) : undefined}
                     status={b.status}
-                    meta={`${b.playerOneWins}—${b.playerTwoWins} · updated ${fmtDate(b.updatedAt)}`}
+                    score={scoreFor(b)}
+                    terms={termsFor(b)}
+                    meta={`Updated ${fmtDate(b.updatedAt)}`}
                   />
                 ))}
               </div>
@@ -173,19 +241,25 @@ export default async function VegasHubPage() {
         ) : null}
 
         <section className="mt-10">
-          <h2 className="text-xl font-extrabold text-ink">Public bouts — live & recent</h2>
+          <h2 className="text-xl font-extrabold text-ink">Public bouts</h2>
           {publicBouts.length === 0 ? (
-            <p className="mt-3 text-[14.5px] text-muted">No public bouts yet. The first one might as well be yours.</p>
+            <p className="mt-2 max-w-lg text-[14.5px] leading-relaxed text-muted">
+              No public bouts yet. The first one might as well be yours.
+            </p>
           ) : (
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               {publicBouts.map((b) => (
                 <BoutCard
                   key={b.id}
                   href={`/vegas/bout/${b.id}`}
-                  title={b.title || `Bout vs @${b.players[1]?.handle ?? "…"}`}
-                  subtitle={`@${b.players[0]?.handle ?? "P1"} vs @${b.players[1]?.handle ?? "P2"} · Best of ${b.formatBestOf}`}
+                  title={b.title || `@${b.players[0]?.handle ?? "Player 1"} vs @${b.players[1]?.handle ?? "Waiting…"}`}
+                  matchup={
+                    b.title ? `@${b.players[0]?.handle ?? "Player 1"} vs @${b.players[1]?.handle ?? "Waiting…"}` : undefined
+                  }
                   status={b.status}
-                  meta={`${b.playerOneWins}—${b.playerTwoWins} · Stake ${fmtNaira(b.matchStakeKobo)} · Biggie ${fmtNaira(b.biggieValueKobo)}`}
+                  score={scoreFor(b)}
+                  terms={termsFor(b)}
+                  meta={`Updated ${fmtDate(b.updatedAt)}`}
                 />
               ))}
             </div>
@@ -193,8 +267,8 @@ export default async function VegasHubPage() {
         </section>
 
         <p className="mt-10 max-w-2xl text-[13px] leading-relaxed text-faint">
-          Koala Vegas calculates the conditions both players agree to and the Biggies advantage from the games
-          themselves. Koala never holds stakes, moves money, or guarantees settlement between players.
+          Koala records the terms both players agree to and counts the Biggies from the games themselves. Koala does not hold, move,
+          or guarantee stake money — players settle between themselves.
         </p>
       </div>
     </AppShell>

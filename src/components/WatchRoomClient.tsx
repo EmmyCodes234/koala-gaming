@@ -921,12 +921,17 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
 
   const signedInWatchers = game.activeViewers?.length ?? 0;
   const guestWatchers = Math.max(0, game.viewerCount - signedInWatchers);
-  const backTarget = game.tournamentMeta
+  const backTarget = game.boutMeta
     ? {
-        href: `/tournaments/${game.tournamentMeta.slug}`,
-        label: `Back to ${game.tournamentMeta.name}`,
+        href: `/vegas/bout/${game.boutMeta.boutId}`,
+        label: "Back to bout",
       }
-    : { href: "/watch", label: "Back to watch" };
+    : game.tournamentMeta
+      ? {
+          href: `/tournaments/${game.tournamentMeta.slug}`,
+          label: `Back to ${game.tournamentMeta.name}`,
+        }
+      : { href: "/watch", label: "Back to watch" };
 
   return (
     <AppShell active="watch" compact lockDesktopHeight focus>
