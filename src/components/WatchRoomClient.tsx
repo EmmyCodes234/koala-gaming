@@ -563,7 +563,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
   }, [game?.id, game?.status, game?.mode]);
 
   useEffect(() => {
-    if (!game || game.status !== "done" || !prefs.autoOpenAnalyzer) return;
+    if (!game || game.boutMeta || game.vegasScoring || game.status !== "done" || !prefs.autoOpenAnalyzer) return;
     if (autoAnalyzerRef.current === game.id) return;
     autoAnalyzerRef.current = game.id;
     setAnalyzing(true);
@@ -634,7 +634,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
 
   // Analyze automatically ONLY when Analyzer is open AND inspected ply/seat genuinely changes
   useEffect(() => {
-    if (!analyzing || activeTargetPly === null || watchedMovesCount < 0) return;
+    if (!analyzing || game?.boutMeta || game?.vegasScoring || activeTargetPly === null || watchedMovesCount < 0) return;
     const key = `${resolvedGameId}:${activeTargetPly}:${activeTurnSeat}:${deepAnalysis ? "deep" : "std"}`;
     if (lastAnalyzedKeyRef.current === key) return;
     lastAnalyzedKeyRef.current = key;
@@ -670,7 +670,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
       });
   }, [analyzing, resolvedGameId, activeTargetPly, activeTurnSeat, watchedMovesCount, deepAnalysis]);
 
-  const koachEligible = !!game && isKoachEligibleGame(game);
+  const koachEligible = !!game && !game.boutMeta && !game.vegasScoring && isKoachEligibleGame(game);
   const humanSeats = useMemo(() => {
     if (!game) return [] as Array<{ index: 0 | 1; name: string }>;
     const list: Array<{ index: 0 | 1; name: string }> = [];
@@ -743,6 +743,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
   }, [closeKoachCompare]);
 
   const enterAnalyzer = () => {
+    if (game?.boutMeta || game?.vegasScoring) return;
     closeKoachCompare();
     setAnalyzing(true);
     setViewPly(game ? game.moves.length : null);
@@ -941,6 +942,11 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
               <ArrowTileIcon size={15} direction="left" />
               <span>{backTarget.label}</span>
             </Link>
+            {game.boutMeta || game.vegasScoring ? (
+              <span className="inline-block w-fit rounded-full bg-[#F1D100] px-2.5 py-1 text-[10px] font-extrabold tracking-[0.14em] text-black">
+                {game.boutMeta ? "KOALA VEGAS BOUT" : "VEGAS SCORING"}
+              </span>
+            ) : null}
 
             {!postGameAnalysis && (
             <div
@@ -1171,7 +1177,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
             )}
 
             {/* Bottom-Left Woogles-Style Analyzer Card — Shown Only When Analyzing */}
-            {analyzing && (
+            {analyzing && !game.boutMeta && !game.vegasScoring && (
               <>
                 <AnalyzerCard
                   candidates={candidates}
@@ -1200,6 +1206,11 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                 <ArrowTileIcon size={14} direction="left" />
                 {backTarget.label}
               </Link>
+              {game.boutMeta || game.vegasScoring ? (
+                <span className="inline-block rounded-full bg-[#F1D100] px-2.5 py-1 text-[10px] font-extrabold tracking-[0.14em] text-black">
+                  {game.boutMeta ? "KOALA VEGAS BOUT" : "VEGAS SCORING"}
+                </span>
+              ) : null}
             </div>
 
             {/* Mobile Top Score HUDs */}
@@ -1312,6 +1323,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
 
             {/* Spectator racks: both players in labeled rows (stable seat order) */}
             {(() => {
+              if (game.boutMeta || game.vegasScoring) return null;
               const canShowRacks = game.status === "done" || prefs.showArenaRacks;
               const tileClass = tileStyleClassName(prefs.tileStyle);
               const rackRows = [
@@ -1405,7 +1417,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                   analyzing={analyzing}
                   curPly={curPly}
                   totalMoves={totalMoves}
-                  canAnalyze
+                  canAnalyze={!game.boutMeta && !game.vegasScoring}
                   exitHref="/watch"
                   onStartAnalyze={enterAnalyzer}
                   onStepFirst={stepFirst}
@@ -1492,13 +1504,15 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
               </div>
             ) : (
               <div className="mt-2.5 flex items-center justify-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={enterAnalyzer}
-                  className="cursor-pointer rounded-[10px] border border-sky-ink/40 bg-surface px-5 py-1.5 text-xs font-extrabold text-sky-ink transition hover:bg-sky/10"
-                >
-                  Analyze
-                </button>
+                {!game.boutMeta && !game.vegasScoring ? (
+                  <button
+                    type="button"
+                    onClick={enterAnalyzer}
+                    className="cursor-pointer rounded-[10px] border border-sky-ink/40 bg-surface px-5 py-1.5 text-xs font-extrabold text-sky-ink transition hover:bg-sky/10"
+                  >
+                    Analyze
+                  </button>
+                ) : null}
                 <Link
                   href="/watch"
                   className="rounded-[10px] border border-sky-ink/40 bg-surface px-5 py-1.5 text-xs font-bold text-sky-ink transition hover:bg-sky/10"
@@ -1519,7 +1533,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                   analyzing={analyzing}
                   curPly={curPly}
                   totalMoves={totalMoves}
-                  canAnalyze
+                  canAnalyze={!game.boutMeta && !game.vegasScoring}
                   exitHref="/watch"
                   onStartAnalyze={enterAnalyzer}
                   onStepFirst={stepFirst}

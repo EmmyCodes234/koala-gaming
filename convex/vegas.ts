@@ -581,10 +581,11 @@ export const deleteBoutCascade = internalMutation({
     const events = await ctx.db.query("biggieEvents").withIndex("by_boutId", (q) => q.eq("boutId", args.boutId)).collect();
     for (const e of events) await ctx.db.delete(e._id);
     for (const g of games) {
-      if (g.gameId) {
+      const gameId = g.gameId;
+      if (gameId) {
         const koalaGames = await ctx.db
           .query("games")
-          .withIndex("by_public_id", (q) => q.eq("id", g.gameId))
+          .withIndex("by_public_id", (q) => q.eq("id", gameId))
           .collect();
         for (const kg of koalaGames) await ctx.db.delete(kg._id);
       }

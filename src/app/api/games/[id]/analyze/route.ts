@@ -32,6 +32,15 @@ export async function POST(
     return NextResponse.json({ error: "Game not found." }, { status: 404 });
   }
 
+  // Vegas bouts/tournaments: racks are private, and the analyzer is
+  // rack-derived — it must never run for these games, for anyone.
+  if (game.boutMeta || game.vegasScoring) {
+    return NextResponse.json(
+      { error: "Analyzer is disabled for Vegas games — racks stay private." },
+      { status: 403 },
+    );
+  }
+
   let body: { ply?: number | null; view?: unknown; deep?: unknown } = {};
   try {
     body = (await readJsonBody<{ ply?: number | null; view?: unknown; deep?: unknown }>(req, 1_024)) ?? {};

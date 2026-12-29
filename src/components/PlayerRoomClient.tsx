@@ -2190,6 +2190,11 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   : game.dictionary}
               </span>
             </Link>
+            {game.boutMeta || game.vegasScoring ? (
+              <span className="inline-block w-fit rounded-full bg-[#F1D100] px-2.5 py-1 text-[10px] font-extrabold tracking-[0.14em] text-black">
+                {game.boutMeta ? "KOALA VEGAS BOUT" : "VEGAS SCORING"}
+              </span>
+            ) : null}
 
             {game.activeViewers && game.activeViewers.length > 0 ? (
               <WatchingNow

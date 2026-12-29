@@ -1437,7 +1437,14 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
               {leftTab === "players" ? (
                 <div className="min-h-0 flex-1 overflow-y-auto max-xl:max-h-[380px]">
                   <div className="flex items-center justify-between gap-2 px-4 py-2.5">
-                    <span className="text-[13px] font-semibold break-words text-ink">{t.name}</span>
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="text-[13px] font-semibold break-words text-ink">{t.name}</span>
+                      {t.rules.vegasScoring ? (
+                        <span className="shrink-0 rounded-full bg-[#F1D100] px-2 py-0.5 text-[9px] font-extrabold tracking-[0.12em] text-black">
+                          VEGAS
+                        </span>
+                      ) : null}
+                    </span>
                     <span className="shrink-0 text-[11.5px] font-semibold text-muted-2">
                       {activePlayersCount} players
                     </span>
@@ -2053,12 +2060,17 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
           <aside className="order-3 min-h-0 space-y-5 xl:h-full xl:overflow-y-auto xl:pr-0.5">
             <section className="overflow-hidden rounded-[10px] border border-line bg-surface">
               <div className="px-5 py-4">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span
                     className={`h-2 w-2 shrink-0 rounded-full ${eventStatusDot(t.status)}`}
                     aria-hidden="true"
                   />
                   <h1 className="text-[23px] font-extrabold leading-tight text-ink">{t.name}</h1>
+                  {t.rules.vegasScoring ? (
+                    <span className="shrink-0 rounded-full bg-[#F1D100] px-2.5 py-1 text-[10px] font-extrabold tracking-[0.14em] text-black">
+                      VEGAS SCORING
+                    </span>
+                  ) : null}
                 </div>
                 <div className="mt-1 text-[12.5px] text-muted">
                   {formatEventStateWord(t.status)} · {formatTournamentSummaryLine(t)}

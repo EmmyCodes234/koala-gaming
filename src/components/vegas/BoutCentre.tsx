@@ -255,6 +255,7 @@ export function BoutCentre({
       {/* Conditions */}
       <div className="mt-5 flex flex-wrap gap-2">
         {[
+          "Koala Vegas bout",
           `Best of ${bout.formatBestOf}`,
           `Stake ${fmtNaira(bout.matchStakeKobo)} each`,
           `Biggie ${fmtNaira(bout.biggieValueKobo)}`,
