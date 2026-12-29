@@ -492,24 +492,24 @@ export function BoutCentre({
           </div>
           <BarSide player={players[1]} align="right" />
         </div>
-        <div className="mt-2 flex items-center justify-between gap-2 border-t border-line pt-2 text-[12px]">
+        <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-line pt-1.5 text-[12px]">
           <span className="shrink-0 font-semibold text-muted">{statusWord(bout.status)}</span>
-          <span className={`min-w-1 flex-1 text-center leading-tight [overflow-wrap:anywhere] ${biggieDiff !== 0 ? "font-extrabold text-gold-ink" : "font-semibold text-muted"}`}>
-            {biggieDiff !== 0 ? `+${Math.abs(biggieDiff)} Biggies to @${biggieLeaderHandle}` : "Level on Biggies"}
-          </span>
+          <button
+            type="button"
+            onClick={() => setBarOpen((v) => !v)}
+            aria-expanded={barOpen}
+            aria-label={barOpen ? "Hide match details" : "Show match details"}
+            className={`flex min-w-1 flex-1 cursor-pointer items-center justify-center gap-1 text-center leading-tight [overflow-wrap:anywhere] ${
+              biggieDiff !== 0 ? "font-extrabold text-gold-ink" : "font-semibold text-muted"
+            }`}
+          >
+            <span>{biggieDiff !== 0 ? `+${Math.abs(biggieDiff)} Biggies to @${biggieLeaderHandle}` : "Level on Biggies"}</span>
+            <Chevron open={barOpen} />
+          </button>
           <span className="shrink-0 font-semibold text-muted tabular-nums">
             Biggies {totals[0]}–{totals[1]}
           </span>
         </div>
-        <button
-          type="button"
-          onClick={() => setBarOpen((v) => !v)}
-          aria-expanded={barOpen}
-          className="mt-1.5 flex w-full cursor-pointer items-center justify-center gap-1 py-0.5 text-[11px] font-bold text-faint"
-        >
-          {barOpen ? "Hide match details" : "Match details"}
-          <Chevron open={barOpen} />
-        </button>
         {barOpen ? (
           <dl className="mt-1 space-y-1.5 border-t border-line pt-2.5 text-[12.5px]">
             <div className="flex items-center justify-between gap-3">
@@ -544,14 +544,14 @@ export function BoutCentre({
           {isPlayer ? (
             <a
               href={`/game/${currentGame.gameId}`}
-              className="koala-btn-amber flex min-h-[48px] w-full items-center justify-center rounded-full px-6 text-sm font-extrabold sm:w-auto sm:justify-start"
+              className="koala-btn-amber flex min-h-[48px] w-full items-center justify-center rounded-full px-6 text-sm font-extrabold sm:inline-flex sm:w-auto"
             >
               {currentGame.status === "live" ? `Open Game ${currentGame.gameNumber}` : `View Game ${currentGame.gameNumber}`}
             </a>
           ) : (
             <a
               href={`/watch/${currentGame.gameId}`}
-              className="koala-btn-slate flex min-h-[48px] w-full items-center justify-center rounded-full px-6 text-sm font-extrabold sm:w-auto sm:justify-start"
+              className="koala-btn-slate flex min-h-[48px] w-full items-center justify-center rounded-full px-6 text-sm font-extrabold sm:inline-flex sm:w-auto"
             >
               Watch Game {currentGame.gameNumber}
             </a>
