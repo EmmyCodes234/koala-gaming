@@ -237,15 +237,15 @@ export function BoutCentre({
           <PlayerChip player={players[1]} align="right" />
         </div>
         <div className="mx-auto mt-2 flex max-w-3xl items-center justify-between text-[12px] font-semibold text-muted">
-          <span>Biggies {totals[0]}</span>
-          <span className={completed ? "font-bold text-gold-ink" : undefined}>
+          <span className="min-w-0 truncate">Biggies {totals[0]}</span>
+          <span className={`shrink-0 px-2 text-center ${completed ? "font-bold text-gold-ink" : ""}`}>
             {completed
               ? `🏆 ${winnerBoutPlayer !== null ? `@${players[winnerBoutPlayer]?.handle ?? "Winner"} takes the bout` : "Bout complete"}`
               : bout.status === "in_progress"
                 ? "LIVE"
                 : bout.status.toUpperCase().replace("_", " ")}
           </span>
-          <span>Biggies {totals[1]}</span>
+          <span className="min-w-0 truncate">Biggies {totals[1]}</span>
         </div>
       </div>
 
@@ -409,7 +409,7 @@ export function BoutCentre({
             return (
               <div
                 key={key}
-                className={`rounded-[14px] border px-3 py-3 text-center ${
+                className={`rounded-[14px] border px-2 py-2.5 text-center sm:px-3 sm:py-3 ${
                   holder === 0
                     ? "border-[#005A37] bg-[#005A37] text-white"
                     : holder === 1
@@ -438,24 +438,24 @@ export function BoutCentre({
         <h2 className="text-lg font-extrabold text-ink">The money line</h2>
         <dl className="mt-3 space-y-2 text-[15px]">
           <div className="flex items-center justify-between gap-3">
-            <dt className="text-muted">Match stake (each)</dt>
-            <dd className="lg-num font-bold tabular-nums text-ink">{fmtNaira(bout.matchStakeKobo)}</dd>
+            <dt className="min-w-0 text-muted">Match stake (each)</dt>
+            <dd className="lg-num shrink-0 text-right font-bold tabular-nums text-ink">{fmtNaira(bout.matchStakeKobo)}</dd>
           </div>
           <div className="flex items-center justify-between gap-3">
-            <dt className="text-muted">Biggie value</dt>
-            <dd className="lg-num font-bold tabular-nums text-ink">{fmtNaira(bout.biggieValueKobo)}</dd>
+            <dt className="min-w-0 text-muted">Biggie value</dt>
+            <dd className="lg-num shrink-0 text-right font-bold tabular-nums text-ink">{fmtNaira(bout.biggieValueKobo)}</dd>
           </div>
           <div className="flex items-center justify-between gap-3">
-            <dt className="text-muted">
+            <dt className="min-w-0 text-muted">
               Biggies — @{players[0]?.handle ?? "P1"} {totals[0]} · @{players[1]?.handle ?? "P2"} {totals[1]}
             </dt>
-            <dd className={`lg-num font-bold tabular-nums ${biggieAdvantageP1Kobo === 0 ? "text-muted" : biggieAdvantageP1Kobo > 0 ? "text-emerald-ink" : "text-crimson-ink"}`}>
+            <dd className={`lg-num shrink-0 text-right font-bold tabular-nums ${biggieAdvantageP1Kobo === 0 ? "text-muted" : biggieAdvantageP1Kobo > 0 ? "text-emerald-ink" : "text-crimson-ink"}`}>
               {biggieAdvantageP1Kobo > 0 ? "+" : ""}{fmtNaira(biggieAdvantageP1Kobo)}
             </dd>
           </div>
           <div className="flex items-center justify-between gap-3 border-t border-line pt-2">
-            <dt className="font-semibold text-ink">Combined indicative (P1 view)</dt>
-            <dd className="lg-num font-extrabold tabular-nums text-ink">
+            <dt className="min-w-0 font-semibold text-ink">Combined indicative (P1 view)</dt>
+            <dd className="lg-num shrink-0 text-right font-extrabold whitespace-nowrap tabular-nums text-ink">
               {combinedP1Kobo === null ? "Pending result" : `${combinedP1Kobo > 0 ? "+" : ""}${fmtNaira(combinedP1Kobo)}`}
             </dd>
           </div>

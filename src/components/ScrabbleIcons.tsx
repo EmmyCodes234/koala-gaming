@@ -777,6 +777,79 @@ export function NavStreams3DIcon({ size = 28, className, style, ...props }: Icon
   );
 }
 
+export function NavVegas3DIcon({ size = 28, className, style, ...props }: IconProps) {
+  const id = useId();
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 32 32"
+      fill="none"
+      className={className}
+      style={style}
+      aria-hidden="true"
+      {...props}
+    >
+      <defs>
+        <linearGradient id={`${id}-back`} x1="6" y1="3" x2="22" y2="23" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#0E8A57" />
+          <stop offset="100%" stopColor="#005A37" />
+        </linearGradient>
+        <linearGradient id={`${id}-front`} x1="16" y1="8" x2="16" y2="28" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FFFDF7" />
+          <stop offset="100%" stopColor="#EFE1BE" />
+        </linearGradient>
+        <linearGradient id={`${id}-crown`} x1="19" y1="10" x2="19" y2="18" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FFE16A" />
+          <stop offset="100%" stopColor="#E3A008" />
+        </linearGradient>
+      </defs>
+      {/* Back tilted deep-green tile */}
+      <g transform="rotate(-10 12 13)">
+        <rect x="4" y="4.5" width="16" height="17" rx="3.8" fill="#003B26" />
+        <rect x="4" y="3" width="16" height="16.5" rx="3.8" fill={`url(#${id}-back)`} />
+        <rect x="4.6" y="3.6" width="14.8" height="15.3" rx="3.2" stroke="white" strokeOpacity="0.45" />
+      </g>
+      {/* Front ivory Scrabble tile: crown perched on the letter V */}
+      <g transform="rotate(6 20 18)">
+        <rect x="10" y="9.5" width="18" height="18.5" rx="4.2" fill="#A89773" />
+        <rect x="10" y="7.5" width="18" height="18" rx="4.2" fill={`url(#${id}-front)`} />
+        <rect x="10.6" y="8.1" width="16.8" height="16.8" rx="3.6" stroke="white" strokeOpacity="0.85" />
+        <path
+          d="M14.5 13.5L16.8 11L19 14.8L21.2 11L23.5 13.5L22.7 17.5H15.3L14.5 13.5Z"
+          fill={`url(#${id}-crown)`}
+          stroke="#7A5200"
+          strokeWidth="0.9"
+          strokeLinejoin="round"
+        />
+        <circle cx="19" cy="14.2" r="1.05" fill="#FF3980" stroke="#7A5200" strokeWidth="0.6" />
+        <text
+          x="19"
+          y="23.6"
+          textAnchor="middle"
+          fontFamily="Allo, system-ui, sans-serif"
+          fontSize="11"
+          fontWeight="900"
+          fill="#181715"
+        >
+          V
+        </text>
+        <text
+          x="24.6"
+          y="23.4"
+          textAnchor="middle"
+          fontFamily="Allo, system-ui, sans-serif"
+          fontSize="5"
+          fontWeight="700"
+          fill="#7A6D53"
+        >
+          4
+        </text>
+      </g>
+    </svg>
+  );
+}
+
 export function NavDaily3DIcon({ size = 28, className, style, ...props }: IconProps) {
   const id = useId();
   return (
