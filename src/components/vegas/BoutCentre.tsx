@@ -95,19 +95,33 @@ function fmtDate(ms?: number): string {
   return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(ms));
 }
 
-function PlayerChip({ player, align = "left" }: { player: CentrePlayer; align?: "left" | "right" }) {
+function ScorebugPlayer({
+  player,
+  align = "left",
+  ring,
+}: {
+  player: CentrePlayer;
+  align?: "left" | "right";
+  ring: string;
+}) {
   if (!player) {
-    return <span className={`flex items-center gap-2 text-muted ${align === "right" ? "flex-row-reverse" : ""}`}><span className="text-[14px] font-semibold">Waiting for opponent…</span></span>;
+    return (
+      <span className={`min-w-0 truncate text-[13px] font-semibold text-white/55 ${align === "right" ? "text-right" : ""}`}>
+        Waiting for opponent…
+      </span>
+    );
   }
   return (
     <span className={`flex min-w-0 items-center gap-2 ${align === "right" ? "flex-row-reverse text-right" : ""}`}>
-      <PlayerAvatar src={player.avatarUrl} name={player.fullName || player.handle} size={30} />
+      <span className="inline-flex shrink-0 rounded-full" style={{ boxShadow: `0 0 0 2px ${ring}` }}>
+        <PlayerAvatar src={player.avatarUrl} name={player.fullName || player.handle} size={34} />
+      </span>
       <span className="min-w-0 leading-tight">
-        <span className="flex items-center gap-1.5">
-          <span className="truncate text-[15px] font-extrabold text-ink">@{player.handle}</span>
+        <span className={`flex items-center gap-1.5 ${align === "right" ? "flex-row-reverse" : ""}`}>
+          <span className="truncate text-[15px] font-extrabold text-white">@{player.handle}</span>
           {player.countryCode ? <CountryFlag code={player.countryCode} size={13} /> : null}
         </span>
-        <span className="block truncate text-[11.5px] text-muted">{player.fullName}</span>
+        <span className="hidden truncate text-[11px] text-white/55 sm:block">{player.fullName}</span>
       </span>
     </span>
   );
@@ -223,29 +237,35 @@ export function BoutCentre({
   return (
     <div className="mx-auto w-full max-w-3xl px-4 pb-20 pt-6 sm:px-6">
       {/* Scorebug */}
-      <div className="sticky top-[60px] z-30 -mx-4 border-b border-line bg-rail/95 px-4 py-3 backdrop-blur lg:top-0">
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
-          <PlayerChip player={players[0]} />
+      <div className="sticky top-[60px] z-30 rounded-[20px] bg-[#08251A] px-3.5 py-3 shadow-[0_10px_28px_rgba(8,37,26,0.35)] sm:px-5 lg:top-4">
+        <div className="flex items-center justify-between gap-2 sm:gap-3">
+          <ScorebugPlayer player={players[0]} ring="#F1D100" />
           <div className="shrink-0 text-center leading-none">
-            <div className="lg-num text-2xl font-black tabular-nums text-ink">
-              {bout.playerOneWins} <span className="text-faint">—</span> {bout.playerTwoWins}
+            <div className="lg-num text-[26px] font-black tabular-nums text-[#F1D100]">
+              {bout.playerOneWins}
+              <span className="mx-0.5 text-white/40">—</span>
+              {bout.playerTwoWins}
             </div>
-            <div className="mt-1 text-[10.5px] font-bold tracking-[0.14em] text-muted">
+            <div className="mt-1 text-[9.5px] font-bold tracking-[0.16em] whitespace-nowrap text-white/55">
               BEST OF {bout.formatBestOf} · GAME {Math.min(currentGame?.gameNumber ?? bout.currentGameNumber, bout.formatBestOf)}
             </div>
           </div>
-          <PlayerChip player={players[1]} align="right" />
+          <ScorebugPlayer player={players[1]} align="right" ring="#FF3980" />
         </div>
-        <div className="mx-auto mt-2 flex max-w-3xl items-center justify-between text-[12px] font-semibold text-muted">
-          <span className="min-w-0 truncate">Biggies {totals[0]}</span>
-          <span className={`shrink-0 px-2 text-center ${completed ? "font-bold text-gold-ink" : ""}`}>
+        <div className="mt-2 flex items-center justify-between border-t border-white/10 pt-2 text-[12px] font-semibold text-white/65">
+          <span className="min-w-0 truncate">
+            <span className="lg-num font-extrabold tabular-nums text-white">{totals[0]}</span> Biggies
+          </span>
+          <span className={`shrink-0 px-2 text-center text-[11px] tracking-[0.12em] ${completed ? "font-bold text-[#F1D100]" : ""}`}>
             {completed
               ? `🏆 ${winnerBoutPlayer !== null ? `@${players[winnerBoutPlayer]?.handle ?? "Winner"} takes the bout` : "Bout complete"}`
               : bout.status === "in_progress"
-                ? "LIVE"
+                ? "● LIVE"
                 : bout.status.toUpperCase().replace("_", " ")}
           </span>
-          <span className="min-w-0 truncate">Biggies {totals[1]}</span>
+          <span className="min-w-0 truncate text-right">
+            Biggies <span className="lg-num font-extrabold tabular-nums text-white">{totals[1]}</span>
+          </span>
         </div>
       </div>
 
