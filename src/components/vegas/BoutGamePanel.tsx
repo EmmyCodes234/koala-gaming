@@ -182,7 +182,7 @@ export function BoutGamePanel({ boutId, gameNumber }: { boutId: string; gameNumb
           </dd>
         </div>
         <div className="flex items-center justify-between gap-3">
-          <dt className="text-muted">Stake each · per Biggie</dt>
+          <dt className="text-muted">Stake each · Biggie</dt>
           <dd className="shrink-0 font-bold tabular-nums text-ink">
             {fmtNaira(bout.matchStakeKobo)} · {fmtNaira(bout.biggieValueKobo)}
           </dd>

@@ -2001,8 +2001,10 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   const boardGhost = analyzerGhostActive ? activeGhostBoard : {};
   const centerWidthClass =
     game.status === "done" && !analyzing
-      ? "lg:w-[min(100%,calc(100dvh-116px))]"
-      : "lg:w-[min(100%,calc(100dvh-180px))]";
+      ? "lg:w-[min(100%,calc(100dvh-270px))]"
+      : analyzing
+        ? "lg:w-[min(100%,calc(100dvh-160px))]"
+        : "lg:w-[min(100%,calc(100dvh-180px))]";
   const displayedRack: (RackTile | null)[] = replayState
     ? replayState.rackTiles
     : buildRackSlots(localRack, drafted);
@@ -2123,7 +2125,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     <AppShell active="play" compact lockDesktopHeight focus>
       {realtimeWatcher}
       <div className="h-full overflow-y-auto lg:overflow-hidden">
-        <main className="mx-auto grid w-full max-w-[1280px] lg:max-w-[1440px] grid-cols-1 gap-4 p-4 lg:h-full lg:min-h-0 lg:grid-cols-[minmax(220px,264px)_minmax(0,1fr)_minmax(240px,296px)] lg:grid-rows-[minmax(0,1fr)] lg:gap-5 lg:p-5">
+        <main className="mx-auto grid w-full max-w-[1280px] lg:max-w-[1440px] grid-cols-1 gap-4 p-4 lg:h-full lg:min-h-0 lg:grid-cols-[minmax(248px,288px)_minmax(0,1fr)_minmax(256px,300px)] lg:grid-rows-[minmax(0,1fr)] lg:gap-5 lg:p-5">
           {/* ================= LEFT COLUMN (Desktop): Back + Players/Chat/Notes ================= */}
           <aside className="hidden flex-col gap-3 lg:flex lg:min-h-0 lg:overflow-y-auto">
             <Link
@@ -2152,13 +2154,13 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                     {game.boutMeta ? "VEGAS BOUT" : "VEGAS SCORING"}
                   </span>
                 ) : null}
-                <span className="text-[11px] font-semibold whitespace-nowrap text-muted-2">
-                  {game.boutMeta
-                    ? `Game ${game.boutMeta.gameNumber} · ${game.dictionary}`
-                    : game.tournamentMeta
+                {game.boutMeta ? null : (
+                  <span className="text-[11px] font-semibold whitespace-nowrap text-muted-2">
+                    {game.tournamentMeta
                       ? `Round ${game.tournamentMeta.roundNumber} · Table ${game.tournamentMeta.tableNumber}`
                       : game.dictionary}
-                </span>
+                  </span>
+                )}
               </span>
             </Link>
 
@@ -2531,11 +2533,6 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   e.dataTransfer.setData("koala-draft-key", key);
                 }}
               />
-              {game.status === "done" && !analyzing ? (
-                <div className="pointer-events-none absolute inset-x-0 bottom-3 z-20 hidden justify-center px-2 lg:flex">
-                  <div className="pointer-events-auto -mt-3 w-full max-w-[560px] shadow-float">{postGameCard}</div>
-                </div>
-              ) : null}
             </div>
 
             {notice && (
@@ -2760,7 +2757,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   }
                 />
                 ) : (
-                  <div className="contents lg:hidden">{postGameCard}</div>
+                  <div className="contents">{postGameCard}</div>
                 )}
                 {currentUser?.isGuest && (
                   <div className="mt-2 flex w-full max-w-[540px] lg:max-w-[820px] flex-col gap-2 rounded-[12px] border border-line bg-rail px-4 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between lg:w-[min(100%,calc(100dvh-180px))]">
