@@ -7,7 +7,7 @@ import { convexMutation, convexPublicQuery, convexQuery } from "./convex";
 import { createGameRecord, getStoredGameById, type StoredGameRecord } from "./gameStore";
 import type { DictionaryName } from "./ackeePool";
 import type { ChallengeRule } from "@/lib/gameFormat";
-import { resolveBiggies, type BiggiesGameLike } from "@/lib/vegasBiggies";
+import { resolveBiggies, resolveLiveBiggies, type BiggiesGameLike } from "@/lib/vegasBiggies";
 
 /**
  * Koala Vegas bout orchestration (Next server). Owns validation, invite
@@ -420,5 +420,30 @@ export async function getBoutCentre(
         ? 1
         : null
     : null;
-  return { centre, players: [p1, p2] as [PublicUser | null, PublicUser | null], viewerBoutPlayerIndex };
+  // Live Biggies preview: played-and-secured categories from the current
+  // game, derived server-side from the authoritative game record. These are
+  // provisional stamps only — completion resolution stays the source of truth.
+  let liveAwards: { boutGameId: string; awards: { category: string; boutPlayerIndex: number; resolutionType: string; sourceTurn?: number }[] } | null = null;
+  const centreGames = (centre.games as { id: string; gameId?: string; seatPlayerIds: string[]; status: string }[] | undefined) ?? [];
+  const liveRow = centreGames.find((g) => (g.status === "pending" || g.status === "live") && g.gameId);
+  if (liveRow?.gameId) {
+    const game = await getStoredGameById(liveRow.gameId).catch(() => null);
+    if (game && game.status === "live") {
+      const derivation = resolveLiveBiggies(game as unknown as BiggiesGameLike);
+      liveAwards = {
+        boutGameId: liveRow.id,
+        awards: derivation.awards.map((a) => ({
+          category: a.category,
+          boutPlayerIndex: liveRow.seatPlayerIds[a.playerIndex] === bout.playerOneId ? 0 : 1,
+          resolutionType: a.resolutionType,
+          sourceTurn: a.turn,
+        })),
+      };
+    }
+  }
+  return {
+    centre: { ...centre, liveAwards },
+    players: [p1, p2] as [PublicUser | null, PublicUser | null],
+    viewerBoutPlayerIndex,
+  };
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
@@ -72,6 +72,7 @@ export type CentreData = {
   players: [CentrePlayer, CentrePlayer];
   games: CentreGame[];
   biggieTotals: [number, number];
+  liveAwards?: { boutGameId: string; awards: CentreAward[] } | null;
 };
 
 const CATEGORIES: { key: string; label: string }[] = [
@@ -143,7 +144,11 @@ export function BoutCentre({
   initialPlayers: [CentrePlayer, CentrePlayer];
 }) {
   const live = useQuery(api.vegas.getBoutPublic, { boutId, token, viewerUserId }) as CentreData | undefined;
-  const centre = live ?? initialCentre;
+  const [polled, setPolled] = useState<CentreData | null>(null);
+  const centre: CentreData = {
+    ...(live ?? initialCentre),
+    liveAwards: polled?.liveAwards ?? live?.liveAwards ?? initialCentre.liveAwards ?? null,
+  };
   const bout = centre.bout;
   const players = (live?.players ?? initialPlayers) as [CentrePlayer, CentrePlayer];
   const [busy, setBusy] = useState(false);
@@ -170,8 +175,21 @@ export function BoutCentre({
     centre.games[centre.games.length - 1];
   const currentAwards = new Map<string, CentreAward>();
   for (const a of currentGame?.awards ?? []) currentAwards.set(a.category, a);
+  if (centre.liveAwards && currentGame && centre.liveAwards.boutGameId === currentGame.id) {
+    for (const a of centre.liveAwards.awards) {
+      if (!currentAwards.has(a.category)) currentAwards.set(a.category, a);
+    }
+  }
 
-  const totals = centre.biggieTotals;
+  const totals: [number, number] = (() => {
+    const t: [number, number] = [centre.biggieTotals[0] ?? 0, centre.biggieTotals[1] ?? 0];
+    if (centre.liveAwards) {
+      for (const a of centre.liveAwards.awards) {
+        if (a.boutPlayerIndex === 0 || a.boutPlayerIndex === 1) t[a.boutPlayerIndex] += 1;
+      }
+    }
+    return t;
+  })();
   const biggieAdvantageP1Kobo = (totals[0] - totals[1]) * bout.biggieValueKobo;
   const completed = bout.status === "completed";
   const stakeOutcomeP1Kobo = completed
@@ -186,6 +204,30 @@ export function BoutCentre({
       ? 0
       : 1
     : null;
+
+  // Live Biggies are derived server-side from the in-progress game; poll the
+  // centre endpoint while the bout runs so stamps land within seconds.
+  useEffect(() => {
+    if (bout.status !== "in_progress") return;
+    let alive = true;
+    const tick = async () => {
+      try {
+        const qs = token ? `?t=${encodeURIComponent(token)}` : "";
+        const res = await fetch(`/api/vegas/bout/${boutId}/centre${qs}`, { credentials: "same-origin", cache: "no-store" });
+        if (!res.ok || !alive) return;
+        const data = (await res.json().catch(() => null)) as { centre?: CentreData } | null;
+        if (alive && data?.centre) setPolled(data.centre);
+      } catch {
+        // next tick retries
+      }
+    };
+    void tick();
+    const timer = window.setInterval(tick, 5000);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+    };
+  }, [bout.status, boutId, token]);
 
   async function act(action: string, extra: Record<string, unknown> = {}) {
     setBusy(true);

@@ -167,3 +167,25 @@ test("derivation is deterministic (safe to re-run for idempotent sync)", async (
   assert.deepEqual(first, second);
   assert.equal(first.awards.filter((a) => a.category.endsWith("BLANK")).length, 2);
 });
+
+test("live resolution only awards played Biggies, never rack-held", async () => {
+  const { resolveLiveBiggies } = await loadBiggies();
+  const board = { "7,7": tile("Q", 1), "7,8": tile("A", 1, true) };
+  for (let i = 0; i < 7; i++) board[`8,${i}`] = tile("B", 2);
+  const game = baseGame({
+    status: "live",
+    board,
+    moves: [
+      { turn: 1, playerIndex: 0, kind: "play", tilesPlaced: [] },
+      { turn: 2, playerIndex: 1, kind: "play", tilesPlaced: [] },
+    ],
+    playerOne: { rack: [{ letter: "Z" }] },
+    playerTwo: { rack: [] },
+  });
+  const { awards, unresolved } = resolveLiveBiggies(game);
+  assert.equal(awards.find((a) => a.category === "Q")?.playerIndex, 0);
+  assert.equal(awards.find((a) => a.category === "FIRST_BLANK")?.playerIndex, 0);
+  assert.equal(awards.find((a) => a.category === "FIRST_BINGO")?.playerIndex, 1);
+  assert.ok(!awards.some((a) => a.category === "Z"));
+  assert.ok(unresolved.includes("Z"));
+});

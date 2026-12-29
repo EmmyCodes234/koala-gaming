@@ -75,7 +75,10 @@ export function isForfeitEndReason(reason: string | undefined | null): boolean {
   return r.includes("resigned") || r.includes("forfeit");
 }
 
-export function resolveBiggies(game: BiggiesGameLike): { awards: BiggieAward[]; unresolved: BiggieCategory[] } {
+export function resolveBiggies(
+  game: BiggiesGameLike,
+  opts?: { liveOnly?: boolean },
+): { awards: BiggieAward[]; unresolved: BiggieCategory[] } {
   const awarded = new Map<BiggieCategory, BiggieAward>();
   const racks = [game.playerOne.rack ?? [], game.playerTwo.rack ?? []] as const;
   const movesByTurn = new Map<number, BiggiesGameLike["moves"][number]>();
@@ -120,13 +123,15 @@ export function resolveBiggies(game: BiggiesGameLike): { awards: BiggieAward[]; 
       });
       continue;
     }
-    const holder: 0 | 1 | null = (racks[0] ?? []).some((t) => t.letter === letter)
-      ? 0
-      : (racks[1] ?? []).some((t) => t.letter === letter)
-        ? 1
-        : null;
-    if (holder !== null && (forfeitWinner === null || holder === forfeitWinner)) {
-      awarded.set(letter, { category: letter, playerIndex: holder, resolutionType: "REMAINING_ON_RACK" });
+    if (!opts?.liveOnly) {
+      const holder: 0 | 1 | null = (racks[0] ?? []).some((t) => t.letter === letter)
+        ? 0
+        : (racks[1] ?? []).some((t) => t.letter === letter)
+          ? 1
+          : null;
+      if (holder !== null && (forfeitWinner === null || holder === forfeitWinner)) {
+        awarded.set(letter, { category: letter, playerIndex: holder, resolutionType: "REMAINING_ON_RACK" });
+      }
     }
   }
 
@@ -142,10 +147,12 @@ export function resolveBiggies(game: BiggiesGameLike): { awards: BiggieAward[]; 
       if (t.isBlank) blankResolutions.push({ playerIndex: mover.playerIndex, resolutionType: "PLAYED", turn });
     }
   }
-  for (const seat of [0, 1] as const) {
-    if (forfeitWinner !== null && seat !== forfeitWinner) continue;
-    for (const t of racks[seat] ?? []) {
-      if (t.letter === "?") blankResolutions.push({ playerIndex: seat, resolutionType: "REMAINING_ON_RACK" });
+  if (!opts?.liveOnly) {
+    for (const seat of [0, 1] as const) {
+      if (forfeitWinner !== null && seat !== forfeitWinner) continue;
+      for (const t of racks[seat] ?? []) {
+        if (t.letter === "?") blankResolutions.push({ playerIndex: seat, resolutionType: "REMAINING_ON_RACK" });
+      }
     }
   }
   const blankCats: BiggieCategory[] = ["FIRST_BLANK", "SECOND_BLANK"];
@@ -173,7 +180,7 @@ export function resolveBiggies(game: BiggiesGameLike): { awards: BiggieAward[]; 
   }
 
   // Forfeit: every unresolved category is credited to the opponent.
-  if (isForfeitEndReason(game.endReason) && (game.winnerIndex === 0 || game.winnerIndex === 1)) {
+  if (!opts?.liveOnly && isForfeitEndReason(game.endReason) && (game.winnerIndex === 0 || game.winnerIndex === 1)) {
     const winner = game.winnerIndex;
     for (const category of BIGGIE_CATEGORIES) {
       if (!awarded.has(category)) {
@@ -186,6 +193,11 @@ export function resolveBiggies(game: BiggiesGameLike): { awards: BiggieAward[]; 
     awards: [...awarded.values()],
     unresolved: BIGGIE_CATEGORIES.filter((c) => !awarded.has(c)),
   };
+}
+
+/** Mid-game preview: only Biggies already secured by a play — never rack-held, never forfeit-swept. */
+export function resolveLiveBiggies(game: BiggiesGameLike): { awards: BiggieAward[]; unresolved: BiggieCategory[] } {
+  return resolveBiggies(game, { liveOnly: true });
 }
 
 /** Per-seat totals (always [seat0, seat1]) for a set of awards. */
