@@ -243,6 +243,8 @@ export interface ClientGameView {
   activeViewers?: { handle: string; name: string; avatarUrl: string; countryCode: string }[];
   nextArenaMatchId?: string | null;
   tournamentMeta?: TournamentGameMeta;
+  boutMeta?: BoutGameMeta;
+  vegasScoring?: boolean;
   inviteToken?: string;
   overtimeMaxSec?: number;
   incrementSec?: number;
@@ -2802,8 +2804,6 @@ export async function sanitizeGameForViewer(
     activeViewers,
     nextArenaMatchId,
     tournamentMeta: game.tournamentMeta,
-    boutMeta: game.boutMeta,
-    vegasScoring: game.vegasScoring,
     boutMeta: game.boutMeta,
     vegasScoring: game.vegasScoring,
     inviteToken:

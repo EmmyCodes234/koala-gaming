@@ -293,7 +293,7 @@ function seatToBoutPlayer(bout: BoutDoc, boutGame: { seatPlayerIds: string[] }, 
   return boutGame.seatPlayerIds[seat] === bout.playerOneId ? 0 : 1;
 }
 
-async function resolveBoutGame(bout: BoutDoc, gameRow: { _id: Id<"boutGames">; gameId?: string; seatPlayerIds: string[] }, game: StoredGameRecord): Promise<void> {
+async function resolveBoutGame(bout: BoutDoc, gameRow: { id: Id<"boutGames">; gameId?: string; seatPlayerIds: string[] }, game: StoredGameRecord): Promise<void> {
   const derivation = resolveBiggies(game as unknown as BiggiesGameLike);
   const isVoid =
     /void/i.test(game.endReason ?? "") ||
@@ -303,7 +303,7 @@ async function resolveBoutGame(bout: BoutDoc, gameRow: { _id: Id<"boutGames">; g
     typeof game.winnerIndex === "number" ? seatToBoutPlayer(bout, gameRow, game.winnerIndex) : null;
   const seat0IsBoutP1 = gameRow.seatPlayerIds[0] === bout.playerOneId;
   await convexMutation(api.vegas.recordGameResolution, {
-    boutGameId: gameRow._id,
+    boutGameId: gameRow.id,
     now: Date.now(),
     winnerBoutPlayer,
     isDraw,
