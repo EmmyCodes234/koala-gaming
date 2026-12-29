@@ -20,6 +20,10 @@ const FEATURES: [string, string][] = [
     "Spectator link",
     "One shareable page for the whole bout: match score, Biggies race, and the money line. No account needed to follow along.",
   ],
+  [
+    "Vegas tournaments",
+    "Any Koala tournament can switch on Biggies: every game scored for J, K, Q, X, Z, both blanks, and both bingos — with racks hidden from spectators.",
+  ],
 ];
 
 export default function VegasPage() {
@@ -35,10 +39,11 @@ export default function VegasPage() {
         <p className="mt-4 max-w-2xl text-[16px] leading-relaxed text-muted">
           Competitive Scrabble bouts with automatic Biggie tracking — the J, the K, the Q, the X,
           the Z, both blanks, and both bingos, scored live from the game itself. No scorekeeper in
-          the group chat. No reconciling screenshots at midnight.
+          the group chat. No reconciling screenshots at midnight. And the same Biggies layer can sit
+          on top of any Koala tournament, with racks hidden from spectators.
         </p>
 
-        <div className="mt-10 grid gap-4 sm:grid-cols-3">
+        <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {FEATURES.map(([titleText, body]) => (
             <article key={titleText} className="rounded-[18px] border border-line bg-surface p-5">
               <h2 className="text-[17px] font-extrabold text-ink">{titleText}</h2>
