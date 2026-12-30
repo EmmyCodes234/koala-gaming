@@ -125,7 +125,7 @@ function PlayerBiggiesScorecardModal({
       termsNote: "Biggies are tracked automatically in every table game. Tournament standings remain score-based.",
       termsVersion: null,
       boutUrlPath: `/tournaments/${data.tournament.slug}`,
-      net: { kind: "none", message: "Scoring only — no stake was agreed for this tournament." },
+      net: { kind: "none", message: "Scoring only · No stake agreed" },
     };
     downloadVegasScorecard(model);
   };

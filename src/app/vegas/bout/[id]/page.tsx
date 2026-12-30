@@ -136,8 +136,8 @@ export default async function ArchivedBoutPage({
           kind: "none",
           message:
             bout.status === "cancelled"
-              ? "This bout was cancelled, so no money moves."
-              : "Biggie money is counted as each game is played, game by game.",
+              ? "Cancelled · No money moves"
+              : "Biggies counted game by game",
         };
 
   const stateLine = completed

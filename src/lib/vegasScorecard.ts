@@ -287,7 +287,8 @@ export function downloadVegasScorecard(model: VegasScorecardModel): void {
   const finLabelY = dividerY + 52;
   const finAmountY = finLabelY + 76;
   const finDirY = finAmountY + 44;
-  const H = finDirY + 58;
+  const finMsgY = finLabelY + 52;
+  const H = model.net.kind === "none" ? finMsgY + 58 : finDirY + 58;
 
   const canvas = document.createElement("canvas");
   const scale = 2;
@@ -500,9 +501,8 @@ export function downloadVegasScorecard(model: VegasScorecardModel): void {
     ctx.fillStyle = "#8a5a00";
     ctx.fillText("FINANCIALS", PAD, finLabelY);
     fitSize(model.net.message, W - PAD * 2, 30, 700);
-    ctx.font = font(700, 30);
     ctx.fillStyle = "#231f1a";
-    ctx.fillText(model.net.message, PAD, finAmountY);
+    ctx.fillText(model.net.message, PAD, finMsgY);
   }
 
   // Footer strip

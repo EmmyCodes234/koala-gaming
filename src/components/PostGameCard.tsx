@@ -8,7 +8,6 @@ import { buildBoardAtPly, downloadGcgFile } from "@/lib/gcg";
 import { downloadBlob, encodeGif, quantizeFrame } from "@/lib/gif";
 import { buildPostGameShareText, formatRatingDelta } from "@/lib/gameFormat";
 import {
-  BIGGIE_META,
   downloadVegasScorecard,
   type VegasScorecardModel,
   type VegasScorecardRow,
@@ -173,37 +172,8 @@ export function PostGameCard({
     vdata?.players[1]?.handle ?? p2.handle,
   ];
   const scoringDiff = vdata ? vdata.totals[0] - vdata.totals[1] : 0;
-  const scoringWonLabels = (idx: number) =>
-    vdata
-      ? vdata.currentGame.awards
-          .filter((a) => a.seriesPlayerIndex === idx)
-          .map((a) => BIGGIE_META.find((m) => m.key === a.category)?.short ?? a.category)
-      : [];
-  const scoringOpenLabels = vdata
-    ? BIGGIE_META.filter((m) => !vdata.currentGame.awards.some((a) => a.category === m.key)).map((m) => m.short)
-    : [];
-  let scoringMoneyLine: string | null = null;
-  if (vdata?.terms) {
-    const terms = vdata.terms;
-    if (vdata.seriesDecided) {
-      const winnerIdx = vdata.gamesWon[0] > vdata.gamesWon[1] ? 0 : 1;
-      const winner = scoringHandles[winnerIdx];
-      const loser = scoringHandles[winnerIdx === 0 ? 1 : 0];
-      const netToWinner = terms.stakeKobo + (winnerIdx === 0 ? scoringDiff : -scoringDiff) * terms.biggieValueKobo;
-      scoringMoneyLine =
-        netToWinner === 0
-          ? `@${winner} wins the series. Net: nothing moves.`
-          : netToWinner > 0
-            ? `@${winner} wins the series. Net ${fmtNairaAbs(netToWinner)} from @${loser} to @${winner}.`
-            : `@${winner} wins the series. Net ${fmtNairaAbs(netToWinner)} from @${winner} to @${loser}.`;
-    } else if (scoringDiff === 0) {
-      scoringMoneyLine = "Biggies level — no Biggie money has moved yet.";
-    } else {
-      const leader = scoringHandles[scoringDiff > 0 ? 0 : 1];
-      const trailer = scoringHandles[scoringDiff > 0 ? 1 : 0];
-      scoringMoneyLine = `${fmtNairaAbs(scoringDiff * terms.biggieValueKobo)} on Biggies from @${trailer} to @${leader} so far.`;
-    }
-  }
+  // The full Biggies report lives only in VegasScoringPanel; this card just
+  // carries the export, so the same numbers are never shown twice.
 
   const handleExportScorecard = () => {
     if (!vdata) return;
@@ -244,7 +214,7 @@ export function PostGameCard({
         trailer: scoringHandles[scoringDiff > 0 ? 1 : 0],
       };
     } else {
-      net = { kind: "none", message: "Scoring only — no stake was agreed for this game." };
+      net = { kind: "none", message: "Scoring only · No stake agreed" };
     }
     const rows = vdata.games.map((g) => {
       const pair = g.scoreLabel.split("–").map((s) => parseInt(s.trim(), 10));
@@ -533,10 +503,6 @@ export function PostGameCard({
               Export PNG
             </button>
           </div>
-          <p className="mt-1.5 text-[12.5px] font-semibold tabular-nums text-ink">
-            Biggies this game {scoringWonLabels(0).length}–{scoringWonLabels(1).length}
-            {scoringMoneyLine ? <span className="block font-semibold text-muted">{scoringMoneyLine}</span> : null}
-          </p>
         </div>
       ) : null}
 
