@@ -10,6 +10,7 @@ import { BotSelectScreen } from '@/screens/BotSelectScreen';
 import { GameSetupScreen } from '@/screens/GameSetupScreen';
 import { GameScreen } from '@/screens/GameScreen';
 import { ResultScreen } from '@/screens/ResultScreen';
+import { AnalyzerScreen } from '@/screens/AnalyzerScreen';
 import { colors } from '@/theme/tokens';
 
 export type RootStackParamList = {
@@ -21,6 +22,7 @@ export type RootStackParamList = {
   GameSetup: { botId: string };
   Game: { gameId: string };
   Result: { gameId: string };
+  Analyzer: { gameId: string; ply?: number };
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -57,6 +59,7 @@ export function RootNavigator() {
         <Stack.Screen name="GameSetup" component={GameSetupScreen} options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="Game" component={GameScreen} options={{ animation: 'fade', gestureEnabled: false }} />
         <Stack.Screen name="Result" component={ResultScreen} options={{ animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="Analyzer" component={AnalyzerScreen} options={{ animation: 'slide_from_right' }} />
       </Stack.Navigator>
     </NavigationContainer>
   );
