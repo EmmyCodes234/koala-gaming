@@ -530,32 +530,13 @@ export function PostGameCard({
               onClick={handleExportScorecard}
               className="cursor-pointer text-[11.5px] font-bold text-gold-ink underline-offset-4 hover:underline"
             >
-              Export scorecard
+              Export PNG
             </button>
           </div>
-          <div className="mt-1.5 space-y-1 text-[12.5px] leading-snug">
-            {scoringWonLabels(0).length > 0 ? (
-              <p className="[overflow-wrap:anywhere]">
-                <span className="font-bold text-ink">@{scoringHandles[0]}:</span>{" "}
-                <span className="text-ink-2">{scoringWonLabels(0).join(", ")}</span>
-              </p>
-            ) : null}
-            {scoringWonLabels(1).length > 0 ? (
-              <p className="[overflow-wrap:anywhere]">
-                <span className="font-bold text-ink">@{scoringHandles[1]}:</span>{" "}
-                <span className="text-ink-2">{scoringWonLabels(1).join(", ")}</span>
-              </p>
-            ) : null}
-            {scoringOpenLabels.length > 0 ? (
-              <p className="text-faint [overflow-wrap:anywhere]">Not won: {scoringOpenLabels.join(", ")}</p>
-            ) : null}
-            {vdata.games.length > 1 ? (
-              <p className="text-muted tabular-nums">
-                All games: Biggies {vdata.totals[0]}–{vdata.totals[1]} · Series {vdata.gamesWon[0]}–{vdata.gamesWon[1]}
-              </p>
-            ) : null}
-            {scoringMoneyLine ? <p className="font-semibold text-ink">{scoringMoneyLine}</p> : null}
-          </div>
+          <p className="mt-1.5 text-[12.5px] font-semibold tabular-nums text-ink">
+            Biggies this game {scoringWonLabels(0).length}–{scoringWonLabels(1).length}
+            {scoringMoneyLine ? <span className="block font-semibold text-muted">{scoringMoneyLine}</span> : null}
+          </p>
         </div>
       ) : null}
 

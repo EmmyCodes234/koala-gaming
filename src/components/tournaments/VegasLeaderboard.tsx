@@ -255,7 +255,7 @@ function PlayerBiggiesScorecardModal({
             onClick={handleExport}
             className="koala-btn-amber inline-flex min-h-[38px] shrink-0 cursor-pointer items-center justify-center rounded-[10px] px-4 text-[12.5px] font-extrabold"
           >
-            Export scorecard
+            Export PNG
           </button>
         </div>
       </div>
