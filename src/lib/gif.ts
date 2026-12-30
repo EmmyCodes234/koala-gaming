@@ -86,7 +86,9 @@ function lzwEncode(indices: Uint8Array, minCodeSize: number): number[] {
     emit(prefix);
     if (nextCode < 4096) {
       dict.set(key, nextCode++);
-      if (nextCode >= 1 << codeSize && codeSize < 12) codeSize++;
+      // Decoders widen their read width when their table reaches 2^codeSize;
+      // the encoder dictionary runs one entry ahead, so widen only past it.
+      if (nextCode > 1 << codeSize && codeSize < 12) codeSize++;
     } else {
       emit(clearCode);
       reset();
