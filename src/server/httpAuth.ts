@@ -2,7 +2,18 @@ import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { PrivateUser, SESSION_COOKIE_NAME, verifySessionToken } from "./authStore";
 
-export async function getCurrentUser(): Promise<PrivateUser | null> {
+export function getBearerToken(req?: Request | NextRequest | null): string | null {
+  if (!req) return null;
+  const auth = req.headers.get("authorization") || req.headers.get("Authorization");
+  if (!auth) return null;
+  const m = auth.match(/^Bearer\s+(.+)$/i);
+  const token = m?.[1]?.trim();
+  return token || null;
+}
+
+export async function getCurrentUser(req?: Request | NextRequest | null): Promise<PrivateUser | null> {
+  const bearer = getBearerToken(req);
+  if (bearer) return verifySessionToken(bearer);
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   return verifySessionToken(token);

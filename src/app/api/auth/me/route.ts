@@ -25,7 +25,7 @@ function withAppearanceCookie(
 
 export async function GET(req: NextRequest) {
   try {
-    const user = await getCurrentUser();
+    const user = await getCurrentUser(req);
     const lite = req.nextUrl.searchParams.get("lite") === "1";
     const includePlayers = req.nextUrl.searchParams.get("players") !== "0";
     // Public player list: never expose email or private fields.
@@ -48,7 +48,7 @@ export async function PATCH(req: NextRequest) {
   if (!isSameOriginRequest(req)) {
     return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
   }
-  const user = await getCurrentUser();
+  const user = await getCurrentUser(req);
   if (!user) {
     return NextResponse.json({ error: "Sign in required." }, { status: 401 });
   }

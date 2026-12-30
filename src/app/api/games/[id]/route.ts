@@ -37,7 +37,7 @@ export async function GET(
 ) {
   const { id } = await context.params;
   const viewMode = req.nextUrl.searchParams.get("view") === "watch" ? "watch" : "play";
-  const user = await getCurrentUser();
+  const user = await getCurrentUser(req);
 
   let game = await getStoredGameById(id);
   if (!game) {
@@ -128,7 +128,7 @@ export async function POST(
   context: { params: Promise<{ id: string }> },
 ) {
   const { id } = await context.params;
-  const user = await getCurrentUser();
+  const user = await getCurrentUser(req);
 
   let body: Record<string, unknown>;
   try {

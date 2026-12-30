@@ -16,8 +16,8 @@ import { readJsonBody, safeInteger } from "@/server/httpBody";
 import { parseVegasTerms } from "@/lib/vegasScorecard";
 import { getClientIp, rateLimit } from "@/server/rateLimit";
 
-export async function GET() {
-  const user = await getCurrentUser();
+export async function GET(req: NextRequest) {
+  const user = await getCurrentUser(req);
   const summary = await listLobbyGamesSummary(user?.id);
   return NextResponse.json(summary, { headers: { "Cache-Control": "no-store" } });
 }
@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
   if (!isSameOriginRequest(req)) {
     return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
   }
-  const user = await getCurrentUser();
+  const user = await getCurrentUser(req);
   if (!user) {
     return NextResponse.json(
       { error: "Sign in or create an account to play." },

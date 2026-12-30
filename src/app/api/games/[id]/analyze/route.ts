@@ -16,7 +16,7 @@ export async function POST(
   }
   const { id } = await context.params;
 
-  const user = await getCurrentUser();
+  const user = await getCurrentUser(req);
   const ip = getClientIp(req);
   const limited = rateLimit(
     user ? `analyze::${user.id}::${ip}` : `analyze::guest::${ip}`,

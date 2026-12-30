@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
         { status: res.rateLimited ? 429 : 401 },
       );
     }
-    const response = NextResponse.json({ user: res.user });
+    const response = NextResponse.json({ user: res.user, token: res.token });
     return attachSessionCookie(response, res.token, isHttpsRequest(req));
   } catch (err) {
     if (err instanceof BodyTooLargeError || err instanceof InvalidJsonError) {
