@@ -10,6 +10,7 @@ import {
   Image,
   Animated,
   useWindowDimensions,
+  PanResponder,
 } from 'react-native';
 import Svg, { Path, G } from 'react-native-svg';
 import * as SecureStore from 'expo-secure-store';
@@ -22,6 +23,7 @@ import {
   buildRackSlots,
   compactRack,
   fillRackSlot,
+  reorderRackSlots,
   restoreRackSlots,
   shuffleRackSlots,
 } from '@/lib/rack';
@@ -114,6 +116,62 @@ function rackNotation(m: MoveLogItem): string {
   return m.rackStr.split('').map((ch) => (ch === '?' ? `(${blanks[i++] ?? '?'})` : ch)).join('');
 }
 
+type DragSource =
+  | { kind: 'rack'; tile: RackTile; idx: number }
+  | { kind: 'draft'; r: number; c: number; draft: DraftedTile };
+type DragState = {
+  source: DragSource;
+  x: number;
+  y: number;
+  hoverCell: { r: number; c: number } | null;
+  overRackIdx: number | null;
+};
+
+/**
+ * Touch drag wrapper cloning the web room's drag paths: claim the responder
+ * only after an 8px move (web pointer threshold) so taps still work, and
+ * never let the scroll view steal the gesture once claimed.
+ */
+function Draggable({
+  disabled,
+  style,
+  onDragStart,
+  onDragMove,
+  onDragEnd,
+  children,
+}: {
+  disabled?: boolean;
+  style?: React.ComponentProps<typeof View>['style'];
+  onDragStart: (x: number, y: number) => void;
+  onDragMove: (x: number, y: number) => void;
+  onDragEnd: (x: number, y: number, terminated: boolean) => void;
+  children: React.ReactNode;
+}) {
+  const cbRef = useRef({ onDragStart, onDragMove, onDragEnd });
+  cbRef.current = { onDragStart, onDragMove, onDragEnd };
+  const disabledRef = useRef(Boolean(disabled));
+  disabledRef.current = Boolean(disabled);
+  const pan = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => false,
+        onStartShouldSetPanResponderCapture: () => false,
+        onMoveShouldSetPanResponderCapture: (_e, g) => !disabledRef.current && Math.hypot(g.dx, g.dy) > 8,
+        onPanResponderGrant: (evt) => cbRef.current.onDragStart(evt.nativeEvent.pageX, evt.nativeEvent.pageY),
+        onPanResponderMove: (evt) => cbRef.current.onDragMove(evt.nativeEvent.pageX, evt.nativeEvent.pageY),
+        onPanResponderRelease: (evt) => cbRef.current.onDragEnd(evt.nativeEvent.pageX, evt.nativeEvent.pageY, false),
+        onPanResponderTerminate: (evt) => cbRef.current.onDragEnd(evt.nativeEvent.pageX, evt.nativeEvent.pageY, true),
+        onPanResponderTerminationRequest: () => false,
+      }),
+    [],
+  );
+  return (
+    <View style={style} {...pan.panHandlers}>
+      {children}
+    </View>
+  );
+}
+
 function ShuffleIcon({ size = 16, color = colors.ink }: { size?: number; color?: string }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
@@ -168,6 +226,24 @@ export function GameScreen({ navigation, route }: Props) {
   const [chatText, setChatText] = useState('');
   const [notes, setNotes] = useState('');
   const [spreadSeat, setSpreadSeat] = useState<0 | 1 | null>(null);
+
+  // Drag state (web rackDrag/draft drag) + measured geometry for hit-testing
+  const [drag, setDrag] = useState<DragState | null>(null);
+  const dragRef = useRef<{ source: DragSource } | null>(null);
+  const geomRef = useRef<{
+    grid: { x: number; y: number; w: number } | null;
+    rack: { x: number; y: number; w: number; h: number; startX: number } | null;
+  }>({ grid: null, rack: null });
+  const gridRef = useRef<any>(null);
+  const rackRef = useRef<any>(null);
+  const displayedLenRef = useRef(0);
+
+  // Typing mode (web keyboard controller): on-screen pad + hidden input for
+  // hardware keyboards. Off by default; toggle in Options.
+  const [typeMode, setTypeMode] = useState(false);
+  const [forceBlank, setForceBlank] = useState(false);
+  const hiddenInputRef = useRef<any>(null);
+  const typeHandledRef = useRef<{ k: string; t: number }>({ k: '', t: 0 });
 
   const doneNavRef = useRef(false);
   const timeoutCheckRef = useRef<string>('');
@@ -391,6 +467,11 @@ export function GameScreen({ navigation, route }: Props) {
     () => buildRackSlots(localRack ?? serverMyRack, drafted),
     [localRack, serverMyRack, drafted],
   );
+  displayedLenRef.current = displayedRack.length;
+
+  const boardW = Math.min(winW - 24, 540);
+  const cellPx = Math.max(14, Math.floor((boardW - 12 - 13) / 15));
+  const rackTileSize = Math.min(44, Math.floor((boardW - 36 - 36 - 16) / 7));
   const draftedByKey = useMemo(() => {
     const m = new Map<string, DraftedTile>();
     for (const d of drafted) m.set(`${d.r},${d.c}`, d);
@@ -524,6 +605,104 @@ export function GameScreen({ navigation, route }: Props) {
     [canDraft, aimCell, placeRackTileAt],
   );
 
+  // ---- Drag & drop (web paths: rack->board, draft->rack/cell, rack reorder) ----
+  const measureGeom = useCallback(() => {
+    gridRef.current?.measureInWindow?.((x: number, y: number, w: number) => {
+      geomRef.current.grid = { x, y, w };
+    });
+    rackRef.current?.measureInWindow?.((x: number, y: number, w: number, h: number) => {
+      const n = Math.max(1, displayedLenRef.current);
+      const total = n * (rackTileSize + 4) - 4;
+      geomRef.current.rack = { x, y, w, h, startX: x + Math.max(0, (w - total) / 2) };
+    });
+  }, [rackTileSize]);
+
+  const cellFromPoint = useCallback((x: number, y: number): { r: number; c: number } | null => {
+    const g = geomRef.current.grid;
+    if (!g || g.w <= 0) return null;
+    const cell = g.w / 15;
+    const c = Math.floor((x - g.x) / cell);
+    const r = Math.floor((y - g.y) / cell);
+    if (r < 0 || r > 14 || c < 0 || c > 14) return null;
+    return { r, c };
+  }, []);
+
+  const rackIdxFromPoint = useCallback(
+    (x: number, y: number): number | null => {
+      const rk = geomRef.current.rack;
+      if (!rk) return null;
+      if (y < rk.y - 8 || y > rk.y + rk.h + 8) return null;
+      const n = Math.max(1, displayedLenRef.current);
+      const idx = Math.floor((x - rk.startX) / (rackTileSize + 4));
+      if (idx < -0 || x < rk.startX - 6 || x > rk.startX + n * (rackTileSize + 4)) return null;
+      return Math.min(n - 1, Math.max(0, idx));
+    },
+    [rackTileSize],
+  );
+
+  const dragHoverFor = useCallback(
+    (source: DragSource, x: number, y: number) => {
+      const cell = cellFromPoint(x, y);
+      const rackIdx = rackIdxFromPoint(x, y);
+      if (source.kind === 'rack') {
+        const hoverCell = cell && !game?.board?.[`${cell.r},${cell.c}`] && !draftedByKey.has(`${cell.r},${cell.c}`) ? cell : null;
+        return { hoverCell, overRackIdx: hoverCell ? null : rackIdx };
+      }
+      return { hoverCell: cell, overRackIdx: rackIdx !== null ? -1 : null };
+    },
+    [cellFromPoint, rackIdxFromPoint, game?.board, draftedByKey],
+  );
+
+  const makeDragCallbacks = useCallback(
+    (source: DragSource) => ({
+      onDragStart: (x: number, y: number) => {
+        measureGeom();
+        dragRef.current = { source };
+        setDrag({ source, x, y, hoverCell: null, overRackIdx: null });
+      },
+      onDragMove: (x: number, y: number) => {
+        const s = dragRef.current?.source;
+        if (!s) return;
+        const hov = dragHoverFor(s, x, y);
+        setDrag({ source: s, x, y, hoverCell: hov.hoverCell, overRackIdx: hov.overRackIdx });
+      },
+      onDragEnd: (x: number, y: number, terminated: boolean) => {
+        const s = dragRef.current?.source;
+        dragRef.current = null;
+        setDrag(null);
+        if (!s || terminated) return;
+        const cell = cellFromPoint(x, y);
+        const rackIdx = rackIdxFromPoint(x, y);
+        if (s.kind === 'rack') {
+          if (cell && !game?.board?.[`${cell.r},${cell.c}`] && !draftedByKey.has(`${cell.r},${cell.c}`)) {
+            placeRackTileAt(s.tile, cell.r, cell.c);
+          } else if (rackIdx !== null && rackIdx !== s.idx) {
+            setLocalRack((prev) =>
+              reorderRackSlots(buildRackSlots(prev ?? serverMyRackRef.current, draftedRef.current), s.idx, rackIdx),
+            );
+          }
+          return;
+        }
+        // Draft tile drag: drop on rack recalls it; drop on a free cell moves it.
+        if (rackIdx !== null) {
+          recallDraftAt(s.r, s.c);
+          return;
+        }
+        if (
+          cell &&
+          !(cell.r === s.r && cell.c === s.c) &&
+          !game?.board?.[`${cell.r},${cell.c}`] &&
+          !draftedByKey.has(`${cell.r},${cell.c}`)
+        ) {
+          setDrafted((prev) =>
+            prev.map((d) => (d.r === s.r && d.c === s.c ? { ...d, r: cell.r, c: cell.c } : d)),
+          );
+        }
+      },
+    }),
+    [measureGeom, dragHoverFor, cellFromPoint, rackIdxFromPoint, game?.board, draftedByKey, placeRackTileAt, recallDraftAt],
+  );
+
   const postAction = useCallback(
     async (body: Record<string, unknown>) => {
       const data = await apiFetch<{ game: GameState; notice?: string }>(`/api/games/${encodeURIComponent(gameId)}`, {
@@ -616,6 +795,127 @@ export function GameScreen({ navigation, route }: Props) {
     }
   }, [isMyTurn, exchangeSelectedIds, submitting, handleRecall, postAction, load]);
 
+  // ---- Woogles keyboard controller (web parity): letters place tiles along
+  // the aim, Backspace recalls last, Esc/↓ recall all, ↑ shuffle, Space
+  // advances aim (or shuffles), Enter plays, 2/3/4/$/6/; are power hotkeys.
+  const handleTypeKey = useCallback(
+    (rawKey: string, opts?: { shift?: boolean }) => {
+      const key = rawKey;
+      if (exchangeOpen) {
+        const rack = localRackRef.current ?? serverMyRackRef.current;
+        if (key === 'Enter') { void handleConfirmExchange(); return; }
+        if (key === '-' || key === '_') {
+          setExchangeSelectedIds((prev) => (prev.length === rack.length ? [] : rack.map((t) => t.id)));
+          return;
+        }
+        if (key === 'Backspace') { setExchangeSelectedIds([]); return; }
+        const up0 = key.toUpperCase();
+        if (/^[A-Z]$/.test(up0)) {
+          const match = rack.find((t) => t.letter === up0);
+          if (match) {
+            setExchangeSelectedIds((prev) =>
+              prev.includes(match.id) ? prev.filter((id) => id !== match.id) : [...prev, match.id],
+            );
+          }
+        }
+        return;
+      }
+      if (blankPrompt) {
+        if (key === 'Escape') { setBlankPrompt(null); return; }
+        const up0 = key.toUpperCase();
+        if (/^[A-Z]$/.test(up0)) {
+          const tile = (localRackRef.current ?? []).find((t) => t.id === blankPrompt.tileId);
+          if (tile) placeRackTileAt(tile, blankPrompt.r, blankPrompt.c, up0, blankPrompt.advanceAim, aimCell?.dir ?? 'H');
+          setBlankPrompt(null);
+        }
+        return;
+      }
+      if (confirmChallenge && key === 'Escape') { setConfirmChallenge(false); return; }
+      if (!canDraft) return;
+      if (key === 'Backspace') {
+        const drafts = draftedRef.current;
+        if (drafts.length === 0) return;
+        const last = drafts[drafts.length - 1];
+        setLocalRack((prev) => {
+          if (!prev) return prev;
+          return compactRack(fillRackSlot(buildRackSlots(prev, drafts), last.slot, tileForDraft(last)));
+        });
+        setDrafted((prev) => prev.slice(0, -1));
+        setAimCell((prev) => ({ r: last.r, c: last.c, dir: prev?.dir ?? 'H' }));
+        return;
+      }
+      if (key === 'Escape' || key === 'ArrowDown') { handleRecall(); return; }
+      if (key === 'ArrowUp') { handleShuffle(); return; }
+      if (key === ' ') {
+        if (aimCell) setAimCell(advanceAimFrom(aimCell.r, aimCell.c, aimCell.dir) ?? aimCell);
+        else handleShuffle();
+        return;
+      }
+      if (key === 'Enter') { void submitPlayMove(); return; }
+      if (key === '2' && isMyTurn) { void handlePass(); return; }
+      if (key === '3' && isMyTurn) { setConfirmChallenge(true); return; }
+      const rackNow = localRackRef.current ?? serverMyRackRef.current;
+      if (key === '4' && isMyTurn && rackNow.length > 0) { setExchangeSelectedIds([]); setExchangeOpen(true); return; }
+      if (key === '$' && isMyTurn && rackNow.length > 0) { setExchangeSelectedIds(rackNow.map((t) => t.id)); setExchangeOpen(true); return; }
+      if (key === '6') { setBoardFlipped((v) => !v); return; }
+      if (key === ';') { setBlindfold((v) => !v); return; }
+      const upper = key.toUpperCase();
+      if (!/^[A-Z]$/.test(upper)) return;
+      let r = aimCell ? aimCell.r : 7;
+      let c = aimCell ? aimCell.c : 7;
+      const dir = aimCell ? aimCell.dir : 'H';
+      while (r < 15 && c < 15 && isCellOccupied(r, c)) {
+        if (dir === 'H') c++; else r++;
+      }
+      if (r >= 15 || c >= 15) return;
+      const exactTile = rackNow.find((t) => t.letter === upper);
+      const blankTile = rackNow.find((t) => t.letter === '?');
+      const chosenTile = (opts?.shift || forceBlank) && blankTile ? blankTile : (exactTile ?? blankTile);
+      if (!chosenTile) return;
+      placeRackTileAt(chosenTile, r, c, upper, true, dir);
+      setForceBlank(false);
+    },
+    [
+      exchangeOpen, handleConfirmExchange, blankPrompt, aimCell, canDraft, isMyTurn, forceBlank,
+      placeRackTileAt, handleRecall, handleShuffle, advanceAimFrom, submitPlayMove, handlePass, tileForDraft, confirmChallenge,
+    ],
+  );
+
+  const onHiddenKeyPress = useCallback(
+    (e: { nativeEvent?: { key?: string } }) => {
+      const k = e?.nativeEvent?.key;
+      if (!k) return;
+      typeHandledRef.current = { k: k.toUpperCase(), t: Date.now() };
+      handleTypeKey(k);
+    },
+    [handleTypeKey],
+  );
+
+  const onHiddenChange = useCallback(
+    (text: string) => {
+      if (text.includes('\n')) { handleTypeKey('Enter'); return; }
+      const ch = text.slice(-1);
+      if (!ch) return;
+      const now = Date.now();
+      const last = typeHandledRef.current;
+      if (last.k === ch.toUpperCase() && now - last.t < 200) return;
+      if (/^[A-Za-z ]$/.test(ch)) {
+        typeHandledRef.current = { k: ch.toUpperCase(), t: now };
+        handleTypeKey(ch);
+      }
+    },
+    [handleTypeKey],
+  );
+
+  // Focus the hidden key-capture input while typing mode is on (hardware
+  // keyboards then drive the game; on touch phones the software keyboard
+  // itself becomes the letter entry, with the pad above it).
+  useEffect(() => {
+    if (!typeMode) return;
+    const t = setTimeout(() => hiddenInputRef.current?.focus?.(), 80);
+    return () => clearTimeout(t);
+  }, [typeMode]);
+
   const handleResign = useCallback(async () => {
     if (submitting) return;
     setSubmitting(true);
@@ -681,10 +981,6 @@ export function GameScreen({ navigation, route }: Props) {
     [gameId],
   );
 
-  const boardW = Math.min(winW - 24, 540);
-  const cellPx = Math.max(14, Math.floor((boardW - 12 - 13) / 15));
-  const rackTileSize = Math.min(44, Math.floor((boardW - 36 - 36 - 16) / 7));
-
   if (loading && !game) {
     return (
       <View style={[styles.center, { backgroundColor: colors.bg }]}>
@@ -733,6 +1029,24 @@ export function GameScreen({ navigation, route }: Props) {
       tileBg = tileColors.goldBg; tileBorder = tileColors.goldBorder; tileEdge = tileColors.goldEdge; tileFg = tileColors.goldText;
     }
 
+    const isHover = Boolean(drag?.hoverCell && drag.hoverCell.r === r && drag.hoverCell.c === c);
+    const tileView = showTile ? (
+      <View
+        style={[
+          styles.boardTile,
+          showTile.isBlank ? styles.tileRound : styles.tileSquare,
+          { backgroundColor: tileBg, borderColor: tileBorder, borderBottomColor: tileEdge },
+        ]}
+      >
+        <Text style={{ fontFamily: fonts.extraBold, fontSize: Math.max(9, cellPx * 0.44), color: tileFg, lineHeight: Math.max(10, cellPx * 0.46) }}>
+          {blindfold ? '•' : showTile.letter}
+        </Text>
+        {!showTile.isBlank && !blindfold ? (
+          <Text style={[styles.tilePoints, { color: tileFg }]}>{showTile.points}</Text>
+        ) : null}
+      </View>
+    ) : null;
+
     return (
       <Pressable
         key={`${displayR}-${displayC}`}
@@ -748,20 +1062,17 @@ export function GameScreen({ navigation, route }: Props) {
         accessibilityLabel={`${key} ${showTile ? showTile.letter : ''}`}
       >
         {showTile ? (
-          <View
-            style={[
-              styles.boardTile,
-              showTile.isBlank ? styles.tileRound : styles.tileSquare,
-              { backgroundColor: tileBg, borderColor: tileBorder, borderBottomColor: tileEdge },
-            ]}
-          >
-            <Text style={{ fontFamily: fonts.extraBold, fontSize: Math.max(9, cellPx * 0.44), color: tileFg, lineHeight: Math.max(10, cellPx * 0.46) }}>
-              {blindfold ? '•' : showTile.letter}
-            </Text>
-            {!showTile.isBlank && !blindfold ? (
-              <Text style={[styles.tilePoints, { color: tileFg }]}>{showTile.points}</Text>
-            ) : null}
-          </View>
+          isDraft && draft ? (
+            <Draggable
+              disabled={!canDraft}
+              style={{ width: cellPx, height: cellPx, alignItems: 'center', justifyContent: 'center' }}
+              {...makeDragCallbacks({ kind: 'draft', r, c, draft: draft as DraftedTile })}
+            >
+              {tileView}
+            </Draggable>
+          ) : (
+            tileView
+          )
         ) : isAim ? (
           <View style={styles.aimBox}>
             <Text style={styles.aimText}>{aimCell?.dir === 'V' ? '↓' : '→'}</Text>
@@ -771,6 +1082,7 @@ export function GameScreen({ navigation, route }: Props) {
         ) : bonus ? (
           <Text style={[styles.bonusLabel, { color: BONUS_STYLE[bonus].fg }]}>{BONUS_STYLE[bonus].label}</Text>
         ) : null}
+        {isHover ? <View style={styles.cellHover} pointerEvents="none" /> : null}
       </Pressable>
     );
   };
@@ -780,20 +1092,31 @@ export function GameScreen({ navigation, route }: Props) {
       return <View key={`hole-${idx}`} style={[styles.rackHole, { width: rackTileSize, height: rackTileSize }]} />;
     }
     const selected = tile.id === selectedRackId;
+    const isDragging = drag?.source.kind === 'rack' && drag.source.tile.id === tile.id;
+    const isDropTarget = Boolean(drag && drag.source.kind === 'rack' && drag.source.tile.id !== tile.id && drag.overRackIdx === idx);
+    const dragCb = makeDragCallbacks({ kind: 'rack', tile, idx });
     return (
-      <Pressable
+      <Draggable
         key={tile.id}
-        onPress={() => handleRackPress(tile)}
-        style={[
-          styles.rackTile,
-          { width: rackTileSize, height: rackTileSize },
-          selected ? styles.rackTileSelected : null,
-        ]}
-        accessibilityLabel={`Tile ${tile.letter === '?' ? 'blank' : tile.letter}`}
+        disabled={!canDraft}
+        style={{ width: rackTileSize, height: rackTileSize }}
+        onDragStart={dragCb.onDragStart}
+        onDragMove={dragCb.onDragMove}
+        onDragEnd={dragCb.onDragEnd}
       >
-        <Text style={styles.rackLetter}>{tile.letter === '?' ? '' : tile.letter}</Text>
-        {tile.letter !== '?' ? <Text style={styles.rackPoints}>{tile.points}</Text> : null}
-      </Pressable>
+        <Pressable
+          onPress={() => handleRackPress(tile)}
+          style={[
+            styles.rackTile,
+            { flex: 1 },
+            isDragging ? styles.rackTileDragging : selected ? styles.rackTileSelected : isDropTarget ? styles.rackTileDropTarget : null,
+          ]}
+          accessibilityLabel={`Tile ${tile.letter === '?' ? 'blank' : tile.letter}`}
+        >
+          <Text style={styles.rackLetter}>{tile.letter === '?' ? '' : tile.letter}</Text>
+          {tile.letter !== '?' ? <Text style={styles.rackPoints}>{tile.points}</Text> : null}
+        </Pressable>
+      </Draggable>
     );
   };
 
@@ -936,7 +1259,7 @@ export function GameScreen({ navigation, route }: Props) {
                   </Text>
                 ))}
               </View>
-              <View style={styles.grid}>
+              <View style={styles.grid} ref={gridRef}>
                 {Array.from({ length: 15 }, (_, displayR) => (
                   <View key={displayR} style={styles.gridRow}>
                     {Array.from({ length: 15 }, (_, displayC) => renderCell(displayR, displayC))}
@@ -972,7 +1295,7 @@ export function GameScreen({ navigation, route }: Props) {
             <Pressable style={styles.rackSideBtn} onPress={handleRecall} accessibilityLabel="Recall all drafted tiles">
               <ArrowIcon size={16} direction="down" />
             </Pressable>
-            <View style={styles.rackTiles}>
+            <View style={styles.rackTiles} ref={rackRef}>
               {displayedRack.map((tile, idx) => renderRackTile(tile, idx))}
             </View>
             <Pressable style={styles.rackSideBtn} onPress={handleShuffle} accessibilityLabel="Shuffle rack">
@@ -988,6 +1311,49 @@ export function GameScreen({ navigation, route }: Props) {
                 ? `${liveEval.word ? `${liveEval.word} ` : ''}+${liveEval.score ?? 0}`
                 : liveEval.reason || 'Not a valid play'}
             </Text>
+          ) : null}
+
+          {/* Typing pad (web keyboard controller, touch equivalent) */}
+          {typeMode ? (
+            <View style={styles.typePad}>
+              <View style={styles.typePadHead}>
+                <Text style={styles.typePadTitle}>
+                  Type letters{aimCell ? ` — aim ${String.fromCharCode(65 + aimCell.c)}${aimCell.r + 1} ${aimCell.dir === 'H' ? '→' : '↓'}` : ' — tap board to aim'}
+                </Text>
+                <Pressable onPress={() => setTypeMode(false)} hitSlop={8}>
+                  <Text style={styles.typePadDone}>Done</Text>
+                </Pressable>
+              </View>
+              <View style={styles.typePadGrid}>
+                {'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((ch) => (
+                  <Pressable key={ch} style={styles.typeKey} onPress={() => handleTypeKey(ch)}>
+                    <Text style={styles.typeKeyText}>{ch}</Text>
+                  </Pressable>
+                ))}
+                <Pressable
+                  style={[styles.typeKey, forceBlank ? styles.typeKeyActive : null]}
+                  onPress={() => setForceBlank((v) => !v)}
+                  accessibilityLabel="Force blank for next letter"
+                >
+                  <Text style={styles.typeKeyText}>?</Text>
+                </Pressable>
+              </View>
+              <View style={styles.typePadControls}>
+                <Pressable style={styles.typeCtrl} onPress={() => handleTypeKey('Backspace')}><Text style={styles.typeCtrlText}>⌫</Text></Pressable>
+                <Pressable style={styles.typeCtrl} onPress={() => handleTypeKey(' ')}><Text style={styles.typeCtrlText}>{aimCell ? 'Advance' : 'Shuffle'}</Text></Pressable>
+                <Pressable style={styles.typeCtrl} onPress={handleRecall}><Text style={styles.typeCtrlText}>Recall</Text></Pressable>
+                <Pressable style={[styles.typeCtrl, styles.typeCtrlAmber]} onPress={() => void submitPlayMove()}><Text style={[styles.typeCtrlText, { color: '#181715' }]}>Play</Text></Pressable>
+              </View>
+              <View style={styles.typePadChips}>
+                <Pressable style={styles.typeChip} onPress={() => void handlePass()}><Text style={styles.typeChipText}>Pass</Text></Pressable>
+                <Pressable style={styles.typeChip} onPress={() => void handleChallenge()}><Text style={styles.typeChipText}>{confirmChallenge ? 'Confirm challenge' : 'Challenge'}</Text></Pressable>
+                <Pressable style={styles.typeChip} onPress={() => { setExchangeSelectedIds([]); setExchangeOpen(true); }}><Text style={styles.typeChipText}>Exchange</Text></Pressable>
+                <Pressable style={styles.typeChip} onPress={handleShuffle}><Text style={styles.typeChipText}>Shuffle</Text></Pressable>
+                <Pressable style={styles.typeChip} onPress={() => setBoardFlipped((v) => !v)}><Text style={styles.typeChipText}>Flip</Text></Pressable>
+                <Pressable style={styles.typeChip} onPress={() => setBlindfold((v) => !v)}><Text style={styles.typeChipText}>Blindfold</Text></Pressable>
+              </View>
+              <Text style={styles.typePadHint}>? forces the blank for the next letter · ⌫ takes back the last tile</Text>
+            </View>
           ) : null}
 
           {/* Action grid (web mobile Woogles grid) */}
@@ -1181,6 +1547,59 @@ export function GameScreen({ navigation, route }: Props) {
         </View>
       </ScrollView>
 
+      {/* Drag ghost tile following the finger */}
+      {drag ? (
+        (() => {
+          const s = drag.source;
+          const size = s.kind === 'rack' ? rackTileSize : cellPx;
+          const letter = s.kind === 'rack' ? s.tile.letter : s.draft.letter;
+          const pts = s.kind === 'rack' ? s.tile.points : s.draft.points;
+          const isBlank = s.kind === 'rack' ? letter === '?' : s.draft.isBlank;
+          const isDraftLike = s.kind === 'draft';
+          return (
+            <View
+              pointerEvents="none"
+              style={[
+                styles.dragGhost,
+                {
+                  left: drag.x - size / 2,
+                  top: drag.y - size / 2,
+                  width: size,
+                  height: size,
+                  borderRadius: s.kind === 'rack' ? 10 : isBlank ? 999 : 4,
+                  backgroundColor: isDraftLike ? tileColors.draftBg : tileColors.ivoryBg,
+                  borderBottomColor: isDraftLike ? tileColors.draftEdge : tileColors.ivoryEdge,
+                },
+              ]}
+            >
+              <Text style={{ fontFamily: fonts.extraBold, fontSize: Math.max(9, size * 0.4), color: isDraftLike ? tileColors.draftText : tileColors.ivoryText }}>
+                {blindfold ? '•' : letter === '?' ? '' : letter}
+              </Text>
+              {!isBlank && !blindfold ? (
+                <Text style={{ position: 'absolute', right: 3, bottom: 2, fontSize: 7, fontFamily: fonts.bold, color: isDraftLike ? tileColors.draftText : tileColors.ivoryText, opacity: 0.65 }}>
+                  {pts}
+                </Text>
+              ) : null}
+            </View>
+          );
+        })()
+      ) : null}
+
+      {/* Hidden key-capture input for hardware keyboards while typing mode is on */}
+      {typeMode ? (
+        <TextInput
+          ref={hiddenInputRef}
+          style={styles.hiddenInput}
+          value=""
+          onChangeText={onHiddenChange}
+          onKeyPress={onHiddenKeyPress}
+          autoCorrect={false}
+          autoCapitalize="none"
+          blurOnSubmit={false}
+          accessibilityLabel="Game keyboard input"
+        />
+      ) : null}
+
       {/* Exchange tiles modal (web) */}
       {exchangeOpen ? (
         <View style={styles.modalOverlay}>
@@ -1298,6 +1717,9 @@ export function GameScreen({ navigation, route }: Props) {
               </Pressable>
               <Pressable style={[styles.optionToggle, blindfold && styles.optionToggleOn]} onPress={() => setBlindfold((v) => !v)}>
                 <Text style={[styles.optionToggleText, blindfold && styles.optionToggleTextOn]}>Blindfold</Text>
+              </Pressable>
+              <Pressable style={[styles.optionToggle, typeMode && styles.optionToggleOn]} onPress={() => setTypeMode((v) => !v)}>
+                <Text style={[styles.optionToggleText, typeMode && styles.optionToggleTextOn]}>Type letters</Text>
               </Pressable>
             </View>
             {!game.rated && game.status === 'live' ? (
@@ -1441,6 +1863,14 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   aimText: { color: colors.gold, fontSize: 11, fontFamily: fonts.extraBold },
+  cellHover: {
+    position: 'absolute', top: 1, left: 1, right: 1, bottom: 1,
+    borderWidth: 2, borderColor: colors.gold, borderRadius: 4,
+  },
+  dragGhost: {
+    position: 'absolute', zIndex: 60, alignItems: 'center', justifyContent: 'center',
+    borderWidth: 2, borderColor: colors.gold, transform: [{ scale: 1.05 }],
+  },
 
   noticeBanner: {
     marginTop: 6, borderRadius: 10, backgroundColor: colors.rail, paddingHorizontal: 12, paddingVertical: 6,
@@ -1474,6 +1904,14 @@ const styles = StyleSheet.create({
   rackTileSelected: {
     borderWidth: 2, borderColor: colors.gold, borderBottomColor: colors.goldEdge,
     transform: [{ translateY: -6 }],
+  },
+  rackTileDragging: {
+    borderWidth: 2, borderColor: colors.gold, borderBottomColor: colors.goldEdge,
+    opacity: 0.9, transform: [{ scale: 1.05 }],
+  },
+  rackTileDropTarget: {
+    borderWidth: 2, borderColor: colors.gold, borderBottomColor: colors.goldEdge,
+    transform: [{ translateY: -4 }],
   },
   rackLetter: { color: tileColors.ivoryText, fontSize: 16, fontFamily: fonts.extraBold, lineHeight: 18 },
   rackPoints: { position: 'absolute', right: 3, bottom: 2, fontSize: 7, fontFamily: fonts.bold, color: tileColors.ivoryText, opacity: 0.65 },
@@ -1662,10 +2100,39 @@ const styles = StyleSheet.create({
   },
   blankTileLetter: { color: tileColors.ivoryText, fontSize: 16, fontFamily: fonts.extraBold },
 
-  optionsRow: { flexDirection: 'row', gap: 4, marginTop: 12 },
+  optionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 12 },
   optionToggle: {
-    flex: 1, minHeight: 32, borderRadius: 7, backgroundColor: colors.surface3, alignItems: 'center', justifyContent: 'center',
+    flexGrow: 1, flexBasis: '45%', minHeight: 32, borderRadius: 7, backgroundColor: colors.surface3, alignItems: 'center', justifyContent: 'center',
   },
+  typePad: {
+    marginTop: 10, borderRadius: 12, borderWidth: 1, borderColor: colors.lineStrong,
+    backgroundColor: colors.surface, padding: 12,
+  },
+  typePadHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  typePadTitle: { color: colors.ink2, fontSize: 11, fontFamily: fonts.bold },
+  typePadDone: { color: colors.goldInk, fontSize: 12, fontFamily: fonts.bold },
+  typePadGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 10 },
+  typeKey: {
+    width: '11.8%', minHeight: 36, borderRadius: 8, backgroundColor: tileColors.ivoryBg,
+    borderWidth: 1, borderColor: tileColors.ivoryBorder, borderBottomWidth: 2, borderBottomColor: tileColors.ivoryEdge,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  typeKeyActive: { borderWidth: 2, borderColor: colors.gold },
+  typeKeyText: { color: tileColors.ivoryText, fontSize: 14, fontFamily: fonts.extraBold },
+  typePadControls: { flexDirection: 'row', gap: 6, marginTop: 10 },
+  typeCtrl: {
+    flex: 1, minHeight: 36, borderRadius: 9, backgroundColor: colors.surface3,
+    borderBottomWidth: 3, borderBottomColor: colors.surface4, alignItems: 'center', justifyContent: 'center',
+  },
+  typeCtrlAmber: { backgroundColor: colors.gold, borderBottomColor: colors.goldEdge },
+  typeCtrlText: { color: colors.ink, fontSize: 12, fontFamily: fonts.bold },
+  typePadChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 },
+  typeChip: {
+    borderRadius: 999, backgroundColor: colors.surface3, paddingHorizontal: 10, paddingVertical: 5,
+  },
+  typeChipText: { color: colors.ink2, fontSize: 11, fontFamily: fonts.bold },
+  typePadHint: { marginTop: 8, color: colors.muted2, fontSize: 10.5, fontFamily: fonts.regular },
+  hiddenInput: { position: 'absolute', left: 0, top: 0, width: 8, height: 8, opacity: 0 },
   optionToggleOn: { backgroundColor: colors.gold },
   optionToggleText: { color: colors.ink2, fontSize: 11, fontFamily: fonts.bold },
   optionToggleTextOn: { color: '#181715' },
