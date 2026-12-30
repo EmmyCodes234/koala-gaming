@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AppShell, openAuthModal } from "@/components/AppShell";
 import { useAuth } from "@/components/AuthProvider";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
-import type { ClubRoomSnapshot } from "@/server/clubStore";
+import type { ClubMemberRecord, ClubRoomSnapshot } from "@/server/clubStore";
 
 type ClubTournament = {
   id: string;
