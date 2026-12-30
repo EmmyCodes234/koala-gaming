@@ -673,9 +673,9 @@ const styles = StyleSheet.create({
   stepBtnText: { color: colors.ink, fontSize: 18, fontFamily: fonts.extraBold, lineHeight: 20 },
   stepScores: { color: colors.muted, fontSize: 11.5, fontFamily: fonts.bold },
 
-  rackLine: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8 },
-  rackLineLabel: { color: colors.muted, fontSize: 11, fontFamily: fonts.bold, maxWidth: 110 },
-  rackRow: { flex: 1, flexDirection: 'row', gap: 4, justifyContent: 'flex-end' },
+  rackLine: { flexDirection: 'column', alignItems: 'center', marginTop: 8 },
+  rackLineLabel: { color: colors.muted, fontSize: 11, fontFamily: fonts.bold, textAlign: 'center', marginBottom: 6 },
+  rackRow: { flexDirection: 'row', gap: 4, justifyContent: 'center' },
   miniTile: {
     width: 30, height: 30, borderRadius: 8, backgroundColor: tileColors.ivoryBg,
     borderWidth: 1, borderColor: tileColors.ivoryBorder, borderBottomWidth: 2, borderBottomColor: tileColors.ivoryEdge,
