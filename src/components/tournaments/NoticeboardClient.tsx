@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   DIVISION_DEFAULT_NAME,
@@ -170,10 +170,12 @@ export function CreateEventSheet({
   open,
   onClose,
   onCreated,
+  clubPrefill,
 }: {
   open: boolean;
   onClose: () => void;
   onCreated: (slug: string) => void;
+  clubPrefill?: ClubTournamentPrefill | null;
 }) {
   const { user } = useAuth();
   const [name, setName] = useState("Club Night · Open");
@@ -225,6 +227,18 @@ export function CreateEventSheet({
       active = false;
     };
   }, [open]);
+
+  useEffect(() => {
+    if (!open || !clubPrefill) return;
+    setName(`${clubPrefill.clubName} club night`);
+    const d = clubPrefill.defaults ?? {};
+    if (d.dictionary === "CSW24" || d.dictionary === "NWL23") setDictionary(d.dictionary);
+    if (typeof d.minutesPerSide === "number") setMinutesPerSide(d.minutesPerSide);
+    if (typeof d.overtimeMinutes === "number") setOvertimeMinutes(d.overtimeMinutes);
+    if (typeof d.challengeRule === "string") setChallengeRule(d.challengeRule as ChallengeRule);
+    if (typeof d.rated === "boolean") setRated(d.rated);
+    if (typeof d.vegasScoring === "boolean") setVegasScoring(d.vegasScoring);
+  }, [open, clubPrefill]);
 
   if (!open) return null;
 
@@ -324,6 +338,7 @@ export function CreateEventSheet({
           challengeRule,
           recurrence,
           publishNow,
+          ...(clubPrefill?.clubSlug ? { clubSlug: clubPrefill.clubSlug } : {}),
         }),
       });
       const data = (await res.json()) as { tournament?: TournamentRecord; error?: string };
@@ -371,6 +386,11 @@ export function CreateEventSheet({
           <p className="mt-0.5 text-[12.5px] text-muted">
             Name it, tune the rules, publish when ready.
           </p>
+          {clubPrefill ? (
+            <p className="mt-2 inline-flex rounded-full bg-gold/10 px-2.5 py-1 text-[11px] font-bold text-gold-ink">
+              Hosting for {clubPrefill.clubName}
+            </p>
+          ) : null}
         </div>
         <button
           type="button"
@@ -850,12 +870,27 @@ export function CreateEventSheet({
   );
 }
 
+export type ClubTournamentPrefill = {
+  clubSlug: string;
+  clubName: string;
+  defaults: {
+    dictionary?: string;
+    minutesPerSide?: number;
+    overtimeMinutes?: number;
+    challengeRule?: string;
+    rated?: boolean;
+    vegasScoring?: boolean;
+  };
+};
+
 export function NoticeboardClient({ initialCreateOpen = false }: { initialCreateOpen?: boolean }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { user } = useAuth();
   const [data, setData] = useState<NoticeboardSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [createOpen, setCreateOpen] = useState(initialCreateOpen);
+  const [clubPrefill, setClubPrefill] = useState<ClubTournamentPrefill | null>(null);
   const [filters, setFilters] = useState<FilterState>({
     where: "all",
     rated: "all",
@@ -878,6 +913,29 @@ export function NoticeboardClient({ initialCreateOpen = false }: { initialCreate
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  useEffect(() => {
+    const clubSlug = (searchParams.get("club") ?? "").trim().toLowerCase();
+    if (!clubSlug) return;
+    let alive = true;
+    (async () => {
+      try {
+        const res = await fetch(`/api/clubs/${encodeURIComponent(clubSlug)}`, { cache: "no-store", credentials: "same-origin" });
+        const json = await res.json().catch(() => ({} as any));
+        if (!alive || !res.ok || !json?.club) return;
+        const c = json.club as any;
+        setClubPrefill({
+          clubSlug: c.slug || clubSlug,
+          clubName: c.name || "Club",
+          defaults: c.defaults ?? {},
+        });
+        setCreateOpen(true);
+      } catch {
+        // ignore
+      }
+    })();
+    return () => { alive = false; };
+  }, [searchParams]);
 
   const applyFilter = useCallback(
     (list: TournamentRecord[]) =>
@@ -952,6 +1010,7 @@ export function NoticeboardClient({ initialCreateOpen = false }: { initialCreate
                 setCreateOpen(false);
                 router.push(`/tournaments/${slug}`);
               }}
+              clubPrefill={clubPrefill}
             />
 
             {/* Filters: explicit options, never a hidden cycling state. */}

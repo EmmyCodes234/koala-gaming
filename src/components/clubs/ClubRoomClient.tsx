@@ -378,37 +378,6 @@ export function ClubRoomClient({ slug }: { slug: string }) {
   const isBlocked = access === "blocked";
   const a = ACCENTS[club.accent] ?? ACCENTS.gold;
 
-  async function startClubNight() {
-    if (!user || user.isGuest) { openAuthModal("signup"); return; }
-    setBusy("night");
-    try {
-      const res = await fetch("/api/tournaments", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: `${club.name} club night`,
-          clubSlug: club.slug,
-          dictionary: club.defaults.dictionary,
-          minutesPerSide: club.defaults.minutesPerSide,
-          overtimeMaxSec: club.defaults.overtimeMinutes * 60,
-          challengeRule: club.defaults.challengeRule,
-          rated: club.defaults.rated,
-          vegasScoring: club.defaults.vegasScoring,
-          kind: "swiss",
-          totalRounds: 4,
-          publishNow: false,
-          startsAt: Date.now() + 60 * 60 * 1000,
-        }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) { window.alert(typeof json.error === "string" ? json.error : "Could not create event."); return; }
-      window.location.href = `/tournaments/${json.tournament.slug}`;
-    } finally {
-      setBusy(null);
-    }
-  }
-
   return (
     <AppShell active="clubs">
       <main className="mx-auto w-full max-w-[1180px] px-4 py-6 sm:px-6 lg:px-8">
@@ -457,9 +426,9 @@ export function ClubRoomClient({ slug }: { slug: string }) {
                 </Link>
               ) : null}
               {isDirector ? (
-                <button type="button" disabled={busy === "night"} onClick={() => void startClubNight()} className="inline-flex min-h-[40px] cursor-pointer items-center justify-center rounded-[11px] border border-line-strong bg-surface px-4 text-[12.5px] font-bold text-ink hover:bg-surface-2 disabled:opacity-60">
-                  {busy === "night" ? "Creating…" : "Start club night"}
-                </button>
+                <Link href={`/tournaments/new?club=${encodeURIComponent(club.slug)}`} className="inline-flex min-h-[40px] items-center justify-center rounded-[11px] border border-line-strong bg-surface px-4 text-[12.5px] font-bold text-ink hover:bg-surface-2">
+                  Start club night
+                </Link>
               ) : null}
               {!isMember && !isPending && !isBlocked ? (
                 <button type="button" disabled={busy === "join"} onClick={() => act(`/api/clubs/${encodeURIComponent(slug)}/join`)} className="koala-btn-amber inline-flex min-h-[40px] cursor-pointer items-center justify-center rounded-[11px] px-4 text-[12.5px] font-extrabold disabled:opacity-60">
