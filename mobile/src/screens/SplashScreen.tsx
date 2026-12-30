@@ -4,7 +4,7 @@ import * as SecureStore from 'expo-secure-store';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/RootNavigator';
 import { useAuth } from '@/auth/AuthContext';
-import { colors } from '@/theme/tokens';
+import { colors, fonts } from '@/theme/tokens';
 import { KoalaMark } from '@/components/KoalaMark';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Splash'>;
@@ -78,15 +78,15 @@ export function SplashScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
+  container: { flex: 1, backgroundColor: colors.splashBg, alignItems: 'center', justifyContent: 'center' },
   badge: {
     width: 118, height: 118, borderRadius: 32, backgroundColor: colors.gold,
     alignItems: 'center', justifyContent: 'center', marginBottom: 24,
     shadowColor: colors.gold, shadowOpacity: 0.35, shadowRadius: 24, shadowOffset: { width: 0, height: 10 }, elevation: 8,
   },
   wordmarkRow: { flexDirection: 'row', alignItems: 'flex-end' },
-  wordmark: { fontSize: 48, fontWeight: '800', color: colors.ink, letterSpacing: -1 },
+  wordmark: { fontSize: 48, fontFamily: fonts.extraBold, color: colors.ink, letterSpacing: -1 },
   dot: { color: colors.gold },
-  tag: { marginTop: 14, fontSize: 13, fontWeight: '700', letterSpacing: 2.2, color: '#8fb5a3' },
-  hint: { position: 'absolute', bottom: 56, fontSize: 13, color: '#6e9a88', fontWeight: '600' },
+  tag: { marginTop: 14, fontSize: 13, fontFamily: fonts.bold, letterSpacing: 2.2, color: '#8fb5a3' },
+  hint: { position: 'absolute', bottom: 56, fontSize: 13, color: '#6e9a88', fontFamily: fonts.medium },
 });

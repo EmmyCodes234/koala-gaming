@@ -4,7 +4,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/RootNavigator';
 import { apiFetch } from '@/api/client';
 import { useAuth } from '@/auth/AuthContext';
-import { colors } from '@/theme/tokens';
+import { colors, fonts } from '@/theme/tokens';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Result'>;
 
@@ -12,10 +12,16 @@ type GameState = {
   id: string;
   status: string;
   endReason?: string | null;
-  winnerIndex?: 0 | 1 | null;
+  winnerIndex?: 0 | 1 | 'draw';
+  viewerSeat?: 0 | 1 | 'spectator';
+  rated?: boolean;
+  p1RatingDelta?: number;
+  p2RatingDelta?: number;
+  p1RatingBefore?: number;
+  p2RatingBefore?: number;
   playerOne: { name: string; score: number; userId?: string | null };
   playerTwo: { name: string; score: number; userId?: string | null };
-  moves: Array<{ kind: string; playerIndex: 0 | 1; word?: string; score?: number; totalScore?: number }>;
+  moves: Array<{ kind: string; playerIndex: 0 | 1; word?: string; hookedWord?: string; coord?: string; points?: number; totalScore?: number }>;
   dictionary: string;
 };
 
@@ -60,10 +66,13 @@ export function ResultScreen({ navigation, route }: Props) {
   if (loading) return <View style={styles.center}><ActivityIndicator color={colors.gold} /></View>;
   if (!game) return <View style={styles.center}><Text style={styles.muted}>Game not found.</Text></View>;
 
-  const myIndex = user?.id === game.playerOne.userId ? 0 : user?.id === game.playerTwo.userId ? 1 : null;
+  const myIndex = game.viewerSeat === 0 || game.viewerSeat === 1
+    ? game.viewerSeat
+    : user?.id === game.playerOne.userId ? 0 : user?.id === game.playerTwo.userId ? 1 : null;
   const iWon = myIndex !== null && game.winnerIndex === myIndex;
-  const tied = game.winnerIndex === null || game.winnerIndex === undefined;
+  const tied = game.winnerIndex === 'draw' || game.winnerIndex === null || game.winnerIndex === undefined;
   const headline = tied ? "It's a draw" : iWon ? 'You win!' : 'Good game';
+  const myDelta = myIndex === 0 ? game.p1RatingDelta : myIndex === 1 ? game.p2RatingDelta : undefined;
   const lastMoves = game.moves.slice(-6).reverse();
 
   return (
@@ -71,6 +80,9 @@ export function ResultScreen({ navigation, route }: Props) {
       <Text style={styles.eyebrow}>GAME OVER</Text>
       <Text style={styles.title}>{headline}</Text>
       <Text style={styles.reason}>{game.endReason || 'Game finished.'}</Text>
+      {game.rated && myDelta != null ? (
+        <Text style={styles.ratingLine}>Rating {myDelta >= 0 ? '+' : ''}{myDelta}</Text>
+      ) : null}
 
       <View style={styles.scoreBox}>
         <View style={styles.scoreSide}>
@@ -89,8 +101,8 @@ export function ResultScreen({ navigation, route }: Props) {
         {lastMoves.length === 0 ? <Text style={styles.muted}>No moves recorded.</Text> : lastMoves.map((m, i) => (
           <View key={i} style={styles.moveRow}>
             <Text style={styles.moveWho}>{m.playerIndex === 0 ? game.playerOne.name : game.playerTwo.name}</Text>
-            <Text style={styles.moveWord}>{m.kind === 'play' ? (m.word || 'Play') : m.kind.toUpperCase()}</Text>
-            <Text style={styles.moveScore}>{m.score != null ? `+${m.score}` : ''}</Text>
+            <Text style={styles.moveWord}>{m.kind === 'play' ? (m.hookedWord || m.word || 'Play') : m.kind.toUpperCase()}</Text>
+            <Text style={styles.moveScore}>{m.points != null ? `${m.points >= 0 ? '+' : ''}${m.points}` : ''}</Text>
           </View>
         ))}
       </View>
@@ -114,25 +126,26 @@ export function ResultScreen({ navigation, route }: Props) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: 24, paddingTop: 72 },
   center: { flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
-  eyebrow: { color: colors.gold, fontSize: 12, fontWeight: '800', letterSpacing: 1.6, textAlign: 'center', marginBottom: 8 },
-  title: { color: colors.ink, fontSize: 36, fontWeight: '800', textAlign: 'center', letterSpacing: -0.5 },
-  reason: { color: '#b9cdc3', fontSize: 16, textAlign: 'center', marginTop: 8, marginBottom: 22 },
+  eyebrow: { color: colors.gold, fontSize: 12, fontFamily: fonts.extraBold, letterSpacing: 1.6, textAlign: 'center', marginBottom: 8 },
+  title: { color: colors.ink, fontSize: 36, fontFamily: fonts.extraBold, textAlign: 'center', letterSpacing: -0.5 },
+  reason: { color: colors.ink2, fontSize: 16, fontFamily: fonts.regular, textAlign: 'center', marginTop: 8, marginBottom: 22 },
+  ratingLine: { color: colors.goldInk, fontSize: 14, fontFamily: fonts.bold, textAlign: 'center', marginBottom: 14 },
   scoreBox: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface2, borderRadius: 20, padding: 20, borderWidth: 1, borderColor: colors.lineStrong, marginBottom: 16 },
   scoreSide: { flex: 1, alignItems: 'center' },
-  name: { color: colors.ink3, fontSize: 14, fontWeight: '700', marginBottom: 6 },
-  score: { color: colors.ink, fontSize: 42, fontWeight: '800' },
+  name: { color: colors.ink3, fontSize: 14, fontFamily: fonts.bold, marginBottom: 6 },
+  score: { color: colors.ink, fontSize: 42, fontFamily: fonts.extraBold },
   scoreWin: { color: colors.goldInk },
-  dash: { color: colors.faint, fontSize: 28, fontWeight: '700', paddingHorizontal: 8 },
-  card: { backgroundColor: colors.surface2, borderRadius: 18, padding: 16, borderWidth: 1, borderColor: colors.lineStrong, marginBottom: 14 },
-  cardTitle: { color: colors.ink, fontSize: 16, fontWeight: '800', marginBottom: 10 },
-  muted: { color: '#b9cdc3', fontSize: 14, lineHeight: 21 },
+  dash: { color: colors.faint, fontSize: 28, fontFamily: fonts.bold, paddingHorizontal: 8 },
+  card: { backgroundColor: colors.surface, borderRadius: 14, padding: 16, borderWidth: 1, borderColor: colors.lineStrong, marginBottom: 14 },
+  cardTitle: { color: colors.ink, fontSize: 16, fontFamily: fonts.extraBold, marginBottom: 10 },
+  muted: { color: colors.ink2, fontSize: 14, lineHeight: 21, fontFamily: fonts.regular },
   moveRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: colors.line },
-  moveWho: { flex: 1, color: colors.ink3, fontSize: 13 },
-  moveWord: { flex: 1, color: colors.ink, fontSize: 14, fontWeight: '700', textAlign: 'center' },
-  moveScore: { width: 40, color: colors.goldInk, fontSize: 14, fontWeight: '700', textAlign: 'right' },
+  moveWho: { flex: 1, color: colors.ink3, fontSize: 13, fontFamily: fonts.regular },
+  moveWord: { flex: 1, color: colors.ink, fontSize: 14, fontFamily: fonts.bold, textAlign: 'center' },
+  moveScore: { width: 40, color: colors.goldInk, fontSize: 14, fontFamily: fonts.bold, textAlign: 'right' },
   analysis: { color: colors.ink2, fontSize: 14, lineHeight: 22, marginTop: 12, marginBottom: 4 },
-  secondaryBtn: { marginTop: 14, paddingVertical: 14, borderRadius: 14, alignItems: 'center', borderWidth: 1, borderColor: 'rgba(245,184,0,0.45)', backgroundColor: 'rgba(245,184,0,0.08)' },
-  secondaryBtnText: { color: colors.goldInk, fontSize: 13, fontWeight: '800', letterSpacing: 0.6 },
-  cta: { marginTop: 10, backgroundColor: colors.gold, borderRadius: 16, paddingVertical: 18, alignItems: 'center' },
-  ctaText: { color: '#1a2a16', fontSize: 16, fontWeight: '800', letterSpacing: 0.5 },
+  secondaryBtn: { marginTop: 14, paddingVertical: 12, borderRadius: 10, alignItems: 'center', borderWidth: 1, borderColor: 'rgba(245,184,0,0.45)', backgroundColor: 'rgba(245,184,0,0.08)' },
+  secondaryBtnText: { color: colors.goldInk, fontSize: 13, fontFamily: fonts.extraBold, letterSpacing: 0.6 },
+  cta: { marginTop: 10, backgroundColor: colors.gold, borderRadius: 12, paddingVertical: 14, borderBottomWidth: 4, borderBottomColor: colors.goldEdge, alignItems: 'center' },
+  ctaText: { color: '#1a2a16', fontSize: 16, fontFamily: fonts.extraBold, letterSpacing: 0.5 },
 });

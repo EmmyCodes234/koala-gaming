@@ -4,7 +4,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/RootNavigator';
 import { useAuth } from '@/auth/AuthContext';
 import { BOTS } from '@/lib/bots';
-import { colors } from '@/theme/tokens';
+import { colors, fonts } from '@/theme/tokens';
 import { KoalaMark } from '@/components/KoalaMark';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'BotSelect'>;
@@ -26,7 +26,7 @@ export function BotSelectScreen({ navigation }: Props) {
 
       <Text style={styles.title}>Choose your bot</Text>
       <Text style={styles.sub}>Pick an opponent, set the rules, then play a full game.</Text>
-      {user ? <Text style={styles.signedIn}>Signed in as <Text style={{ color: colors.goldInk, fontWeight: '700' }}>@{user.handle}</Text></Text> : null}
+      {user ? <Text style={styles.signedIn}>Signed in as <Text style={{ color: colors.goldInk, fontFamily: fonts.bold }}>@{user.handle}</Text></Text> : null}
 
       <FlatList
         data={BOTS}
@@ -58,22 +58,22 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   badge: { width: 38, height: 38, borderRadius: 12, backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center' },
-  brand: { fontSize: 28, fontWeight: '800', color: colors.ink, letterSpacing: -0.5 },
-  signOut: { color: '#9bb8a9', fontSize: 14, fontWeight: '700' },
-  title: { fontSize: 32, fontWeight: '800', color: colors.ink, letterSpacing: -0.5, marginBottom: 6 },
-  sub: { fontSize: 16, lineHeight: 24, color: '#b9cdc3', marginBottom: 6 },
-  signedIn: { fontSize: 14, color: '#9bb8a9', marginBottom: 10 },
+  brand: { fontSize: 28, fontFamily: fonts.extraBold, color: colors.ink, letterSpacing: -0.5 },
+  signOut: { color: colors.muted, fontSize: 14, fontFamily: fonts.bold },
+  title: { fontSize: 32, fontFamily: fonts.extraBold, color: colors.ink, letterSpacing: -0.5, marginBottom: 6 },
+  sub: { fontSize: 16, lineHeight: 24, color: colors.ink2, marginBottom: 6 },
+  signedIn: { fontSize: 14, color: colors.muted, marginBottom: 10 },
   card: {
     flexDirection: 'row', alignItems: 'center', gap: 14,
-    backgroundColor: colors.surface2, borderRadius: 18, padding: 14, marginBottom: 10,
+    backgroundColor: colors.surface, borderRadius: 14, padding: 14, marginBottom: 10,
     borderWidth: 1, borderColor: colors.lineStrong,
   },
-  avatar: { width: 58, height: 58, borderRadius: 18, backgroundColor: colors.surface3 },
+  avatar: { width: 58, height: 58, borderRadius: 12, backgroundColor: colors.surface3 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 2 },
-  name: { fontSize: 18, fontWeight: '800', color: colors.ink },
+  name: { fontSize: 18, fontFamily: fonts.extraBold, color: colors.ink },
   tag: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, borderWidth: 1 },
-  tagText: { fontSize: 11, fontWeight: '800' },
-  rating: { fontSize: 13, color: '#9bb8a9', marginBottom: 4, fontWeight: '600' },
+  tagText: { fontSize: 11, fontFamily: fonts.extraBold },
+  rating: { fontSize: 13, color: colors.muted, marginBottom: 4, fontFamily: fonts.medium },
   blurb: { fontSize: 13, lineHeight: 18, color: colors.ink3 },
   chev: { color: colors.faint, fontSize: 28, paddingLeft: 4, marginTop: -4 },
 });

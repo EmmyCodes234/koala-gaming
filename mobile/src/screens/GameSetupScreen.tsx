@@ -4,7 +4,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/RootNavigator';
 import { getBot } from '@/lib/bots';
 import { apiFetch } from '@/api/client';
-import { colors } from '@/theme/tokens';
+import { colors, fonts } from '@/theme/tokens';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'GameSetup'>;
 
@@ -112,25 +112,25 @@ export function GameSetupScreen({ navigation, route }: Props) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: 24, paddingTop: 64 },
-  back: { color: '#9bb8a9', fontSize: 15, fontWeight: '600' },
+  back: { color: colors.muted, fontSize: 15, fontFamily: fonts.medium },
   hero: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 10, marginBottom: 18, backgroundColor: colors.surface2, padding: 16, borderRadius: 20, borderWidth: 1, borderColor: colors.lineStrong },
   avatar: { width: 72, height: 72, borderRadius: 22, backgroundColor: colors.surface3 },
-  vs: { color: colors.gold, fontSize: 12, fontWeight: '800', letterSpacing: 1.5 },
-  name: { color: colors.ink, fontSize: 28, fontWeight: '800', letterSpacing: -0.5 },
-  meta: { color: '#9bb8a9', fontSize: 14, marginTop: 4, fontWeight: '600' },
-  label: { color: '#9bb8a9', fontSize: 12, fontWeight: '800', letterSpacing: 1.1, marginBottom: 10, marginTop: 18 },
+  vs: { color: colors.gold, fontSize: 12, fontFamily: fonts.extraBold, letterSpacing: 1.5 },
+  name: { color: colors.ink, fontSize: 28, fontFamily: fonts.extraBold, letterSpacing: -0.5 },
+  meta: { color: colors.muted, fontSize: 14, marginTop: 4, fontFamily: fonts.medium },
+  label: { color: colors.muted, fontSize: 12, fontFamily: fonts.extraBold, letterSpacing: 1.1, marginBottom: 10, marginTop: 18 },
   row: { flexDirection: 'row', gap: 10, flexWrap: 'wrap' },
-  chip: { paddingHorizontal: 18, paddingVertical: 12, borderRadius: 14, backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.lineStrong },
+  chip: { paddingHorizontal: 18, paddingVertical: 12, borderRadius: 10, backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.lineStrong },
   chipOn: { backgroundColor: 'rgba(245,184,0,0.14)', borderColor: 'rgba(245,184,0,0.55)' },
-  chipText: { color: colors.ink2, fontSize: 15, fontWeight: '700' },
+  chipText: { color: colors.ink2, fontSize: 15, fontFamily: fonts.bold },
   chipTextOn: { color: colors.goldInk },
-  rule: { paddingHorizontal: 16, paddingVertical: 14, borderRadius: 14, backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.lineStrong },
+  rule: { paddingHorizontal: 16, paddingVertical: 14, borderRadius: 10, backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.lineStrong },
   ruleOn: { backgroundColor: 'rgba(245,184,0,0.14)', borderColor: 'rgba(245,184,0,0.55)' },
-  ruleText: { color: colors.ink2, fontSize: 15, fontWeight: '600' },
-  ruleTextOn: { color: colors.goldInk, fontWeight: '700' },
+  ruleText: { color: colors.ink2, fontSize: 15, fontFamily: fonts.medium },
+  ruleTextOn: { color: colors.goldInk, fontFamily: fonts.bold },
   note: { color: colors.bronze, fontSize: 13, marginTop: 8 },
-  cta: { marginTop: 28, backgroundColor: colors.gold, borderRadius: 16, paddingVertical: 18, alignItems: 'center' },
-  ctaText: { color: '#1a2a16', fontSize: 16, fontWeight: '800', letterSpacing: 0.5 },
+  cta: { marginTop: 28, backgroundColor: colors.gold, borderRadius: 12, paddingVertical: 14, borderBottomWidth: 4, borderBottomColor: colors.goldEdge, alignItems: 'center' },
+  ctaText: { color: '#1a2a16', fontSize: 16, fontFamily: fonts.extraBold, letterSpacing: 0.5 },
   errorBox: { backgroundColor: 'rgba(224,62,82,0.12)', borderRadius: 12, padding: 12, marginTop: 8, borderWidth: 1, borderColor: 'rgba(224,62,82,0.25)' },
   errorText: { color: '#ff8a98', fontSize: 14, lineHeight: 20 },
 });

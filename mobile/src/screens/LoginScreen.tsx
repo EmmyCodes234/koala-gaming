@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, TextInput, Pressable, KeyboardAvoidingView, Pla
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/RootNavigator';
 import { useAuth } from '@/auth/AuthContext';
-import { colors } from '@/theme/tokens';
+import { colors, fonts } from '@/theme/tokens';
 import { KoalaMark } from '@/components/KoalaMark';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Login'>;
@@ -79,19 +79,19 @@ const styles = StyleSheet.create({
   container: { flexGrow: 1, paddingHorizontal: 28, paddingTop: 90, paddingBottom: 40 },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 32 },
   badge: { width: 54, height: 54, borderRadius: 16, backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center' },
-  wordmark: { fontSize: 34, fontWeight: '800', color: colors.ink, letterSpacing: -0.5 },
+  wordmark: { fontSize: 34, fontFamily: fonts.extraBold, color: colors.ink, letterSpacing: -0.5 },
   dot: { color: colors.gold },
-  title: { fontSize: 34, fontWeight: '800', color: colors.ink, letterSpacing: -0.5, marginBottom: 8 },
-  sub: { fontSize: 16, lineHeight: 24, color: '#b9cdc3', marginBottom: 22 },
-  label: { color: '#9bb8a9', fontSize: 12, fontWeight: '800', letterSpacing: 1.1, marginBottom: 8, marginTop: 10 },
+  title: { fontSize: 34, fontFamily: fonts.extraBold, color: colors.ink, letterSpacing: -0.5, marginBottom: 8 },
+  sub: { fontSize: 16, lineHeight: 24, color: colors.ink2, marginBottom: 22 },
+  label: { color: colors.muted, fontSize: 12, fontFamily: fonts.extraBold, letterSpacing: 1.1, marginBottom: 8, marginTop: 10 },
   input: {
-    backgroundColor: colors.surface2, color: colors.ink, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 15,
+    backgroundColor: colors.rail, color: colors.ink, borderRadius: 10, paddingHorizontal: 16, paddingVertical: 15,
     fontSize: 16, borderWidth: 1, borderColor: colors.lineStrong,
   },
-  cta: { marginTop: 26, backgroundColor: colors.gold, borderRadius: 16, paddingVertical: 17, alignItems: 'center' },
-  ctaText: { color: '#1a2a16', fontSize: 16, fontWeight: '800', letterSpacing: 0.5 },
-  link: { color: '#b9cdc3', fontSize: 15, textAlign: 'center' },
-  linkGold: { color: colors.goldInk, fontWeight: '700' },
+  cta: { marginTop: 26, backgroundColor: colors.gold, borderRadius: 12, paddingVertical: 13, borderBottomWidth: 4, borderBottomColor: colors.goldEdge, alignItems: 'center' },
+  ctaText: { color: '#1a2a16', fontSize: 16, fontFamily: fonts.extraBold, letterSpacing: 0.5 },
+  link: { color: colors.ink2, fontSize: 15, textAlign: 'center' },
+  linkGold: { color: colors.goldInk, fontFamily: fonts.bold },
   errorBox: { backgroundColor: 'rgba(224,62,82,0.12)', borderRadius: 12, padding: 12, marginBottom: 10, borderWidth: 1, borderColor: 'rgba(224,62,82,0.25)' },
   errorText: { color: '#ff8a98', fontSize: 14, lineHeight: 20 },
 });
