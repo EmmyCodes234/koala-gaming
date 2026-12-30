@@ -89,6 +89,7 @@ const SCENES: Record<string, Scene> = {
   all_formats: { mood: "happy", accessory: "none", prop: "boomerang" },
   two_lexicons: { mood: "happy", accessory: "none", prop: "twoTiles" },
   host_first: { mood: "happy", accessory: "none", prop: "podium" },
+  beta_tester: { mood: "proud", accessory: "headband", prop: "blossomSilver" },
 };
 
 function Garland({ furId }: { furId: string }) {
@@ -538,6 +539,11 @@ const PATRON_ART: Record<string, string> = Object.fromEntries(
   PATRON_TIERS.map((tier) => [tier.badgeId, tier.badgeArt]),
 );
 
+const BADGE_ART: Record<string, string> = {
+  ...PATRON_ART,
+  beta_tester: "/badges/beta-tester.webp",
+};
+
 export function BadgeArt({
   badgeId,
   size = 40,
@@ -547,11 +553,11 @@ export function BadgeArt({
   size?: number;
   className?: string;
 }) {
-  const patronSrc = PATRON_ART[badgeId];
-  if (patronSrc) {
+  const artSrc = BADGE_ART[badgeId];
+  if (artSrc) {
     return (
       <img
-        src={patronSrc}
+        src={artSrc}
         alt=""
         width={size}
         height={size}

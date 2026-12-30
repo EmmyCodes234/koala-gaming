@@ -537,6 +537,16 @@ export const BADGES: Record<string, BadgeDefinition> = {
     priority: 406,
     family: "events",
   },
+  beta_tester: {
+    id: "beta_tester",
+    name: "Beta Tester",
+    description: "Helped test Koala before the crowd arrived.",
+    rarity: "rare",
+    kind: "badge",
+    symbol: "star",
+    priority: 550,
+    family: "events",
+  },
 };
 
 export const TROPHY_IDS = Object.values(BADGES)
