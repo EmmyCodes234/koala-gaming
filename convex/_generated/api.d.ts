@@ -9,6 +9,7 @@
  */
 
 import type * as chat from "../chat.js";
+import type * as clubs from "../clubs.js";
 import type * as crons from "../crons.js";
 import type * as donations from "../donations.js";
 import type * as games from "../games.js";
@@ -29,6 +30,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   chat: typeof chat;
+  clubs: typeof clubs;
   crons: typeof crons;
   donations: typeof donations;
   games: typeof games;

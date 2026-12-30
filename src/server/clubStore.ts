@@ -159,11 +159,11 @@ async function memberFromUser(clubId: string, user: PublicUser, role: ClubRole, 
 }
 
 export async function listClubs(limit = 120): Promise<ClubListItem[]> {
-  const rows = await convexQuery<ClubRecord[]>((api as any).clubs.list, { limit });
+  const rows = await convexQuery<ClubRecord[]>(api.clubs.list, { limit });
   const out: ClubListItem[] = [];
   for (const club of rows) {
     if (club.visibility !== "public") continue;
-    const members = await convexQuery<ClubMemberRecord[]>((api as any).clubs.listMembers, { clubId: club.id });
+    const members = await convexQuery<ClubMemberRecord[]>(api.clubs.listMembers, { clubId: club.id });
     const activeCount = members.filter((m) => m.status === "active").length;
     out.push({ ...club, memberCount: activeCount });
   }
@@ -171,10 +171,10 @@ export async function listClubs(limit = 120): Promise<ClubListItem[]> {
 }
 
 export async function listMyClubs(userId: string): Promise<ClubListItem[]> {
-  const rows = await convexQuery<(ClubRecord & { myRole?: ClubRole; myStatus?: ClubMemberStatus })[]>((api as any).clubs.listForUser, { userId });
+  const rows = await convexQuery<(ClubRecord & { myRole?: ClubRole; myStatus?: ClubMemberStatus })[]>(api.clubs.listForUser, { userId });
   const out: ClubListItem[] = [];
   for (const club of rows) {
-    const members = await convexQuery<ClubMemberRecord[]>((api as any).clubs.listMembers, { clubId: club.id });
+    const members = await convexQuery<ClubMemberRecord[]>(api.clubs.listMembers, { clubId: club.id });
     const activeCount = members.filter((m) => m.status === "active").length;
     out.push({ ...club, memberCount: activeCount });
   }
@@ -182,7 +182,7 @@ export async function listMyClubs(userId: string): Promise<ClubListItem[]> {
 }
 
 export async function getClubBySlug(slug: string): Promise<ClubRecord | null> {
-  return await convexQuery<ClubRecord | null>((api as any).clubs.getBySlug, { slug });
+  return await convexQuery<ClubRecord | null>(api.clubs.getBySlug, { slug });
 }
 
 export async function getClubRoom(slug: string, viewerUserId?: string): Promise<ClubRoomSnapshot | null> {
@@ -193,7 +193,7 @@ export async function getClubRoom(slug: string, viewerUserId?: string): Promise<
     members: ClubMemberRecord[];
     messages: ClubMessageRecord[];
     announcements: ClubAnnouncementRecord[];
-  } | null>((api as any).clubs.getRoomBundle, { clubId: club.id });
+  } | null>(api.clubs.getRoomBundle, { clubId: club.id });
   if (!bundle) return null;
 
   const members = [...bundle.members].sort((a, b) => {
@@ -249,14 +249,14 @@ export async function createClub(actor: PublicUser, input: {
   const defaults = normalizeDefaults(input.defaults);
   const nameLower = name.toLowerCase();
 
-  const existing = await convexQuery<ClubRecord[]>((api as any).clubs.list, { limit: 200 });
+  const existing = await convexQuery<ClubRecord[]>(api.clubs.list, { limit: 200 });
   const dup = existing.find((c) => c.nameLower === nameLower);
   if (dup) return { club: dup, created: false, reason: "NAME_TAKEN" };
 
   const base = slugify(name);
   let slug = base;
   for (let i = 0; i < 5; i++) {
-    const taken = await convexQuery<ClubRecord | null>((api as any).clubs.getBySlug, { slug });
+    const taken = await convexQuery<ClubRecord | null>(api.clubs.getBySlug, { slug });
     if (!taken) break;
     slug = `${base}-${crypto.randomBytes(2).toString("hex")}`;
   }
@@ -279,10 +279,10 @@ export async function createClub(actor: PublicUser, input: {
     createdAt: now,
     updatedAt: now,
   };
-  await convexMutation((api as any).clubs.upsert, { club });
+  await convexMutation(api.clubs.upsert, { club });
   const ownerMember = await memberFromUser(club.id, actor, "owner", "active");
-  await convexMutation((api as any).clubs.upsertMember, { member: ownerMember });
-  await convexMutation((api as any).clubs.appendAudit, {
+  await convexMutation(api.clubs.upsertMember, { member: ownerMember });
+  await convexMutation(api.clubs.appendAudit, {
     entry: {
       id: uid("ca"),
       clubId: club.id,
@@ -299,7 +299,7 @@ export async function joinClub(slug: string, actor: PublicUser): Promise<{ ok: b
   if (actor.isGuest) return { ok: false, status: "pending", error: "SIGN_IN_REQUIRED" };
   const club = await getClubBySlug(slug);
   if (!club) return { ok: false, status: "pending", error: "NOT_FOUND" };
-  const existing = await convexQuery<ClubMemberRecord | null>((api as any).clubs.getMember, { clubId: club.id, userId: actor.id });
+  const existing = await convexQuery<ClubMemberRecord | null>(api.clubs.getMember, { clubId: club.id, userId: actor.id });
   if (existing && existing.status === "active") return { ok: true, status: "already" };
   if (existing && existing.status === "pending") return { ok: true, status: "pending" };
   if (existing && existing.status === "banned") return { ok: false, status: "banned", error: "BANNED" };
@@ -311,8 +311,8 @@ export async function joinClub(slug: string, actor: PublicUser): Promise<{ ok: b
     : await memberFromUser(club.id, actor, club.ownerUserId === actor.id ? "owner" : "member", status);
   member.status = status;
   member.updatedAt = now;
-  await convexMutation((api as any).clubs.upsertMember, { member });
-  await convexMutation((api as any).clubs.appendAudit, {
+  await convexMutation(api.clubs.upsertMember, { member });
+  await convexMutation(api.clubs.appendAudit, {
     entry: { id: uid("ca"), clubId: club.id, kind: status === "pending" ? "join_requested" : "member_joined", actorUserId: actor.id, actorHandle: actor.handle, createdAt: now },
   });
   return { ok: true, status };
@@ -322,12 +322,12 @@ export async function leaveClub(slug: string, actor: PublicUser): Promise<{ ok: 
   const club = await getClubBySlug(slug);
   if (!club) return { ok: false, error: "NOT_FOUND" };
   if (club.ownerUserId === actor.id) return { ok: false, error: "OWNER_CANNOT_LEAVE" };
-  const existing = await convexQuery<ClubMemberRecord | null>((api as any).clubs.getMember, { clubId: club.id, userId: actor.id });
+  const existing = await convexQuery<ClubMemberRecord | null>(api.clubs.getMember, { clubId: club.id, userId: actor.id });
   if (!existing) return { ok: true };
-  await convexMutation((api as any).clubs.upsertMember, {
+  await convexMutation(api.clubs.upsertMember, {
     member: { ...existing, status: "left" as ClubMemberStatus, role: "member", updatedAt: Date.now() },
   });
-  await convexMutation((api as any).clubs.appendAudit, {
+  await convexMutation(api.clubs.appendAudit, {
     entry: { id: uid("ca"), clubId: club.id, kind: "member_left", actorUserId: actor.id, actorHandle: actor.handle, createdAt: Date.now() },
   });
   return { ok: true };
@@ -341,16 +341,16 @@ export async function setClubMemberStatus(
 ): Promise<{ ok: boolean; error?: string }> {
   const club = await getClubBySlug(slug);
   if (!club) return { ok: false, error: "NOT_FOUND" };
-  const actorMember = await convexQuery<ClubMemberRecord | null>((api as any).clubs.getMember, { clubId: club.id, userId: actor.id });
+  const actorMember = await convexQuery<ClubMemberRecord | null>(api.clubs.getMember, { clubId: club.id, userId: actor.id });
   if (!canManage(club, actorMember)) return { ok: false, error: "FORBIDDEN" };
   if (targetUserId === club.ownerUserId) return { ok: false, error: "CANNOT_MODIFY_OWNER" };
-  const target = await convexQuery<ClubMemberRecord | null>((api as any).clubs.getMember, { clubId: club.id, userId: targetUserId });
+  const target = await convexQuery<ClubMemberRecord | null>(api.clubs.getMember, { clubId: club.id, userId: targetUserId });
   if (!target) return { ok: false, error: "NOT_FOUND" };
   if (target.role === "director" && actorMember?.role !== "owner" && actor.id !== club.ownerUserId) {
     return { ok: false, error: "FORBIDDEN" };
   }
-  await convexMutation((api as any).clubs.upsertMember, { member: { ...target, status, updatedAt: Date.now() } });
-  await convexMutation((api as any).clubs.appendAudit, {
+  await convexMutation(api.clubs.upsertMember, { member: { ...target, status, updatedAt: Date.now() } });
+  await convexMutation(api.clubs.appendAudit, {
     entry: { id: uid("ca"), clubId: club.id, kind: status === "active" ? "member_approved" : "member_banned", actorUserId: actor.id, actorHandle: actor.handle, targetUserId, createdAt: Date.now() },
   });
   return { ok: true };
@@ -366,10 +366,10 @@ export async function setClubMemberRole(
   if (!club) return { ok: false, error: "NOT_FOUND" };
   if (!canOwner(club, actor)) return { ok: false, error: "FORBIDDEN" };
   if (targetUserId === club.ownerUserId) return { ok: false, error: "CANNOT_MODIFY_OWNER" };
-  const target = await convexQuery<ClubMemberRecord | null>((api as any).clubs.getMember, { clubId: club.id, userId: targetUserId });
+  const target = await convexQuery<ClubMemberRecord | null>(api.clubs.getMember, { clubId: club.id, userId: targetUserId });
   if (!target || target.status !== "active") return { ok: false, error: "NOT_FOUND" };
-  await convexMutation((api as any).clubs.upsertMember, { member: { ...target, role, updatedAt: Date.now() } });
-  await convexMutation((api as any).clubs.appendAudit, {
+  await convexMutation(api.clubs.upsertMember, { member: { ...target, role, updatedAt: Date.now() } });
+  await convexMutation(api.clubs.appendAudit, {
     entry: { id: uid("ca"), clubId: club.id, kind: "member_role_changed", actorUserId: actor.id, actorHandle: actor.handle, targetUserId, role, createdAt: Date.now() },
   });
   return { ok: true };
@@ -378,12 +378,12 @@ export async function setClubMemberRole(
 export async function postClubMessage(slug: string, actor: PublicUser, body: string): Promise<{ ok: boolean; error?: string }> {
   const club = await getClubBySlug(slug);
   if (!club) return { ok: false, error: "NOT_FOUND" };
-  const member = await convexQuery<ClubMemberRecord | null>((api as any).clubs.getMember, { clubId: club.id, userId: actor.id });
+  const member = await convexQuery<ClubMemberRecord | null>(api.clubs.getMember, { clubId: club.id, userId: actor.id });
   if (!member || member.status !== "active") return { ok: false, error: "FORBIDDEN" };
   const text = cleanText(body, 800);
   if (!text) return { ok: false, error: "EMPTY" };
   const now = Date.now();
-  await convexMutation((api as any).clubs.postMessage, {
+  await convexMutation(api.clubs.postMessage, {
     message: {
       id: uid("cm"),
       clubId: club.id,
@@ -405,13 +405,13 @@ export async function postClubAnnouncement(
 ): Promise<{ ok: boolean; error?: string }> {
   const club = await getClubBySlug(slug);
   if (!club) return { ok: false, error: "NOT_FOUND" };
-  const member = await convexQuery<ClubMemberRecord | null>((api as any).clubs.getMember, { clubId: club.id, userId: actor.id });
+  const member = await convexQuery<ClubMemberRecord | null>(api.clubs.getMember, { clubId: club.id, userId: actor.id });
   if (!canManage(club, member)) return { ok: false, error: "FORBIDDEN" };
   const title = cleanText(input.title, 100);
   const body = cleanText(input.body, 2000);
   if (!title || !body) return { ok: false, error: "INVALID" };
   const now = Date.now();
-  await convexMutation((api as any).clubs.postAnnouncement, {
+  await convexMutation(api.clubs.postAnnouncement, {
     announcement: {
       id: uid("can"),
       clubId: club.id,
@@ -431,9 +431,9 @@ export async function postClubAnnouncement(
 export async function deleteClubAnnouncement(slug: string, actor: PublicUser, announcementId: string): Promise<{ ok: boolean; error?: string }> {
   const club = await getClubBySlug(slug);
   if (!club) return { ok: false, error: "NOT_FOUND" };
-  const member = await convexQuery<ClubMemberRecord | null>((api as any).clubs.getMember, { clubId: club.id, userId: actor.id });
+  const member = await convexQuery<ClubMemberRecord | null>(api.clubs.getMember, { clubId: club.id, userId: actor.id });
   if (!canManage(club, member)) return { ok: false, error: "FORBIDDEN" };
-  await convexMutation((api as any).clubs.removeAnnouncement, { clubId: club.id, id: announcementId });
+  await convexMutation(api.clubs.removeAnnouncement, { clubId: club.id, id: announcementId });
   return { ok: true };
 }
 
@@ -444,7 +444,7 @@ export async function updateClub(
 ): Promise<{ ok: boolean; error?: string }> {
   const club = await getClubBySlug(slug);
   if (!club) return { ok: false, error: "NOT_FOUND" };
-  const member = await convexQuery<ClubMemberRecord | null>((api as any).clubs.getMember, { clubId: club.id, userId: actor.id });
+  const member = await convexQuery<ClubMemberRecord | null>(api.clubs.getMember, { clubId: club.id, userId: actor.id });
   if (!canManage(club, member)) return { ok: false, error: "FORBIDDEN" };
   const name = patch.name !== undefined ? cleanText(patch.name, 60) : club.name;
   if (name.length < 3) return { ok: false, error: "INVALID" };
@@ -460,6 +460,6 @@ export async function updateClub(
     defaults: patch.defaults ? normalizeDefaults({ ...club.defaults, ...patch.defaults }) : club.defaults,
     updatedAt: Date.now(),
   };
-  await convexMutation((api as any).clubs.upsert, { club: next, expectedUpdatedAt: club.updatedAt });
+  await convexMutation(api.clubs.upsert, { club: next, expectedUpdatedAt: club.updatedAt });
   return { ok: true };
 }
