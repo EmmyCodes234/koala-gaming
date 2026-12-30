@@ -308,6 +308,27 @@ export const postAnnouncement = mutation({
   },
 });
 
+export const updateAnnouncement = mutation({
+  args: { serverKey: v.string(), clubId: v.string(), id: v.string(), patch: v.any() },
+  handler: async (ctx, args) => {
+    assertServerKey(args.serverKey);
+    const row = await ctx.db
+      .query("clubAnnouncements")
+      .withIndex("by_public_id", (q) => q.eq("id", args.id))
+      .unique();
+    if (!row || row.clubId !== args.clubId) throw new Error("NOT_FOUND");
+    const patch = clean(args.patch as AnyRecord) as AnyRecord;
+    const next = clean({ ...((row.data ?? {}) as AnyRecord), ...patch, updatedAt: Date.now() });
+    await ctx.db.patch(row._id, {
+      data: next,
+      pinned: Boolean((next as AnyRecord).pinned),
+      updatedAt: Date.now(),
+    });
+    await touchClub(ctx, args.clubId, Date.now());
+    return true;
+  },
+});
+
 export const removeAnnouncement = mutation({
   args: { serverKey: v.string(), clubId: v.string(), id: v.string() },
   handler: async (ctx, args) => {
@@ -319,6 +340,25 @@ export const removeAnnouncement = mutation({
     if (!row || row.clubId !== args.clubId) return false;
     await ctx.db.delete(row._id);
     await touchClub(ctx, args.clubId, Date.now());
+    return true;
+  },
+});
+
+export const deleteClub = mutation({
+  args: { serverKey: v.string(), clubId: v.string() },
+  handler: async (ctx, args) => {
+    assertServerKey(args.serverKey);
+    const club = await ctx.db.query("clubs").withIndex("by_public_id", (q) => q.eq("id", args.clubId)).unique();
+    if (!club) return false;
+    const members = await ctx.db.query("clubMembers").withIndex("by_clubId", (q) => q.eq("clubId", args.clubId)).take(500);
+    for (const row of members) await ctx.db.delete(row._id);
+    const messages = await ctx.db.query("clubMessages").withIndex("by_clubId_and_createdAt", (q) => q.eq("clubId", args.clubId)).take(500);
+    for (const row of messages) await ctx.db.delete(row._id);
+    const anns = await ctx.db.query("clubAnnouncements").withIndex("by_clubId_and_createdAt", (q) => q.eq("clubId", args.clubId)).take(500);
+    for (const row of anns) await ctx.db.delete(row._id);
+    const audit = await ctx.db.query("clubAudit").withIndex("by_clubId_and_createdAt", (q) => q.eq("clubId", args.clubId)).take(500);
+    for (const row of audit) await ctx.db.delete(row._id);
+    await ctx.db.delete(club._id);
     return true;
   },
 });

@@ -588,3 +588,31 @@ export async function clearClubLogo(slug: string, actor: PublicUser): Promise<{ 
   await convexMutation(api.clubs.clearLogo, { clubId: club.id });
   return { ok: true };
 }
+export async function updateClubAnnouncement(
+  slug: string,
+  actor: PublicUser,
+  announcementId: string,
+  input: { title: string; body: string; pinned?: boolean },
+): Promise<{ ok: boolean; error?: string }> {
+  const club = await getClubBySlug(slug);
+  if (!club) return { ok: false, error: "NOT_FOUND" };
+  const member = await convexQuery<ClubMemberRecord | null>(api.clubs.getMember, { clubId: club.id, userId: actor.id });
+  if (!canManage(club, member)) return { ok: false, error: "FORBIDDEN" };
+  const title = cleanText(input.title, 100);
+  const body = cleanText(input.body, 2000);
+  if (!title || !body) return { ok: false, error: "INVALID" };
+  await convexMutation(api.clubs.updateAnnouncement, {
+    clubId: club.id,
+    id: announcementId,
+    patch: { title, body, pinned: input.pinned === true, updatedAt: Date.now() },
+  });
+  return { ok: true };
+}
+
+export async function deleteClub(slug: string, actor: PublicUser): Promise<{ ok: boolean; error?: string }> {
+  const club = await getClubBySlug(slug);
+  if (!club) return { ok: false, error: "NOT_FOUND" };
+  if (!canOwner(club, actor)) return { ok: false, error: "FORBIDDEN" };
+  await convexMutation(api.clubs.deleteClub, { clubId: club.id });
+  return { ok: true };
+}

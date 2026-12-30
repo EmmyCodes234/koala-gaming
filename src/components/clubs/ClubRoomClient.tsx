@@ -31,6 +31,36 @@ function clubInitials(name: string): string {
   return letters.replace(/,/g, "").toUpperCase().slice(0, 2) || "K";
 }
 
+async function compressClubLogo(file: File): Promise<Blob> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("IMAGE_LOAD_FAILED"));
+      el.src = url;
+    });
+    const max = 512;
+    const scale = Math.min(1, max / Math.max(img.naturalWidth || img.width, img.naturalHeight || img.height));
+    const w = Math.max(1, Math.round((img.naturalWidth || img.width) * scale));
+    const h = Math.max(1, Math.round((img.naturalHeight || img.height) * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("CANVAS_UNAVAILABLE");
+    ctx.clearRect(0, 0, w, h);
+    ctx.drawImage(img, 0, 0, w, h);
+    const blob: Blob | null = await new Promise((resolve) => canvas.toBlob(resolve, "image/webp", 0.82));
+    if (!blob) throw new Error("COMPRESS_FAILED");
+    // If compression somehow made it bigger (rare), fall back to original when small.
+    if (blob.size > file.size && file.size < 300 * 1024) return file;
+    return blob;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 function ClubCrest({ name, logoUrl, accent, size = 72 }: { name: string; logoUrl?: string; accent: ClubAccent; size?: number }) {
   const a = ACCENTS[accent] ?? ACCENTS.gold;
   if (logoUrl) {
@@ -62,6 +92,25 @@ export function ClubRoomClient({ slug }: { slug: string }) {
   const [annTitle, setAnnTitle] = useState("");
   const [annBody, setAnnBody] = useState("");
   const [annPinned, setAnnPinned] = useState(false);
+  const [editingAnnId, setEditingAnnId] = useState<string | null>(null);
+  const [editAnnTitle, setEditAnnTitle] = useState("");
+  const [editAnnBody, setEditAnnBody] = useState("");
+  const [editAnnPinned, setEditAnnPinned] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [sName, setSName] = useState("");
+  const [sDescription, setSDescription] = useState("");
+  const [sMotto, setSMotto] = useState("");
+  const [sRhythm, setSRhythm] = useState("");
+  const [sCity, setSCity] = useState("");
+  const [sAccent, setSAccent] = useState<ClubAccent>("gold");
+  const [sVisibility, setSVisibility] = useState<"public" | "private">("public");
+  const [sJoinMode, setSJoinMode] = useState<"open" | "approval">("open");
+  const [sDictionary, setSDictionary] = useState<"CSW24" | "NWL23">("CSW24");
+  const [sMinutes, setSMinutes] = useState(15);
+  const [sOt, setSOt] = useState(5);
+  const [sChallenge, setSChallenge] = useState("double");
+  const [sRated, setSRated] = useState(true);
+  const [sVegas, setSVegas] = useState(false);
   const logoInputRef = useRef<HTMLInputElement | null>(null);
 
   const load = useCallback(async () => {
@@ -148,6 +197,103 @@ export function ClubRoomClient({ slug }: { slug: string }) {
     }
   }
 
+  function openSettings() {
+    if (!room) return;
+    const c = room.club;
+    setSName(c.name);
+    setSDescription(c.description ?? "");
+    setSMotto(c.motto ?? "");
+    setSRhythm(c.meetingRhythm ?? "");
+    setSCity(c.city ?? "");
+    setSAccent(c.accent ?? "gold");
+    setSVisibility(c.visibility);
+    setSJoinMode(c.joinMode);
+    setSDictionary(c.defaults.dictionary);
+    setSMinutes(c.defaults.minutesPerSide);
+    setSOt(c.defaults.overtimeMinutes);
+    setSChallenge(c.defaults.challengeRule);
+    setSRated(c.defaults.rated);
+    setSVegas(c.defaults.vegasScoring);
+    setSettingsOpen(true);
+  }
+
+  async function saveSettings(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy("settings");
+    try {
+      const res = await fetch(`/api/clubs/${encodeURIComponent(slug)}`, {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: sName,
+          description: sDescription,
+          motto: sMotto,
+          meetingRhythm: sRhythm,
+          city: sCity,
+          accent: sAccent,
+          visibility: sVisibility,
+          joinMode: sJoinMode,
+          defaults: { dictionary: sDictionary, minutesPerSide: sMinutes, overtimeMinutes: sOt, challengeRule: sChallenge, rated: sRated, vegasScoring: sVegas, incrementSec: 0 },
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        window.alert(typeof json.error === "string" ? json.error : "Could not save settings.");
+        return;
+      }
+      setSettingsOpen(false);
+      await load();
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function doDeleteClub() {
+    if (!room) return;
+    if (!confirm(`Delete "${room.club.name}"? This removes the club room, members, chat, and announcements.`)) return;
+    setBusy("delete-club");
+    try {
+      const res = await fetch(`/api/clubs/${encodeURIComponent(slug)}`, { method: "DELETE", credentials: "same-origin" });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        window.alert(typeof json.error === "string" ? json.error : "Could not delete club.");
+        return;
+      }
+      window.location.href = "/clubs";
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  function startEditAnnouncement(a: { id: string; title: string; body: string; pinned: boolean }) {
+    setEditingAnnId(a.id);
+    setEditAnnTitle(a.title);
+    setEditAnnBody(a.body);
+    setEditAnnPinned(a.pinned);
+  }
+
+  async function saveAnnouncementEdit(id: string) {
+    setBusy(`edit-${id}`);
+    try {
+      const res = await fetch(`/api/clubs/${encodeURIComponent(slug)}/announcements`, {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, title: editAnnTitle, body: editAnnBody, pinned: editAnnPinned }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        window.alert(typeof json.error === "string" ? json.error : "Could not update announcement.");
+        return;
+      }
+      setEditingAnnId(null);
+      await load();
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function onLogoFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = "";
@@ -156,12 +302,13 @@ export function ClubRoomClient({ slug }: { slug: string }) {
       window.alert("Use a PNG, JPG, or WebP image.");
       return;
     }
-    if (file.size > 2 * 1024 * 1024) {
-      window.alert("Logo must be 2 MB or smaller.");
+    if (file.size > 8 * 1024 * 1024) {
+      window.alert("Image is too large.");
       return;
     }
     setBusy("logo");
     try {
+      const compressed = await compressClubLogo(file);
       const prep = await fetch(`/api/clubs/${encodeURIComponent(slug)}/logo`, {
         method: "POST",
         credentials: "same-origin",
@@ -175,8 +322,8 @@ export function ClubRoomClient({ slug }: { slug: string }) {
       }
       const upload = await fetch(prepJson.uploadUrl, {
         method: "POST",
-        headers: { "Content-Type": file.type },
-        body: file,
+        headers: { "Content-Type": compressed.type },
+        body: compressed,
       });
       const uploadJson = await upload.json().catch(() => ({}));
       const storageId = typeof uploadJson.storageId === "string" ? uploadJson.storageId : null;
@@ -299,6 +446,9 @@ export function ClubRoomClient({ slug }: { slug: string }) {
                       Remove
                     </button>
                   ) : null}
+                  <button type="button" onClick={openSettings} className="inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-[11px] border border-line-strong bg-surface px-3 text-[12px] font-bold text-ink hover:bg-surface-2">
+                    Club settings
+                  </button>
                 </>
               ) : null}
               {!isPrivateShell && !isBlocked ? (
@@ -339,11 +489,78 @@ export function ClubRoomClient({ slug }: { slug: string }) {
           </div>
         </div>
 
+        {settingsOpen && isDirector ? (
+          <section className="mt-6 rounded-[18px] border border-line bg-surface p-5">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h2 className="text-[16px] font-extrabold text-ink">Club settings</h2>
+                <p className="mt-1 text-[12.5px] text-muted">Manage your club?s identity, access, and default table rules.</p>
+              </div>
+              <button type="button" onClick={() => setSettingsOpen(false)} className="cursor-pointer text-[12px] font-bold text-muted hover:text-ink">Close</button>
+            </div>
+            <form onSubmit={saveSettings} className="mt-4 space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="block"><div className="mb-1.5 text-[12px] font-bold text-muted">Club name</div><input value={sName} onChange={(e) => setSName(e.target.value)} maxLength={60} className={inputClass} /></label>
+                <label className="block"><div className="mb-1.5 text-[12px] font-bold text-muted">Motto</div><input value={sMotto} onChange={(e) => setSMotto(e.target.value)} maxLength={80} className={inputClass} placeholder="Play sharp. Play fair." /></label>
+              </div>
+              <label className="block"><div className="mb-1.5 text-[12px] font-bold text-muted">Description</div><textarea value={sDescription} onChange={(e) => setSDescription(e.target.value)} maxLength={500} rows={3} className={inputClass} /></label>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="block"><div className="mb-1.5 text-[12px] font-bold text-muted">Meeting rhythm</div><input value={sRhythm} onChange={(e) => setSRhythm(e.target.value)} maxLength={60} className={inputClass} placeholder="Tuesdays 7pm" /></label>
+                <label className="block"><div className="mb-1.5 text-[12px] font-bold text-muted">City</div><input value={sCity} onChange={(e) => setSCity(e.target.value)} maxLength={60} className={inputClass} /></label>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-3">
+                <label className="block"><div className="mb-1.5 text-[12px] font-bold text-muted">Colour</div>
+                  <select value={sAccent} onChange={(e) => setSAccent(e.target.value as ClubAccent)} className={inputClass}>
+                    <option value="gold">Gold</option><option value="emerald">Emerald</option><option value="sky">Sky</option><option value="crimson">Crimson</option><option value="slate">Slate</option>
+                  </select>
+                </label>
+                <label className="block"><div className="mb-1.5 text-[12px] font-bold text-muted">Visibility</div>
+                  <select value={sVisibility} onChange={(e) => setSVisibility(e.target.value as "public" | "private")} className={inputClass}>
+                    <option value="public">Public</option><option value="private">Private</option>
+                  </select>
+                </label>
+                <label className="block"><div className="mb-1.5 text-[12px] font-bold text-muted">Join mode</div>
+                  <select value={sJoinMode} onChange={(e) => setSJoinMode(e.target.value as "open" | "approval")} className={inputClass}>
+                    <option value="open">Open</option><option value="approval">Approval</option>
+                  </select>
+                </label>
+              </div>
+              <div className="rounded-[14px] border border-line bg-rail/35 p-4">
+                <div className="text-[12px] font-extrabold tracking-[0.08em] text-muted-2 uppercase">Default table rules</div>
+                <div className="mt-3 grid gap-4 sm:grid-cols-3">
+                  <label className="block"><div className="mb-1.5 text-[12px] font-bold text-muted">Dictionary</div>
+                    <select value={sDictionary} onChange={(e) => setSDictionary(e.target.value as "CSW24" | "NWL23")} className={inputClass}><option value="CSW24">CSW24</option><option value="NWL23">NWL23</option></select>
+                  </label>
+                  <label className="block"><div className="mb-1.5 text-[12px] font-bold text-muted">Minutes</div><input type="number" min={1} max={60} value={sMinutes} onChange={(e) => setSMinutes(Number(e.target.value))} className={inputClass} /></label>
+                  <label className="block"><div className="mb-1.5 text-[12px] font-bold text-muted">Overtime (min)</div><input type="number" min={0} max={15} value={sOt} onChange={(e) => setSOt(Number(e.target.value))} className={inputClass} /></label>
+                </div>
+                <div className="mt-3 grid gap-4 sm:grid-cols-3">
+                  <label className="block"><div className="mb-1.5 text-[12px] font-bold text-muted">Challenge</div>
+                    <select value={sChallenge} onChange={(e) => setSChallenge(e.target.value)} className={inputClass}>
+                      <option value="double">Double</option><option value="five">5-point</option><option value="single">Single</option><option value="void">Void</option>
+                    </select>
+                  </label>
+                  <label className="mt-6 inline-flex items-center gap-2 text-[13px] font-semibold text-ink"><input type="checkbox" checked={sRated} onChange={(e) => setSRated(e.target.checked)} /> Rated</label>
+                  <label className="mt-6 inline-flex items-center gap-2 text-[13px] font-semibold text-ink"><input type="checkbox" checked={sVegas} onChange={(e) => setSVegas(e.target.checked)} /> Vegas scoring</label>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <button type="submit" disabled={busy === "settings"} className="koala-btn-amber inline-flex min-h-[40px] cursor-pointer items-center rounded-[10px] px-4 text-[12.5px] font-extrabold disabled:opacity-60">{busy === "settings" ? "Saving..." : "Save settings"}</button>
+                {club.ownerUserId === user?.id ? (
+                  <button type="button" disabled={busy === "delete-club"} onClick={() => void doDeleteClub()} className="inline-flex min-h-[40px] cursor-pointer items-center rounded-[10px] border border-crimson/30 bg-crimson/10 px-4 text-[12.5px] font-bold text-crimson-ink disabled:opacity-60">
+                    {busy === "delete-club" ? "Deleting..." : "Delete club"}
+                  </button>
+                ) : null}
+              </div>
+            </form>
+          </section>
+        ) : null}
+
         {isPrivateShell ? (
           <div className="mt-6 rounded-[18px] border border-line bg-surface p-6">
             <h2 className="text-[18px] font-extrabold text-ink">This club is private</h2>
             <p className="mt-2 max-w-[640px] text-[14px] leading-relaxed text-muted">
-              {isPending ? "Your request is with the directors. You’ll get full access once you’re approved." : "Only members can see this club’s board, chat, and events. Ask a director for access or request to join."}
+              {isPending ? "Your request is with the directors. You'll get full access once you're approved." : "Only members can see this club's board, chat, and events. Ask a director for access or request to join."}
             </p>
             <div className="mt-5 grid gap-3 sm:grid-cols-3">
               <div className="rounded-[14px] border border-line bg-rail/30 p-4">
@@ -424,10 +641,27 @@ export function ClubRoomClient({ slug }: { slug: string }) {
                           <p className="mt-1 text-[11.5px] text-muted">@{ann.authorHandle} · {new Date(ann.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</p>
                         </div>
                         {isDirector ? (
-                          <button type="button" onClick={() => deleteAnnouncement(ann.id)} className="cursor-pointer text-[11px] font-bold text-muted hover:text-crimson-ink">Delete</button>
+                          <div className="flex items-center gap-2">
+                            <button type="button" onClick={() => startEditAnnouncement(ann)} className="cursor-pointer text-[11px] font-bold text-muted hover:text-ink">Edit</button>
+                            <button type="button" onClick={() => deleteAnnouncement(ann.id)} className="cursor-pointer text-[11px] font-bold text-muted hover:text-crimson-ink">Delete</button>
+                          </div>
                         ) : null}
                       </div>
-                      <p className="mt-2 whitespace-pre-wrap text-[13px] leading-relaxed text-ink-2">{ann.body}</p>
+                      {editingAnnId === ann.id ? (
+                        <div className="mt-3 space-y-2">
+                          <input value={editAnnTitle} onChange={(e) => setEditAnnTitle(e.target.value)} maxLength={100} className={inputClass} />
+                          <textarea value={editAnnBody} onChange={(e) => setEditAnnBody(e.target.value)} maxLength={2000} rows={3} className={inputClass} />
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <label className="inline-flex items-center gap-2 text-[12px] font-semibold text-muted"><input type="checkbox" checked={editAnnPinned} onChange={(e) => setEditAnnPinned(e.target.checked)} /> Pin to top</label>
+                            <div className="flex items-center gap-2">
+                              <button type="button" onClick={() => setEditingAnnId(null)} className="cursor-pointer text-[12px] font-bold text-muted hover:text-ink">Cancel</button>
+                              <button type="button" disabled={busy === `edit-${ann.id}`} onClick={() => void saveAnnouncementEdit(ann.id)} className="koala-btn-amber inline-flex min-h-[34px] cursor-pointer items-center rounded-[10px] px-3 text-[12px] font-extrabold disabled:opacity-60">{busy === `edit-${ann.id}` ? "Saving..." : "Save"}</button>
+                            </div>
+                          </div>
+                        </div>
+                      ) : (
+                        <p className="mt-2 whitespace-pre-wrap text-[13px] leading-relaxed text-ink-2">{ann.body}</p>
+                      )}
                     </article>
                   ))}
                 </div>
