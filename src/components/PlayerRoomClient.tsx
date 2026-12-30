@@ -1063,6 +1063,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
 
   useEffect(() => {
     if (!game || game.status !== "done" || !prefs.autoOpenAnalyzer) return;
+    if (game.vegasScoring || game.boutMeta) return;
     if (autoAnalyzerRef.current === game.id) return;
     autoAnalyzerRef.current = game.id;
     setAnalyzing(true);
@@ -2066,6 +2067,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
       viewerSeat={mySeat}
       newBadges={finishedGameBadges}
       analyzing={analyzing}
+      canAnalyze={!game.vegasScoring && !game.boutMeta}
       curPly={curPly}
       totalMoves={totalMoves}
       exitHref={
@@ -3285,7 +3287,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                         interactive={game.status === "done"}
                         autoScroll
                         onSelectMove={(ply) => {
-                          setAnalyzing(true);
+                          if (!game.vegasScoring && !game.boutMeta) setAnalyzing(true);
                           setViewPly(ply);
                         }}
                       />
@@ -3395,7 +3397,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   interactive={game.status === "done"}
                   autoScroll
                   onSelectMove={(ply) => {
-                    setAnalyzing(true);
+                    if (!game.vegasScoring && !game.boutMeta) setAnalyzing(true);
                     setViewPly(ply);
                   }}
                 />
