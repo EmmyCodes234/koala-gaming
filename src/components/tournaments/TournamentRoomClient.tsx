@@ -938,7 +938,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
         room.myEntry.status === "removed") &&
       (t.status === "registration" || (t.status === "live" && t.kind === "arena"))
     ) {
-      const full = room.entries.filter((e) => e.status !== "withdrawn").length >= t.capacity;
+      const full = t.capacity > 0 && room.entries.filter((e) => e.status !== "withdrawn").length >= t.capacity;
       return {
         label: full ? "Join waitlist" : "Join event",
         onClick: () => {
@@ -1099,7 +1099,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                   ? myTablePending
                     ? "Your table"
                     : `Round ${t.currentRound} live`
-                  : t.capacity - activePlayersCount <= 0
+                  : t.capacity > 0 && t.capacity - activePlayersCount <= 0
                     ? "Field full"
                     : "Entries open";
   const bannerTitle =
@@ -1121,7 +1121,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                 ? myTablePending
                   ? `Table ${room.myTable!.tableNumber}${myOpponentName ? ` · vs ${myOpponentName}` : ""}`
                   : `${finishedCount} of ${Math.max(1, activeRoundTables.length)} tables finished`
-                : `${activePlayersCount} of ${t.capacity} seats filled`;
+                : t.capacity > 0 ? `${activePlayersCount} of ${t.capacity} seats filled` : `${activePlayersCount} player${activePlayersCount === 1 ? "" : "s"} entered`;
   const bannerSub =
     bannerKind === "champion"
       ? [
@@ -1197,7 +1197,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
             : bannerKind === "checkin"
               ? `${hereCount} here now`
               : bannerKind === "registration"
-                ? `${activePlayersCount}/${t.capacity} entered`
+                ? (t.capacity > 0 ? `${activePlayersCount}/${t.capacity} entered` : `${activePlayersCount} entered`)
                 : bannerKind === "paused"
                   ? "Paused"
                   : "Draft";
@@ -1932,7 +1932,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <div className="text-[15px] font-semibold text-ink">
-                          {activePlayersCount} of {t.capacity} players registered
+                          {t.capacity > 0 ? `${activePlayersCount} of ${t.capacity} players registered` : `${activePlayersCount} player${activePlayersCount === 1 ? "" : "s"} registered`}
                         </div>
                         <p className="mt-1 text-[13px] text-muted">
                           {shownRound !== t.currentRound
@@ -2130,7 +2130,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                 <div className="flex items-center justify-between px-5 py-2.5">
                   <span className="text-muted">Players</span>
                   <span className="font-medium tabular-nums text-ink">
-                    {activePlayersCount} of {t.capacity}
+                    {t.capacity > 0 ? `${activePlayersCount} of ${t.capacity}` : `${activePlayersCount} player${activePlayersCount === 1 ? "" : "s"}`}
                   </span>
                 </div>
                 <div className="flex items-center justify-between px-5 py-2.5">

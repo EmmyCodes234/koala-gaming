@@ -928,7 +928,10 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     if (replayState) return replayState.board;
     const b = { ...game.board };
     for (const d of drafted) {
-      b[`${d.r},${d.c}`] = {
+      const key = `${d.r},${d.c}`;
+      // Never overlay a premove on a square already occupied by a committed play.
+      if (b[key]) continue;
+      b[key] = {
         letter: d.letter,
         points: d.isBlank ? 0 : d.points,
         isBlank: d.isBlank,
@@ -1000,7 +1003,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
       setNotice("Pre-move restored after the challenge.");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [game?.board]);
+  }, [game?.board, game?.updatedAt]);
 
   // Validate drafted placements against Ackee server endpoint.
   // Responses can return out of order on mobile networks: a 6-tile preview

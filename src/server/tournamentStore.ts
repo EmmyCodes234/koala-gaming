@@ -671,7 +671,11 @@ export async function createTournament(
     kind === "arena"
       ? 1
       : Math.max(2, Math.min(15, Math.round(Number(input.totalRounds) || 4)));
-  const capacity = Math.max(4, Math.min(256, Math.round(Number(input.capacity) || 32)));
+  const rawCapacity = input.capacity;
+  const capacity =
+    rawCapacity === undefined || rawCapacity === null || rawCapacity === 0 || rawCapacity === ("" as any)
+      ? 0
+      : Math.max(4, Math.min(256, Math.round(Number(rawCapacity) || 0)));
   const startsAt =
     typeof input.startsAt === "number" && Number.isFinite(input.startsAt)
       ? input.startsAt
@@ -948,7 +952,7 @@ export async function joinTournament(
       e.status !== "waitlisted" &&
       e.status !== "disqualified",
   ).length;
-  const waitlisted = activeCount >= tournament.capacity;
+  const waitlisted = tournament.capacity > 0 && activeCount >= tournament.capacity;
   const status = waitlisted
     ? "waitlisted"
     : tournament.status === "live"
@@ -1127,7 +1131,8 @@ async function promoteFromWaitlist(args: {
     .filter((e) => e.status === "waitlisted")
     .sort((a, b) => a.joinedAt - b.joinedAt);
   for (const candidate of queue) {
-    if (promoted.length >= max || held >= fresh.capacity) break;
+    if (promoted.length >= max) break;
+    if (fresh.capacity > 0 && held >= fresh.capacity) break;
     await mutateEntry(candidate.id, (f) =>
       f.status === "waitlisted" ? { ...f, status: args.asStatus } : null,
     ).catch(() => null);
@@ -4369,8 +4374,12 @@ export async function directorEventControl(input: {
       next.rated = s.rated;
     }
     if (s.capacity !== undefined && !locks.capacity.locked) {
-      const minCap = Math.max(4, bundle.entries.length);
-      next.capacity = Math.max(minCap, Math.min(256, Math.round(s.capacity)));
+      if (s.capacity === 0) {
+        next.capacity = 0;
+      } else {
+        const minCap = Math.max(4, bundle.entries.length);
+        next.capacity = Math.max(minCap, Math.min(256, Math.round(s.capacity)));
+      }
     }
     if (!locks.format.locked) {
       if (s.intent) next.intent = s.intent;

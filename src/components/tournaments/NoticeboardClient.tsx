@@ -74,11 +74,11 @@ function EventCard({
   const stateWord = formatEventStateWord(tournament.status);
   const isLive = tournament.status === "live";
   const isOpen = tournament.status === "registration";
-  const full = tournament.capacity > 0 && playerCount >= tournament.capacity;
-  const pct =
-    tournament.capacity > 0
-      ? Math.min(100, Math.round((playerCount / tournament.capacity) * 100))
-      : 0;
+  const hasCap = tournament.capacity > 0;
+  const full = hasCap && playerCount >= tournament.capacity;
+  const pct = hasCap
+    ? Math.min(100, Math.round((playerCount / tournament.capacity) * 100))
+    : 0;
   const summary = formatTournamentSummaryLine(tournament);
   const pool = tournament.prizes ? prizePoolForPlayers(tournament.prizes, playerCount) : null;
 
@@ -129,15 +129,16 @@ function EventCard({
 
       <div className="mt-3.5 flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="flex min-w-[150px] flex-1 items-center gap-2 sm:flex-none">
-          <div className="h-1.5 w-24 overflow-hidden rounded-full bg-rail" aria-hidden="true">
-            <div
-              className={`h-full rounded-full ${full ? "bg-emerald" : "bg-gold"}`}
-              style={{ width: `${pct}%` }}
-            />
-          </div>
+          {hasCap ? (
+            <div className="h-1.5 w-24 overflow-hidden rounded-full bg-rail" aria-hidden="true">
+              <div
+                className={`h-full rounded-full ${full ? "bg-emerald" : "bg-gold"}`}
+                style={{ width: `${pct}%` }}
+              />
+            </div>
+          ) : null}
           <span className="text-[11.5px] font-semibold whitespace-nowrap tabular-nums text-muted">
-            {playerCount}/{tournament.capacity}
-            {full ? " · Full" : " players"}
+            {hasCap ? `${playerCount}/${tournament.capacity}${full ? " ? Full" : " players"}` : `${playerCount} player${playerCount === 1 ? "" : "s"}`}
           </span>
         </div>
         {tournament.rules.vegasScoring ? (
@@ -186,7 +187,7 @@ export function CreateEventSheet({
   const [kind, setKind] = useState<"swiss" | "round_robin" | "arena">("swiss");
   const [intent, setIntent] = useState<PairingIntent>("similar_records");
   const [totalRounds, setTotalRounds] = useState(4);
-  const [capacity, setCapacity] = useState(16);
+  const [capacity, setCapacity] = useState(0);
   const [rated, setRated] = useState(true);
   const [vegasScoring, setVegasScoring] = useState(false);
   const [dictionary, setDictionary] = useState<DictionaryName>("CSW24");
@@ -552,7 +553,7 @@ export function CreateEventSheet({
                     ? "5-point challenge"
                     : "Void challenge"}{" "}
                 · {overtimeMinutes} min overtime{" "}
-                {kind !== "arena" ? `· ${totalRounds} rounds` : "· 60 min floor"} · up to {capacity} players
+                {kind !== "arena" ? `· ${totalRounds} rounds` : "· 60 min floor"} · {capacity > 0 ? `up to ${capacity} players` : "no player cap"}
               </div>
             </div>
             <button
@@ -701,6 +702,18 @@ export function CreateEventSheet({
                 <div className="mt-3">
                   <div className="text-[12px] font-bold text-muted">Players</div>
                   <div className="mt-1 flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      aria-pressed={capacity === 0}
+                      onClick={() => setCapacity(0)}
+                      className={`min-h-[40px] cursor-pointer rounded-[8px] border px-3 text-[12.5px] font-bold ${
+                        capacity === 0
+                          ? "border-gold bg-surface-3 text-ink"
+                          : "border-line bg-surface text-muted"
+                      }`}
+                    >
+                      No cap
+                    </button>
                     {[8, 16, 24, 32, 48, 64, 96, 128].map((cap) => (
                       <button
                         key={cap}
@@ -721,11 +734,16 @@ export function CreateEventSheet({
                       type="number"
                       min={4}
                       max={256}
-                      value={capacity}
-                      onChange={(e) => setCapacity(Number(e.target.value))}
+                      value={capacity > 0 ? capacity : ""}
+                      placeholder="Cap"
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        setCapacity(v === "" ? 0 : Number(v));
+                      }}
                       className="min-h-[40px] w-[76px] rounded-[8px] border border-line-strong bg-rail px-2 text-center text-[12.5px] font-bold tabular-nums text-ink"
                     />
                   </div>
+                  <p className="mt-1.5 text-[11.5px] text-muted">{capacity > 0 ? `Limited to ${capacity} players.` : "Anyone can join until you close registration."}</p>
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-3 sm:col-span-4">
