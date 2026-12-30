@@ -84,7 +84,7 @@ export function GifPreviewModal({
         <img
           src={url}
           alt="Animated preview of the board replay GIF"
-          className="mt-3 w-full rounded-[12px] border border-line bg-[#07271b]"
+          className="mx-auto mt-3 block max-h-[58dvh] w-auto max-w-full rounded-[12px] border border-line bg-[#07271b]"
         />
 
         <div className="mt-3 flex items-center gap-2">
