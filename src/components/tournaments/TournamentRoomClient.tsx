@@ -1697,7 +1697,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                     role="tab"
                     aria-selected={activeTab === tab.id}
                     onClick={() => setTabChoice(tab.id as "tables" | "standings" | "biggies" | "run")}
-                    className={`relative min-h-[46px] min-w-0 flex-1 cursor-pointer px-3 text-[13.5px] font-bold whitespace-nowrap transition ${
+                    className={`relative min-h-[46px] min-w-0 flex-1 cursor-pointer truncate px-2 text-[12.5px] font-bold transition sm:px-3 sm:text-[13.5px] ${
                       activeTab === tab.id
                         ? "text-ink after:absolute after:inset-x-4 after:bottom-0 after:h-[2.5px] after:rounded-full after:bg-gold"
                         : "text-muted hover:text-ink"

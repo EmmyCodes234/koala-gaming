@@ -32,6 +32,8 @@ export interface TournamentVegasPlayer {
   firstName: string;
   avatarUrl: string;
   countryCode: string;
+  highestBadgeId?: string;
+  isFoundingPlayer?: boolean;
   rating: number;
   seed: number;
   wins: number;
@@ -122,6 +124,8 @@ export function buildTournamentVegasLeaderboard(input: {
       firstName: entry.name.trim().split(/\s+/)[0] || entry.handle,
       avatarUrl: entry.avatarUrl,
       countryCode: entry.countryCode,
+      highestBadgeId: entry.highestBadgeId,
+      isFoundingPlayer: entry.isFoundingPlayer,
       rating: entry.rating,
       seed: entry.seed,
       wins: entry.wins,

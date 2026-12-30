@@ -5,6 +5,8 @@ import type { TournamentVegasPlayer } from "@/lib/tournamentVegas";
 import { downloadVegasScorecard, type VegasScorecardModel } from "@/lib/vegasScorecard";
 import { PlayerAvatar } from "../PlayerAvatar";
 import { CountryFlag } from "../CountryFlag";
+import { BadgeMedal } from "../badges/BadgeMedal";
+import { FoundingBadge } from "../badges/FoundingBadge";
 import { useDialogFocus } from "../useDialogFocus";
 
 interface LeaderboardData {
@@ -128,6 +130,17 @@ function PlayerBiggiesScorecardModal({
     downloadVegasScorecard(model);
   };
 
+  const stats = [
+    { label: "Rank", value: player.tied ? `${player.rank}=` : String(player.rank), valueClass: "" },
+    { label: "Record", value: `${player.wins}–${player.losses}${player.draws > 0 ? `–${player.draws}` : ""}`, valueClass: "" },
+    { label: "Biggies", value: `${player.biggiesWon}–${player.biggiesConceded}`, valueClass: "" },
+    {
+      label: "Net",
+      value: `${player.diff > 0 ? "+" : ""}${player.diff}`,
+      valueClass: player.diff > 0 ? "text-emerald-ink" : player.diff < 0 ? "text-crimson-ink" : "",
+    },
+  ];
+
   let runningNet = 0;
 
   return (
@@ -163,6 +176,15 @@ function PlayerBiggiesScorecardModal({
           >
             ✕
           </button>
+        </div>
+
+        <div className="grid shrink-0 grid-cols-4 border-b border-line bg-rail/60 px-2 py-3">
+          {stats.map((s) => (
+            <div key={s.label} className="min-w-0 px-1 text-center">
+              <div className="text-[10px] font-bold tracking-[0.12em] text-muted-2 uppercase">{s.label}</div>
+              <div className={`mt-0.5 truncate text-[16px] font-extrabold tabular-nums text-ink ${s.valueClass}`}>{s.value}</div>
+            </div>
+          ))}
         </div>
 
         <div className="grid shrink-0 grid-cols-[26px_minmax(0,1fr)_54px_auto_46px_38px] items-center gap-x-2 border-b border-line px-4 py-2.5 text-[10.5px] font-bold tracking-[0.08em] text-muted-2 uppercase sm:grid-cols-[34px_minmax(0,1fr)_64px_minmax(96px,auto)_56px_38px] sm:px-5">
@@ -321,8 +343,7 @@ export function VegasLeaderboard({ slug, viewerUserId }: { slug: string; viewerU
                   </span>
                   <span className="flex min-w-0 flex-col justify-center pr-2">
                     <span className="flex min-w-0 items-center gap-1.5">
-                      <PlayerAvatar src={p.avatarUrl} name={p.name} size={22} />
-                      <span title={p.name} className="min-w-0 truncate text-[15px] font-semibold break-all text-ink">
+                      <span title={p.name} className="min-w-0 text-[15px] font-semibold break-all text-ink">
                         @{p.handle}
                       </span>
                       {p.countryCode ? (
@@ -330,9 +351,16 @@ export function VegasLeaderboard({ slug, viewerUserId }: { slug: string; viewerU
                           <CountryFlag code={p.countryCode} className="h-3 w-4 shrink-0" />
                         </span>
                       ) : null}
-                    </span>
-                    <span className="mt-0.5 truncate text-[11px] text-muted">
-                      {p.name} · {p.wins}W–{p.losses}L{p.draws > 0 ? `–${p.draws}D` : ""}
+                      {p.isFoundingPlayer ? (
+                        <span className="hidden shrink-0 min-[480px]:block">
+                          <FoundingBadge size={15} />
+                        </span>
+                      ) : null}
+                      {p.highestBadgeId ? (
+                        <span className="hidden shrink-0 min-[480px]:block">
+                          <BadgeMedal badgeId={p.highestBadgeId} size={15} />
+                        </span>
+                      ) : null}
                     </span>
                   </span>
                   <span className="flex items-center justify-center border-l border-line text-[13px] font-semibold tabular-nums text-ink-2 sm:text-[14px]">
