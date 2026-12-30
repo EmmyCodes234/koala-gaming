@@ -9,7 +9,7 @@ const ADMIN_HANDLES = new Set(["kingso33"]);
 type Result = { handle: string; name: string; at: number };
 
 export function BetaTesterAdminClient() {
-  const { user } = useAuth();
+  const { user, authLoaded } = useAuth();
   const [handle, setHandle] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -58,10 +58,17 @@ export function BetaTesterAdminClient() {
           Give a player the Beta Tester badge. Enter their Koala handle and it lands on their profile instantly.
         </p>
 
-        {!user ? (
+        {!authLoaded ? (
           <div className="mt-6 rounded-[18px] border border-line bg-surface p-5 text-[14px] text-muted">Loading…</div>
         ) : !isAdmin ? (
-          <div className="mt-6 rounded-[18px] border border-line bg-surface p-5 text-[14px] text-muted">This page is private.</div>
+          <div className="mt-6 rounded-[18px] border border-line bg-surface p-5">
+            <p className="text-[14px] text-muted">This page is private.</p>
+            {!user || user.isGuest ? (
+              <button type="button" onClick={() => openAuthModal("signin")} className="koala-btn-amber mt-4 inline-flex min-h-[40px] cursor-pointer items-center justify-center rounded-[10px] px-4 text-[13px] font-extrabold">
+                Sign in
+              </button>
+            ) : null}
+          </div>
         ) : (
           <div className="mt-6 space-y-5">
             <form onSubmit={submit} className="rounded-[18px] border border-line bg-surface p-5">
