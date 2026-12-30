@@ -24,7 +24,18 @@ import {
   TrophyTileIcon,
 } from "./ScrabbleIcons";
 
-export type NavSection = "play" | "watch" | "bots" | "daily" | "tournaments" | "streams" | "profile" | "settings";
+function NavClubsIcon({ size = 24, className, style }: { size?: number; className?: string; style?: React.CSSProperties }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} style={style} aria-hidden="true">
+      <path d="M8.5 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" fill="currentColor" fillOpacity="0.9" />
+      <path d="M15.5 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" fill="currentColor" fillOpacity="0.65" />
+      <path d="M3.5 18.25c0-2.35 1.9-3.75 5-3.75s5 1.4 5 3.75V19.5h-10v-1.25Z" fill="currentColor" fillOpacity="0.9" />
+      <path d="M13.2 19.5v-1.35c0-1.3-.45-2.37-1.28-3.16.84-.53 1.9-.79 3.08-.79 2.86 0 5 1.26 5 3.75v1.55h-6.8Z" fill="currentColor" fillOpacity="0.55" />
+    </svg>
+  );
+}
+
+export type NavSection = "play" | "watch" | "bots" | "clubs" | "daily" | "tournaments" | "streams" | "profile" | "settings";
 
 export function openAuthModal(tab: "signin" | "signup" = "signup") {
   window.dispatchEvent(new CustomEvent("koala-open-auth", { detail: { tab } }));
@@ -103,7 +114,7 @@ export function AppShell({
   };
 
   const navItems: {
-    id: Exclude<NavSection, "profile" | "settings" | "streams" | "tournaments">;
+    id: Exclude<NavSection, "profile" | "settings" | "streams" | "tournaments" | "daily">;
     label: string;
     href: string;
     Icon: typeof NavPlay3DIcon;
@@ -111,6 +122,7 @@ export function AppShell({
     { id: "play", label: "Play", href: "/play", Icon: NavPlay3DIcon },
     { id: "watch", label: "Watch", href: "/watch", Icon: NavWatch3DIcon },
     { id: "bots", label: "Bots", href: "/bots", Icon: NavBots3DIcon },
+    { id: "clubs", label: "Clubs", href: "/clubs", Icon: NavClubsIcon as any },
   ];
 
   const roster = useMemo(

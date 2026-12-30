@@ -318,4 +318,71 @@ export default defineSchema({
   })
     .index("by_boutGameId_and_category", ["boutGameId", "category"])
     .index("by_boutId", ["boutId"]),
+
+  /**
+   * Koala Clubs: persistent homes for real Scrabble clubs and friend groups.
+   * `data` holds the full club record (description, defaults, city/country,
+   * avatar, etc.). Director actions are auditable via clubAudit.
+   */
+  clubs: defineTable({
+    data: v.any(),
+    id: v.string(),
+    slug: v.string(),
+    name: v.string(),
+    nameLower: v.string(),
+    ownerUserId: v.string(),
+    visibility: v.string(), // public | private
+    joinMode: v.string(), // open | approval
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_public_id", ["id"])
+    .index("by_slug", ["slug"])
+    .index("by_nameLower", ["nameLower"])
+    .index("by_ownerUserId_and_createdAt", ["ownerUserId", "createdAt"])
+    .index("by_updatedAt", ["updatedAt"]),
+
+  clubMembers: defineTable({
+    data: v.any(),
+    id: v.string(),
+    clubId: v.string(),
+    userId: v.string(),
+    role: v.string(), // owner | director | member
+    status: v.string(), // active | pending | banned
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_public_id", ["id"])
+    .index("by_clubId", ["clubId"])
+    .index("by_clubId_and_userId", ["clubId", "userId"])
+    .index("by_userId_and_updatedAt", ["userId", "updatedAt"]),
+
+  clubMessages: defineTable({
+    data: v.any(),
+    id: v.string(),
+    clubId: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_public_id", ["id"])
+    .index("by_clubId_and_createdAt", ["clubId", "createdAt"]),
+
+  clubAnnouncements: defineTable({
+    data: v.any(),
+    id: v.string(),
+    clubId: v.string(),
+    pinned: v.boolean(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_public_id", ["id"])
+    .index("by_clubId_and_createdAt", ["clubId", "createdAt"]),
+
+  clubAudit: defineTable({
+    data: v.any(),
+    id: v.string(),
+    clubId: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_public_id", ["id"])
+    .index("by_clubId_and_createdAt", ["clubId", "createdAt"]),
 });
