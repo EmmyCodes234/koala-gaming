@@ -68,6 +68,7 @@ import { deleteVoiceNote, saveVoiceNote } from "./voiceStore";
 import {
   createGameRecord,
   pickRating,
+  setStoredGameVegasScoring,
   settleLiveGameForDirectorDecision,
   type StoredGameRecord,
 } from "./gameStore";
@@ -4127,10 +4128,12 @@ export async function directorEventControl(input: {
     | "add_player"
     | "remove_entry"
     | "update_settings"
+    | "set_vegas_scoring"
     | "cancel"
     | "return_to_draft"
     | "delete_draft";
   message?: string;
+  enabled?: boolean;
   handle?: string;
   targetUserId?: string;
   reason?: string;
@@ -4286,6 +4289,47 @@ export async function directorEventControl(input: {
     });
     await promoteFromWaitlist({ tournament, asStatus: "registered" }).catch(() => []);
     return { ok: true, tournament };
+  }
+
+  if (input.action === "set_vegas_scoring") {
+    const enabled = input.enabled === true;
+    if (tournament.status === "cancelled" || tournament.status === "voided") {
+      return { ok: false, error: "This event can no longer be changed.", status: 409 };
+    }
+    if (!enabled) {
+      const hasLiveTable = bundle.tables.some(
+        (t) =>
+          (t.status === "live" || t.status === "waiting" || t.status === "half_seated" || t.status === "set" || t.status === "held") &&
+          Boolean(t.gameId ?? t.scoreSlip?.gameId),
+      );
+      if (hasLiveTable) {
+        return { ok: false, error: "Finish live tables before turning Vegas scoring off.", status: 409 };
+      }
+    }
+    const updated = await convexMutation<TournamentRecord>(api.tournaments.putTournament, {
+      tournament: { ...tournament, rules: { ...tournament.rules, vegasScoring: enabled } },
+      expectedRevision: tournament.revision,
+    });
+    // Backfill the flag onto every table game so labels, sealed racks, the
+    // in-game panel, and post-game export match the tournament setting.
+    let gamesBackfilled = 0;
+    const seenGames = new Set<string>();
+    for (const tbl of bundle.tables) {
+      const gameId = tbl.gameId ?? tbl.scoreSlip?.gameId;
+      if (!gameId || seenGames.has(gameId)) continue;
+      seenGames.add(gameId);
+      const changed = await setStoredGameVegasScoring(gameId, enabled).catch(() => false);
+      if (changed) gamesBackfilled += 1;
+    }
+    await appendAuditLog(tournament.id, {
+      actorUserId: input.actor.id,
+      actorHandle: input.actor.handle,
+      role,
+      action: "tournament.vegas_scoring_updated",
+      target: tournament.id,
+      after: { enabled, gamesBackfilled },
+    });
+    return { ok: true, tournament: updated };
   }
 
   if (input.action === "update_settings") {

@@ -37,7 +37,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ slug: strin
       const gameId = tbl.gameId ?? tbl.scoreSlip?.gameId;
       if (!gameId) return;
       const game = await getStoredGameById(gameId).catch(() => null);
-      if (!game || (!game.vegasScoring && !game.boutMeta)) {
+      if (!game) {
         awardsByTableId.set(tbl.id, null);
         return;
       }

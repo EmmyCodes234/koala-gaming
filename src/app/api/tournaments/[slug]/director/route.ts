@@ -100,6 +100,7 @@ interface DirectorBody {
     | "add_player"
     | "remove_entry"
     | "update_settings"
+    | "set_vegas_scoring"
     | "cancel"
     | "return_to_draft"
     | "delete_draft"
@@ -129,6 +130,7 @@ interface DirectorBody {
   handle?: string;
   guestName?: string;
   targetUserId?: string;
+  enabled?: boolean;
   confirmName?: string;
   splitCount?: 2 | 3;
   divisionId?: string;
@@ -210,6 +212,7 @@ export async function POST(
     body.action === "add_player" ||
     body.action === "remove_entry" ||
     body.action === "update_settings" ||
+    body.action === "set_vegas_scoring" ||
     body.action === "cancel" ||
     body.action === "return_to_draft" ||
     body.action === "delete_draft"
@@ -221,6 +224,7 @@ export async function POST(
       message: body.message,
       handle: body.handle,
       targetUserId: body.targetUserId,
+      enabled: body.enabled,
       reason: body.reason,
       confirmName: body.confirmName,
       settings: body.settings as Record<string, never>,

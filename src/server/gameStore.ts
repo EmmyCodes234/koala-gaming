@@ -1853,6 +1853,22 @@ export async function recordGameViewer(
   });
 }
 
+/**
+ * Flip a stored game's Vegas-scoring flag in place (used when a director
+ * enables/disables scoring on an existing tournament). Preserves the game's
+ * updatedAt so recency ordering is untouched; OCC-guarded on the prior value.
+ */
+export async function setStoredGameVegasScoring(gameId: string, enabled: boolean): Promise<boolean> {
+  const game = await getStoredGameById(gameId).catch(() => null);
+  if (!game) return false;
+  if (Boolean(game.vegasScoring) === enabled) return false;
+  await convexMutation(api.games.put, {
+    game: { ...game, vegasScoring: enabled ? true : undefined },
+    expectedUpdatedAt: game.updatedAt,
+  });
+  return true;
+}
+
 export async function getStoredGameById(id: string): Promise<StoredGameRecord | null> {
   const slot = arenaSlotForAlias(id);
   let g: StoredGameRecord | null = null;
