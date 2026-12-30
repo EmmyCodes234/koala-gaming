@@ -428,6 +428,136 @@ export function BoutCentre({
     }
   }
 
+  function escapeHtml(s: string): string {
+    return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  function exportScorecard() {
+    const esc = escapeHtml;
+    const winnerH = winnerHandle ?? handle0;
+    const fullName = (p: CentrePlayer, h: string) => (p?.fullName && p.fullName !== h ? ` (${esc(p.fullName)})` : "");
+    const netBlock =
+      completed && winnerBoutPlayer !== null
+        ? `<div class="netlabel">Net result</div><div class="netamt">${fmtNaira(netAmountKobo)}</div><div class="netdir">${netAmountKobo === 0 ? "Nothing moves — the stake and Biggies cancel out." : `@${esc(netReceiverHandle)} receives from @${esc(netPayerHandle)}`}</div>`
+        : bout.status === "in_progress"
+          ? `<div class="netlabel">Biggie balance so far</div><div class="netamt small">${fmtNaira(Math.abs(biggieDiff) * bout.biggieValueKobo)}</div><div class="netdir">${biggieDiff === 0 ? "Level — no Biggie money has moved yet." : `from @${esc(biggieTrailerHandle)} to @${esc(biggieLeaderHandle)} so far`}</div>`
+          : `<p class="muted">${bout.status === "cancelled" ? "This bout was cancelled, so no money moves." : "Biggie money is counted as each game is played, game by game."}</p>`;
+    const moneyRows =
+      completed && winnerBoutPlayer !== null
+        ? `<tr><td>Bout stake<span class="sub">from @${esc(loserHandle)} to @${esc(winnerH)}</span></td><td class="num">${fmtNaira(bout.matchStakeKobo)}</td></tr>
+<tr><td>Biggies advantage<span class="sub">${biggieDiff === 0 ? `Level at ${totals[0]}–${totals[1]}` : `${Math.abs(biggieDiff)} × ${fmtNaira(bout.biggieValueKobo)} · ${biggieToWinnerKobo > 0 ? `from @${esc(loserHandle)} to @${esc(winnerH)}` : `from @${esc(winnerH)} to @${esc(loserHandle)}`}`}</span></td><td class="num">${fmtNaira(Math.abs(biggieToWinnerKobo))}</td></tr>
+<tr class="total"><td>Total</td><td class="num">${fmtNaira(netAmountKobo)}</td></tr>`
+        : `<tr><td>Stake, each player</td><td class="num">${fmtNaira(bout.matchStakeKobo)}</td></tr>
+<tr><td>Each Biggie</td><td class="num">${fmtNaira(bout.biggieValueKobo)}</td></tr>
+<tr><td>Biggies so far (all games)</td><td class="num">${totals[0]}–${totals[1]}</td></tr>`;
+    const categoryRows = categoryBreakdown
+      .map(
+        ({ cat, counts }) =>
+          `<tr><td>${esc(cat.label)}</td><td class="num">${counts[0]}</td><td class="num">${counts[1]}</td></tr>`,
+      )
+      .join("");
+    const gameRows = centre.games
+      .map((g) => {
+        const aw = awardsForGame(g);
+        const won = (i: number) =>
+          CATEGORIES.filter((c) => aw.get(c.key)?.boutPlayerIndex === i)
+            .map((c) => c.label)
+            .join(", ") || "—";
+        const wh = g.winnerBoutPlayer === 0 ? handle0 : g.winnerBoutPlayer === 1 ? handle1 : null;
+        const score = typeof g.playerOneScore === "number" ? `${g.playerOneScore}–${g.playerTwoScore}` : esc(g.endReason ?? g.status);
+        return `<tr><td>Game ${g.gameNumber}</td><td class="num">${score}</td><td>${wh ? `@${esc(wh)}` : "—"}</td><td>@${esc(handle0)}: ${esc(won(0))}<br>@${esc(handle1)}: ${esc(won(1))}</td></tr>`;
+      })
+      .join("");
+    const html = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Koala Vegas scorecard — @${esc(handle0)} vs @${esc(handle1)}</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3efe6;font-family:Allo,system-ui,-apple-system,"Segoe UI",sans-serif;color:#231f1a}
+.wrap{max-width:780px;margin:0 auto;padding:28px 16px 44px}
+.card{background:#fff;border:1px solid #e3dccb;border-radius:14px;overflow:hidden}
+.hero{background:radial-gradient(120% 120% at 85% 0%,rgba(245,184,0,.18) 0%,transparent 55%),#12352b;color:#f5f3ee;padding:28px 28px 24px}
+.wordmark{font-size:30px;font-weight:900;letter-spacing:-.02em;line-height:1}
+.wordmark .dot{color:#f5b800}
+.kicker{margin-top:12px;font-size:11px;font-weight:800;letter-spacing:.22em;color:#f5c642}
+.hero h1{font-size:27px;line-height:1.15;margin:8px 0 0}
+.hero .sub{color:rgba(245,243,238,.75);font-size:14px;line-height:1.55;margin-top:6px}
+.hero .score{margin-top:16px;font-size:15px;font-weight:700}
+section{padding:22px 28px;border-top:1px solid #eee5d3}
+h2{font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#8a5a00;margin:0 0 14px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#7c7365;padding:8px;border-bottom:2px solid #e3dccb}
+td{padding:8px;border-bottom:1px solid #f0ead9;vertical-align:top}
+td.num,th.num{text-align:right}
+.num{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
+tr.total td{border-bottom:none;border-top:2px solid #e3dccb;font-weight:800}
+.sub{display:block;font-size:12px;font-weight:400;color:#8a8072;margin-top:2px}
+.netlabel{font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#7c7365}
+.netamt{font-size:42px;font-weight:900;line-height:1.05;margin-top:4px;font-variant-numeric:tabular-nums}
+.netamt.small{font-size:28px}
+.netdir{font-size:15px;font-weight:700;margin-top:4px}
+.split{height:8px;border-radius:99px;overflow:hidden;display:flex;background:#e03e52;margin-top:10px}
+.split>div{background:#229968}
+.splitlabels{display:flex;justify-content:space-between;font-size:11px;font-weight:600;color:#7c7365;margin-top:5px;font-variant-numeric:tabular-nums}
+.bigscore{font-size:34px;font-weight:900;font-variant-numeric:tabular-nums}
+.muted{color:#6f675a;font-size:13.5px;line-height:1.6}
+.terms{display:grid;grid-template-columns:1fr 1fr;gap:10px 24px;font-size:14px}
+.terms dt{font-size:12px;font-weight:700;color:#7c7365}
+.terms dd{margin:2px 0 0;font-weight:700}
+.footer{padding:16px 28px;background:#fbf9f4;color:#8a8072;font-size:12px;line-height:1.65;border-top:1px solid #eee5d3}
+@media print{body{background:#fff}.wrap{padding:0}.card{border:none;border-radius:0}}
+</style></head>
+<body><div class="wrap"><div class="card">
+<div class="hero">
+<div class="wordmark">Koala<span class="dot">.</span></div>
+<div class="kicker">Koala Vegas · Official scorecard</div>
+<h1>${esc(heading)}</h1>
+<div class="sub">${esc(summaryLine)} · Stake ${fmtNaira(bout.matchStakeKobo)} each · ${fmtNaira(bout.biggieValueKobo)} per Biggie</div>
+<div class="score">@${esc(handle0)}${fullName(players[0], handle0)} ${bout.playerOneWins}–${bout.playerTwoWins} @${esc(handle1)}${fullName(players[1], handle1)}</div>
+</div>
+<section><h2>Money, as agreed</h2>${netBlock}
+<table style="margin-top:14px">${moneyRows}</table>
+<p class="muted" style="margin-top:12px">Koala records the terms and counts the Biggies. Koala does not hold, move, or guarantee stake money — players settle between themselves.</p></section>
+<section><h2>Biggies — bout-wide</h2>
+<div class="bigscore">@${esc(handle0)} ${totals[0]}–${totals[1]} @${esc(handle1)}</div>
+${totalAwards > 0 ? `<div class="split"><div style="width:${pct0.toFixed(1)}%"></div></div><div class="splitlabels"><span>${pct0.toFixed(1)}% · @${esc(handle0)}</span><span>@${esc(handle1)} · ${(100 - pct0).toFixed(1)}%</span></div><p class="muted" style="margin-top:8px">${biggieDiff === 0 ? "Level overall — no Biggie advantage." : `+${Math.abs(biggieDiff)} Biggies to @${esc(biggieLeaderHandle)}${bout.biggieValueKobo > 0 ? ` · ${fmtNaira(Math.abs(biggieDiff) * bout.biggieValueKobo)} advantage` : ""}`}</p>` : `<p class="muted">No Biggies awarded yet.</p>`}
+<table style="margin-top:16px"><tr><th>Category</th><th class="num">@${esc(handle0)}</th><th class="num">@${esc(handle1)}</th></tr>${categoryRows}<tr class="total"><td>Total</td><td class="num">${totals[0]}</td><td class="num">${totals[1]}</td></tr></table></section>
+${centre.games.length > 0 ? `<section><h2>Games</h2><table><tr><th>Game</th><th class="num">Score</th><th>Winner</th><th>Biggies won</th></tr>${gameRows}</table></section>` : ""}
+<section><h2>Agreed terms</h2>
+<dl class="terms">
+<div><dt>Format</dt><dd>${esc(formatLabel)}${bout.formatBestOf > 1 ? ` · First to ${bout.gamesRequiredToWin}` : ""}</dd></div>
+<div><dt>Stake, each player</dt><dd>${fmtNaira(bout.matchStakeKobo)}</dd></div>
+<div><dt>Each Biggie</dt><dd>${fmtNaira(bout.biggieValueKobo)}</dd></div>
+<div><dt>Clock</dt><dd>${bout.minutesPerSide} min</dd></div>
+<div><dt>Dictionary</dt><dd>${esc(bout.dictionary)}</dd></div>
+<div><dt>Challenge</dt><dd>${bout.challengeRule === "double" ? "Double challenge" : esc(bout.challengeRule)}</dd></div>
+<div><dt>Rated games</dt><dd>${bout.rated ? "Yes" : "No"}</dd></div>
+<div><dt>Who can watch</dt><dd>${bout.visibility === "public" ? "Anyone" : "Invite only"}</dd></div>
+</dl>
+<p class="muted" style="margin-top:12px">${esc(termsNote)} Terms version ${bout.conditionsVersion}.</p></section>
+<div class="footer">Generated ${esc(new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date()))} · koalas.lol/vegas/bout/${esc(boutId)}<br>Koala Vegas calculates the conditions both players agree to and the Biggies advantage from the games themselves. Koala never holds stakes, moves money, or guarantees settlement between players.</div>
+</div></div></body></html>`;
+    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `koala-vegas-scorecard-${boutId.slice(0, 8)}.html`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function copyBoutLink() {
+    const url = `${window.location.origin}/vegas/bout/${boutId}${localToken ? `?t=${localToken}` : ""}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setError("Copy failed — the link is in your address bar.");
+    }
+  }
+
   async function friendlyRematch() {
     const source = [...centre.games].reverse().find((g) => g.gameId);
     if (!source?.gameId) {
@@ -454,23 +584,37 @@ export function BoutCentre({
   const inputCls =
     "min-h-[46px] w-full rounded-xl border border-line-strong bg-surface px-3.5 py-2.5 text-[15px] text-ink outline-none placeholder:text-faint focus:border-gold";
   const labelCls = "block text-[13px] font-semibold text-muted";
-  const cardCls = "rounded-2xl border border-line-strong bg-surface p-4 shadow-[0_1px_3px_rgba(35,31,26,0.06)] sm:p-5";
+  const cardCls = "rounded-[10px] border border-line bg-surface p-4 sm:p-5";
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 pb-28 pt-5 sm:px-6 sm:pt-7">
-      {/* Heading + one-line bout summary */}
-      <p className="text-[12px] font-bold text-faint">Koala Vegas bout</p>
-      <h1 className="mt-1 text-[26px] leading-[1.12] font-black tracking-tight text-ink [overflow-wrap:anywhere] sm:text-[32px]">
-        {heading}
-      </h1>
-      {bout.title?.trim() ? (
-        <p className="mt-1 text-[14px] font-semibold text-muted [overflow-wrap:anywhere]">{matchupTitle}</p>
-      ) : null}
-      <p className={`mt-1.5 text-[14px] leading-snug font-semibold ${completed ? "text-gold-ink" : "text-muted"}`}>{summaryLine}</p>
-      {bout.description ? <p className="mt-2 text-[15px] leading-relaxed text-muted">{bout.description}</p> : null}
+    <div className="mx-auto w-full max-w-[1240px] px-4 pb-28 pt-5 sm:px-6 sm:pt-7">
+      {/* Bout header — tournament room pattern: status dot + title + state line */}
+      <header className="rounded-[10px] border border-line bg-surface px-5 py-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={`h-2 w-2 shrink-0 rounded-full ${
+              bout.status === "in_progress" ? "animate-live-breath bg-emerald" : bout.status === "cancelled" ? "bg-crimson" : "bg-gold"
+            }`}
+            aria-hidden="true"
+          />
+          <h1 className="min-w-0 text-[23px] leading-tight font-extrabold text-ink [overflow-wrap:anywhere]">{heading}</h1>
+          <span className="shrink-0 rounded-full bg-[#F1D100] px-2.5 py-1 text-[10px] font-extrabold tracking-[0.14em] text-black">
+            VEGAS BOUT
+          </span>
+        </div>
+        <p className={`mt-1 text-[12.5px] leading-relaxed font-semibold ${completed ? "text-gold-ink" : "text-muted"}`}>
+          {summaryLine} · Stake {fmtNaira(bout.matchStakeKobo)} each · {fmtNaira(bout.biggieValueKobo)} per Biggie
+        </p>
+        {bout.title?.trim() ? (
+          <p className="mt-2 text-[13.5px] font-semibold text-muted [overflow-wrap:anywhere]">{matchupTitle}</p>
+        ) : null}
+        {bout.description ? <p className="mt-2 text-[13.5px] leading-relaxed text-ink-2">{bout.description}</p> : null}
+      </header>
 
+      <div className="mt-5 grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <main className="min-w-0">
       {/* Compact sticky match bar */}
-      <div className="sticky top-[60px] z-30 mt-4 rounded-2xl border border-line-strong bg-surface/95 px-3.5 py-2.5 shadow-[0_2px_10px_rgba(35,31,26,0.08)] backdrop-blur sm:px-4 lg:top-4">
+      <div className="sticky top-[60px] z-30 rounded-[10px] border border-line bg-surface/95 px-3.5 py-2.5 shadow-[0_2px_10px_rgba(35,31,26,0.08)] backdrop-blur sm:px-4 lg:top-4">
         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
           <BarSide player={players[0]} align="left" />
           <div className="shrink-0 text-center leading-none">
@@ -613,7 +757,7 @@ export function BoutCentre({
       {/* Biggies: bout-wide first, then by category, then per game */}
       <section id="vegas-biggies" className={`${cardCls} mt-4 scroll-mt-[150px]`} aria-label="Biggies">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <h2 className="text-[16px] font-extrabold text-ink">Biggies</h2>
+          <h2 className="text-[13.5px] font-semibold text-ink">Biggies</h2>
           <span className="text-[12.5px] font-semibold text-muted">
             {centre.games.length > 0 ? `${totalAwards} awarded · ${centre.games.length} ${centre.games.length === 1 ? "game" : "games"}` : "Not started yet"}
           </span>
@@ -663,7 +807,7 @@ export function BoutCentre({
 
         {centre.games.length > 0 ? (
           <>
-            <h3 className="mt-5 text-[13px] font-extrabold text-ink">By category — all games</h3>
+            <h3 className="mt-5 text-[13px] font-semibold text-ink">By category — all games</h3>
             <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] font-bold text-muted">
               <span className="inline-flex min-w-0 items-center gap-1.5 [overflow-wrap:anywhere]">
                 <PlayerAvatar src={players[0]?.avatarUrl} name={players[0]?.fullName || handle0} size={18} /> @{handle0}
@@ -713,7 +857,7 @@ export function BoutCentre({
         {selectedGame ? (
           <>
             <div className="mt-5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-              <h3 className="text-[13px] font-extrabold text-ink">Biggies in Game {selectedGame.gameNumber}</h3>
+              <h3 className="text-[13px] font-semibold text-ink">Biggies in Game {selectedGame.gameNumber}</h3>
               <span className="text-[12.5px] font-semibold text-muted tabular-nums">
                 {selectedGame.status === "live"
                   ? "Live now · "
@@ -801,7 +945,16 @@ export function BoutCentre({
 
       {/* Money */}
       <section className={`${cardCls} mt-4`} aria-label="Money scorecard">
-        <h2 className="text-[16px] font-extrabold text-ink">Money, as agreed</h2>
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <h2 className="text-[13.5px] font-semibold text-ink">Money, as agreed</h2>
+          <button
+            type="button"
+            onClick={exportScorecard}
+            className="cursor-pointer text-[13px] font-bold text-gold-ink underline-offset-4 hover:underline"
+          >
+            Export scorecard
+          </button>
+        </div>
         {completed && winnerBoutPlayer !== null ? (
           <>
             <p className="mt-3.5 text-[12px] font-bold text-muted">Net result</p>
@@ -892,74 +1045,6 @@ export function BoutCentre({
         </p>
       </section>
 
-      {/* Games history */}
-      {centre.games.length > 0 ? (
-        <section className="mt-6" aria-label="Games">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-            <h2 className="text-[16px] font-extrabold text-ink">Games</h2>
-            <span className="text-[12.5px] font-semibold text-muted">
-              {gamesPlayed > 0 ? `${gamesPlayed} of ${bout.formatBestOf} played` : `${centre.games.length} ${centre.games.length === 1 ? "game" : "games"} · ${statusWord(bout.status)}`}
-            </span>
-          </div>
-          <div className="mt-3 space-y-2">
-            {centre.games.map((g) => {
-              const awards = awardsForGame(g);
-              const p1Biggies = [...awards.values()].filter((a) => a.boutPlayerIndex === 0).length;
-              const p2Biggies = [...awards.values()].filter((a) => a.boutPlayerIndex === 1).length;
-              const hasForfeit = [...awards.values()].some((a) => a.resolutionType === "FORFEIT_RESOLUTION");
-              const winnerHandle = g.winnerBoutPlayer === 0 ? handle0 : g.winnerBoutPlayer === 1 ? handle1 : null;
-              const biggiesFor = p1Biggies === p2Biggies ? `Biggies ${p1Biggies}–${p2Biggies}` : `Biggies ${p1Biggies}–${p2Biggies} to @${p1Biggies > p2Biggies ? handle0 : handle1}`;
-              return (
-                <div key={g.id} className="flex items-center gap-3 rounded-2xl border border-line-strong bg-surface px-4 py-3 shadow-[0_1px_3px_rgba(35,31,26,0.06)]">
-                  <span className="w-[62px] shrink-0 text-[13.5px] font-extrabold text-ink">Game {g.gameNumber}</span>
-                  <button
-                    type="button"
-                    onClick={() => inspectGame(g.id)}
-                    aria-label={`Inspect Biggies from Game ${g.gameNumber}`}
-                    className="min-w-0 flex-1 cursor-pointer text-left"
-                  >
-                    <span className="block text-[15px] font-bold text-ink tabular-nums [overflow-wrap:anywhere]">
-                      {typeof g.playerOneScore === "number"
-                        ? `${g.playerOneScore}–${g.playerTwoScore}`
-                        : g.status === "live"
-                          ? "Live now"
-                          : g.status === "pending"
-                            ? "Setting up"
-                            : (g.endReason ?? "No score")}
-                    </span>
-                    <span className="mt-0.5 block text-[12.5px] leading-snug text-muted [overflow-wrap:anywhere]">
-                      {winnerHandle ? `@${winnerHandle} won · ` : ""}
-                      {biggiesFor}
-                      {hasForfeit ? " · includes a forfeit award" : ""}
-                    </span>
-                  </button>
-                  {g.gameId ? (
-                    <a href={isPlayer ? `/game/${g.gameId}` : `/watch/${g.gameId}`} className="shrink-0 text-[13px] font-extrabold text-gold-ink underline-offset-4 hover:underline">
-                      {g.status === "live" && isPlayer ? "Play →" : "Watch →"}
-                    </a>
-                  ) : null}
-                </div>
-              );
-            })}
-          </div>
-          {completed && isPlayer ? (
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line-strong bg-surface px-4 py-3 shadow-[0_1px_3px_rgba(35,31,26,0.06)]">
-              <p className="max-w-md flex-1 text-[13.5px] leading-snug text-muted">
-                Want another game? A friendly rematch has no Vegas scoring.
-              </p>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void friendlyRematch()}
-                className="koala-btn-slate min-h-[42px] shrink-0 cursor-pointer rounded-full px-4 text-[13px] font-extrabold disabled:opacity-50"
-              >
-                {busy ? "Starting…" : "Start friendly rematch"}
-              </button>
-            </div>
-          ) : null}
-        </section>
-      ) : null}
-
       {/* Agreed terms (collapsible) */}
       <details
         open={termsOpen}
@@ -967,7 +1052,7 @@ export function BoutCentre({
         className={`${cardCls} group mt-4`}
       >
         <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-3 gap-y-1 [&::-webkit-details-marker]:hidden">
-          <span className="text-[16px] font-extrabold text-ink">Agreed terms</span>
+          <span className="text-[13.5px] font-semibold text-ink">Agreed terms</span>
           <span className="flex min-w-0 items-center gap-2">
             <span className="text-[12.5px] font-semibold text-muted tabular-nums [overflow-wrap:anywhere]">{termsSummary}</span>
             <span className="group-open:hidden">
@@ -978,22 +1063,7 @@ export function BoutCentre({
             </span>
           </span>
         </summary>
-        <dl className="mt-3.5 grid grid-cols-2 gap-x-4 gap-y-3.5">
-          {[
-            ["Format", formatLabel],
-            ["Stake, each player", fmtNaira(bout.matchStakeKobo)],
-            ["Each Biggie", fmtNaira(bout.biggieValueKobo)],
-            ["Clock and dictionary", `${bout.minutesPerSide} min · ${bout.dictionary}`],
-            ["Rated games", bout.rated ? "Yes" : "No"],
-            ["Who can watch", bout.visibility === "public" ? "Anyone" : "Invite only"],
-          ].map(([dt, dd]) => (
-            <div key={dt} className="min-w-0">
-              <dt className="text-[12.5px] font-semibold text-muted">{dt}</dt>
-              <dd className="mt-0.5 text-[14.5px] font-bold text-ink [overflow-wrap:anywhere]">{dd}</dd>
-            </div>
-          ))}
-        </dl>
-        <p className="mt-3.5 text-[13px] leading-relaxed text-faint">{termsNote}</p>
+        <p className="mt-3 text-[13px] leading-relaxed text-faint">{termsNote}</p>
 
         {isCreator && preStart ? (
           <div className="mt-4 border-t border-line pt-4">
@@ -1042,6 +1112,121 @@ export function BoutCentre({
           Cancel this bout
         </button>
       ) : null}
+        </main>
+
+        <aside className="min-w-0 space-y-5">
+          <section className="overflow-hidden rounded-[10px] border border-line bg-surface" aria-label="Bout details">
+            <div className="px-5 py-4">
+              <h2 className="text-[12px] font-semibold text-muted-2">Bout details</h2>
+            </div>
+            <div className="divide-y divide-line border-t border-line text-[13px]">
+              {[
+                ["Format", bout.formatBestOf === 1 ? "One game" : `Best of ${bout.formatBestOf} · First to ${bout.gamesRequiredToWin}`],
+                ["Stake, each player", fmtNaira(bout.matchStakeKobo)],
+                ["Each Biggie", fmtNaira(bout.biggieValueKobo)],
+                ["Clock", `${bout.minutesPerSide} min`],
+                ["Dictionary", bout.dictionary],
+                ["Challenge", bout.challengeRule === "double" ? "Double challenge" : bout.challengeRule],
+                ["Rated games", bout.rated ? "Yes" : "No"],
+                ["Who can watch", bout.visibility === "public" ? "Anyone" : "Invite only"],
+              ].map(([dt, dd]) => (
+                <div key={dt} className="flex items-center justify-between gap-3 px-5 py-2.5">
+                  <span className="text-muted">{dt}</span>
+                  <span className="text-right font-medium tabular-nums text-ink [overflow-wrap:anywhere]">{dd}</span>
+                </div>
+              ))}
+              <div className="flex items-center justify-between gap-3 px-5 py-2.5">
+                <span className="text-muted">Scorecard</span>
+                <button
+                  type="button"
+                  onClick={exportScorecard}
+                  className="cursor-pointer font-semibold text-gold-ink underline-offset-4 hover:underline"
+                >
+                  Export scorecard
+                </button>
+              </div>
+              <div className="flex items-center justify-between gap-3 px-5 py-2.5">
+                <span className="text-muted">Share</span>
+                <button
+                  type="button"
+                  onClick={() => void copyBoutLink()}
+                  className="cursor-pointer font-medium text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink"
+                >
+                  {copied ? "Copied!" : "Copy bout link"}
+                </button>
+              </div>
+            </div>
+          </section>
+
+      {/* Games history */}
+      {centre.games.length > 0 ? (
+        <section className="overflow-hidden rounded-[10px] border border-line bg-surface" aria-label="Games">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-5 pt-4">
+            <h2 className="text-[13.5px] font-semibold text-ink">Games</h2>
+            <span className="text-[12.5px] font-semibold text-muted">
+              {gamesPlayed > 0 ? `${gamesPlayed} of ${bout.formatBestOf} played` : `${centre.games.length} ${centre.games.length === 1 ? "game" : "games"} · ${statusWord(bout.status)}`}
+            </span>
+          </div>
+          <div className="mt-3 divide-y divide-line border-t border-line">
+            {centre.games.map((g) => {
+              const awards = awardsForGame(g);
+              const p1Biggies = [...awards.values()].filter((a) => a.boutPlayerIndex === 0).length;
+              const p2Biggies = [...awards.values()].filter((a) => a.boutPlayerIndex === 1).length;
+              const hasForfeit = [...awards.values()].some((a) => a.resolutionType === "FORFEIT_RESOLUTION");
+              const winnerHandle = g.winnerBoutPlayer === 0 ? handle0 : g.winnerBoutPlayer === 1 ? handle1 : null;
+              const biggiesFor = p1Biggies === p2Biggies ? `Biggies ${p1Biggies}–${p2Biggies}` : `Biggies ${p1Biggies}–${p2Biggies} to @${p1Biggies > p2Biggies ? handle0 : handle1}`;
+              return (
+                <div key={g.id} className="flex items-center gap-3 px-5 py-2.5">
+                  <span className="w-[58px] shrink-0 text-[13px] font-bold text-ink">Game {g.gameNumber}</span>
+                  <button
+                    type="button"
+                    onClick={() => inspectGame(g.id)}
+                    aria-label={`Inspect Biggies from Game ${g.gameNumber}`}
+                    className="min-w-0 flex-1 cursor-pointer text-left"
+                  >
+                    <span className="block text-[15px] font-bold text-ink tabular-nums [overflow-wrap:anywhere]">
+                      {typeof g.playerOneScore === "number"
+                        ? `${g.playerOneScore}–${g.playerTwoScore}`
+                        : g.status === "live"
+                          ? "Live now"
+                          : g.status === "pending"
+                            ? "Setting up"
+                            : (g.endReason ?? "No score")}
+                    </span>
+                    <span className="mt-0.5 block text-[12.5px] leading-snug text-muted [overflow-wrap:anywhere]">
+                      {winnerHandle ? `@${winnerHandle} won · ` : ""}
+                      {biggiesFor}
+                      {hasForfeit ? " · includes a forfeit award" : ""}
+                    </span>
+                  </button>
+                  {g.gameId ? (
+                    <a href={isPlayer ? `/game/${g.gameId}` : `/watch/${g.gameId}`} className="shrink-0 text-[13px] font-extrabold text-gold-ink underline-offset-4 hover:underline">
+                      {g.status === "live" && isPlayer ? "Play →" : "Watch →"}
+                    </a>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+          {completed && isPlayer ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-5 py-3.5">
+              <p className="max-w-md flex-1 text-[13.5px] leading-snug text-muted">
+                Want another game? A friendly rematch has no Vegas scoring.
+              </p>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void friendlyRematch()}
+                className="koala-btn-slate min-h-[42px] shrink-0 cursor-pointer rounded-full px-4 text-[13px] font-extrabold disabled:opacity-50"
+              >
+                {busy ? "Starting…" : "Start friendly rematch"}
+              </button>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+        </aside>
+      </div>
     </div>
   );
 }
