@@ -188,10 +188,10 @@ function BarSide({ player, align }: { player: CentrePlayer; align: "left" | "rig
     );
   }
   return (
-    <span className={`flex min-w-0 items-center gap-1.5 ${right ? "flex-row-reverse text-right" : ""}`}>
-      <PlayerAvatar src={player.avatarUrl} name={player.fullName || player.handle} size={24} />
+    <span className={`flex min-w-0 items-center gap-1 sm:gap-1.5 ${right ? "flex-row-reverse text-right" : ""}`}>
+      <PlayerAvatar src={player.avatarUrl} name={player.fullName || player.handle} size={22} />
       <span className="min-w-0 leading-tight">
-        <span className="block text-[13.5px] font-extrabold text-ink [overflow-wrap:anywhere]">@{player.handle}</span>
+        <span className="block text-[12.5px] font-extrabold text-ink [overflow-wrap:anywhere] sm:text-[13.5px]">@{player.handle}</span>
         {player.fullName && player.fullName !== player.handle ? (
           <span className="mt-0.5 hidden text-[10.5px] leading-snug text-muted [overflow-wrap:anywhere] sm:block">
             {player.fullName}
@@ -597,7 +597,7 @@ ${centre.games.length > 0 ? `<section><h2>Games</h2><table><tr><th>Game</th><th 
             }`}
             aria-hidden="true"
           />
-          <h1 className="min-w-0 text-[23px] leading-tight font-extrabold text-ink [overflow-wrap:anywhere]">{heading}</h1>
+          <h1 className="min-w-0 text-[20px] leading-tight font-extrabold text-ink [overflow-wrap:anywhere] sm:text-[23px]">{heading}</h1>
           <span className="shrink-0 rounded-full bg-[#F1D100] px-2.5 py-1 text-[10px] font-extrabold tracking-[0.14em] text-black">
             VEGAS BOUT
           </span>
@@ -609,8 +609,9 @@ ${centre.games.length > 0 ? `<section><h2>Games</h2><table><tr><th>Game</th><th 
             {copied ? "Copied!" : "Copy link"}
           </button>
         </div>
-        <p className="mt-1 text-[12.5px] leading-relaxed font-semibold text-muted">
-          {summaryLine} · Stake {fmtNaira(bout.matchStakeKobo)} each · {fmtNaira(bout.biggieValueKobo)} per Biggie
+        <p className="mt-1 line-clamp-2 text-[12.5px] leading-relaxed font-semibold text-muted">
+          {summaryLine}
+          <span className="hidden sm:inline"> · Stake {fmtNaira(bout.matchStakeKobo)} each · {fmtNaira(bout.biggieValueKobo)} per Biggie</span>
         </p>
         {bout.title?.trim() ? (
           <p className="mt-2 text-[13.5px] font-semibold text-muted [overflow-wrap:anywhere]">{matchupTitle}</p>
@@ -619,7 +620,7 @@ ${centre.games.length > 0 ? `<section><h2>Games</h2><table><tr><th>Game</th><th 
       </header>
 
       {/* Compact sticky match bar */}
-      <div className="sticky top-[60px] z-30 rounded-[10px] border border-line bg-surface/95 px-3.5 py-2.5 shadow-[0_2px_10px_rgba(35,31,26,0.08)] backdrop-blur sm:px-4 lg:top-4">
+      <div className="sticky top-[60px] z-30 rounded-[10px] border border-line bg-surface/95 px-3 py-2 shadow-[0_2px_10px_rgba(35,31,26,0.08)] backdrop-blur sm:px-4 sm:py-2.5 lg:top-4">
         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
           <BarSide player={players[0]} align="left" />
           <div className="shrink-0 text-center leading-none">
@@ -628,7 +629,7 @@ ${centre.games.length > 0 ? `<section><h2>Games</h2><table><tr><th>Game</th><th 
               <span className="mx-0.5 text-faint">–</span>
               {bout.playerTwoWins}
             </div>
-            <div className="mt-1 flex items-center justify-center gap-1 text-[10.5px] font-semibold whitespace-nowrap text-muted">
+            <div className="mt-1 hidden items-center justify-center gap-1 text-[10.5px] font-semibold whitespace-nowrap text-muted sm:flex">
               {bout.status === "in_progress" ? (
                 <span className="animate-live-breath inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-emerald" aria-hidden="true" />
               ) : null}
@@ -690,14 +691,14 @@ ${centre.games.length > 0 ? `<section><h2>Games</h2><table><tr><th>Game</th><th 
           {isPlayer ? (
             <a
               href={`/game/${currentGame.gameId}`}
-              className={`${currentGame.status === "live" ? "koala-btn-amber" : "koala-btn-slate"} flex min-h-[48px] w-full items-center justify-center rounded-full px-6 text-sm font-extrabold sm:inline-flex sm:w-auto`}
+              className={`${currentGame.status === "live" ? "koala-btn-amber" : "koala-btn-slate"} inline-flex min-h-[48px] w-auto items-center justify-center rounded-full px-6 text-sm font-extrabold`}
             >
               {currentGame.status === "live" ? `Open Game ${currentGame.gameNumber}` : `View Game ${currentGame.gameNumber}`}
             </a>
           ) : (
             <a
               href={`/watch/${currentGame.gameId}`}
-              className="koala-btn-slate flex min-h-[48px] w-full items-center justify-center rounded-full px-6 text-sm font-extrabold sm:inline-flex sm:w-auto"
+              className="koala-btn-slate inline-flex min-h-[48px] w-auto items-center justify-center rounded-full px-6 text-sm font-extrabold"
             >
               Watch Game {currentGame.gameNumber}
             </a>
@@ -778,11 +779,16 @@ ${centre.games.length > 0 ? `<section><h2>Games</h2><table><tr><th>Game</th><th 
         {totalAwards > 0 ? (
           <>
             <p className="mt-2 text-[13px] font-semibold text-ink">
-              {biggieDiff === 0
-                ? "Level overall — no Biggie advantage."
-                : `+${Math.abs(biggieDiff)} Biggies to @${biggieLeaderHandle}${
-                    bout.biggieValueKobo > 0 ? ` · ${fmtNaira(Math.abs(biggieDiff) * bout.biggieValueKobo)} advantage` : ""
-                  }`}
+              {biggieDiff === 0 ? (
+                "Level overall — no Biggie advantage."
+              ) : (
+                <>
+                  +{Math.abs(biggieDiff)} Biggies to @{biggieLeaderHandle}
+                  {bout.biggieValueKobo > 0 ? (
+                    <span className="hidden sm:inline"> · {fmtNaira(Math.abs(biggieDiff) * bout.biggieValueKobo)} advantage</span>
+                  ) : null}
+                </>
+              )}
             </p>
           </>
         ) : (
