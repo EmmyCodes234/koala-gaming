@@ -587,7 +587,7 @@ ${centre.games.length > 0 ? `<section><h2>Games</h2><table><tr><th>Game</th><th 
   const cardCls = "rounded-[10px] border border-line bg-surface p-4 sm:p-5";
 
   return (
-    <div className="mx-auto w-full max-w-[1240px] px-4 pb-28 pt-5 sm:px-6 sm:pt-7">
+    <div className="mx-auto w-full max-w-[860px] px-4 pb-28 pt-5 sm:px-6 sm:pt-7">
       {/* Bout header — tournament room pattern: status dot + title + state line */}
       <header className="rounded-[10px] border border-line bg-surface px-5 py-4">
         <div className="flex flex-wrap items-center gap-2">
@@ -601,8 +601,15 @@ ${centre.games.length > 0 ? `<section><h2>Games</h2><table><tr><th>Game</th><th 
           <span className="shrink-0 rounded-full bg-[#F1D100] px-2.5 py-1 text-[10px] font-extrabold tracking-[0.14em] text-black">
             VEGAS BOUT
           </span>
+          <button
+            type="button"
+            onClick={() => void copyBoutLink()}
+            className="ml-auto shrink-0 cursor-pointer text-[12.5px] font-bold text-gold-ink underline-offset-4 hover:underline"
+          >
+            {copied ? "Copied!" : "Copy link"}
+          </button>
         </div>
-        <p className={`mt-1 text-[12.5px] leading-relaxed font-semibold ${completed ? "text-gold-ink" : "text-muted"}`}>
+        <p className="mt-1 text-[12.5px] leading-relaxed font-semibold text-muted">
           {summaryLine} · Stake {fmtNaira(bout.matchStakeKobo)} each · {fmtNaira(bout.biggieValueKobo)} per Biggie
         </p>
         {bout.title?.trim() ? (
@@ -611,8 +618,6 @@ ${centre.games.length > 0 ? `<section><h2>Games</h2><table><tr><th>Game</th><th 
         {bout.description ? <p className="mt-2 text-[13.5px] leading-relaxed text-ink-2">{bout.description}</p> : null}
       </header>
 
-      <div className="mt-5 grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <main className="min-w-0">
       {/* Compact sticky match bar */}
       <div className="sticky top-[60px] z-30 rounded-[10px] border border-line bg-surface/95 px-3.5 py-2.5 shadow-[0_2px_10px_rgba(35,31,26,0.08)] backdrop-blur sm:px-4 lg:top-4">
         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
@@ -650,9 +655,6 @@ ${centre.games.length > 0 ? `<section><h2>Games</h2><table><tr><th>Game</th><th 
             <span>{biggieDiff !== 0 ? `+${Math.abs(biggieDiff)} Biggies to @${biggieLeaderHandle}` : "Level on Biggies"}</span>
             <Chevron open={barOpen} />
           </button>
-          <span className="shrink-0 font-semibold text-muted tabular-nums">
-            Biggies {totals[0]}–{totals[1]}
-          </span>
         </div>
         {barOpen ? (
           <dl className="mt-1 space-y-1.5 border-t border-line pt-2.5 text-[12.5px]">
@@ -688,7 +690,7 @@ ${centre.games.length > 0 ? `<section><h2>Games</h2><table><tr><th>Game</th><th 
           {isPlayer ? (
             <a
               href={`/game/${currentGame.gameId}`}
-              className="koala-btn-amber flex min-h-[48px] w-full items-center justify-center rounded-full px-6 text-sm font-extrabold sm:inline-flex sm:w-auto"
+              className={`${currentGame.status === "live" ? "koala-btn-amber" : "koala-btn-slate"} flex min-h-[48px] w-full items-center justify-center rounded-full px-6 text-sm font-extrabold sm:inline-flex sm:w-auto`}
             >
               {currentGame.status === "live" ? `Open Game ${currentGame.gameNumber}` : `View Game ${currentGame.gameNumber}`}
             </a>
@@ -766,7 +768,7 @@ ${centre.games.length > 0 ? `<section><h2>Games</h2><table><tr><th>Game</th><th 
         <p className="mt-3.5 text-[12px] font-bold text-muted">Bout-wide — all games</p>
         <div className="mt-1.5 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
           <p className="min-w-0 text-[14px] leading-tight font-extrabold text-ink [overflow-wrap:anywhere]">@{handle0}</p>
-          <p className="text-[30px] leading-none font-black tabular-nums text-ink">
+          <p className="text-[22px] leading-none font-extrabold tabular-nums text-ink">
             {totals[0]}
             <span className="mx-1 text-faint">–</span>
             {totals[1]}
@@ -775,23 +777,7 @@ ${centre.games.length > 0 ? `<section><h2>Games</h2><table><tr><th>Game</th><th 
         </div>
         {totalAwards > 0 ? (
           <>
-            <div
-              className="mt-2.5 flex h-2 overflow-hidden rounded-full bg-surface-3"
-              role="img"
-              aria-label={`Biggies split: ${totals[0]} to @${handle0}, ${totals[1]} to @${handle1}`}
-            >
-              <div className="bg-[#229968]" style={{ width: `${pct0}%` }} />
-              <div className="flex-1 bg-[#e03e52]" />
-            </div>
-            <div className="mt-1 flex items-center justify-between gap-2 text-[11px] font-semibold text-muted tabular-nums">
-              <span className="min-w-0 [overflow-wrap:anywhere]">
-                {pct0.toFixed(1)}% · @{handle0}
-              </span>
-              <span className="min-w-0 text-right [overflow-wrap:anywhere]">
-                @{handle1} · {(100 - pct0).toFixed(1)}%
-              </span>
-            </div>
-            <p className="mt-2 text-[13.5px] font-semibold text-ink">
+            <p className="mt-2 text-[13px] font-semibold text-ink">
               {biggieDiff === 0
                 ? "Level overall — no Biggie advantage."
                 : `+${Math.abs(biggieDiff)} Biggies to @${biggieLeaderHandle}${
@@ -807,15 +793,11 @@ ${centre.games.length > 0 ? `<section><h2>Games</h2><table><tr><th>Game</th><th 
 
         {centre.games.length > 0 ? (
           <>
-            <h3 className="mt-5 text-[13px] font-semibold text-ink">By category — all games</h3>
-            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] font-bold text-muted">
-              <span className="inline-flex min-w-0 items-center gap-1.5 [overflow-wrap:anywhere]">
-                <PlayerAvatar src={players[0]?.avatarUrl} name={players[0]?.fullName || handle0} size={18} /> @{handle0}
+            <div className="mt-4 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+              <h3 className="text-[13px] font-semibold text-ink">By category — all games</h3>
+              <span className="text-[11.5px] font-semibold text-muted tabular-nums">
+                @{handle0} – @{handle1}
               </span>
-              <span className="inline-flex min-w-0 items-center gap-1.5 [overflow-wrap:anywhere]">
-                <PlayerAvatar src={players[1]?.avatarUrl} name={players[1]?.fullName || handle1} size={18} /> @{handle1}
-              </span>
-              <span className="font-semibold text-faint">Counts read left to right. Tap a category for its games.</span>
             </div>
             <div className="mt-2 divide-y divide-line rounded-xl border border-line px-3">
               {categoryBreakdown.map(({ cat, perGame, counts }) => (
@@ -856,7 +838,7 @@ ${centre.games.length > 0 ? `<section><h2>Games</h2><table><tr><th>Game</th><th 
 
         {selectedGame ? (
           <>
-            <div className="mt-5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <div className="mt-4 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
               <h3 className="text-[13px] font-semibold text-ink">Biggies in Game {selectedGame.gameNumber}</h3>
               <span className="text-[12.5px] font-semibold text-muted tabular-nums">
                 {selectedGame.status === "live"
@@ -903,9 +885,9 @@ ${centre.games.length > 0 ? `<section><h2>Games</h2><table><tr><th>Game</th><th 
                     type="button"
                     aria-expanded={isOpen}
                     onClick={() => setOpenBiggie(isOpen ? null : key)}
-                    className="flex min-h-[110px] cursor-pointer flex-col items-center rounded-[14px] border border-line bg-surface-2 px-2 py-2.5 text-center"
+                    className="flex min-h-[96px] cursor-pointer flex-col items-center rounded-[14px] border border-line bg-surface-2 px-2 py-2 text-center"
                   >
-                    <BiggieTile face={face} points={points} bingo={bingo} size={36} />
+                    <BiggieTile face={face} points={points} bingo={bingo} size={32} />
                     <span className="mt-1.5 text-[10.5px] leading-tight font-bold text-muted">{label}</span>
                     {award && holder !== null ? (
                       <>
@@ -958,11 +940,11 @@ ${centre.games.length > 0 ? `<section><h2>Games</h2><table><tr><th>Game</th><th 
         {completed && winnerBoutPlayer !== null ? (
           <>
             <p className="mt-3.5 text-[12px] font-bold text-muted">Net result</p>
-            <p className="mt-1 text-[34px] leading-none font-black tabular-nums text-ink">{fmtNaira(netAmountKobo)}</p>
+            <p className="mt-1 text-[30px] leading-none font-extrabold tabular-nums text-ink">{fmtNaira(netAmountKobo)}</p>
             <p className="mt-1.5 text-[15px] font-bold text-ink">
               {netAmountKobo === 0 ? "Nothing moves — the stake and Biggies cancel out." : `@${netReceiverHandle} receives from @${netPayerHandle}`}
             </p>
-            <dl className="mt-4 space-y-2.5 border-t border-line pt-3.5 text-[14.5px]">
+            <dl className="mt-4 space-y-2.5 border-t border-line pt-3.5 text-[13.5px]">
               <div className="flex items-center justify-between gap-3">
                 <dt className="min-w-0 text-muted">
                   Bout stake
@@ -987,7 +969,7 @@ ${centre.games.length > 0 ? `<section><h2>Games</h2><table><tr><th>Game</th><th 
               </div>
               <div className="flex items-center justify-between gap-3 border-t border-line pt-2.5">
                 <dt className="min-w-0 font-extrabold text-ink">Total</dt>
-                <dd className="shrink-0 text-[16px] font-extrabold tabular-nums text-ink">{fmtNaira(netAmountKobo)}</dd>
+                <dd className="shrink-0 text-[15px] font-bold tabular-nums text-ink">{fmtNaira(netAmountKobo)}</dd>
               </div>
             </dl>
           </>
@@ -1000,7 +982,7 @@ ${centre.games.length > 0 ? `<section><h2>Games</h2><table><tr><th>Game</th><th 
             <p className="mt-1.5 text-[14px] font-semibold text-ink">
               {biggieDiff === 0 ? "Level — no Biggie money has moved yet." : `from @${biggieTrailerHandle} to @${biggieLeaderHandle} so far`}
             </p>
-            <dl className="mt-4 space-y-2.5 border-t border-line pt-3.5 text-[14.5px]">
+            <dl className="mt-4 space-y-2.5 border-t border-line pt-3.5 text-[13.5px]">
               <div className="flex items-center justify-between gap-3">
                 <dt className="min-w-0 text-muted">Stake, each player</dt>
                 <dd className="shrink-0 font-bold tabular-nums text-ink">{fmtNaira(bout.matchStakeKobo)}</dd>
@@ -1026,7 +1008,7 @@ ${centre.games.length > 0 ? `<section><h2>Games</h2><table><tr><th>Game</th><th 
           </p>
         ) : (
           <>
-            <dl className="mt-3 space-y-2.5 text-[14.5px]">
+            <dl className="mt-3 space-y-2.5 text-[13.5px]">
               <div className="flex items-center justify-between gap-3">
                 <dt className="min-w-0 text-muted">Stake, each player</dt>
                 <dd className="shrink-0 font-bold tabular-nums text-ink">{fmtNaira(bout.matchStakeKobo)}</dd>
@@ -1045,122 +1027,9 @@ ${centre.games.length > 0 ? `<section><h2>Games</h2><table><tr><th>Game</th><th 
         </p>
       </section>
 
-      {/* Agreed terms (collapsible) */}
-      <details
-        open={termsOpen}
-        onToggle={(e) => setTermsOpen(e.currentTarget.open)}
-        className={`${cardCls} group mt-4`}
-      >
-        <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-3 gap-y-1 [&::-webkit-details-marker]:hidden">
-          <span className="text-[13.5px] font-semibold text-ink">Agreed terms</span>
-          <span className="flex min-w-0 items-center gap-2">
-            <span className="text-[12.5px] font-semibold text-muted tabular-nums [overflow-wrap:anywhere]">{termsSummary}</span>
-            <span className="group-open:hidden">
-              <Chevron />
-            </span>
-            <span className="hidden group-open:block">
-              <Chevron open />
-            </span>
-          </span>
-        </summary>
-        <p className="mt-3 text-[13px] leading-relaxed text-faint">{termsNote}</p>
-
-        {isCreator && preStart ? (
-          <div className="mt-4 border-t border-line pt-4">
-            <h3 className="text-[14px] font-extrabold text-ink">Change the terms</h3>
-            <p className="mt-1 text-[13px] leading-relaxed text-muted">
-              Saving creates a new version of the terms. Your opponent has to accept the new version before the bout can start.
-            </p>
-            <form onSubmit={onEdit} className="mt-3.5 grid gap-3.5 sm:grid-cols-2">
-              <div>
-                <label className={labelCls} htmlFor="vegas-edit-title">Title</label>
-                <input id="vegas-edit-title" className={`${inputCls} mt-1.5`} value={editTitle} onChange={(e) => setEditTitle(e.target.value)} maxLength={80} />
-              </div>
-              <div>
-                <label className={labelCls} htmlFor="vegas-edit-format">Format, best of (odd, 1–15)</label>
-                <input id="vegas-edit-format" className={`${inputCls} mt-1.5`} inputMode="numeric" value={editFormat} onChange={(e) => setEditFormat(e.target.value)} />
-              </div>
-              <div>
-                <label className={labelCls} htmlFor="vegas-edit-stake">Stake per player (₦)</label>
-                <input id="vegas-edit-stake" className={`${inputCls} mt-1.5`} inputMode="numeric" value={editStake} onChange={(e) => setEditStake(e.target.value)} />
-              </div>
-              <div>
-                <label className={labelCls} htmlFor="vegas-edit-biggie">Value per Biggie (₦)</label>
-                <input id="vegas-edit-biggie" className={`${inputCls} mt-1.5`} inputMode="numeric" value={editBiggie} onChange={(e) => setEditBiggie(e.target.value)} />
-              </div>
-              <div>
-                <label className={labelCls} htmlFor="vegas-edit-visibility">Who can watch</label>
-                <select id="vegas-edit-visibility" className={`${inputCls} mt-1.5`} value={editVisibility} onChange={(e) => setEditVisibility(e.target.value)}>
-                  <option value="public">Anyone</option>
-                  <option value="unlisted">Invite only</option>
-                </select>
-              </div>
-              <div>
-                <label className={labelCls} htmlFor="vegas-edit-scheduled">Start time (optional)</label>
-                <input id="vegas-edit-scheduled" type="datetime-local" className={`${inputCls} mt-1.5`} value={editScheduled} onChange={(e) => setEditScheduled(e.target.value)} />
-              </div>
-              <button type="submit" disabled={busy} className="koala-btn-slate min-h-[48px] cursor-pointer rounded-full px-5 text-sm font-extrabold disabled:opacity-50 sm:col-span-2">
-                Save new terms
-              </button>
-            </form>
-          </div>
-        ) : null}
-      </details>
-
-      {isPlayer && preStart ? (
-        <button type="button" disabled={busy} onClick={() => void act("cancel")} className="mt-3 cursor-pointer text-sm font-semibold text-crimson-ink underline underline-offset-4 disabled:opacity-50">
-          Cancel this bout
-        </button>
-      ) : null}
-        </main>
-
-        <aside className="min-w-0 space-y-5">
-          <section className="overflow-hidden rounded-[10px] border border-line bg-surface" aria-label="Bout details">
-            <div className="px-5 py-4">
-              <h2 className="text-[12px] font-semibold text-muted-2">Bout details</h2>
-            </div>
-            <div className="divide-y divide-line border-t border-line text-[13px]">
-              {[
-                ["Format", bout.formatBestOf === 1 ? "One game" : `Best of ${bout.formatBestOf} · First to ${bout.gamesRequiredToWin}`],
-                ["Stake, each player", fmtNaira(bout.matchStakeKobo)],
-                ["Each Biggie", fmtNaira(bout.biggieValueKobo)],
-                ["Clock", `${bout.minutesPerSide} min`],
-                ["Dictionary", bout.dictionary],
-                ["Challenge", bout.challengeRule === "double" ? "Double challenge" : bout.challengeRule],
-                ["Rated games", bout.rated ? "Yes" : "No"],
-                ["Who can watch", bout.visibility === "public" ? "Anyone" : "Invite only"],
-              ].map(([dt, dd]) => (
-                <div key={dt} className="flex items-center justify-between gap-3 px-5 py-2.5">
-                  <span className="text-muted">{dt}</span>
-                  <span className="text-right font-medium tabular-nums text-ink [overflow-wrap:anywhere]">{dd}</span>
-                </div>
-              ))}
-              <div className="flex items-center justify-between gap-3 px-5 py-2.5">
-                <span className="text-muted">Scorecard</span>
-                <button
-                  type="button"
-                  onClick={exportScorecard}
-                  className="cursor-pointer font-semibold text-gold-ink underline-offset-4 hover:underline"
-                >
-                  Export scorecard
-                </button>
-              </div>
-              <div className="flex items-center justify-between gap-3 px-5 py-2.5">
-                <span className="text-muted">Share</span>
-                <button
-                  type="button"
-                  onClick={() => void copyBoutLink()}
-                  className="cursor-pointer font-medium text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink"
-                >
-                  {copied ? "Copied!" : "Copy bout link"}
-                </button>
-              </div>
-            </div>
-          </section>
-
       {/* Games history */}
       {centre.games.length > 0 ? (
-        <section className="overflow-hidden rounded-[10px] border border-line bg-surface" aria-label="Games">
+        <section className="mt-4 overflow-hidden rounded-[10px] border border-line bg-surface" aria-label="Games">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-5 pt-4">
             <h2 className="text-[13.5px] font-semibold text-ink">Games</h2>
             <span className="text-[12.5px] font-semibold text-muted">
@@ -1225,8 +1094,91 @@ ${centre.games.length > 0 ? `<section><h2>Games</h2><table><tr><th>Game</th><th 
           ) : null}
         </section>
       ) : null}
-        </aside>
-      </div>
+
+      {/* Agreed terms (collapsible) */}
+      <details
+        open={termsOpen}
+        onToggle={(e) => setTermsOpen(e.currentTarget.open)}
+        className={`${cardCls} group mt-4`}
+      >
+        <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-3 gap-y-1 [&::-webkit-details-marker]:hidden">
+          <span className="text-[13.5px] font-semibold text-ink">Agreed terms</span>
+          <span className="flex min-w-0 items-center gap-2">
+            <span className="text-[12.5px] font-semibold text-muted tabular-nums [overflow-wrap:anywhere]">{termsSummary}</span>
+            <span className="group-open:hidden">
+              <Chevron />
+            </span>
+            <span className="hidden group-open:block">
+              <Chevron open />
+            </span>
+          </span>
+        </summary>
+        <dl className="mt-3 divide-y divide-line border-t border-line text-[13px]">
+          {[
+            ["Format", bout.formatBestOf === 1 ? "One game" : `Best of ${bout.formatBestOf} · First to ${bout.gamesRequiredToWin}`],
+            ["Stake, each player", fmtNaira(bout.matchStakeKobo)],
+            ["Each Biggie", fmtNaira(bout.biggieValueKobo)],
+            ["Clock", `${bout.minutesPerSide} min`],
+            ["Dictionary", bout.dictionary],
+            ["Challenge", bout.challengeRule === "double" ? "Double challenge" : bout.challengeRule],
+            ["Rated games", bout.rated ? "Yes" : "No"],
+            ["Who can watch", bout.visibility === "public" ? "Anyone" : "Invite only"],
+          ].map(([dt, dd]) => (
+            <div key={dt} className="flex items-center justify-between gap-3 py-2.5">
+              <dt className="text-muted">{dt}</dt>
+              <dd className="text-right font-medium tabular-nums text-ink [overflow-wrap:anywhere]">{dd}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="mt-3 text-[13px] leading-relaxed text-faint">{termsNote}</p>
+
+        {isCreator && preStart ? (
+          <div className="mt-4 border-t border-line pt-4">
+            <h3 className="text-[14px] font-extrabold text-ink">Change the terms</h3>
+            <p className="mt-1 text-[13px] leading-relaxed text-muted">
+              Saving creates a new version of the terms. Your opponent has to accept the new version before the bout can start.
+            </p>
+            <form onSubmit={onEdit} className="mt-3.5 grid gap-3.5 sm:grid-cols-2">
+              <div>
+                <label className={labelCls} htmlFor="vegas-edit-title">Title</label>
+                <input id="vegas-edit-title" className={`${inputCls} mt-1.5`} value={editTitle} onChange={(e) => setEditTitle(e.target.value)} maxLength={80} />
+              </div>
+              <div>
+                <label className={labelCls} htmlFor="vegas-edit-format">Format, best of (odd, 1–15)</label>
+                <input id="vegas-edit-format" className={`${inputCls} mt-1.5`} inputMode="numeric" value={editFormat} onChange={(e) => setEditFormat(e.target.value)} />
+              </div>
+              <div>
+                <label className={labelCls} htmlFor="vegas-edit-stake">Stake per player (₦)</label>
+                <input id="vegas-edit-stake" className={`${inputCls} mt-1.5`} inputMode="numeric" value={editStake} onChange={(e) => setEditStake(e.target.value)} />
+              </div>
+              <div>
+                <label className={labelCls} htmlFor="vegas-edit-biggie">Value per Biggie (₦)</label>
+                <input id="vegas-edit-biggie" className={`${inputCls} mt-1.5`} inputMode="numeric" value={editBiggie} onChange={(e) => setEditBiggie(e.target.value)} />
+              </div>
+              <div>
+                <label className={labelCls} htmlFor="vegas-edit-visibility">Who can watch</label>
+                <select id="vegas-edit-visibility" className={`${inputCls} mt-1.5`} value={editVisibility} onChange={(e) => setEditVisibility(e.target.value)}>
+                  <option value="public">Anyone</option>
+                  <option value="unlisted">Invite only</option>
+                </select>
+              </div>
+              <div>
+                <label className={labelCls} htmlFor="vegas-edit-scheduled">Start time (optional)</label>
+                <input id="vegas-edit-scheduled" type="datetime-local" className={`${inputCls} mt-1.5`} value={editScheduled} onChange={(e) => setEditScheduled(e.target.value)} />
+              </div>
+              <button type="submit" disabled={busy} className="koala-btn-slate min-h-[48px] cursor-pointer rounded-full px-5 text-sm font-extrabold disabled:opacity-50 sm:col-span-2">
+                Save new terms
+              </button>
+            </form>
+          </div>
+        ) : null}
+      </details>
+
+      {isPlayer && preStart ? (
+        <button type="button" disabled={busy} onClick={() => void act("cancel")} className="mt-3 cursor-pointer text-sm font-semibold text-crimson-ink underline underline-offset-4 disabled:opacity-50">
+          Cancel this bout
+        </button>
+      ) : null}
     </div>
   );
 }
