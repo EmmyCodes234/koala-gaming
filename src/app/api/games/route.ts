@@ -146,7 +146,7 @@ export async function POST(req: NextRequest) {
   // Quick Start: registered users match open human seeks first; guests pair with a calibrated Koala bot.
   if (mode === "quick") {
     const openMatch = !user.isGuest
-      ? (await listActiveSeeks(user.id)).find(
+      ? (await listActiveSeeks(user.id)).filter((s) => !s.vegasScoring).find(
           (s) =>
             s.creatorUserId !== user.id &&
             !s.targetUserId &&

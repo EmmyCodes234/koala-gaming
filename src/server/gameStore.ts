@@ -1975,6 +1975,9 @@ export async function joinWaitingGame(
     if (g.rated && joiner.isGuest) {
       return { ok: false, error: "Create a free account to join rated friend matches.", status: 401 };
     }
+    if (g.vegasScoring && joiner.isGuest) {
+      return { ok: false, error: "Create a free account to join Vegas scoring games.", status: 401 };
+    }
     const isInvitedRematchTarget = g.rematchTargetUserId === joiner.id;
     if (g.inviteToken && !isInvitedRematchTarget && g.inviteToken !== inviteToken) {
       return { ok: false, error: "Invalid or missing friend invite token.", status: 403 };

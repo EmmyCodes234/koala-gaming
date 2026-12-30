@@ -138,6 +138,11 @@ async function acceptOpenSeekInner(
 
   const seek = claimed.seek;
 
+  if (seek.vegasScoring && acceptor.isGuest) {
+    await convexMutation(api.seeks.release, { id: seek.id }).catch(() => null);
+    return { ok: false, error: "Create a free account to join Vegas scoring games." };
+  }
+
   if (seek.targetUserId && seek.targetUserId !== acceptor.id) {
     // Put the seek back so the intended player can still accept it.
     await convexMutation(api.seeks.release, { id: seek.id }).catch(() => null);

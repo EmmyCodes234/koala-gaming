@@ -545,6 +545,11 @@ export function LobbyClient() {
                                 <span className="text-[11.5px] font-bold tabular-nums text-muted-2">
                                   · {seek.rating}
                                 </span>
+                                {seek.vegasScoring ? (
+                                  <span className="shrink-0 rounded-full bg-gold px-1.5 py-0.5 text-[9px] font-extrabold tracking-[0.12em] text-black">
+                                    VEGAS
+                                  </span>
+                                ) : null}
                               </div>
                               <div className="mt-1 text-[11.5px] leading-relaxed tabular-nums text-muted">
                                 <SeekFormatLine seek={seek} />
