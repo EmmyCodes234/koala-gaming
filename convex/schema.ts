@@ -335,6 +335,7 @@ export default defineSchema({
     ownerUserId: v.string(),
     visibility: v.string(), // public | private
     joinMode: v.string(), // open | approval
+    logoStorageId: v.optional(v.id("_storage")),
     createdAt: v.number(),
     updatedAt: v.number(),
   })

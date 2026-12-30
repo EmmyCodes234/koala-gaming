@@ -13,7 +13,9 @@ export async function GET(req: NextRequest, context: { params: Promise<{ slug: s
   const user = await getCurrentUser();
   const room = await getClubRoom(slug, user?.id);
   if (!room) return NextResponse.json({ error: "Club not found." }, { status: 404 });
-  const tournaments = await listTournamentsByClub(room.club.id, 20).catch(() => []);
+  const canSeeEvents =
+    room.access === "owner" || room.access === "director" || room.access === "member" || (room.club.visibility === "public" && room.access !== "blocked");
+  const tournaments = canSeeEvents ? await listTournamentsByClub(room.club.id, 20).catch(() => []) : [];
   return NextResponse.json({ ...room, tournaments }, { headers: { "Cache-Control": "no-store" } });
 }
 

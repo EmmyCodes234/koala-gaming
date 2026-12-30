@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AppShell, openAuthModal } from "@/components/AppShell";
 import { useAuth } from "@/components/AuthProvider";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
-import type { ClubMemberRecord, ClubRoomSnapshot } from "@/server/clubStore";
+import type { ClubMemberRecord, ClubRoomSnapshot, ClubAccent } from "@/server/clubStore";
 
 type ClubTournament = {
   id: string;
@@ -17,6 +17,41 @@ type ClubTournament = {
   currentRound: number;
 };
 
+const ACCENTS: Record<ClubAccent, { ring: string; soft: string; text: string; badge: string; glow: string }> = {
+  gold: { ring: "ring-gold/30", soft: "bg-gold/10", text: "text-gold-ink", badge: "bg-gold/15 text-gold-ink", glow: "from-gold/18 via-gold/5 to-transparent" },
+  emerald: { ring: "ring-emerald/30", soft: "bg-emerald/10", text: "text-emerald-ink", badge: "bg-emerald/15 text-emerald-ink", glow: "from-emerald/18 via-emerald/5 to-transparent" },
+  sky: { ring: "ring-sky/30", soft: "bg-sky/10", text: "text-sky-ink", badge: "bg-sky/15 text-sky-ink", glow: "from-sky/18 via-sky/5 to-transparent" },
+  crimson: { ring: "ring-crimson/30", soft: "bg-crimson/10", text: "text-crimson-ink", badge: "bg-crimson/15 text-crimson-ink", glow: "from-crimson/18 via-crimson/5 to-transparent" },
+  slate: { ring: "ring-line-strong", soft: "bg-rail", text: "text-ink", badge: "bg-rail text-muted", glow: "from-ink/8 via-ink/[0.02] to-transparent" },
+};
+
+function clubInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const letters = (parts.length === 1 ? parts[0].slice(0, 2) : parts.slice(0, 2).map((p) => p[0])).toString();
+  return letters.replace(/,/g, "").toUpperCase().slice(0, 2) || "K";
+}
+
+function ClubCrest({ name, logoUrl, accent, size = 72 }: { name: string; logoUrl?: string; accent: ClubAccent; size?: number }) {
+  const a = ACCENTS[accent] ?? ACCENTS.gold;
+  if (logoUrl) {
+    return (
+      <div className={`shrink-0 overflow-hidden rounded-[22px] ring-1 ${a.ring} bg-surface`} style={{ width: size, height: size }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={logoUrl} alt={`${name} logo`} className="h-full w-full object-cover" />
+      </div>
+    );
+  }
+  return (
+    <div
+      className={`flex shrink-0 items-center justify-center rounded-[22px] ring-1 ${a.ring} ${a.soft} ${a.text} font-extrabold tracking-[-0.03em]`}
+      style={{ width: size, height: size, fontSize: Math.max(18, Math.round(size * 0.34)) }}
+      aria-label={`${name} crest`}
+    >
+      {clubInitials(name)}
+    </div>
+  );
+}
+
 export function ClubRoomClient({ slug }: { slug: string }) {
   const { user } = useAuth();
   const [room, setRoom] = useState<(ClubRoomSnapshot & { tournaments?: ClubTournament[] }) | null>(null);
@@ -27,6 +62,7 @@ export function ClubRoomClient({ slug }: { slug: string }) {
   const [annTitle, setAnnTitle] = useState("");
   const [annBody, setAnnBody] = useState("");
   const [annPinned, setAnnPinned] = useState(false);
+  const logoInputRef = useRef<HTMLInputElement | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -112,6 +148,72 @@ export function ClubRoomClient({ slug }: { slug: string }) {
     }
   }
 
+  async function onLogoFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) {
+      window.alert("Use a PNG, JPG, or WebP image.");
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      window.alert("Logo must be 2 MB or smaller.");
+      return;
+    }
+    setBusy("logo");
+    try {
+      const prep = await fetch(`/api/clubs/${encodeURIComponent(slug)}/logo`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "prepare" }),
+      });
+      const prepJson = await prep.json().catch(() => ({}));
+      if (!prep.ok || typeof prepJson.uploadUrl !== "string") {
+        window.alert(typeof prepJson.error === "string" ? prepJson.error : "Could not start upload.");
+        return;
+      }
+      const upload = await fetch(prepJson.uploadUrl, {
+        method: "POST",
+        headers: { "Content-Type": file.type },
+        body: file,
+      });
+      const uploadJson = await upload.json().catch(() => ({}));
+      const storageId = typeof uploadJson.storageId === "string" ? uploadJson.storageId : null;
+      if (!upload.ok || !storageId) {
+        window.alert("Upload failed. Try again.");
+        return;
+      }
+      const attach = await fetch(`/api/clubs/${encodeURIComponent(slug)}/logo`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "attach", storageId }),
+      });
+      const attachJson = await attach.json().catch(() => ({}));
+      if (!attach.ok) {
+        window.alert(typeof attachJson.error === "string" ? attachJson.error : "Could not save logo.");
+        return;
+      }
+      await load();
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function clearLogo() {
+    if (!confirm("Remove the club logo?")) return;
+    setBusy("logo");
+    try {
+      const res = await fetch(`/api/clubs/${encodeURIComponent(slug)}/logo`, { method: "DELETE", credentials: "same-origin" });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) window.alert(typeof json.error === "string" ? json.error : "Could not remove logo.");
+      else await load();
+    } finally {
+      setBusy(null);
+    }
+  }
+
   if (loading) {
     return <AppShell active="clubs"><main className="mx-auto max-w-[1120px] px-4 py-8 text-[13px] text-muted">Loading club…</main></AppShell>;
   }
@@ -119,12 +221,15 @@ export function ClubRoomClient({ slug }: { slug: string }) {
     return <AppShell active="clubs"><main className="mx-auto max-w-[1120px] px-4 py-8 text-[13px] text-muted">{error ?? "Club not found."}</main></AppShell>;
   }
 
-  const { club, members, messages, announcements, myMember, isDirector } = room;
+  const { club, members, messages, announcements, myMember, isDirector, access, memberCount } = room;
   const activeMembers = members.filter((m) => m.status === "active");
   const pendingMembers = members.filter((m) => m.status === "pending");
   const isMember = myMember?.status === "active";
-  const isPending = myMember?.status === "pending";
+  const isPending = myMember?.status === "pending" || access === "pending";
   const tournaments = room.tournaments ?? [];
+  const isPrivateShell = club.visibility === "private" && !isMember;
+  const isBlocked = access === "blocked";
+  const a = ACCENTS[club.accent] ?? ACCENTS.gold;
 
   async function startClubNight() {
     if (!user || user.isGuest) { openAuthModal("signup"); return; }
@@ -160,179 +265,244 @@ export function ClubRoomClient({ slug }: { slug: string }) {
   return (
     <AppShell active="clubs">
       <main className="mx-auto w-full max-w-[1180px] px-4 py-6 sm:px-6 lg:px-8">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0">
-            <Link href="/clubs" className="text-[12px] font-bold text-muted hover:text-ink">← Clubs</Link>
-            <p className="mt-3 text-[11px] font-extrabold tracking-[0.18em] text-muted-2 uppercase">Club room</p>
-            <h1 className="mt-2 text-[34px] leading-none font-extrabold tracking-[-0.03em] text-ink sm:text-[44px]">{club.name}</h1>
-            <p className="mt-2 text-[13px] font-semibold text-muted">
-              @{club.ownerHandle}{club.city ? ` · ${club.city}` : ""} · {activeMembers.length} member{activeMembers.length === 1 ? "" : "s"}
+        <Link href="/clubs" className="text-[12px] font-bold text-muted hover:text-ink">← Clubs</Link>
+
+        <div className={`relative mt-4 overflow-hidden rounded-[24px] border border-line bg-surface p-5 sm:p-6`}>
+          <div className={`pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b ${a.glow}`} />
+          <div className="relative flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex min-w-0 items-start gap-4">
+              <ClubCrest name={club.name} logoUrl={club.logoUrl} accent={club.accent} size={76} />
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className={`text-[11px] font-extrabold tracking-[0.18em] uppercase ${a.text}`}>Club room</p>
+                  <span className="rounded-full bg-rail px-2 py-0.5 text-[10px] font-bold text-muted">{club.visibility === "private" ? "Private" : "Public"}</span>
+                </div>
+                <h1 className="mt-1.5 text-[34px] leading-none font-extrabold tracking-[-0.03em] text-ink sm:text-[46px]">{club.name}</h1>
+                {club.motto ? <p className="mt-2 max-w-[700px] text-[14px] font-semibold italic text-ink-2">“{club.motto}”</p> : null}
+                <p className="mt-2 text-[13px] font-semibold text-muted">
+                  @{club.ownerHandle}{club.city ? ` · ${club.city}` : ""} · {memberCount} member{memberCount === 1 ? "" : "s"}
+                  {club.meetingRhythm ? ` · ${club.meetingRhythm}` : ""}
+                </p>
+                {club.description ? <p className="mt-3 max-w-[760px] text-[14px] leading-relaxed text-muted">{club.description}</p> : null}
+              </div>
+            </div>
+
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              {isDirector ? (
+                <>
+                  <input ref={logoInputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={onLogoFileChange} />
+                  <button type="button" disabled={busy === "logo"} onClick={() => logoInputRef.current?.click()} className="inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-[11px] border border-line-strong bg-surface px-3 text-[12px] font-bold text-ink hover:bg-surface-2 disabled:opacity-60">
+                    {busy === "logo" ? "Uploading…" : club.logoUrl ? "Change crest" : "Add crest"}
+                  </button>
+                  {club.logoUrl ? (
+                    <button type="button" disabled={busy === "logo"} onClick={() => void clearLogo()} className="inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-[11px] border border-line bg-surface px-3 text-[12px] font-bold text-muted hover:text-crimson-ink disabled:opacity-60">
+                      Remove
+                    </button>
+                  ) : null}
+                </>
+              ) : null}
+              {!isPrivateShell && !isBlocked ? (
+                <Link href="/play" className="inline-flex min-h-[40px] items-center justify-center rounded-[11px] border border-line-strong bg-surface px-4 text-[12.5px] font-bold text-ink hover:bg-surface-2">
+                  Start a table
+                </Link>
+              ) : null}
+              {isDirector ? (
+                <button type="button" disabled={busy === "night"} onClick={() => void startClubNight()} className="inline-flex min-h-[40px] cursor-pointer items-center justify-center rounded-[11px] border border-line-strong bg-surface px-4 text-[12.5px] font-bold text-ink hover:bg-surface-2 disabled:opacity-60">
+                  {busy === "night" ? "Creating…" : "Start club night"}
+                </button>
+              ) : null}
+              {!isMember && !isPending && !isBlocked ? (
+                <button type="button" disabled={busy === "join"} onClick={() => act(`/api/clubs/${encodeURIComponent(slug)}/join`)} className="koala-btn-amber inline-flex min-h-[40px] cursor-pointer items-center justify-center rounded-[11px] px-4 text-[12.5px] font-extrabold disabled:opacity-60">
+                  {busy === "join" ? "Joining…" : club.joinMode === "approval" ? "Request to join" : "Join club"}
+                </button>
+              ) : isPending ? (
+                <span className="inline-flex min-h-[40px] items-center rounded-[11px] border border-line bg-rail px-4 text-[12.5px] font-bold text-muted">Request pending</span>
+              ) : isBlocked ? (
+                <span className="inline-flex min-h-[40px] items-center rounded-[11px] border border-line bg-rail px-4 text-[12.5px] font-bold text-muted">Not available</span>
+              ) : club.ownerUserId !== user?.id ? (
+                <button type="button" disabled={busy === "leave"} onClick={() => act(`/api/clubs/${encodeURIComponent(slug)}/leave`)} className="inline-flex min-h-[40px] cursor-pointer items-center justify-center rounded-[11px] border border-line-strong bg-surface px-4 text-[12.5px] font-bold text-muted hover:text-ink disabled:opacity-60">
+                  {busy === "leave" ? "Leaving…" : "Leave club"}
+                </button>
+              ) : (
+                <span className={`inline-flex min-h-[40px] items-center rounded-[11px] border px-4 text-[12.5px] font-bold ${a.badge} border-transparent`}>You own this club</span>
+              )}
+            </div>
+          </div>
+
+          <div className="relative mt-5 flex flex-wrap gap-2 text-[11px] font-bold text-muted-2">
+            <span className="rounded-full bg-rail px-2.5 py-1.5">{club.defaults.dictionary}</span>
+            <span className="rounded-full bg-rail px-2.5 py-1.5">{club.defaults.minutesPerSide} min + {club.defaults.overtimeMinutes} OT</span>
+            <span className="rounded-full bg-rail px-2.5 py-1.5">{club.defaults.challengeRule} challenge</span>
+            <span className="rounded-full bg-rail px-2.5 py-1.5">{club.defaults.rated ? "Rated" : "Casual"}</span>
+            {club.defaults.vegasScoring ? <span className={`rounded-full px-2.5 py-1.5 ${a.badge}`}>Vegas scoring</span> : null}
+            <span className="rounded-full bg-rail px-2.5 py-1.5">{club.joinMode === "approval" ? "Approval to join" : "Open to join"}</span>
+          </div>
+        </div>
+
+        {isPrivateShell ? (
+          <div className="mt-6 rounded-[18px] border border-line bg-surface p-6">
+            <h2 className="text-[18px] font-extrabold text-ink">This club is private</h2>
+            <p className="mt-2 max-w-[640px] text-[14px] leading-relaxed text-muted">
+              {isPending ? "Your request is with the directors. You’ll get full access once you’re approved." : "Only members can see this club’s board, chat, and events. Ask a director for access or request to join."}
             </p>
-            {club.description ? <p className="mt-3 max-w-[760px] text-[14px] leading-relaxed text-muted">{club.description}</p> : null}
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Link href="/play" className="inline-flex min-h-[40px] items-center justify-center rounded-[11px] border border-line-strong bg-surface px-4 text-[12.5px] font-bold text-ink hover:bg-surface-2">
-              Start a table
-            </Link>
-            {isDirector ? (
-              <button type="button" disabled={busy === "night"} onClick={() => void startClubNight()} className="inline-flex min-h-[40px] cursor-pointer items-center justify-center rounded-[11px] border border-line-strong bg-surface px-4 text-[12.5px] font-bold text-ink hover:bg-surface-2 disabled:opacity-60">
-                {busy === "night" ? "Creating…" : "Start club night"}
-              </button>
-            ) : null}
-            {!isMember && !isPending ? (
-              <button type="button" disabled={busy === "join"} onClick={() => act(`/api/clubs/${encodeURIComponent(slug)}/join`)} className="koala-btn-amber inline-flex min-h-[40px] cursor-pointer items-center justify-center rounded-[11px] px-4 text-[12.5px] font-extrabold disabled:opacity-60">
-                {busy === "join" ? "Joining…" : club.joinMode === "approval" ? "Request to join" : "Join club"}
-              </button>
-            ) : isPending ? (
-              <span className="inline-flex min-h-[40px] items-center rounded-[11px] border border-line bg-rail px-4 text-[12.5px] font-bold text-muted">Request pending</span>
-            ) : club.ownerUserId !== user?.id ? (
-              <button type="button" disabled={busy === "leave"} onClick={() => act(`/api/clubs/${encodeURIComponent(slug)}/leave`)} className="inline-flex min-h-[40px] cursor-pointer items-center justify-center rounded-[11px] border border-line-strong bg-surface px-4 text-[12.5px] font-bold text-muted hover:text-ink disabled:opacity-60">
-                {busy === "leave" ? "Leaving…" : "Leave club"}
-              </button>
-            ) : (
-              <span className="inline-flex min-h-[40px] items-center rounded-[11px] border border-gold/30 bg-gold/10 px-4 text-[12.5px] font-bold text-gold-ink">You own this club</span>
-            )}
-          </div>
-        </div>
-
-        <div className="mt-5 flex flex-wrap gap-2 text-[11px] font-bold text-muted-2">
-          <span className="rounded-full bg-rail px-2.5 py-1.5">{club.defaults.dictionary}</span>
-          <span className="rounded-full bg-rail px-2.5 py-1.5">{club.defaults.minutesPerSide} min + {club.defaults.overtimeMinutes} OT</span>
-          <span className="rounded-full bg-rail px-2.5 py-1.5">{club.defaults.challengeRule} challenge</span>
-          <span className="rounded-full bg-rail px-2.5 py-1.5">{club.defaults.rated ? "Rated" : "Casual"}</span>
-          {club.defaults.vegasScoring ? <span className="rounded-full bg-gold/15 px-2.5 py-1.5 text-gold-ink">Vegas scoring</span> : null}
-          <span className="rounded-full bg-rail px-2.5 py-1.5">{club.joinMode === "approval" ? "Approval to join" : "Open to join"}</span>
-        </div>
-
-        <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(320px,0.8fr)]">
-          <div className="space-y-5">
-            <section className="rounded-[18px] border border-line bg-surface p-5">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-[16px] font-extrabold text-ink">Club events</h2>
-                  <p className="mt-1 text-[12.5px] text-muted">Club nights and tournaments hosted by this club.</p>
+            <div className="mt-5 grid gap-3 sm:grid-cols-3">
+              <div className="rounded-[14px] border border-line bg-rail/30 p-4">
+                <div className="text-[11px] font-extrabold tracking-[0.08em] text-muted-2 uppercase">Members</div>
+                <div className="mt-1 text-[22px] font-extrabold text-ink">{memberCount}</div>
+              </div>
+              <div className="rounded-[14px] border border-line bg-rail/30 p-4">
+                <div className="text-[11px] font-extrabold tracking-[0.08em] text-muted-2 uppercase">House rules</div>
+                <div className="mt-1 text-[14px] font-bold text-ink">{club.defaults.dictionary} · {club.defaults.minutesPerSide}+{club.defaults.overtimeMinutes}</div>
+              </div>
+              <div className="rounded-[14px] border border-line bg-rail/30 p-4">
+                <div className="text-[11px] font-extrabold tracking-[0.08em] text-muted-2 uppercase">Directors</div>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {activeMembers.filter((m) => m.role === "owner" || m.role === "director").map((m) => (
+                    <span key={m.id} className="inline-flex items-center gap-1.5 rounded-full bg-surface px-2 py-1 text-[11px] font-semibold text-ink">
+                      <PlayerAvatar src={m.avatarUrl} name={m.name} size={18} /> @{m.handle}
+                    </span>
+                  ))}
                 </div>
               </div>
-              <div className="mt-4 space-y-2">
-                {tournaments.length === 0 ? (
-                  <div className="rounded-[12px] border border-line bg-rail/30 px-4 py-5 text-[13px] text-muted">No club events yet.</div>
-                ) : tournaments.map((t) => (
-                  <Link key={t.id} href={`/tournaments/${t.slug}`} className="flex items-center justify-between gap-3 rounded-[12px] border border-line bg-rail/25 px-4 py-3 transition hover:bg-surface-2">
-                    <div className="min-w-0">
-                      <div className="truncate text-[13.5px] font-bold text-ink">{t.name}</div>
-                      <div className="mt-0.5 text-[11.5px] text-muted">
-                        {new Date(t.startsAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
-                        {t.totalRounds ? ` · ${t.totalRounds} rounds` : ""}
+            </div>
+          </div>
+        ) : (
+          <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(320px,0.8fr)]">
+            <div className="space-y-5">
+              <section className="rounded-[18px] border border-line bg-surface p-5">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-[16px] font-extrabold text-ink">Club events</h2>
+                    <p className="mt-1 text-[12.5px] text-muted">Club nights and tournaments hosted by this club.</p>
+                  </div>
+                  {isDirector ? <span className={`rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.08em] ${a.badge}`}>Director</span> : null}
+                </div>
+                <div className="mt-4 space-y-2">
+                  {tournaments.length === 0 ? (
+                    <div className="rounded-[12px] border border-line bg-rail/30 px-4 py-5 text-[13px] text-muted">No club events yet.{isDirector ? " Start a club night when you’re ready." : ""}</div>
+                  ) : tournaments.map((t) => (
+                    <Link key={t.id} href={`/tournaments/${t.slug}`} className="flex items-center justify-between gap-3 rounded-[12px] border border-line bg-rail/25 px-4 py-3 transition hover:bg-surface-2">
+                      <div className="min-w-0">
+                        <div className="truncate text-[13.5px] font-bold text-ink">{t.name}</div>
+                        <div className="mt-0.5 text-[11.5px] text-muted">
+                          {new Date(t.startsAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                          {t.totalRounds ? ` · ${t.totalRounds} rounds` : ""}
+                        </div>
                       </div>
-                    </div>
-                    <span className="shrink-0 rounded-full bg-rail px-2 py-1 text-[10px] font-extrabold tracking-[0.06em] text-muted uppercase">{t.status}</span>
-                  </Link>
-                ))}
-              </div>
-            </section>
+                      <span className="shrink-0 rounded-full bg-rail px-2 py-1 text-[10px] font-extrabold tracking-[0.06em] text-muted uppercase">{t.status}</span>
+                    </Link>
+                  ))}
+                </div>
+              </section>
 
-            <section className="rounded-[18px] border border-line bg-surface p-5">
-              <div className="flex items-center justify-between gap-3">
+              <section className="rounded-[18px] border border-line bg-surface p-5">
                 <div>
                   <h2 className="text-[16px] font-extrabold text-ink">Club board</h2>
                   <p className="mt-1 text-[12.5px] text-muted">Announcements and house notes from the directors.</p>
                 </div>
-              </div>
-
-              {isDirector ? (
-                <form onSubmit={postAnnouncement} className="mt-4 space-y-2 rounded-[14px] border border-line bg-rail/35 p-3">
-                  <input value={annTitle} onChange={(e) => setAnnTitle(e.target.value)} placeholder="Announcement title" maxLength={100} className={inputClass} />
-                  <textarea value={annBody} onChange={(e) => setAnnBody(e.target.value)} placeholder="What members need to know…" maxLength={2000} rows={3} className={inputClass} />
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label className="inline-flex items-center gap-2 text-[12px] font-semibold text-muted"><input type="checkbox" checked={annPinned} onChange={(e) => setAnnPinned(e.target.checked)} /> Pin to top</label>
-                    <button type="submit" disabled={busy !== null} className="koala-btn-amber inline-flex min-h-[36px] cursor-pointer items-center rounded-[10px] px-3 text-[12px] font-extrabold disabled:opacity-60">Post announcement</button>
-                  </div>
-                </form>
-              ) : null}
-
-              <div className="mt-4 space-y-3">
-                {announcements.length === 0 ? (
-                  <div className="rounded-[12px] border border-line bg-rail/30 px-4 py-5 text-[13px] text-muted">No announcements yet.</div>
-                ) : announcements.map((a) => (
-                  <article key={a.id} className="rounded-[14px] border border-line bg-rail/25 p-4">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          {a.pinned ? <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-extrabold tracking-[0.08em] text-gold-ink uppercase">Pinned</span> : null}
-                          <h3 className="text-[14px] font-bold text-ink">{a.title}</h3>
+                {isDirector ? (
+                  <form onSubmit={postAnnouncement} className="mt-4 space-y-2 rounded-[14px] border border-line bg-rail/35 p-3">
+                    <input value={annTitle} onChange={(e) => setAnnTitle(e.target.value)} placeholder="Announcement title" maxLength={100} className={inputClass} />
+                    <textarea value={annBody} onChange={(e) => setAnnBody(e.target.value)} placeholder="What members need to know…" maxLength={2000} rows={3} className={inputClass} />
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label className="inline-flex items-center gap-2 text-[12px] font-semibold text-muted"><input type="checkbox" checked={annPinned} onChange={(e) => setAnnPinned(e.target.checked)} /> Pin to top</label>
+                      <button type="submit" disabled={busy !== null} className="koala-btn-amber inline-flex min-h-[36px] cursor-pointer items-center rounded-[10px] px-3 text-[12px] font-extrabold disabled:opacity-60">Post announcement</button>
+                    </div>
+                  </form>
+                ) : null}
+                <div className="mt-4 space-y-3">
+                  {announcements.length === 0 ? (
+                    <div className="rounded-[12px] border border-line bg-rail/30 px-4 py-5 text-[13px] text-muted">No announcements yet.</div>
+                  ) : announcements.map((ann) => (
+                    <article key={ann.id} className="rounded-[14px] border border-line bg-rail/25 p-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            {ann.pinned ? <span className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold tracking-[0.08em] uppercase ${a.badge}`}>Pinned</span> : null}
+                            <h3 className="text-[14px] font-bold text-ink">{ann.title}</h3>
+                          </div>
+                          <p className="mt-1 text-[11.5px] text-muted">@{ann.authorHandle} · {new Date(ann.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</p>
                         </div>
-                        <p className="mt-1 text-[11.5px] text-muted">@{a.authorHandle} · {new Date(a.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</p>
+                        {isDirector ? (
+                          <button type="button" onClick={() => deleteAnnouncement(ann.id)} className="cursor-pointer text-[11px] font-bold text-muted hover:text-crimson-ink">Delete</button>
+                        ) : null}
                       </div>
-                      {isDirector ? (
-                        <button type="button" onClick={() => deleteAnnouncement(a.id)} className="cursor-pointer text-[11px] font-bold text-muted hover:text-crimson-ink">Delete</button>
-                      ) : null}
-                    </div>
-                    <p className="mt-2 whitespace-pre-wrap text-[13px] leading-relaxed text-ink-2">{a.body}</p>
-                  </article>
-                ))}
-              </div>
-            </section>
-
-            <section className="rounded-[18px] border border-line bg-surface p-5">
-              <h2 className="text-[16px] font-extrabold text-ink">Club chat</h2>
-              <p className="mt-1 text-[12.5px] text-muted">For check-ins, pairings, and club talk.</p>
-              <div className="mt-4 max-h-[360px] space-y-3 overflow-y-auto rounded-[14px] border border-line bg-rail/25 p-3">
-                {messages.length === 0 ? (
-                  <div className="px-2 py-4 text-[13px] text-muted">No messages yet.</div>
-                ) : messages.map((m) => (
-                  <div key={m.id} className="flex items-start gap-2.5">
-                    <PlayerAvatar src={m.avatarUrl} name={m.name} size={28} />
-                    <div className="min-w-0">
-                      <div className="text-[12px] font-bold text-ink">@{m.handle} <span className="font-medium text-muted-2">· {new Date(m.createdAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</span></div>
-                      <p className="mt-0.5 whitespace-pre-wrap text-[13px] leading-relaxed text-ink-2">{m.body}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-              {isMember ? (
-                <form onSubmit={postMessage} className="mt-3 flex gap-2">
-                  <input value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="Message the club…" maxLength={800} className={inputClass} />
-                  <button type="submit" disabled={busy !== null} className="koala-btn-amber inline-flex min-h-[42px] shrink-0 cursor-pointer items-center rounded-[10px] px-4 text-[12px] font-extrabold disabled:opacity-60">Send</button>
-                </form>
-              ) : (
-                <p className="mt-3 text-[12px] text-muted">Join the club to chat.</p>
-              )}
-            </section>
-          </div>
-
-          <div className="space-y-5">
-            <section className="rounded-[18px] border border-line bg-surface p-5">
-              <h2 className="text-[16px] font-extrabold text-ink">Members</h2>
-              <div className="mt-4 space-y-2">
-                {activeMembers.map((m) => (
-                  <MemberRow key={m.id} member={m} canManage={isDirector} isOwner={club.ownerUserId === user?.id} slug={slug} onDone={load} />
-                ))}
-              </div>
-              {isDirector && pendingMembers.length > 0 ? (
-                <div className="mt-5 border-t border-line pt-4">
-                  <div className="text-[12px] font-extrabold tracking-[0.08em] text-muted-2 uppercase">Pending requests</div>
-                  <div className="mt-3 space-y-2">
-                    {pendingMembers.map((m) => (
-                      <MemberRow key={m.id} member={m} canManage={isDirector} isOwner={club.ownerUserId === user?.id} slug={slug} onDone={load} />
-                    ))}
-                  </div>
+                      <p className="mt-2 whitespace-pre-wrap text-[13px] leading-relaxed text-ink-2">{ann.body}</p>
+                    </article>
+                  ))}
                 </div>
-              ) : null}
-            </section>
+              </section>
 
-            <section className="rounded-[18px] border border-line bg-surface p-5">
-              <h2 className="text-[16px] font-extrabold text-ink">How this club plays</h2>
-              <dl className="mt-4 space-y-2 text-[13px]">
-                <Row label="Dictionary" value={club.defaults.dictionary} />
-                <Row label="Clock" value={`${club.defaults.minutesPerSide} min + ${club.defaults.overtimeMinutes} OT`} />
-                <Row label="Challenge" value={club.defaults.challengeRule} />
-                <Row label="Rated" value={club.defaults.rated ? "Yes" : "No"} />
-                <Row label="Vegas scoring" value={club.defaults.vegasScoring ? "On" : "Off"} />
-              </dl>
-              <p className="mt-4 text-[12px] leading-relaxed text-muted">Club defaults are shown here so everyone knows the house rules. Use “Start a table” to open a game and pick the same settings.</p>
-            </section>
+              <section className="rounded-[18px] border border-line bg-surface p-5">
+                <h2 className="text-[16px] font-extrabold text-ink">Club chat</h2>
+                <p className="mt-1 text-[12.5px] text-muted">For check-ins, pairings, and club talk.</p>
+                <div className="mt-4 max-h-[360px] space-y-3 overflow-y-auto rounded-[14px] border border-line bg-rail/25 p-3">
+                  {!isMember ? (
+                    <div className="px-2 py-4 text-[13px] text-muted">Club chat is for members. Join the club to take part.</div>
+                  ) : messages.length === 0 ? (
+                    <div className="px-2 py-4 text-[13px] text-muted">No messages yet. Say hello.</div>
+                  ) : messages.map((m) => (
+                    <div key={m.id} className="flex items-start gap-2.5">
+                      <PlayerAvatar src={m.avatarUrl} name={m.name} size={28} />
+                      <div className="min-w-0">
+                        <div className="text-[12px] font-bold text-ink">@{m.handle} <span className="font-medium text-muted-2">· {new Date(m.createdAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</span></div>
+                        <p className="mt-0.5 whitespace-pre-wrap text-[13px] leading-relaxed text-ink-2">{m.body}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                {isMember ? (
+                  <form onSubmit={postMessage} className="mt-3 flex gap-2">
+                    <input value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="Message the club…" maxLength={800} className={inputClass} />
+                    <button type="submit" disabled={busy !== null} className="koala-btn-amber inline-flex min-h-[42px] shrink-0 cursor-pointer items-center rounded-[10px] px-4 text-[12px] font-extrabold disabled:opacity-60">Send</button>
+                  </form>
+                ) : null}
+              </section>
+            </div>
+
+            <div className="space-y-5">
+              <section className="rounded-[18px] border border-line bg-surface p-5">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-[16px] font-extrabold text-ink">Members</h2>
+                  <span className="text-[12px] font-bold text-muted">{memberCount}</span>
+                </div>
+                <div className="mt-4 space-y-2">
+                  {activeMembers.length === 0 ? (
+                    <div className="rounded-[12px] border border-line bg-rail/30 px-4 py-4 text-[13px] text-muted">No members to show.</div>
+                  ) : activeMembers.map((m) => (
+                    <MemberRow key={m.id} member={m} canManage={isDirector} isOwner={club.ownerUserId === user?.id} slug={slug} onDone={load} />
+                  ))}
+                </div>
+                {!isMember && activeMembers.length < memberCount ? (
+                  <p className="mt-3 text-[12px] text-muted">Full roster is visible to members.</p>
+                ) : null}
+                {isDirector && pendingMembers.length > 0 ? (
+                  <div className="mt-5 border-t border-line pt-4">
+                    <div className="text-[12px] font-extrabold tracking-[0.08em] text-muted-2 uppercase">Pending requests</div>
+                    <div className="mt-3 space-y-2">
+                      {pendingMembers.map((m) => (
+                        <MemberRow key={m.id} member={m} canManage={isDirector} isOwner={club.ownerUserId === user?.id} slug={slug} onDone={load} />
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+              </section>
+
+              <section className="rounded-[18px] border border-line bg-surface p-5">
+                <h2 className="text-[16px] font-extrabold text-ink">House rules</h2>
+                <p className="mt-1 text-[12.5px] text-muted">The default settings this club plays with.</p>
+                <dl className="mt-4 space-y-2 text-[13px]">
+                  <Row label="Dictionary" value={club.defaults.dictionary} />
+                  <Row label="Clock" value={`${club.defaults.minutesPerSide} min + ${club.defaults.overtimeMinutes} OT`} />
+                  <Row label="Challenge" value={club.defaults.challengeRule} />
+                  <Row label="Rated" value={club.defaults.rated ? "Yes" : "No"} />
+                  <Row label="Vegas scoring" value={club.defaults.vegasScoring ? "On" : "Off"} />
+                </dl>
+                {isDirector ? <p className="mt-4 text-[12px] leading-relaxed text-muted">Need to change these? Use the club settings (edit coming) or create a table with the settings you want.</p> : <p className="mt-4 text-[12px] leading-relaxed text-muted">Use “Start a table” to open a game and pick the same settings.</p>}
+              </section>
+            </div>
           </div>
-        </div>
+        )}
       </main>
     </AppShell>
   );

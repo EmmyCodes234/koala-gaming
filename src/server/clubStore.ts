@@ -20,15 +20,21 @@ export interface ClubDefaults {
   vegasScoring: boolean;
 }
 
+export type ClubAccent = "gold" | "emerald" | "sky" | "crimson" | "slate";
+
 export interface ClubRecord {
   id: string;
   slug: string;
   name: string;
   nameLower: string;
   description: string;
+  motto?: string;
+  meetingRhythm?: string;
   city: string;
   countryCode?: string;
-  avatarUrl?: string;
+  accent: ClubAccent;
+  logoStorageId?: string;
+  logoUrl?: string;
   visibility: ClubVisibility;
   joinMode: ClubJoinMode;
   defaults: ClubDefaults;
@@ -82,14 +88,18 @@ export interface ClubListItem extends ClubRecord {
   myStatus?: ClubMemberStatus;
 }
 
+export type ClubAccessLevel = "public" | "member" | "director" | "owner" | "pending" | "blocked";
+
 export interface ClubRoomSnapshot {
   now: number;
   club: ClubRecord;
   members: ClubMemberRecord[];
+  memberCount: number;
   messages: ClubMessageRecord[];
   announcements: ClubAnnouncementRecord[];
   myMember: ClubMemberRecord | null;
   isDirector: boolean;
+  access: ClubAccessLevel;
 }
 
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -126,6 +136,11 @@ function normalizeDefaults(raw: Partial<ClubDefaults> | undefined): ClubDefaults
     rated: raw?.rated !== false,
     vegasScoring: raw?.vegasScoring === true,
   };
+}
+
+function normalizeAccent(raw: unknown): ClubAccent | undefined {
+  const v = String(raw ?? "").trim();
+  return v === "emerald" || v === "sky" || v === "crimson" || v === "slate" || v === "gold" ? (v as ClubAccent) : undefined;
 }
 
 function cleanText(value: unknown, max: number): string {
@@ -185,6 +200,37 @@ export async function getClubBySlug(slug: string): Promise<ClubRecord | null> {
   return await convexQuery<ClubRecord | null>(api.clubs.getBySlug, { slug });
 }
 
+function accessFor(club: ClubRecord, member: ClubMemberRecord | null): ClubAccessLevel {
+  if (member?.status === "banned") return "blocked";
+  if (member?.status === "pending") return "pending";
+  if (member?.status === "active") {
+    if (member.role === "owner" || club.ownerUserId === member.userId) return "owner";
+    if (member.role === "director") return "director";
+    return "member";
+  }
+  return "public";
+}
+
+function redactPrivateClub(club: ClubRecord): ClubRecord {
+  return {
+    ...club,
+    description: club.description, // teaser allowed
+    motto: undefined,
+    meetingRhythm: undefined,
+    city: "",
+    countryCode: undefined,
+    defaults: {
+      dictionary: club.defaults.dictionary,
+      minutesPerSide: club.defaults.minutesPerSide,
+      incrementSec: 0,
+      overtimeMinutes: 0,
+      challengeRule: "single",
+      rated: true,
+      vegasScoring: false,
+    },
+  };
+}
+
 export async function getClubRoom(slug: string, viewerUserId?: string): Promise<ClubRoomSnapshot | null> {
   const club = await getClubBySlug(slug);
   if (!club) return null;
@@ -203,18 +249,55 @@ export async function getClubRoom(slug: string, viewerUserId?: string): Promise<
   });
   const myMember = viewerUserId ? members.find((m) => m.userId === viewerUserId) ?? null : null;
   const isDirector = canManage(club, myMember);
+  const access = accessFor(club, myMember);
   const announcements = [...bundle.announcements].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.createdAt - a.createdAt);
+  const activeMembers = members.filter((m) => m.status === "active");
+  const directorsOnly = activeMembers.filter((m) => m.role === "owner" || m.role === "director");
+  const memberCount = activeMembers.length;
 
-  // Private clubs: non-members see only the club shell.
+  // Private club: non-active members get shell only.
   if (club.visibility === "private" && (!myMember || myMember.status !== "active")) {
     return {
       now: Date.now(),
-      club,
-      members: members.filter((m) => m.status === "active").map((m) => ({ ...m })),
+      club: redactPrivateClub(club),
+      members: directorsOnly,
+      memberCount,
       messages: [],
       announcements: [],
       myMember,
       isDirector: false,
+      access,
+    };
+  }
+
+  // Blocked/banned: no content.
+  if (access === "blocked") {
+    return {
+      now: Date.now(),
+      club: club.visibility === "private" ? redactPrivateClub(club) : club,
+      members: [],
+      memberCount,
+      messages: [],
+      announcements: [],
+      myMember,
+      isDirector: false,
+      access,
+    };
+  }
+
+  // Public club, not an active member (includes pending/logged-out): no chat; limited roster.
+  const isActiveMember = myMember?.status === "active";
+  if (!isActiveMember) {
+    return {
+      now: Date.now(),
+      club,
+      members: directorsOnly,
+      memberCount,
+      messages: [],
+      announcements,
+      myMember,
+      isDirector: false,
+      access,
     };
   }
 
@@ -222,18 +305,23 @@ export async function getClubRoom(slug: string, viewerUserId?: string): Promise<
     now: Date.now(),
     club,
     members,
+    memberCount,
     messages: bundle.messages,
     announcements,
     myMember,
     isDirector,
+    access,
   };
 }
 
 export async function createClub(actor: PublicUser, input: {
   name: string;
   description?: string;
+  motto?: string;
+  meetingRhythm?: string;
   city?: string;
   countryCode?: string;
+  accent?: ClubAccent;
   visibility?: ClubVisibility;
   joinMode?: ClubJoinMode;
   defaults?: Partial<ClubDefaults>;
@@ -242,8 +330,11 @@ export async function createClub(actor: PublicUser, input: {
   const name = cleanText(input.name, 60);
   if (name.length < 3) throw new Error("CLUB_NAME_TOO_SHORT");
   const description = cleanText(input.description, 500);
+  const motto = cleanText(input.motto, 80) || undefined;
+  const meetingRhythm = cleanText(input.meetingRhythm, 80) || undefined;
   const city = cleanText(input.city, 60);
   const countryCode = cleanText(input.countryCode, 3).toUpperCase() || undefined;
+  const accent = normalizeAccent(input.accent) ?? "gold";
   const visibility: ClubVisibility = input.visibility === "private" ? "private" : "public";
   const joinMode: ClubJoinMode = input.joinMode === "approval" ? "approval" : "open";
   const defaults = normalizeDefaults(input.defaults);
@@ -269,8 +360,11 @@ export async function createClub(actor: PublicUser, input: {
     name,
     nameLower,
     description,
+    motto,
+    meetingRhythm,
     city,
     countryCode,
+    accent,
     visibility,
     joinMode,
     defaults,
@@ -440,7 +534,7 @@ export async function deleteClubAnnouncement(slug: string, actor: PublicUser, an
 export async function updateClub(
   slug: string,
   actor: PublicUser,
-  patch: Partial<Pick<ClubRecord, "name" | "description" | "city" | "countryCode" | "visibility" | "joinMode" | "defaults">>,
+  patch: Partial<Pick<ClubRecord, "name" | "description" | "motto" | "meetingRhythm" | "city" | "countryCode" | "accent" | "visibility" | "joinMode" | "defaults">>,
 ): Promise<{ ok: boolean; error?: string }> {
   const club = await getClubBySlug(slug);
   if (!club) return { ok: false, error: "NOT_FOUND" };
@@ -453,13 +547,44 @@ export async function updateClub(
     name,
     nameLower: name.toLowerCase(),
     description: patch.description !== undefined ? cleanText(patch.description, 500) : club.description,
+    motto: patch.motto !== undefined ? (cleanText(patch.motto, 90) || undefined) : club.motto,
+    meetingRhythm: patch.meetingRhythm !== undefined ? (cleanText(patch.meetingRhythm, 60) || undefined) : club.meetingRhythm,
     city: patch.city !== undefined ? cleanText(patch.city, 60) : club.city,
     countryCode: patch.countryCode !== undefined ? (cleanText(patch.countryCode, 3).toUpperCase() || undefined) : club.countryCode,
+    accent: normalizeAccent(patch.accent) ?? club.accent,
     visibility: patch.visibility ?? club.visibility,
     joinMode: patch.joinMode ?? club.joinMode,
     defaults: patch.defaults ? normalizeDefaults({ ...club.defaults, ...patch.defaults }) : club.defaults,
     updatedAt: Date.now(),
   };
   await convexMutation(api.clubs.upsert, { club: next, expectedUpdatedAt: club.updatedAt });
+  return { ok: true };
+}
+
+export async function getClubLogoUploadUrl(slug: string, actor: PublicUser): Promise<{ ok: boolean; uploadUrl?: string; error?: string }> {
+  const club = await getClubBySlug(slug);
+  if (!club) return { ok: false, error: "NOT_FOUND" };
+  const member = await convexQuery<ClubMemberRecord | null>(api.clubs.getMember, { clubId: club.id, userId: actor.id });
+  if (!canManage(club, member)) return { ok: false, error: "FORBIDDEN" };
+  const uploadUrl = await convexMutation<string>(api.clubs.generateLogoUploadUrl, {});
+  return { ok: true, uploadUrl };
+}
+
+export async function setClubLogo(slug: string, actor: PublicUser, storageId: string): Promise<{ ok: boolean; error?: string }> {
+  const club = await getClubBySlug(slug);
+  if (!club) return { ok: false, error: "NOT_FOUND" };
+  const member = await convexQuery<ClubMemberRecord | null>(api.clubs.getMember, { clubId: club.id, userId: actor.id });
+  if (!canManage(club, member)) return { ok: false, error: "FORBIDDEN" };
+  if (!storageId || typeof storageId !== "string") return { ok: false, error: "INVALID" };
+  await convexMutation(api.clubs.setLogo, { clubId: club.id, storageId });
+  return { ok: true };
+}
+
+export async function clearClubLogo(slug: string, actor: PublicUser): Promise<{ ok: boolean; error?: string }> {
+  const club = await getClubBySlug(slug);
+  if (!club) return { ok: false, error: "NOT_FOUND" };
+  const member = await convexQuery<ClubMemberRecord | null>(api.clubs.getMember, { clubId: club.id, userId: actor.id });
+  if (!canManage(club, member)) return { ok: false, error: "FORBIDDEN" };
+  await convexMutation(api.clubs.clearLogo, { clubId: club.id });
   return { ok: true };
 }

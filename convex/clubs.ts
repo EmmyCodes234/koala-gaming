@@ -1,8 +1,15 @@
-import { mutation, query, type MutationCtx } from "./_generated/server";
+import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { v } from "convex/values";
 import { assertServerKey, clean } from "./lib/guards";
 
 type AnyRecord = Record<string, unknown>;
+
+async function withLogoUrl(ctx: QueryCtx | MutationCtx, row: { data: unknown; logoStorageId?: unknown }) {
+  const data = (row.data ?? {}) as AnyRecord;
+  const storageId = (row.logoStorageId ?? data.logoStorageId) as string | undefined;
+  const logoUrl = storageId ? await ctx.storage.getUrl(storageId as any) : null;
+  return clean({ ...data, logoStorageId: storageId ?? undefined, logoUrl: logoUrl ?? undefined });
+}
 
 async function touchClub(ctx: MutationCtx, clubId: string, now: number): Promise<void> {
   const row = await ctx.db
@@ -35,7 +42,7 @@ export const list = query({
     assertServerKey(args.serverKey);
     const take = Math.min(Math.max(args.limit ?? 120, 1), 200);
     const rows = await ctx.db.query("clubs").withIndex("by_updatedAt").order("desc").take(take);
-    return rows.map((r) => r.data);
+    return await Promise.all(rows.map((r) => withLogoUrl(ctx, r)));
   },
 });
 
@@ -47,7 +54,7 @@ export const getBySlug = query({
       .query("clubs")
       .withIndex("by_slug", (q) => q.eq("slug", args.slug))
       .unique();
-    return row?.data ?? null;
+    return row ? await withLogoUrl(ctx, row) : null;
   },
 });
 
@@ -59,7 +66,7 @@ export const getById = query({
       .query("clubs")
       .withIndex("by_public_id", (q) => q.eq("id", args.id))
       .unique();
-    return row?.data ?? null;
+    return row ? await withLogoUrl(ctx, row) : null;
   },
 });
 
@@ -89,7 +96,7 @@ export const getRoomBundle = query({
       .take(40);
 
     return {
-      club: club.data,
+      club: await withLogoUrl(ctx, club),
       members: members.map((r) => r.data),
       messages: messages.map((r) => r.data).reverse(),
       announcements: announcements.map((r) => r.data),
@@ -113,7 +120,7 @@ export const listForUser = query({
         .query("clubs")
         .withIndex("by_public_id", (q) => q.eq("id", m.clubId))
         .unique();
-      if (club) out.push({ ...(club.data as AnyRecord), myRole: m.role, myStatus: m.status });
+      if (club) out.push({ ...((await withLogoUrl(ctx, club)) as AnyRecord), myRole: m.role, myStatus: m.status });
     }
     return out;
   },
@@ -139,6 +146,7 @@ export const upsert = mutation({
       .withIndex("by_slug", (q) => q.eq("slug", slug))
       .unique();
     if (slugOwner && slugOwner.id !== id) throw new Error("SLUG_TAKEN");
+    const logoStorageId = (club.logoStorageId as string | undefined) ?? (existing?.logoStorageId as string | undefined);
     const doc = {
       data: club,
       id,
@@ -148,15 +156,56 @@ export const upsert = mutation({
       ownerUserId: String(club.ownerUserId ?? ""),
       visibility: String(club.visibility ?? "public"),
       joinMode: String(club.joinMode ?? "open"),
+      ...(logoStorageId ? { logoStorageId: logoStorageId as any } : {}),
       createdAt: Number(club.createdAt ?? Date.now()),
       updatedAt: Number(club.updatedAt ?? Date.now()),
     };
     if (existing) {
-      await ctx.db.patch(existing._id, doc);
+      if (!logoStorageId && existing.logoStorageId) {
+        // preserve existing logo when not explicitly set
+        await ctx.db.patch(existing._id, { ...doc, logoStorageId: existing.logoStorageId });
+      } else {
+        await ctx.db.patch(existing._id, doc);
+      }
     } else {
       await ctx.db.insert("clubs", doc);
     }
     return id;
+  },
+});
+
+export const generateLogoUploadUrl = mutation({
+  args: { serverKey: v.string() },
+  handler: async (ctx, args) => {
+    assertServerKey(args.serverKey);
+    return await ctx.storage.generateUploadUrl();
+  },
+});
+
+export const setLogo = mutation({
+  args: { serverKey: v.string(), clubId: v.string(), storageId: v.id("_storage") },
+  handler: async (ctx, args) => {
+    assertServerKey(args.serverKey);
+    const row = await ctx.db.query("clubs").withIndex("by_public_id", (q) => q.eq("id", args.clubId)).unique();
+    if (!row) throw new Error("CLUB_NOT_FOUND");
+    const data = clean({ ...((row.data ?? {}) as AnyRecord), logoStorageId: args.storageId, updatedAt: Date.now() });
+    await ctx.db.patch(row._id, { data, logoStorageId: args.storageId, updatedAt: Date.now() });
+    return { ok: true };
+  },
+});
+
+export const clearLogo = mutation({
+  args: { serverKey: v.string(), clubId: v.string() },
+  handler: async (ctx, args) => {
+    assertServerKey(args.serverKey);
+    const row = await ctx.db.query("clubs").withIndex("by_public_id", (q) => q.eq("id", args.clubId)).unique();
+    if (!row) throw new Error("CLUB_NOT_FOUND");
+    const next = { ...((row.data ?? {}) as AnyRecord) };
+    delete next.logoStorageId;
+    delete next.logoUrl;
+    next.updatedAt = Date.now();
+    await ctx.db.patch(row._id, { data: clean(next), logoStorageId: undefined, updatedAt: Date.now() });
+    return { ok: true };
   },
 });
 
