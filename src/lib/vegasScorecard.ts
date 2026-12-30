@@ -176,7 +176,10 @@ export function buildVegasScorecardHtml(model: VegasScorecardModel, mode: "docum
       ? `<tr><td>Bout stake<span class="sub">from @${esc(model.net.loser)} to @${esc(model.net.winner)}</span></td><td class="num">${fmtNaira(model.stakeKobo)}</td></tr>
 <tr><td>Biggies advantage<span class="sub">${diff === 0 ? `Level at ${model.totalsOwn}–${model.totalsOpp}` : `${Math.abs(diff)} × ${fmtNaira(model.biggieValueKobo)} · ${biggieToWinnerKobo > 0 ? `from @${esc(model.net.loser)} to @${esc(model.net.winner)}` : `from @${esc(model.net.winner)} to @${esc(model.net.loser)}`}`}</span></td><td class="num">${fmtNaira(Math.abs(biggieToWinnerKobo))}</td></tr>
 `
-      : `<tr><td>Stake, each player</td><td class="num">${fmtNaira(model.stakeKobo)}</td></tr>
+      : model.stakeKobo === 0 && model.biggieValueKobo === 0
+        ? `<tr><td>Stake, each player</td><td class="num">No stake agreed</td></tr>
+<tr><td>Biggies so far (all games)</td><td class="num">${model.totalsOwn}–${model.totalsOpp}</td></tr>`
+        : `<tr><td>Stake, each player</td><td class="num">${fmtNaira(model.stakeKobo)}</td></tr>
 <tr><td>Each Biggie</td><td class="num">${fmtNaira(model.biggieValueKobo)}</td></tr>
 <tr><td>Biggies so far (all games)</td><td class="num">${model.totalsOwn}–${model.totalsOpp}</td></tr>`;
 
@@ -205,7 +208,7 @@ export function buildVegasScorecardHtml(model: VegasScorecardModel, mode: "docum
       const hasBiggies = r.biggiesOwn !== null && r.biggiesOpp !== null;
       if (hasBiggies) runningNet += (r.biggiesOwn as number) - (r.biggiesOpp as number);
       const netTxt = hasBiggies ? `${runningNet > 0 ? "+" : ""}${runningNet}` : "—";
-      return `<tr><td class="num">${r.round}</td><td>@${esc(r.opponent)}</td><td>${pillFor(r)}</td><td class="num">${hasScore ? `${r.scoreOwn}–${r.scoreOpp}${spreadTxt}` : "—"}</td><td class="num">${hasBiggies ? `${r.biggiesOwn}–${r.biggiesOpp}` : "—"}</td><td class="num">${netTxt}</td></tr>`;
+      return `<tr><td class="num">${r.round}</td><td>${r.opponent === "—" ? "—" : `@${esc(r.opponent)}`}</td><td>${pillFor(r)}</td><td class="num">${hasScore ? `${r.scoreOwn}–${r.scoreOpp}${spreadTxt}` : "—"}</td><td class="num">${hasBiggies ? `${r.biggiesOwn}–${r.biggiesOpp}` : "—"}</td><td class="num">${netTxt}</td></tr>`;
     })
     .join("");
 
@@ -227,7 +230,6 @@ export function buildVegasScorecardHtml(model: VegasScorecardModel, mode: "docum
   const bodyInner = `<div class="wrap"><div class="card">
 <div class="hero">
 <div class="wordmark">Koala<span class="dot">.</span></div>
-<div class="kicker">Koala Vegas · Official scorecard</div>
 <h1>${esc(model.playerName)}’s scorecard</h1>
 <div class="sub">${esc(model.stateLine)}</div>
 ${model.description ? `<div class="sub">${esc(model.description)}</div>` : ""}
@@ -240,7 +242,7 @@ ${model.description ? `<div class="sub">${esc(model.description)}</div>` : ""}
 <p class="muted" style="margin-top:12px">Koala records the terms and counts the Biggies. Koala does not hold, move, or guarantee stake money — players settle between themselves.</p></section>
 <section><h2>Biggies by category</h2>
 ${totalAwards === 0 ? `<p class="muted">No Biggies awarded yet.</p>` : ""}
-<table style="margin-top:4px"><tr><th>Category</th><th class="num">@${esc(model.subjectHandle)}</th><th class="num">@${esc(model.opponentHandle)}</th></tr>${categoryRows}<tr class="total"><td>Total</td><td class="num">${model.totalsOwn}</td><td class="num">${model.totalsOpp}</td></tr></table></section>
+<table style="margin-top:4px"><tr><th>Category</th><th class="num">@${esc(model.subjectHandle)}</th><th class="num">${model.opponentHandle ? `@${esc(model.opponentHandle)}` : "Opponents"}</th></tr>${categoryRows}<tr class="total"><td>Total</td><td class="num">${model.totalsOwn}</td><td class="num">${model.totalsOpp}</td></tr></table></section>
 <section><h2>Agreed terms</h2>
 <dl class="terms">${termsRows}</dl>
 <p class="muted" style="margin-top:12px">${esc(model.termsNote)}${model.termsVersion ? ` Terms version ${model.termsVersion}.` : ""}</p></section>

@@ -37,6 +37,7 @@ import { NavKoalaLogo3D, TrophyTileIcon } from "../ScrabbleIcons";
 import { BadgeMedal } from "../badges/BadgeMedal";
 import { FoundingBadge } from "../badges/FoundingBadge";
 import { DirectorPanel } from "./DirectorPanel";
+import { VegasLeaderboard } from "./VegasLeaderboard";
 import { ResultSheetModal } from "./ResultSheetModal";
 import { TournamentChat } from "./TournamentChat";
 import { useDialogFocus } from "../useDialogFocus";
@@ -707,7 +708,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
   const [disputeNote, setDisputeNote] = useState("");
   const [copiedShare, setCopiedShare] = useState(false);
   const [feedExpanded, setFeedExpanded] = useState(false);
-  const [tabChoice, setTabChoice] = useState<"tables" | "standings" | "run" | null>(null);
+  const [tabChoice, setTabChoice] = useState<"tables" | "standings" | "biggies" | "run" | null>(null);
   const [viewRound, setViewRound] = useState<number | null>(null);
   const [leftTab, setLeftTab] = useState<"players" | "room" | "chat">("players");
   const [chatMentionCount, setChatMentionCount] = useState(0);
@@ -874,7 +875,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
     return "tables";
   }, [currentRoundComplete, t]);
 
-  const activeTab: "tables" | "standings" | "run" =
+  const activeTab: "tables" | "standings" | "biggies" | "run" =
     tabChoice ?? (directorMode && room?.isCrew ? "run" : defaultSurface);
   const contentRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -1686,6 +1687,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                   [
                     { id: "tables", label: "Tables" },
                     { id: "standings", label: "Standings" },
+                    ...(t.rules.vegasScoring ? [{ id: "biggies", label: "Biggies" }] : []),
                     ...(room.isCrew ? [{ id: "run", label: "Run sheet" }] : []),
                   ] as const
                 ).map((tab) => (
@@ -1694,7 +1696,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                     type="button"
                     role="tab"
                     aria-selected={activeTab === tab.id}
-                    onClick={() => setTabChoice(tab.id as "tables" | "standings" | "run")}
+                    onClick={() => setTabChoice(tab.id as "tables" | "standings" | "biggies" | "run")}
                     className={`relative min-h-[46px] min-w-0 flex-1 cursor-pointer px-3 text-[13.5px] font-bold whitespace-nowrap transition ${
                       activeTab === tab.id
                         ? "text-ink after:absolute after:inset-x-4 after:bottom-0 after:h-[2.5px] after:rounded-full after:bg-gold"
@@ -1875,6 +1877,10 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                 onFinish={() => void runAction("finish")}
                 onPublish={() => void runAction("publish")}
               />
+            ) : activeTab === "biggies" ? (
+              <section>
+                <VegasLeaderboard slug={t.slug} viewerUserId={user?.id} />
+              </section>
             ) : activeTab === "standings" ? (
               <section>
                 {viewRound !== null && shownRound < t.currentRound && (
