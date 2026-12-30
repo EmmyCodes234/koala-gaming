@@ -194,7 +194,7 @@ function ArrowIcon({ size = 16, direction = 'down', color = colors.ink }: { size
 export function GameScreen({ navigation, route }: Props) {
   const { gameId } = route.params;
   const insets = useSafeAreaInsets();
-  const { width: winW } = useWindowDimensions();
+  const { width: winW, height: winH } = useWindowDimensions();
 
   const [game, setGame] = useState<GameState | null>(null);
   const [loading, setLoading] = useState(true);
@@ -470,8 +470,14 @@ export function GameScreen({ navigation, route }: Props) {
   displayedLenRef.current = displayedRack.length;
 
   const boardW = Math.min(winW - 24, 540);
-  const cellPx = Math.max(14, Math.floor((boardW - 12 - 13) / 15));
-  const rackTileSize = Math.min(44, Math.floor((boardW - 36 - 36 - 16) / 7));
+  // Fixed play area (board must not scroll away): shrink cells on short
+  // screens so HUD + board + rack + actions always fit above the deck.
+  const widthCell = Math.max(14, Math.floor((boardW - 12 - 13) / 15));
+  const chromeReserve = 425 + (typeMode ? 210 : 0);
+  const fitCell = Math.floor((winH - insets.top - chromeReserve) / 15);
+  const cellPx = Math.max(12, Math.min(widthCell, fitCell > 0 ? fitCell : widthCell));
+  // Row budget: 36 + 36 side buttons, 2x8 row gaps, 6x4 tile gaps.
+  const rackTileSize = Math.min(44, Math.max(28, Math.floor((boardW - 36 - 36 - 16 - 24) / 7)));
   const draftedByKey = useMemo(() => {
     const m = new Map<string, DraftedTile>();
     for (const d of drafted) m.set(`${d.r},${d.c}`, d);
@@ -1178,8 +1184,8 @@ export function GameScreen({ navigation, route }: Props) {
   );
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top + 8 }]}>
-      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+    <View style={styles.container}>
+      <View style={[styles.fixedSection, { paddingTop: insets.top + 8 }]}>
         <View style={styles.column}>
           {syncDegraded ? (
             <View style={styles.syncBanner}>
@@ -1398,7 +1404,12 @@ export function GameScreen({ navigation, route }: Props) {
             </View>
           </View>
 
-          {/* Below-board deck (web mobile) */}
+        </View>
+      </View>
+
+      <ScrollView style={styles.deckScroll} contentContainerStyle={styles.deckContent} keyboardShouldPersistTaps="handled">
+        <View style={styles.column}>
+          {/* Below-board deck (web mobile) — only this area scrolls */}
           <View style={styles.infoStrip}>
             <View style={{ minWidth: 0 }}>
               <Text style={styles.infoLine}>
@@ -1783,7 +1794,9 @@ function ClockPill({ clockSec, minutesPerSide, overtimeMaxSec, isActive }: { clo
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  scrollContent: { paddingHorizontal: 12, paddingBottom: 28 },
+  fixedSection: { paddingHorizontal: 12 },
+  deckScroll: { flex: 1 },
+  deckContent: { paddingHorizontal: 12, paddingTop: 10, paddingBottom: 28 },
   column: { width: '100%', maxWidth: 540, alignSelf: 'center' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
   mutedText: { color: colors.muted, fontSize: 15, fontFamily: fonts.regular },
