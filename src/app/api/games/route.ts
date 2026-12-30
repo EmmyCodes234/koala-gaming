@@ -13,6 +13,7 @@ import {
 import { getCurrentUser, isSameOriginRequest } from "@/server/httpAuth";
 import { acceptOpenSeek, listActiveSeeks } from "@/server/seekStore";
 import { readJsonBody, safeInteger } from "@/server/httpBody";
+import { parseVegasTerms } from "@/lib/vegasScorecard";
 import { getClientIp, rateLimit } from "@/server/rateLimit";
 
 export async function GET() {
@@ -49,6 +50,8 @@ export async function POST(req: NextRequest) {
     overtimeMinutes?: unknown;
     challengeRule?: unknown;
     rated?: unknown;
+    vegasScoring?: unknown;
+    vegasTerms?: unknown;
     rematchFromGameId?: unknown;
   };
   try {
@@ -106,6 +109,22 @@ export async function POST(req: NextRequest) {
       { status: 401 },
     );
   }
+
+  const wantVegas = mode === "friend" && body.vegasScoring === true;
+  if (wantVegas && user.isGuest) {
+    return NextResponse.json(
+      { error: "Create a free account to play Vegas scoring games." },
+      { status: 400 },
+    );
+  }
+  const parsedVegasTerms = wantVegas ? parseVegasTerms(body.vegasTerms) : null;
+  if (parsedVegasTerms === "invalid") {
+    return NextResponse.json(
+      { error: "Vegas terms need a best-of (odd, 1–15) with stake and Biggie amounts of ₦0 or more." },
+      { status: 400 },
+    );
+  }
+  const vegasTerms = parsedVegasTerms ?? undefined;
 
   // One live match per player: bot/quick starts resume the live game instead
   // of spawning a duplicate; friend tables are refused outright.
@@ -188,6 +207,8 @@ export async function POST(req: NextRequest) {
       overtimeMaxSec: overtimeMinutes * 60,
       challengeRule: rule,
       rated: user.isGuest ? false : body.rated === true,
+      ...(wantVegas ? { vegasScoring: true } : {}),
+      ...(vegasTerms ? { vegasTerms } : {}),
     });
   } catch (e) {
     if (e instanceof LiveGameExistsError) return liveBlockResponse(e.gameId);

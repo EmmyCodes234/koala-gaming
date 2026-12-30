@@ -1,5 +1,6 @@
 import { api } from "../../convex/_generated/api";
 import type { ChallengeRule } from "@/lib/gameFormat";
+import type { VegasTerms } from "@/lib/vegasScorecard";
 import { DictionaryName } from "./ackeePool";
 import { getUserById, PublicUser } from "./authStore";
 import { convexMutation, convexPublicQuery, convexQuery } from "./convex";
@@ -27,6 +28,8 @@ export interface OpenSeekRecord {
   incrementSec?: number;
   challengeRule: ChallengeRule;
   rated: boolean;
+  vegasScoring?: boolean;
+  vegasTerms?: VegasTerms;
   status: "open" | "matched" | "cancelled";
   matchedGameId?: string;
   /** When set, only this player may see and accept the seek. */
@@ -75,6 +78,8 @@ export async function createOpenSeek(
     incrementSec?: number;
     challengeRule: ChallengeRule;
     rated: boolean;
+    vegasScoring?: boolean;
+    vegasTerms?: VegasTerms;
     targetUser?: PublicUser | null;
   },
 ): Promise<OpenSeekRecord> {
@@ -92,6 +97,8 @@ export async function createOpenSeek(
     incrementSec: options.incrementSec,
     challengeRule: options.challengeRule,
     rated: options.rated,
+    ...(options.vegasScoring ? { vegasScoring: true } : {}),
+    ...(options.vegasTerms ? { vegasTerms: options.vegasTerms } : {}),
     status: "open",
     ...(options.targetUser
       ? { targetUserId: options.targetUser.id, targetHandle: options.targetUser.handle }
@@ -167,6 +174,8 @@ async function acceptOpenSeekInner(
       incrementSec: seek.incrementSec ?? 0,
       challengeRule: seek.challengeRule,
       rated: seek.rated,
+      ...(seek.vegasScoring ? { vegasScoring: true } : {}),
+      ...(seek.vegasTerms ? { vegasTerms: seek.vegasTerms } : {}),
     });
     await convexMutation(api.seeks.markMatched, { id: seek.id, gameId: game.id });
     return { ok: true, gameId: game.id };

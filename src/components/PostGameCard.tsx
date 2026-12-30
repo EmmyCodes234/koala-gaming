@@ -1,12 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { badgeDefinition, type BadgeDefinition } from "@/lib/achievements";
 import { drawBoard } from "@/lib/boardImage";
 import { buildBoardAtPly, downloadGcgFile } from "@/lib/gcg";
 import { downloadBlob, encodeGif, quantizeFrame } from "@/lib/gif";
 import { buildPostGameShareText, formatRatingDelta } from "@/lib/gameFormat";
+import {
+  BIGGIE_META,
+  downloadVegasScorecard,
+  type VegasScorecardModel,
+  type VegasTerms,
+} from "@/lib/vegasScorecard";
 import type { ClientGameView } from "@/server/gameStore";
 import { BadgeMedal } from "./badges/BadgeMedal";
 
@@ -24,6 +30,31 @@ interface NewBadgeEntry {
 
 /** How many crossed badges the result card shows before "+N more". */
 const BADGE_SHOWCASE_LIMIT = 2;
+
+type VegasAward = { category: string; seriesPlayerIndex: number; resolutionType: string; sourceTurn?: number };
+interface VegasGameData {
+  gameStatus: string;
+  finished: boolean;
+  seriesDecided: boolean;
+  terms: VegasTerms | null;
+  players: [{ handle: string; fullName?: string | null } | null, { handle: string; fullName?: string | null } | null];
+  gamesWon: [number, number];
+  totals: [number, number];
+  currentGame: { gameNumber: number; awards: VegasAward[] };
+  games: {
+    gameId: string;
+    gameNumber: number;
+    status: string;
+    scoreLabel: string;
+    winnerSeriesIndex: number | null;
+    awards: VegasAward[];
+  }[];
+  categoryBreakdown: { key: string; label: string; counts: [number, number] }[];
+}
+
+function fmtNairaAbs(kobo: number): string {
+  return `₦${new Intl.NumberFormat("en-NG", { maximumFractionDigits: 0 }).format(Math.abs(kobo) / 100)}`;
+}
 
 export function PostGameCard({
   game,
@@ -67,6 +98,22 @@ export function PostGameCard({
 }) {
   const [sharedCopied, setSharedCopied] = useState(false);
   const [exportingGif, setExportingGif] = useState(false);
+  const scoringGame = Boolean(game.vegasScoring && !game.boutMeta);
+  const [vdata, setVdata] = useState<VegasGameData | null>(null);
+
+  useEffect(() => {
+    if (!scoringGame || game.status !== "done" || analyzing) return;
+    let alive = true;
+    void fetch(`/api/games/${encodeURIComponent(game.id)}/vegas`, { credentials: "same-origin", cache: "no-store" })
+      .then(async (res) => (res.ok ? ((await res.json().catch(() => null)) as VegasGameData | null) : null))
+      .then((data) => {
+        if (alive && data) setVdata(data);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [scoringGame, game.id, game.status, analyzing]);
 
   const p1 = game.playerOne;
   const p2 = game.playerTwo;
@@ -116,6 +163,122 @@ export function PostGameCard({
   const badgeShowcase = badgeEntries.slice(0, BADGE_SHOWCASE_LIMIT);
   const badgeOverflow = badgeEntries.length - badgeShowcase.length;
   const showBadges = typeof viewerSeat === "number" && badgeShowcase.length > 0;
+
+  const scoringHandles: [string, string] = [
+    vdata?.players[0]?.handle ?? p1.handle,
+    vdata?.players[1]?.handle ?? p2.handle,
+  ];
+  const scoringDiff = vdata ? vdata.totals[0] - vdata.totals[1] : 0;
+  const scoringWonLabels = (idx: number) =>
+    vdata
+      ? vdata.currentGame.awards
+          .filter((a) => a.seriesPlayerIndex === idx)
+          .map((a) => BIGGIE_META.find((m) => m.key === a.category)?.short ?? a.category)
+      : [];
+  const scoringOpenLabels = vdata
+    ? BIGGIE_META.filter((m) => !vdata.currentGame.awards.some((a) => a.category === m.key)).map((m) => m.short)
+    : [];
+  let scoringMoneyLine: string | null = null;
+  if (vdata?.terms) {
+    const terms = vdata.terms;
+    if (vdata.seriesDecided) {
+      const winnerIdx = vdata.gamesWon[0] > vdata.gamesWon[1] ? 0 : 1;
+      const winner = scoringHandles[winnerIdx];
+      const loser = scoringHandles[winnerIdx === 0 ? 1 : 0];
+      const netToWinner = terms.stakeKobo + (winnerIdx === 0 ? scoringDiff : -scoringDiff) * terms.biggieValueKobo;
+      scoringMoneyLine =
+        netToWinner === 0
+          ? `@${winner} wins the series. Net: nothing moves.`
+          : netToWinner > 0
+            ? `@${winner} wins the series. Net ${fmtNairaAbs(netToWinner)} from @${loser} to @${winner}.`
+            : `@${winner} wins the series. Net ${fmtNairaAbs(netToWinner)} from @${winner} to @${loser}.`;
+    } else if (scoringDiff === 0) {
+      scoringMoneyLine = "Biggies level — no Biggie money has moved yet.";
+    } else {
+      const leader = scoringHandles[scoringDiff > 0 ? 0 : 1];
+      const trailer = scoringHandles[scoringDiff > 0 ? 1 : 0];
+      scoringMoneyLine = `${fmtNairaAbs(scoringDiff * terms.biggieValueKobo)} on Biggies from @${trailer} to @${leader} so far.`;
+    }
+  }
+
+  const handleExportScorecard = () => {
+    if (!vdata) return;
+    const terms = vdata.terms;
+    const formatLabel = terms ? (terms.bestOf === 1 ? "One game" : `Best of ${terms.bestOf}`) : "Single game";
+    const winnerIdx = vdata.gamesWon[0] > vdata.gamesWon[1] ? 0 : 1;
+    const winnerHandle = scoringHandles[winnerIdx];
+    const loserHandle = scoringHandles[winnerIdx === 0 ? 1 : 0];
+    let net: VegasScorecardModel["net"];
+    if (terms && vdata.seriesDecided) {
+      const netToWinner = terms.stakeKobo + (winnerIdx === 0 ? scoringDiff : -scoringDiff) * terms.biggieValueKobo;
+      net = {
+        kind: "final",
+        amountKobo: Math.abs(netToWinner),
+        receiver: netToWinner >= 0 ? winnerHandle : loserHandle,
+        payer: netToWinner >= 0 ? loserHandle : winnerHandle,
+        winner: winnerHandle,
+        loser: loserHandle,
+      };
+    } else if (terms) {
+      net = {
+        kind: "live",
+        amountKobo: Math.abs(scoringDiff) * terms.biggieValueKobo,
+        leader: scoringHandles[scoringDiff > 0 ? 0 : 1],
+        trailer: scoringHandles[scoringDiff > 0 ? 1 : 0],
+      };
+    } else {
+      net = { kind: "none", message: "Scoring only — no stake was agreed for this game." };
+    }
+    const challengeLabels: Record<string, string> = {
+      void: "Void",
+      single: "Single",
+      double: "Double challenge",
+      five: "5-point",
+      ten: "10-point",
+      triple: "Triple",
+    };
+    downloadVegasScorecard({
+      title: `@${scoringHandles[0]} vs @${scoringHandles[1]}`,
+      stateLine: vdata.seriesDecided
+        ? `@${winnerHandle} wins the series · ${formatLabel}`
+        : `Final · ${formatLabel}`,
+      matchupLine: null,
+      description: null,
+      handle0: scoringHandles[0],
+      handle1: scoringHandles[1],
+      fullName0: vdata.players[0]?.fullName ?? null,
+      fullName1: vdata.players[1]?.fullName ?? null,
+      gamesWon: [...vdata.gamesWon] as [number, number],
+      stakeKobo: terms?.stakeKobo ?? 0,
+      biggieValueKobo: terms?.biggieValueKobo ?? 0,
+      totals: [...vdata.totals] as [number, number],
+      categoryRows: vdata.categoryBreakdown.map((c) => ({ label: c.label, counts: c.counts })),
+      games: vdata.games.map((g) => ({
+        gameNumber: g.gameNumber,
+        scoreLabel: g.scoreLabel,
+        winnerHandle: g.winnerSeriesIndex !== null ? scoringHandles[g.winnerSeriesIndex] : null,
+        wonBy: [
+          g.awards.filter((a) => a.seriesPlayerIndex === 0).map((a) => BIGGIE_META.find((m) => m.key === a.category)?.label ?? a.category).join(", "),
+          g.awards.filter((a) => a.seriesPlayerIndex === 1).map((a) => BIGGIE_META.find((m) => m.key === a.category)?.label ?? a.category).join(", "),
+        ] as [string, string],
+      })),
+      termsRows: [
+        ["Format", terms ? (terms.bestOf === 1 ? "One game" : `Best of ${terms.bestOf} · First to ${terms.gamesRequiredToWin}`) : "Single game"],
+        ["Stake, each player", terms ? fmtNairaAbs(terms.stakeKobo) : "No stake agreed"],
+        ["Each Biggie", terms ? fmtNairaAbs(terms.biggieValueKobo) : "Scoring only"],
+        ["Clock", `${game.minutesPerSide} min`],
+        ["Dictionary", game.dictionary],
+        ["Challenge", challengeLabels[game.challengeRule] ?? game.challengeRule],
+        ["Rated games", game.rated ? "Yes" : "No"],
+      ],
+      termsNote: terms
+        ? "Both players accepted these terms when they joined the series."
+        : "Vegas scoring was enabled for this game; no stake was agreed.",
+      termsVersion: null,
+      boutUrlPath: `/game/${game.id}`,
+      net,
+    });
+  };
 
   const handleShare = async () => {
     const bestPlay = game.moves
@@ -315,6 +478,44 @@ export function PostGameCard({
           )}
         </div>
       )}
+
+      {scoringGame && vdata ? (
+        <div className="mt-3 border-t border-line pt-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold tracking-[0.12em] text-muted">VEGAS SCORING</span>
+            <button
+              type="button"
+              onClick={handleExportScorecard}
+              className="cursor-pointer text-[11.5px] font-bold text-gold-ink underline-offset-4 hover:underline"
+            >
+              Export scorecard
+            </button>
+          </div>
+          <div className="mt-1.5 space-y-1 text-[12.5px] leading-snug">
+            {scoringWonLabels(0).length > 0 ? (
+              <p className="[overflow-wrap:anywhere]">
+                <span className="font-bold text-ink">@{scoringHandles[0]}:</span>{" "}
+                <span className="text-ink-2">{scoringWonLabels(0).join(", ")}</span>
+              </p>
+            ) : null}
+            {scoringWonLabels(1).length > 0 ? (
+              <p className="[overflow-wrap:anywhere]">
+                <span className="font-bold text-ink">@{scoringHandles[1]}:</span>{" "}
+                <span className="text-ink-2">{scoringWonLabels(1).join(", ")}</span>
+              </p>
+            ) : null}
+            {scoringOpenLabels.length > 0 ? (
+              <p className="text-faint [overflow-wrap:anywhere]">Not won: {scoringOpenLabels.join(", ")}</p>
+            ) : null}
+            {vdata.games.length > 1 ? (
+              <p className="text-muted tabular-nums">
+                All games: Biggies {vdata.totals[0]}–{vdata.totals[1]} · Series {vdata.gamesWon[0]}–{vdata.gamesWon[1]}
+              </p>
+            ) : null}
+            {scoringMoneyLine ? <p className="font-semibold text-ink">{scoringMoneyLine}</p> : null}
+          </div>
+        </div>
+      ) : null}
 
       {/* Primary Actions: Balanced 2-col on mobile, sleek inline on sm+ */}
       {(canAnalyze || onRematch || extraAction) && (

@@ -159,6 +159,41 @@ function RatedToggle({ rated, onChange }: { rated: boolean; onChange: (value: bo
   );
 }
 
+function VegasToggle({ vegas, onChange }: { vegas: boolean; onChange: (value: boolean) => void }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={vegas}
+      aria-label="Vegas scoring"
+      onClick={() => {
+        playTactileCue("tick");
+        onChange(!vegas);
+      }}
+      className="flex w-full items-center justify-between gap-3 rounded-[10px] bg-rail px-3.5 py-3 text-left text-[12.5px] transition hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+    >
+      <span className="min-w-0">
+        <span className="block font-semibold text-ink-3">Vegas scoring</span>
+        <span className="mt-0.5 block text-[11.5px] text-muted-2">
+          {vegas ? "On — Biggies counted automatically, series terms below." : "Off — standard scoring only."}
+        </span>
+      </span>
+      <span
+        aria-hidden="true"
+        className={`relative inline-flex h-[26px] w-[46px] shrink-0 items-center rounded-full transition-colors ${
+          vegas ? "bg-gold" : "bg-surface-4"
+        }`}
+      >
+        <span
+          className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${
+            vegas ? "translate-x-[23px]" : "translate-x-[3px]"
+          }`}
+        />
+      </span>
+    </button>
+  );
+}
+
 export function SeekModal({
   open,
   initialAudience = "anyone",
@@ -422,6 +457,43 @@ export function SeekModal({
           onChange={setup.setChallengeRule}
         />
         <RatedToggle rated={setup.rated} onChange={setup.setRated} />
+        <VegasToggle vegas={setup.vegasScoring ?? false} onChange={setup.setVegasScoring} />
+        {setup.vegasScoring ? (
+          <div className="space-y-3 border-t border-line pt-3">
+            <OptionGrid<number>
+              label="Series — best of games"
+              value={setup.vegasBestOf}
+              columns="grid-cols-4"
+              options={[1, 3, 5, 7, 9, 11, 13, 15].map((n) => ({ value: n, label: String(n) }))}
+              onChange={setup.setVegasBestOf}
+            />
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <span className="block text-[11.5px] font-semibold text-muted">Stake per player (₦)</span>
+                <input
+                  inputMode="numeric"
+                  value={setup.vegasStakeNaira}
+                  onChange={(e) => setup.setVegasStakeNaira(e.target.value.replace(/[^0-9]/g, ""))}
+                  className="mt-1.5 w-full rounded-[10px] border border-line bg-surface px-3 py-2.5 text-[13px] text-ink outline-none focus:border-gold"
+                  aria-label="Vegas stake per player in naira"
+                />
+              </div>
+              <div>
+                <span className="block text-[11.5px] font-semibold text-muted">Per Biggie (₦)</span>
+                <input
+                  inputMode="numeric"
+                  value={setup.vegasBiggieNaira}
+                  onChange={(e) => setup.setVegasBiggieNaira(e.target.value.replace(/[^0-9]/g, ""))}
+                  className="mt-1.5 w-full rounded-[10px] border border-line bg-surface px-3 py-2.5 text-[13px] text-ink outline-none focus:border-gold"
+                  aria-label="Vegas value per Biggie in naira"
+                />
+              </div>
+            </div>
+            <p className="text-[11px] leading-relaxed text-muted-2">
+              Your opponent sees these exact terms when they join. Biggies tracked: J, K, Q, X, Z, both blanks, both bingos — played or held at game end.
+            </p>
+          </div>
+        ) : null}
       </div>
 
       {isDirect && searchError ? (

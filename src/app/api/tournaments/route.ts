@@ -32,6 +32,7 @@ interface CreateBody {
   intent?: PairingIntent;
   totalRounds?: number;
   rated?: boolean;
+  vegasScoring?: boolean;
   capacity?: number;
   dictionary?: DictionaryName;
   minutesPerSide?: number;

@@ -186,6 +186,7 @@ export function CreateEventSheet({
   const [totalRounds, setTotalRounds] = useState(4);
   const [capacity, setCapacity] = useState(16);
   const [rated, setRated] = useState(true);
+  const [vegasScoring, setVegasScoring] = useState(false);
   const [dictionary, setDictionary] = useState<DictionaryName>("CSW24");
   const [minutesPerSide, setMinutesPerSide] = useState(10);
   const [overtimeMinutes, setOvertimeMinutes] = useState(5);
@@ -316,6 +317,7 @@ export function CreateEventSheet({
           totalRounds,
           capacity,
           rated,
+          vegasScoring,
           dictionary,
           minutesPerSide,
           overtimeMaxSec: overtimeMinutes * 60,
@@ -757,6 +759,33 @@ export function CreateEventSheet({
             }`}
           >
             {rated ? "Rated · On" : "Rated · Off"}
+          </button>
+        </div>
+
+        <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <div>
+            <div className="text-[13.5px] font-bold text-ink">Vegas scoring</div>
+            <p className="mt-0.5 text-[12.5px] text-muted">
+              {vegasScoring
+                ? "Biggies tracked automatically in every table game. Standings stay score-based."
+                : "Off — table games score normally with no Biggie tracking."}
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={vegasScoring}
+            onClick={() => {
+              playTactileCue("tick");
+              setVegasScoring((v) => !v);
+            }}
+            className={`min-h-[40px] shrink-0 cursor-pointer rounded-full border px-4 text-[12.5px] font-bold transition ${
+              vegasScoring
+                ? "border-gold/50 bg-gold/15 text-gold-ink"
+                : "border-line bg-rail text-muted"
+            }`}
+          >
+            {vegasScoring ? "Vegas · On" : "Vegas · Off"}
           </button>
         </div>
 

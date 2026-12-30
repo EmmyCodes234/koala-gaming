@@ -11,6 +11,7 @@ export interface GameSetupOverrides {
   maxOvertimeMin?: number;
   challengeRule?: ChallengeRule;
   rated?: boolean;
+  vegasScoring?: boolean;
 }
 
 /**
@@ -45,6 +46,10 @@ export function useGameSetup(overrides?: GameSetupOverrides) {
   const [maxOvertimeMin, setMaxOvertimeMin] = useState<number>(initial.maxOvertimeMin);
   const [challengeRule, setChallengeRule] = useState<ChallengeRule>(initial.challengeRule);
   const [rated, setRated] = useState<boolean>(initial.rated);
+  const [vegasScoring, setVegasScoring] = useState<boolean>(overrides?.vegasScoring ?? false);
+  const [vegasBestOf, setVegasBestOf] = useState<number>(7);
+  const [vegasStakeNaira, setVegasStakeNaira] = useState<string>("50000");
+  const [vegasBiggieNaira, setVegasBiggieNaira] = useState<string>("5000");
 
   useEffect(() => {
     if (!prefsLoaded || hydratedRef.current) return;
@@ -65,6 +70,15 @@ export function useGameSetup(overrides?: GameSetupOverrides) {
     maxOvertimeMin,
     challengeRule,
     rated,
+    vegasScoring,
+    vegasTerms: vegasScoring
+      ? {
+          bestOf: vegasBestOf,
+          gamesRequiredToWin: (vegasBestOf + 1) / 2,
+          stakeKobo: Math.round((Number(vegasStakeNaira) || 0) * 100),
+          biggieValueKobo: Math.round((Number(vegasBiggieNaira) || 0) * 100),
+        }
+      : null,
   };
 
   return {
@@ -75,6 +89,13 @@ export function useGameSetup(overrides?: GameSetupOverrides) {
     setMaxOvertimeMin,
     setChallengeRule,
     setRated,
+    vegasBestOf,
+    setVegasBestOf,
+    vegasStakeNaira,
+    setVegasStakeNaira,
+    vegasBiggieNaira,
+    setVegasBiggieNaira,
+    setVegasScoring,
   };
 }
 

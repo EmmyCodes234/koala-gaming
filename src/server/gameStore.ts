@@ -120,6 +120,8 @@ export interface TournamentGameMeta {
   tableId: string;
 }
 
+import type { VegasTerms } from "@/lib/vegasScorecard";
+
 export interface BoutGameMeta {
   boutId: string;
   boutGameId: string;
@@ -158,6 +160,7 @@ export interface StoredGameRecord {
   boutMeta?: BoutGameMeta;
   /** Vegas scoring on: Biggies tracked, spectator racks hidden. */
   vegasScoring?: boolean;
+  vegasTerms?: VegasTerms;
   initialP1Rack?: string;
   initialP2Rack?: string;
   botThinkStartedAt?: number | null;
@@ -245,6 +248,7 @@ export interface ClientGameView {
   tournamentMeta?: TournamentGameMeta;
   boutMeta?: BoutGameMeta;
   vegasScoring?: boolean;
+  vegasTerms?: VegasTerms;
   inviteToken?: string;
   overtimeMaxSec?: number;
   incrementSec?: number;
@@ -492,6 +496,11 @@ async function listLiveGames(): Promise<StoredGameRecord[]> {
 
 async function listUserGames(userId: string): Promise<StoredGameRecord[]> {
   return await convexQuery<StoredGameRecord[]>(api.games.listUserGames, { userId });
+}
+
+/** Full stored records for a user's recent games (used to compute series scope server-side). */
+export async function listStoredGamesByUser(userId: string): Promise<StoredGameRecord[]> {
+  return listUserGames(userId);
 }
 
 export async function listUserActiveGames(userId: string): Promise<StoredGameRecord[]> {
@@ -1648,6 +1657,7 @@ type CreateGameRecordInput = {
   tournamentMeta?: TournamentGameMeta;
   boutMeta?: BoutGameMeta;
   vegasScoring?: boolean;
+  vegasTerms?: VegasTerms;
 };
 
 /**
@@ -1763,6 +1773,7 @@ async function createGameRecordInner(input: CreateGameRecordInput): Promise<Stor
     ...(input.tournamentMeta ? { tournamentMeta: input.tournamentMeta } : {}),
     ...(input.boutMeta ? { boutMeta: input.boutMeta } : {}),
     ...(input.vegasScoring ? { vegasScoring: true } : {}),
+    ...(input.vegasTerms ? { vegasTerms: input.vegasTerms } : {}),
   };
 
   if (input.mode === "bot" && record.playerOne.botId) {
@@ -2806,6 +2817,7 @@ export async function sanitizeGameForViewer(
     tournamentMeta: game.tournamentMeta,
     boutMeta: game.boutMeta,
     vegasScoring: game.vegasScoring,
+    vegasTerms: game.vegasTerms,
     inviteToken:
       viewerSeat === 0 && game.mode === "friend" && game.status === "waiting"
         ? game.inviteToken
@@ -2929,6 +2941,8 @@ export async function createOrJoinRematch(
     rated: actor.isGuest ? false : prev.rated,
     seriesId,
     seriesGameNumber: nextNum,
+    ...(prev.vegasScoring ? { vegasScoring: true } : {}),
+    ...(prev.vegasTerms ? { vegasTerms: prev.vegasTerms } : {}),
     swapSeatsOnJoin: isP1,
     ...(opponentSeat.userId ? { rematchTargetUserId: opponentSeat.userId } : {}),
   });

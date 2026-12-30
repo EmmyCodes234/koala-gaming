@@ -17,7 +17,6 @@ import {
   NavKoalaLogo3D,
   NavPlay3DIcon,
   NavWatch3DIcon,
-  NavVegas3DIcon,
   PlusTileIcon,
   SearchTileIcon,
   SettingsGearIcon,
@@ -25,7 +24,7 @@ import {
   TrophyTileIcon,
 } from "./ScrabbleIcons";
 
-export type NavSection = "play" | "watch" | "bots" | "daily" | "vegas" | "tournaments" | "streams" | "profile" | "settings";
+export type NavSection = "play" | "watch" | "bots" | "daily" | "tournaments" | "streams" | "profile" | "settings";
 
 export function openAuthModal(tab: "signin" | "signup" = "signup") {
   window.dispatchEvent(new CustomEvent("koala-open-auth", { detail: { tab } }));
@@ -112,7 +111,6 @@ export function AppShell({
     { id: "play", label: "Play", href: "/play", Icon: NavPlay3DIcon },
     { id: "watch", label: "Watch", href: "/watch", Icon: NavWatch3DIcon },
     { id: "bots", label: "Bots", href: "/bots", Icon: NavBots3DIcon },
-    { id: "vegas", label: "Vegas", href: "/vegas", Icon: NavVegas3DIcon },
   ];
 
   const roster = useMemo(

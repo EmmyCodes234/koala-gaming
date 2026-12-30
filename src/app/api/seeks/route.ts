@@ -13,6 +13,7 @@ import {
 } from "@/server/seekStore";
 import { findLiveGameForUser } from "@/server/gameStore";
 import { readJsonBody, safeInteger } from "@/server/httpBody";
+import { parseVegasTerms } from "@/lib/vegasScorecard";
 import { getClientIp, rateLimit } from "@/server/rateLimit";
 
 export async function GET() {
@@ -48,6 +49,8 @@ export async function POST(req: NextRequest) {
     overtimeMinutes?: unknown;
     challengeRule?: unknown;
     rated?: unknown;
+    vegasScoring?: unknown;
+    vegasTerms?: unknown;
     targetHandle?: unknown;
   };
   try {
@@ -72,6 +75,16 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  const wantVegas = body.vegasScoring === true;
+  const parsedVegasTerms = wantVegas ? parseVegasTerms(body.vegasTerms) : null;
+  if (parsedVegasTerms === "invalid") {
+    return NextResponse.json(
+      { error: "Vegas terms need a best-of (odd, 1–15) with stake and Biggie amounts of ₦0 or more." },
+      { status: 400 },
+    );
+  }
+  const vegasTerms = parsedVegasTerms ?? undefined;
+
   const liveGame = await findLiveGameForUser(user.id).catch(() => null);
   if (liveGame) {
     return NextResponse.json(
@@ -87,6 +100,8 @@ export async function POST(req: NextRequest) {
     overtimeMinutes: safeInteger(body.maxOvertimeMin ?? body.overtimeMinutes, 1, 30, 5),
     challengeRule,
     rated: body.rated !== false,
+    vegasScoring: wantVegas,
+    vegasTerms,
     targetUser,
   });
 

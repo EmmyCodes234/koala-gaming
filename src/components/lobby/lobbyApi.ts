@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { PublicUser } from "@/server/authStore";
 
 import type { ChallengeRule, DictionaryName } from "@/lib/gameFormat";
+import type { VegasTerms } from "@/lib/vegasScorecard";
 
 export type DictionaryChoice = DictionaryName;
 export type { ChallengeRule };
@@ -38,6 +39,8 @@ export interface GameSetup {
   maxOvertimeMin: number;
   challengeRule: ChallengeRule;
   rated: boolean;
+  vegasScoring?: boolean;
+  vegasTerms?: VegasTerms | null;
 }
 
 type ApiSuccess<T> = { ok: true; data: T };
@@ -84,9 +87,16 @@ function setupPayload(setup: GameSetup) {
   };
 }
 
+function vegasPayload(setup: GameSetup) {
+  return setup.vegasScoring
+    ? { vegasScoring: true, ...(setup.vegasTerms ? { vegasTerms: setup.vegasTerms } : {}) }
+    : {};
+}
+
 export function createFriendInviteTable(setup: GameSetup) {
   return send<{ gameId?: string; inviteToken?: string; error?: string }>("/api/games", "POST", {
     ...setupPayload(setup),
+    ...vegasPayload(setup),
     mode: "friend",
     rated: setup.rated,
   });
@@ -110,6 +120,7 @@ export function startBotGame(botId: string, setup: GameSetup) {
 export function publishOpenTable(setup: GameSetup, targetHandle?: string) {
   return send<{ error?: string }>("/api/seeks", "POST", {
     ...setupPayload(setup),
+    ...vegasPayload(setup),
     ...(targetHandle ? { targetHandle } : {}),
   });
 }

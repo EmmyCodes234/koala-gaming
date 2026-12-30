@@ -24,6 +24,7 @@ import { AnalyzedTurnMove, AnalyzerCard, toAnalyzedTurnMove } from "./AnalyzerCa
 import { AppShell, openAuthModal } from "./AppShell";
 import { useAuth } from "./AuthProvider";
 import { ClockPill } from "./ClockPill";
+import { VegasScoringPanel } from "./vegas/VegasScoringPanel";
 import { GameRevisionWatcher, convexRealtimeEnabled } from "./ConvexRealtime";
 import { CountryFlag } from "./CountryFlag";
 import { SeatNameLine } from "./SeatNameLine";
@@ -816,6 +817,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                 {game.boutMeta ? "KOALA VEGAS BOUT" : "VEGAS SCORING"}
               </span>
             ) : null}
+            {game.vegasScoring && !game.boutMeta ? <VegasScoringPanel gameId={game.id} /> : null}
 
             {!postGameAnalysis && (
             <div
@@ -1436,6 +1438,12 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                 }
               />
             </div>
+
+            {game.vegasScoring && !game.boutMeta ? (
+              <div className="mx-auto w-full max-w-[540px] lg:hidden">
+                <VegasScoringPanel gameId={game.id} />
+              </div>
+            ) : null}
 
             {analyzing && (
               <div className="space-y-2.5 lg:hidden">

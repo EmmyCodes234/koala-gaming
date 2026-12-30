@@ -44,6 +44,7 @@ import { MoveLogList } from "./MoveLogList";
 import { PlayerAvatar } from "./PlayerAvatar";
 import { WatchingNow } from "./WatchingNow";
 import { BoutGamePanel } from "./vegas/BoutGamePanel";
+import { VegasScoringPanel } from "./vegas/VegasScoringPanel";
 import {
   PlayerProfilePeek,
   type PlayerPeekTarget,
@@ -2167,6 +2168,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
             {game.boutMeta ? (
               <BoutGamePanel boutId={game.boutMeta.boutId} gameNumber={game.boutMeta.gameNumber} />
             ) : null}
+            {game.vegasScoring && !game.boutMeta ? <VegasScoringPanel gameId={game.id} /> : null}
 
             {game.activeViewers && game.activeViewers.length > 0 ? (
               <WatchingNow
@@ -3195,6 +3197,11 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
             {game.boutMeta ? (
               <div className="lg:hidden">
                 <BoutGamePanel boutId={game.boutMeta.boutId} gameNumber={game.boutMeta.gameNumber} />
+              </div>
+            ) : null}
+            {game.vegasScoring && !game.boutMeta ? (
+              <div className="lg:hidden">
+                <VegasScoringPanel gameId={game.id} />
               </div>
             ) : null}
 
