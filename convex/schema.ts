@@ -130,6 +130,7 @@ export default defineSchema({
     visibility: v.string(),
     rated: v.boolean(),
     hostUserId: v.string(),
+    clubId: v.optional(v.string()),
     startsAt: v.number(),
     provisionalUntil: v.optional(v.number()),
     revision: v.number(),
@@ -140,6 +141,7 @@ export default defineSchema({
     .index("by_slug", ["slug"])
     .index("by_status_and_startsAt", ["status", "startsAt"])
     .index("by_hostUserId_and_createdAt", ["hostUserId", "createdAt"])
+    .index("by_clubId_and_updatedAt", ["clubId", "updatedAt"])
     .index("by_updatedAt", ["updatedAt"]),
 
   tournamentEntries: defineTable({

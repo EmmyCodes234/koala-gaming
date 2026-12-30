@@ -42,6 +42,7 @@ interface CreateBody {
   allowTableTalk?: boolean;
   publishNow?: boolean;
   recurrence?: "none" | "weekly" | "biweekly" | "monthly";
+  clubSlug?: string;
 }
 
 export async function POST(req: NextRequest) {

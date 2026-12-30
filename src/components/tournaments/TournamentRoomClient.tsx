@@ -2089,6 +2089,14 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                   >
                     @{t.hostHandle}
                   </Link>
+                  {t.clubSlug && t.clubName ? (
+                    <>
+                      {" "}for{" "}
+                      <Link href={`/clubs/${encodeURIComponent(t.clubSlug)}`} className="font-semibold text-gold-ink hover:underline underline-offset-4">
+                        {t.clubName}
+                      </Link>
+                    </>
+                  ) : null}
                 </div>
                 <div className="mt-5 text-[12px] font-semibold text-muted-2">
                   About this event

@@ -5,11 +5,21 @@ import { useCallback, useEffect, useState } from "react";
 import { AppShell, openAuthModal } from "@/components/AppShell";
 import { useAuth } from "@/components/AuthProvider";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
-import type { ClubAnnouncementRecord, ClubMemberRecord, ClubMessageRecord, ClubRoomSnapshot } from "@/server/clubStore";
+import type { ClubRoomSnapshot } from "@/server/clubStore";
+
+type ClubTournament = {
+  id: string;
+  slug: string;
+  name: string;
+  status: string;
+  startsAt: number;
+  totalRounds: number;
+  currentRound: number;
+};
 
 export function ClubRoomClient({ slug }: { slug: string }) {
   const { user } = useAuth();
-  const [room, setRoom] = useState<ClubRoomSnapshot | null>(null);
+  const [room, setRoom] = useState<(ClubRoomSnapshot & { tournaments?: ClubTournament[] }) | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -26,7 +36,7 @@ export function ClubRoomClient({ slug }: { slug: string }) {
         setError(typeof json.error === "string" ? json.error : "Club not found.");
         return;
       }
-      setRoom(json as ClubRoomSnapshot);
+      setRoom(json as ClubRoomSnapshot & { tournaments?: ClubTournament[] });
       setError(null);
     } finally {
       setLoading(false);
@@ -114,6 +124,38 @@ export function ClubRoomClient({ slug }: { slug: string }) {
   const pendingMembers = members.filter((m) => m.status === "pending");
   const isMember = myMember?.status === "active";
   const isPending = myMember?.status === "pending";
+  const tournaments = room.tournaments ?? [];
+
+  async function startClubNight() {
+    if (!user || user.isGuest) { openAuthModal("signup"); return; }
+    setBusy("night");
+    try {
+      const res = await fetch("/api/tournaments", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: `${club.name} club night`,
+          clubSlug: club.slug,
+          dictionary: club.defaults.dictionary,
+          minutesPerSide: club.defaults.minutesPerSide,
+          overtimeMaxSec: club.defaults.overtimeMinutes * 60,
+          challengeRule: club.defaults.challengeRule,
+          rated: club.defaults.rated,
+          vegasScoring: club.defaults.vegasScoring,
+          kind: "swiss",
+          totalRounds: 4,
+          publishNow: false,
+          startsAt: Date.now() + 60 * 60 * 1000,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) { window.alert(typeof json.error === "string" ? json.error : "Could not create event."); return; }
+      window.location.href = `/tournaments/${json.tournament.slug}`;
+    } finally {
+      setBusy(null);
+    }
+  }
 
   return (
     <AppShell active="clubs">
@@ -132,6 +174,11 @@ export function ClubRoomClient({ slug }: { slug: string }) {
             <Link href="/play" className="inline-flex min-h-[40px] items-center justify-center rounded-[11px] border border-line-strong bg-surface px-4 text-[12.5px] font-bold text-ink hover:bg-surface-2">
               Start a table
             </Link>
+            {isDirector ? (
+              <button type="button" disabled={busy === "night"} onClick={() => void startClubNight()} className="inline-flex min-h-[40px] cursor-pointer items-center justify-center rounded-[11px] border border-line-strong bg-surface px-4 text-[12.5px] font-bold text-ink hover:bg-surface-2 disabled:opacity-60">
+                {busy === "night" ? "Creating…" : "Start club night"}
+              </button>
+            ) : null}
             {!isMember && !isPending ? (
               <button type="button" disabled={busy === "join"} onClick={() => act(`/api/clubs/${encodeURIComponent(slug)}/join`)} className="koala-btn-amber inline-flex min-h-[40px] cursor-pointer items-center justify-center rounded-[11px] px-4 text-[12.5px] font-extrabold disabled:opacity-60">
                 {busy === "join" ? "Joining…" : club.joinMode === "approval" ? "Request to join" : "Join club"}
@@ -159,6 +206,31 @@ export function ClubRoomClient({ slug }: { slug: string }) {
 
         <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(320px,0.8fr)]">
           <div className="space-y-5">
+            <section className="rounded-[18px] border border-line bg-surface p-5">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-[16px] font-extrabold text-ink">Club events</h2>
+                  <p className="mt-1 text-[12.5px] text-muted">Club nights and tournaments hosted by this club.</p>
+                </div>
+              </div>
+              <div className="mt-4 space-y-2">
+                {tournaments.length === 0 ? (
+                  <div className="rounded-[12px] border border-line bg-rail/30 px-4 py-5 text-[13px] text-muted">No club events yet.</div>
+                ) : tournaments.map((t) => (
+                  <Link key={t.id} href={`/tournaments/${t.slug}`} className="flex items-center justify-between gap-3 rounded-[12px] border border-line bg-rail/25 px-4 py-3 transition hover:bg-surface-2">
+                    <div className="min-w-0">
+                      <div className="truncate text-[13.5px] font-bold text-ink">{t.name}</div>
+                      <div className="mt-0.5 text-[11.5px] text-muted">
+                        {new Date(t.startsAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                        {t.totalRounds ? ` · ${t.totalRounds} rounds` : ""}
+                      </div>
+                    </div>
+                    <span className="shrink-0 rounded-full bg-rail px-2 py-1 text-[10px] font-extrabold tracking-[0.06em] text-muted uppercase">{t.status}</span>
+                  </Link>
+                ))}
+              </div>
+            </section>
+
             <section className="rounded-[18px] border border-line bg-surface p-5">
               <div className="flex items-center justify-between gap-3">
                 <div>

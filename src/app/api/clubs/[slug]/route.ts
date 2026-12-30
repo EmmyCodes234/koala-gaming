@@ -3,6 +3,7 @@ import { getCurrentUser, isSameOriginRequest } from "@/server/httpAuth";
 import { BodyTooLargeError, InvalidJsonError, readJsonBody } from "@/server/httpBody";
 import { getClientIp, rateLimit } from "@/server/rateLimit";
 import { getClubRoom, updateClub } from "@/server/clubStore";
+import { listTournamentsByClub } from "@/server/tournamentStore";
 
 export async function GET(req: NextRequest, context: { params: Promise<{ slug: string }> }) {
   const { slug } = await context.params;
@@ -12,7 +13,8 @@ export async function GET(req: NextRequest, context: { params: Promise<{ slug: s
   const user = await getCurrentUser();
   const room = await getClubRoom(slug, user?.id);
   if (!room) return NextResponse.json({ error: "Club not found." }, { status: 404 });
-  return NextResponse.json(room, { headers: { "Cache-Control": "no-store" } });
+  const tournaments = await listTournamentsByClub(room.club.id, 20).catch(() => []);
+  return NextResponse.json({ ...room, tournaments }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function PATCH(req: NextRequest, context: { params: Promise<{ slug: string }> }) {

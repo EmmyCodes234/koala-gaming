@@ -159,6 +159,10 @@ export interface TournamentRecord {
   /** Start-reminder keys already claimed by the email sweeper ("24h" | "1h"). */
   startRemindersSent?: string[];
   lastExportedRevision?: number;
+  /** Optional owning club (club night / club event). */
+  clubId?: string;
+  clubSlug?: string;
+  clubName?: string;
   revision: number;
   createdAt: number;
   updatedAt: number;

@@ -193,6 +193,20 @@ export const listLiveForSweep = query({
   },
 });
 
+export const listByClub = query({
+  args: { serverKey: v.string(), clubId: v.string(), limit: v.optional(v.number()) },
+  handler: async (ctx, args) => {
+    assertServerKey(args.serverKey);
+    const take = Math.min(Math.max(args.limit ?? 40, 1), 120);
+    const rows = await ctx.db
+      .query("tournaments")
+      .withIndex("by_clubId_and_updatedAt", (q) => q.eq("clubId", args.clubId))
+      .order("desc")
+      .take(take);
+    return rows.map((r) => r.data);
+  },
+});
+
 export const getEntryRatings = query({
   args: { serverKey: v.string(), tournamentId: v.string() },
   handler: async (ctx, args) => {
@@ -305,6 +319,7 @@ export const putTournament = mutation({
       visibility: String(t.visibility ?? "public"),
       rated: Boolean(t.rated ?? true),
       hostUserId: String(t.hostUserId ?? ""),
+      ...(typeof t.clubId === "string" && t.clubId ? { clubId: String(t.clubId) } : {}),
       startsAt: typeof t.startsAt === "number" ? t.startsAt : now,
       ...(typeof t.provisionalUntil === "number" ? { provisionalUntil: t.provisionalUntil } : {}),
       revision: nextRevision,

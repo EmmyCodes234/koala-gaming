@@ -64,6 +64,7 @@ import type { DictionaryName } from "./ackeePool";
 import { adjustUserRatingBy, getPrivateUserByHandle, getUserByHandle, getUserById, type PublicUser } from "./authStore";
 import { correctedGameEloDeltas } from "@/lib/elo";
 import { convexMutation, convexQuery } from "./convex";
+import { getClubBySlug, getClubRoom } from "./clubStore";
 import { deleteVoiceNote, saveVoiceNote } from "./voiceStore";
 import {
   createGameRecord,
@@ -636,10 +637,21 @@ export async function createTournament(
     autoEjectAfterWalkovers?: number;
     slowModeSec?: number;
     prizes?: unknown;
+    clubSlug?: string;
   },
 ): Promise<{ ok: true; tournament: TournamentRecord } | { ok: false; error: string }> {
   if (host.isGuest) {
     return { ok: false, error: "Create an account to host a tournament." };
+  }
+  let clubLink: { clubId: string; clubSlug: string; clubName: string } | undefined;
+  if (input.clubSlug) {
+    const club = await getClubBySlug(String(input.clubSlug));
+    if (!club) return { ok: false, error: "Club not found." };
+    const room = await getClubRoom(club.slug, host.id);
+    const member = room?.myMember ?? null;
+    const allowed = member && member.status === "active" && (member.role === "owner" || member.role === "director");
+    if (!allowed) return { ok: false, error: "Only club directors can create club events." };
+    clubLink = { clubId: club.id, clubSlug: club.slug, clubName: club.name };
   }
   const now = Date.now();
   const name = (input.name ?? "").trim().slice(0, 64) || "Club Night · Open";
@@ -753,6 +765,7 @@ export async function createTournament(
       : input.seriesId
         ? { seriesId: input.seriesId }
         : {}),
+    ...(clubLink ? { clubId: clubLink.clubId, clubSlug: clubLink.clubSlug, clubName: clubLink.clubName } : {}),
     revision: 1,
     createdAt: now,
     updatedAt: now,
@@ -5259,3 +5272,7 @@ export async function exportPlayerTournamentData(user: PublicUser) {
   };
 }
 
+
+export async function listTournamentsByClub(clubId: string, limit = 40): Promise<TournamentRecord[]> {
+  return await convexQuery<TournamentRecord[]>((api as any).tournaments.listByClub, { clubId, limit });
+}
