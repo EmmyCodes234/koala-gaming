@@ -1,0 +1,31 @@
+{
+  "expo": {
+    "name": "Koala",
+    "slug": "koala",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "scheme": "koala",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#07271b"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "lol.koalas.app"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#07271b"
+      },
+      "package": "lol.koalas.app"
+    },
+    "plugins": [
+      "expo-secure-store",
+      "expo-font"
+    ]
+  }
+}
