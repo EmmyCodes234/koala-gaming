@@ -186,7 +186,7 @@ export function PostGameCard({
 
   if (analyzing) {
     return (
-      <div className="mt-2.5 flex w-full max-w-[540px] items-center justify-between gap-2 rounded-[12px] border border-line bg-surface px-3 py-2 tabular-nums lg:w-[min(100%,calc(100dvh-180px))]">
+      <div className="mt-2.5 flex w-full max-w-[540px] items-center justify-between gap-2 rounded-[12px] border border-line bg-surface px-3 py-2 tabular-nums lg:w-[min(100%,510px)] [@media(min-height:830px)_and_(min-width:1440px)]:w-[min(100%,620px)]">
         <div className="flex flex-1 items-center justify-center gap-1.5 sm:justify-start">
           <button
             type="button"
@@ -237,7 +237,7 @@ export function PostGameCard({
   }
 
   return (
-    <div className="mt-3 w-full max-w-[540px] rounded-[16px] border border-line bg-surface p-4 tabular-nums sm:px-5 sm:py-5 lg:w-[min(100%,calc(100dvh-180px))]">
+    <div className="mt-3 w-full max-w-[540px] rounded-[16px] border border-line bg-surface p-4 tabular-nums sm:px-5 sm:py-5 lg:w-[min(100%,480px)] [@media(min-height:830px)_and_(min-width:1440px)]:w-[min(100%,560px)]">
       {/* Calm Result Header */}
       <div className="text-center">
         <div className="flex flex-wrap items-baseline justify-center gap-x-2 gap-y-0.5">

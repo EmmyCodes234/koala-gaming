@@ -770,7 +770,10 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
   const analyzerGhostActive =
     analyzing && candidateGhostIdx !== null && !!candidates[candidateGhostIdx];
   const boardGhost = analyzerGhostActive ? activeGhostBoard : {};
-  const centerWidthClass = "lg:w-[min(100%,calc(100dvh-150px))]";
+  const centerWidthClass =
+    game?.status === "done" && !analyzing
+      ? "lg:w-[min(100%,480px)] [@media(min-height:830px)_and_(min-width:1440px)]:w-[min(100%,560px)]"
+      : "lg:w-[min(100%,540px)] [@media(min-height:830px)_and_(min-width:1440px)]:w-[min(100%,660px)]";
   const stepFirst = () => setViewPly(0);
   const stepPrev = () => setViewPly(Math.max(0, curPly - 1));
   const stepNext = () => {
@@ -1128,7 +1131,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                   </div>
                   <div className="mt-2 grid grid-cols-2 gap-1.5 text-center">
                     <div
-                      className={`flex h-7 items-center justify-center rounded-[7px] text-sm font-extrabold tabular-nums ${
+                      className={`flex h-7 ${game.status === "done" ? "col-span-2 " : ""}items-center justify-center rounded-[7px] text-sm font-extrabold tabular-nums ${
                         idx === 0
                           ? "bg-emerald/15 text-emerald-ink"
                           : "bg-sky/15 text-sky-ink"
@@ -1136,14 +1139,16 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                     >
                       {score}
                     </div>
-                    <ClockPill
-                      clockSec={pl.clockSec}
-                      minutesPerSide={game.minutesPerSide}
-                      overtimeMaxSec={game.overtimeMaxSec}
-                      isDone={game.status === "done"}
-                      isActive={game.status === "live" && game.turnIndex === idx && !watchPausedForReady}
-                      compact
-                    />
+                    {game.status !== "done" ? (
+                      <ClockPill
+                        clockSec={pl.clockSec}
+                        minutesPerSide={game.minutesPerSide}
+                        overtimeMaxSec={game.overtimeMaxSec}
+                        isDone={false}
+                        isActive={game.status === "live" && game.turnIndex === idx && !watchPausedForReady}
+                        compact
+                      />
+                    ) : null}
                   </div>
                 </div>
               ))}
@@ -1879,7 +1884,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                         onClick={() => setSpreadSeat((s) => (s === seatIdx ? null : seatIdx))}
                         aria-label={`${pl.name} score ${score}. ${spreadText}`}
                         aria-expanded={spreadOpen}
-                        className={`group relative flex h-9 w-full cursor-pointer items-center justify-center rounded-[9px] text-base font-extrabold text-ink tabular-nums shadow-sm ring-1 ring-black/10 transition hover:ring-2 hover:ring-gold-ink/70 focus-visible:ring-2 focus-visible:ring-gold-ink focus-visible:outline-none ${
+                        className={`group relative flex h-9 w-full cursor-pointer items-center justify-center rounded-[9px] text-base font-extrabold text-ink tabular-nums shadow-sm ring-1 ring-black/10 transition hover:ring-2 hover:ring-gold-ink/70 focus-visible:ring-2 focus-visible:ring-gold-ink focus-visible:outline-none ${game.status === "done" ? "col-span-2 " : ""}${
                           seatIdx === 0 ? "bg-emerald" : "bg-sky"
                         }`}
                       >
@@ -1895,13 +1900,15 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                         </span>
                         {score}
                       </button>
-                      <ClockPill
-                        clockSec={pl.clockSec}
-                        minutesPerSide={game.minutesPerSide}
-                        overtimeMaxSec={game.overtimeMaxSec}
-                        isDone={game.status === "done"}
-                        isActive={active && !watchPausedForReady}
-                      />
+                      {game.status !== "done" ? (
+                        <ClockPill
+                          clockSec={pl.clockSec}
+                          minutesPerSide={game.minutesPerSide}
+                          overtimeMaxSec={game.overtimeMaxSec}
+                          isDone={false}
+                          isActive={active && !watchPausedForReady}
+                        />
+                      ) : null}
                     </div>
                   </div>
                 );
