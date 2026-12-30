@@ -15,6 +15,7 @@ npm-debug.log*
 .koala-data
 data/.koala-data
 output
+mobile
 research
 woogles-screenshots-reference
 tests
