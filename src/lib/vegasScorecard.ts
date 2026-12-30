@@ -178,10 +178,10 @@ export function buildVegasScorecardHtml(model: VegasScorecardModel, mode: "docum
 `
       : model.stakeKobo === 0 && model.biggieValueKobo === 0
         ? `<tr><td>Stake, each player</td><td class="num">No stake agreed</td></tr>
-<tr><td>Biggies won–conceded (all games)</td><td class="num">${model.totalsOwn}–${model.totalsOpp}</td></tr>`
+<tr><td>Biggies so far (all games)</td><td class="num">${model.totalsOwn}–${model.totalsOpp}</td></tr>`
         : `<tr><td>Stake, each player</td><td class="num">${fmtNaira(model.stakeKobo)}</td></tr>
 <tr><td>Each Biggie</td><td class="num">${fmtNaira(model.biggieValueKobo)}</td></tr>
-<tr><td>Biggies won–conceded (all games)</td><td class="num">${model.totalsOwn}–${model.totalsOpp}</td></tr>`;
+<tr><td>Biggies so far (all games)</td><td class="num">${model.totalsOwn}–${model.totalsOpp}</td></tr>`;
 
   const pillFor = (r: VegasScorecardRow) => {
     switch (r.result) {
@@ -235,7 +235,7 @@ export function buildVegasScorecardHtml(model: VegasScorecardModel, mode: "docum
 ${model.description ? `<div class="sub">${esc(model.description)}</div>` : ""}
 </div>
 <section><h2>${esc(model.playerName)} — rounds 1 to ${roundsPlayed}</h2>
-<table><tr><th class="num">Round</th><th>Opponent</th><th>Result</th><th class="num">Score</th><th class="num">Biggies<span class="sub" style="font-size:9px">won–conceded</span></th><th class="num">Net</th></tr>${scoreRows}</table>
+<table><tr><th class="num">Round</th><th>Opponent</th><th>Result</th><th class="num">Score</th><th class="num">Biggies</th><th class="num">Net</th></tr>${scoreRows}</table>
 <p class="muted" style="margin-top:10px">${esc(avgLine)}</p></section>
 <section><h2>Money, as agreed</h2>${netBlock}
 <table style="margin-top:14px">${moneyRows}</table>
@@ -363,14 +363,11 @@ export function downloadVegasScorecard(model: VegasScorecardModel): void {
   ctx.fillText("SCORE", colScore, tableTop);
   ctx.fillText("BIGGIES", colBiggies, tableTop);
   ctx.fillText("NET", colNet, tableTop);
-  ctx.font = font(600, 15);
-  ctx.fillStyle = "#a39a86";
-  ctx.fillText("won–conceded", colBiggies, tableTop + 22);
   ctx.strokeStyle = "#e3dccb";
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(PAD, tableTop + 32);
-  ctx.lineTo(W - PAD, tableTop + 32);
+  ctx.moveTo(PAD, tableTop + 14);
+  ctx.lineTo(W - PAD, tableTop + 14);
   ctx.stroke();
 
   // Rows

@@ -130,12 +130,12 @@ function PlayerBiggiesScorecardModal({
     downloadVegasScorecard(model);
   };
 
-  const stats: { label: string; value: string; valueClass: string; sub?: string }[] = [
+  const stats = [
     { label: "Rank", value: player.tied ? `${player.rank}=` : String(player.rank), valueClass: "" },
     { label: "Record", value: `${player.wins}–${player.losses}${player.draws > 0 ? `–${player.draws}` : ""}`, valueClass: "" },
-    { label: "Biggies", value: `${player.biggiesWon}–${player.biggiesConceded}`, valueClass: "", sub: "won–conceded" },
+    { label: "Biggies", value: `${player.biggiesWon}–${player.biggiesConceded}`, valueClass: "" },
     {
-      label: "Net",
+      label: "Net Biggies",
       value: `${player.diff > 0 ? "+" : ""}${player.diff}`,
       valueClass: player.diff > 0 ? "text-emerald-ink" : player.diff < 0 ? "text-crimson-ink" : "",
     },
@@ -181,11 +181,8 @@ function PlayerBiggiesScorecardModal({
         <div className="grid shrink-0 grid-cols-4 border-b border-line bg-rail/60 px-2 py-3">
           {stats.map((s) => (
             <div key={s.label} className="min-w-0 px-1 text-center">
-              <div className="text-[10px] font-bold tracking-[0.12em] text-muted-2 uppercase">{s.label}</div>
+              <div className="text-[10px] font-bold tracking-[0.08em] whitespace-nowrap text-muted-2 uppercase">{s.label}</div>
               <div className={`mt-0.5 truncate text-[16px] font-extrabold tabular-nums text-ink ${s.valueClass}`}>{s.value}</div>
-              {s.sub ? (
-                <div className="mt-0.5 text-[9px] leading-tight font-semibold whitespace-nowrap text-muted-2">{s.sub}</div>
-              ) : null}
             </div>
           ))}
         </div>
@@ -195,12 +192,7 @@ function PlayerBiggiesScorecardModal({
           <span>Opponent</span>
           <span className="justify-self-center">Result</span>
           <span className="text-right">Score</span>
-          <span className="text-right leading-tight">
-            Biggies
-            <span className="block text-[8.5px] font-semibold normal-case tracking-normal whitespace-nowrap text-muted-2">
-              won–conceded
-            </span>
-          </span>
+          <span className="text-right">Biggies</span>
           <span className="text-right">Net</span>
         </div>
 
@@ -332,12 +324,7 @@ export function VegasLeaderboard({ slug, viewerUserId }: { slug: string; viewerU
           <div className="grid grid-cols-[28px_minmax(0,1fr)_64px_64px_20px] items-stretch border-b border-line px-4 py-2.5 text-[10.5px] font-bold tracking-[0.08em] text-muted-2 uppercase sm:grid-cols-[48px_minmax(0,1fr)_84px_84px_28px] sm:px-5">
             <span aria-hidden="true" />
             <span className="flex items-center pr-2">Player</span>
-            <span className="flex flex-col items-center justify-center border-l border-line leading-tight">
-              <span>Biggies</span>
-              <span className="text-[8.5px] font-semibold normal-case tracking-normal whitespace-nowrap text-muted-2">
-                won–conceded
-              </span>
-            </span>
+            <span className="flex items-center justify-center border-l border-line">Biggies</span>
             <span className="flex items-center justify-center border-l border-line">Net</span>
             <span aria-hidden="true" />
           </div>
@@ -348,7 +335,7 @@ export function VegasLeaderboard({ slug, viewerUserId }: { slug: string; viewerU
                 <button
                   type="button"
                   onClick={() => setSelectedUserId(p.userId)}
-                  aria-label={`${p.firstName}’s Biggies scorecard: ${p.biggiesWon} won, ${p.biggiesConceded} conceded, net ${p.diff > 0 ? `+${p.diff}` : p.diff}`}
+                  aria-label={`${p.firstName}’s Biggies scorecard`}
                   className="grid min-h-[48px] w-full cursor-pointer grid-cols-[28px_minmax(0,1fr)_64px_64px_20px] items-stretch px-4 py-1.5 text-left transition hover:bg-surface-2 sm:grid-cols-[48px_minmax(0,1fr)_84px_84px_28px] sm:px-5 sm:py-0"
                 >
                   <span className="flex shrink-0 items-center justify-center sm:justify-start sm:pl-1">
