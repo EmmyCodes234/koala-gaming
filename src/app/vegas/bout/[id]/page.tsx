@@ -5,24 +5,28 @@ import {
   BIGGIE_META,
   buildVegasScorecardHtml,
   type VegasScorecardModel,
+  type VegasScorecardRow,
 } from "@/lib/vegasScorecard";
 import type { CentreAward, CentreData, CentreGame } from "@/components/vegas/BoutCentre";
 
 /**
- * Archived bout record. The live Bout Centre was retired when Vegas scoring
- * became a creation-time toggle; shared bout links now render the official
- * cumulative scorecard (the same document as the export).
+ * Archived bout record, rendered as one player's scorecard (the same document
+ * as the export). Add ?player=2 to view it from the opponent's side.
+ * The live Bout Centre was retired when Vegas scoring became a creation-time
+ * toggle; shared bout links keep working here.
  */
 export default async function ArchivedBoutPage({
   params,
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ t?: string | string[] }>;
+  searchParams: Promise<{ t?: string | string[]; player?: string | string[] }>;
 }) {
   const { id } = await params;
-  const { t } = await searchParams;
+  const { t, player } = await searchParams;
   const token = typeof t === "string" && t ? t : undefined;
+  const subjectIdx = player === "2" ? 1 : 0;
+  const oppIdx = subjectIdx === 0 ? 1 : 0;
 
   const data = await getBoutCentre(id as Id<"bouts">, undefined, token).catch(() => null);
   if (!data) notFound();
@@ -30,8 +34,11 @@ export default async function ArchivedBoutPage({
   const centre = data.centre as CentreData;
   const bout = centre.bout;
   const players = data.players;
-  const handle0 = players[0]?.handle ?? "Player 1";
-  const handle1 = players[1]?.handle ?? "Player 2";
+  const handles = [players[0]?.handle ?? "Player 1", players[1]?.handle ?? "Player 2"] as [string, string];
+  const subjectHandle = handles[subjectIdx];
+  const opponentHandle = handles[oppIdx];
+  const subjectPlayer = players[subjectIdx];
+  const playerName = subjectPlayer?.fullName?.trim().split(/\s+/)[0] || subjectHandle;
   const fmtNaira = (kobo: number) =>
     `₦${new Intl.NumberFormat("en-NG", { maximumFractionDigits: 0 }).format(Math.abs(kobo) / 100)}`;
 
@@ -55,10 +62,47 @@ export default async function ArchivedBoutPage({
   const diff = totals[0] - totals[1];
   const completed = bout.status === "completed";
   const winnerIdx = completed ? (bout.playerOneWins > bout.playerTwoWins ? 0 : 1) : null;
-  const winnerHandle = winnerIdx === 0 ? handle0 : winnerIdx === 1 ? handle1 : null;
-  const loserHandle = winnerIdx === 0 ? handle1 : handle0;
+  const winnerHandle = winnerIdx === 0 ? handles[0] : winnerIdx === 1 ? handles[1] : null;
+  const loserHandle = winnerIdx === 0 ? handles[1] : handles[0];
   const gamesPlayed = centre.games.filter((g) => g.status === "resolved" || g.status === "drawn").length;
   const formatLabel = bout.formatBestOf === 1 ? "One game" : `Best of ${bout.formatBestOf}`;
+
+  const rows: VegasScorecardRow[] = centre.games.map((g) => {
+    const awards = awardsForGame(g);
+    const ownBiggies = [...awards.values()].filter((a) => a.boutPlayerIndex === subjectIdx).length;
+    const oppBiggies = [...awards.values()].filter((a) => a.boutPlayerIndex === oppIdx).length;
+    const ownScore = subjectIdx === 0 ? g.playerOneScore : g.playerTwoScore;
+    const oppScore = subjectIdx === 0 ? g.playerTwoScore : g.playerOneScore;
+    return {
+      round: g.gameNumber,
+      opponent: opponentHandle,
+      result:
+        g.winnerBoutPlayer === 0 || g.winnerBoutPlayer === 1
+          ? g.winnerBoutPlayer === subjectIdx
+            ? "W"
+            : "L"
+          : g.status === "live"
+            ? "live"
+            : g.status === "pending" || g.status === "waiting"
+              ? "pending"
+              : "D",
+      scoreOwn: typeof ownScore === "number" ? ownScore : null,
+      scoreOpp: typeof oppScore === "number" ? oppScore : null,
+      biggiesOwn: g.status === "pending" || g.status === "waiting" ? null : ownBiggies,
+      biggiesOpp: g.status === "pending" || g.status === "waiting" ? null : oppBiggies,
+    };
+  });
+  for (let n = centre.games.length + 1; n <= bout.formatBestOf; n++) {
+    rows.push({
+      round: n,
+      opponent: opponentHandle,
+      result: "pending",
+      scoreOwn: null,
+      scoreOpp: null,
+      biggiesOwn: null,
+      biggiesOpp: null,
+    });
+  }
 
   const categoryRows = BIGGIE_META.map((meta) => {
     const counts: [number, number] = [0, 0];
@@ -66,29 +110,7 @@ export default async function ArchivedBoutPage({
       const award = awardsForGame(g).get(meta.key);
       if (award && (award.boutPlayerIndex === 0 || award.boutPlayerIndex === 1)) counts[award.boutPlayerIndex] += 1;
     }
-    return { label: meta.label, counts };
-  });
-
-  const games = centre.games.map((g) => {
-    const awards = awardsForGame(g);
-    const wonBy = ([0, 1] as const).map((idx) =>
-      BIGGIE_META.filter((m) => awards.get(m.key)?.boutPlayerIndex === idx)
-        .map((m) => m.label)
-        .join(", "),
-    ) as [string, string];
-    return {
-      gameNumber: g.gameNumber,
-      scoreLabel:
-        typeof g.playerOneScore === "number" && typeof g.playerTwoScore === "number"
-          ? `${g.playerOneScore}–${g.playerTwoScore}`
-          : g.status === "live"
-            ? "Live now"
-            : g.status === "pending"
-              ? "Setting up"
-              : (g.endReason ?? "No score"),
-      winnerHandle: g.winnerBoutPlayer === 0 ? handle0 : g.winnerBoutPlayer === 1 ? handle1 : null,
-      wonBy,
-    };
+    return { label: meta.label, own: counts[subjectIdx], opp: counts[oppIdx] };
   });
 
   const biggieToWinnerKobo =
@@ -107,8 +129,8 @@ export default async function ArchivedBoutPage({
       ? {
           kind: "live",
           amountKobo: Math.abs(diff) * bout.biggieValueKobo,
-          leader: diff > 0 ? handle0 : handle1,
-          trailer: diff > 0 ? handle1 : handle0,
+          leader: diff > 0 ? handles[0] : handles[1],
+          trailer: diff > 0 ? handles[1] : handles[0],
         }
       : {
           kind: "none",
@@ -138,20 +160,19 @@ export default async function ArchivedBoutPage({
         : "Both players accepted these terms.";
 
   const model: VegasScorecardModel = {
-    title: bout.title?.trim() ? bout.title : `@${handle0} vs @${handle1}`,
+    playerName,
+    subjectHandle,
+    opponentHandle,
     stateLine,
-    matchupLine: bout.title?.trim() ? `@${handle0} vs @${handle1}` : null,
     description: bout.description ?? null,
-    handle0,
-    handle1,
-    fullName0: players[0]?.fullName ?? null,
-    fullName1: players[1]?.fullName ?? null,
-    gamesWon: [bout.playerOneWins, bout.playerTwoWins],
+    gamesWonOwn: subjectIdx === 0 ? bout.playerOneWins : bout.playerTwoWins,
+    gamesWonOpp: subjectIdx === 0 ? bout.playerTwoWins : bout.playerOneWins,
     stakeKobo: bout.matchStakeKobo,
     biggieValueKobo: bout.biggieValueKobo,
-    totals,
+    totalsOwn: totals[subjectIdx],
+    totalsOpp: totals[oppIdx],
+    rows,
     categoryRows,
-    games,
     termsRows: [
       ["Format", bout.formatBestOf === 1 ? "One game" : `Best of ${bout.formatBestOf} · First to ${bout.gamesRequiredToWin}`],
       ["Stake, each player", fmtNaira(bout.matchStakeKobo)],
@@ -169,18 +190,22 @@ export default async function ArchivedBoutPage({
   };
 
   const lastGame = [...centre.games].reverse().find((g) => g.gameId);
+  const otherPlayerIdx = oppIdx + 1;
   const html = buildVegasScorecardHtml(model, "fragment");
 
   return (
     <main className="min-h-screen bg-[#f3efe6]">
       <div dangerouslySetInnerHTML={{ __html: html }} />
-      {lastGame?.gameId ? (
-        <p className="pb-10 text-center text-sm font-bold">
-          <a className="text-[#8a5a00] underline underline-offset-4" href={`/watch/${lastGame.gameId}`}>
+      <p className="pb-10 text-center text-sm font-bold">
+        {lastGame?.gameId ? (
+          <a className="mr-5 text-[#8a5a00] underline underline-offset-4" href={`/watch/${lastGame.gameId}`}>
             Watch the games →
           </a>
-        </p>
-      ) : null}
+        ) : null}
+        <a className="text-[#8a5a00] underline underline-offset-4" href={`?player=${otherPlayerIdx}`}>
+          View @${opponentHandle}’s scorecard →
+        </a>
+      </p>
     </main>
   );
 }

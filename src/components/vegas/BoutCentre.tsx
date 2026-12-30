@@ -416,125 +416,6 @@ export function BoutCentre({
     }
   }
 
-  function escapeHtml(s: string): string {
-    return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-  }
-
-  function exportScorecard() {
-    const esc = escapeHtml;
-    const winnerH = winnerHandle ?? handle0;
-    const fullName = (p: CentrePlayer, h: string) => (p?.fullName && p.fullName !== h ? ` (${esc(p.fullName)})` : "");
-    const netBlock =
-      completed && winnerBoutPlayer !== null
-        ? `<div class="netlabel">Net result</div><div class="netamt">${fmtNaira(netAmountKobo)}</div><div class="netdir">${netAmountKobo === 0 ? "Nothing moves — the stake and Biggies cancel out." : `@${esc(netReceiverHandle)} receives from @${esc(netPayerHandle)}`}</div>`
-        : bout.status === "in_progress"
-          ? `<div class="netlabel">Biggie balance so far</div><div class="netamt small">${fmtNaira(Math.abs(biggieDiff) * bout.biggieValueKobo)}</div><div class="netdir">${biggieDiff === 0 ? "Level — no Biggie money has moved yet." : `from @${esc(biggieTrailerHandle)} to @${esc(biggieLeaderHandle)} so far`}</div>`
-          : `<p class="muted">${bout.status === "cancelled" ? "This bout was cancelled, so no money moves." : "Biggie money is counted as each game is played, game by game."}</p>`;
-    const moneyRows =
-      completed && winnerBoutPlayer !== null
-        ? `<tr><td>Bout stake<span class="sub">from @${esc(loserHandle)} to @${esc(winnerH)}</span></td><td class="num">${fmtNaira(bout.matchStakeKobo)}</td></tr>
-<tr><td>Biggies advantage<span class="sub">${biggieDiff === 0 ? `Level at ${totals[0]}–${totals[1]}` : `${Math.abs(biggieDiff)} × ${fmtNaira(bout.biggieValueKobo)} · ${biggieToWinnerKobo > 0 ? `from @${esc(loserHandle)} to @${esc(winnerH)}` : `from @${esc(winnerH)} to @${esc(loserHandle)}`}`}</span></td><td class="num">${fmtNaira(Math.abs(biggieToWinnerKobo))}</td></tr>
-<tr class="total"><td>Total</td><td class="num">${fmtNaira(netAmountKobo)}</td></tr>`
-        : `<tr><td>Stake, each player</td><td class="num">${fmtNaira(bout.matchStakeKobo)}</td></tr>
-<tr><td>Each Biggie</td><td class="num">${fmtNaira(bout.biggieValueKobo)}</td></tr>
-<tr><td>Biggies so far (all games)</td><td class="num">${totals[0]}–${totals[1]}</td></tr>`;
-    const categoryRows = categoryBreakdown
-      .map(
-        ({ cat, counts }) =>
-          `<tr><td>${esc(cat.label)}</td><td class="num">${counts[0]}</td><td class="num">${counts[1]}</td></tr>`,
-      )
-      .join("");
-    const gameRows = centre.games
-      .map((g) => {
-        const aw = awardsForGame(g);
-        const won = (i: number) =>
-          CATEGORIES.filter((c) => aw.get(c.key)?.boutPlayerIndex === i)
-            .map((c) => c.label)
-            .join(", ") || "—";
-        const wh = g.winnerBoutPlayer === 0 ? handle0 : g.winnerBoutPlayer === 1 ? handle1 : null;
-        const score = typeof g.playerOneScore === "number" ? `${g.playerOneScore}–${g.playerTwoScore}` : esc(g.endReason ?? g.status);
-        return `<tr><td>Game ${g.gameNumber}</td><td class="num">${score}</td><td>${wh ? `@${esc(wh)}` : "—"}</td><td>@${esc(handle0)}: ${esc(won(0))}<br>@${esc(handle1)}: ${esc(won(1))}</td></tr>`;
-      })
-      .join("");
-    const html = `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Koala Vegas scorecard — @${esc(handle0)} vs @${esc(handle1)}</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#f3efe6;font-family:Allo,system-ui,-apple-system,"Segoe UI",sans-serif;color:#231f1a}
-.wrap{max-width:780px;margin:0 auto;padding:28px 16px 44px}
-.card{background:#fff;border:1px solid #e3dccb;border-radius:14px;overflow:hidden}
-.hero{background:radial-gradient(120% 120% at 85% 0%,rgba(245,184,0,.18) 0%,transparent 55%),#12352b;color:#f5f3ee;padding:28px 28px 24px}
-.wordmark{font-size:30px;font-weight:900;letter-spacing:-.02em;line-height:1}
-.wordmark .dot{color:#f5b800}
-.kicker{margin-top:12px;font-size:11px;font-weight:800;letter-spacing:.22em;color:#f5c642}
-.hero h1{font-size:27px;line-height:1.15;margin:8px 0 0}
-.hero .sub{color:rgba(245,243,238,.75);font-size:14px;line-height:1.55;margin-top:6px}
-.hero .score{margin-top:16px;font-size:15px;font-weight:700}
-section{padding:22px 28px;border-top:1px solid #eee5d3}
-h2{font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#8a5a00;margin:0 0 14px}
-table{width:100%;border-collapse:collapse;font-size:14px}
-th{text-align:left;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#7c7365;padding:8px;border-bottom:2px solid #e3dccb}
-td{padding:8px;border-bottom:1px solid #f0ead9;vertical-align:top}
-td.num,th.num{text-align:right}
-.num{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
-tr.total td{border-bottom:none;border-top:2px solid #e3dccb;font-weight:800}
-.sub{display:block;font-size:12px;font-weight:400;color:#8a8072;margin-top:2px}
-.netlabel{font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#7c7365}
-.netamt{font-size:42px;font-weight:900;line-height:1.05;margin-top:4px;font-variant-numeric:tabular-nums}
-.netamt.small{font-size:28px}
-.netdir{font-size:15px;font-weight:700;margin-top:4px}
-.split{height:8px;border-radius:99px;overflow:hidden;display:flex;background:#e03e52;margin-top:10px}
-.split>div{background:#229968}
-.splitlabels{display:flex;justify-content:space-between;font-size:11px;font-weight:600;color:#7c7365;margin-top:5px;font-variant-numeric:tabular-nums}
-.bigscore{font-size:34px;font-weight:900;font-variant-numeric:tabular-nums}
-.muted{color:#6f675a;font-size:13.5px;line-height:1.6}
-.terms{display:grid;grid-template-columns:1fr 1fr;gap:10px 24px;font-size:14px}
-.terms dt{font-size:12px;font-weight:700;color:#7c7365}
-.terms dd{margin:2px 0 0;font-weight:700}
-.footer{padding:16px 28px;background:#fbf9f4;color:#8a8072;font-size:12px;line-height:1.65;border-top:1px solid #eee5d3}
-@media print{body{background:#fff}.wrap{padding:0}.card{border:none;border-radius:0}}
-</style></head>
-<body><div class="wrap"><div class="card">
-<div class="hero">
-<div class="wordmark">Koala<span class="dot">.</span></div>
-<div class="kicker">Koala Vegas · Official scorecard</div>
-<h1>${esc(heading)}</h1>
-<div class="sub">${esc(summaryLine)} · Stake ${fmtNaira(bout.matchStakeKobo)} each · ${fmtNaira(bout.biggieValueKobo)} per Biggie</div>
-<div class="score">@${esc(handle0)}${fullName(players[0], handle0)} ${bout.playerOneWins}–${bout.playerTwoWins} @${esc(handle1)}${fullName(players[1], handle1)}</div>
-</div>
-<section><h2>Money, as agreed</h2>${netBlock}
-<table style="margin-top:14px">${moneyRows}</table>
-<p class="muted" style="margin-top:12px">Koala records the terms and counts the Biggies. Koala does not hold, move, or guarantee stake money — players settle between themselves.</p></section>
-<section><h2>Biggies — bout-wide</h2>
-<div class="bigscore">@${esc(handle0)} ${totals[0]}–${totals[1]} @${esc(handle1)}</div>
-${totalAwards > 0 ? `<div class="split"><div style="width:${pct0.toFixed(1)}%"></div></div><div class="splitlabels"><span>${pct0.toFixed(1)}% · @${esc(handle0)}</span><span>@${esc(handle1)} · ${(100 - pct0).toFixed(1)}%</span></div><p class="muted" style="margin-top:8px">${biggieDiff === 0 ? "Level overall — no Biggie advantage." : `+${Math.abs(biggieDiff)} Biggies to @${esc(biggieLeaderHandle)}${bout.biggieValueKobo > 0 ? ` · ${fmtNaira(Math.abs(biggieDiff) * bout.biggieValueKobo)} advantage` : ""}`}</p>` : `<p class="muted">No Biggies awarded yet.</p>`}
-<table style="margin-top:16px"><tr><th>Category</th><th class="num">@${esc(handle0)}</th><th class="num">@${esc(handle1)}</th></tr>${categoryRows}<tr class="total"><td>Total</td><td class="num">${totals[0]}</td><td class="num">${totals[1]}</td></tr></table></section>
-${centre.games.length > 0 ? `<section><h2>Games</h2><table><tr><th>Game</th><th class="num">Score</th><th>Winner</th><th>Biggies won</th></tr>${gameRows}</table></section>` : ""}
-<section><h2>Agreed terms</h2>
-<dl class="terms">
-<div><dt>Format</dt><dd>${esc(formatLabel)}${bout.formatBestOf > 1 ? ` · First to ${bout.gamesRequiredToWin}` : ""}</dd></div>
-<div><dt>Stake, each player</dt><dd>${fmtNaira(bout.matchStakeKobo)}</dd></div>
-<div><dt>Each Biggie</dt><dd>${fmtNaira(bout.biggieValueKobo)}</dd></div>
-<div><dt>Clock</dt><dd>${bout.minutesPerSide} min</dd></div>
-<div><dt>Dictionary</dt><dd>${esc(bout.dictionary)}</dd></div>
-<div><dt>Challenge</dt><dd>${bout.challengeRule === "double" ? "Double challenge" : esc(bout.challengeRule)}</dd></div>
-<div><dt>Rated games</dt><dd>${bout.rated ? "Yes" : "No"}</dd></div>
-<div><dt>Who can watch</dt><dd>${bout.visibility === "public" ? "Anyone" : "Invite only"}</dd></div>
-</dl>
-<p class="muted" style="margin-top:12px">${esc(termsNote)} Terms version ${bout.conditionsVersion}.</p></section>
-<div class="footer">Generated ${esc(new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date()))} · koalas.lol/vegas/bout/${esc(boutId)}<br>Koala Vegas calculates the conditions both players agree to and the Biggies advantage from the games themselves. Koala never holds stakes, moves money, or guarantees settlement between players.</div>
-</div></div></body></html>`;
-    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `koala-vegas-scorecard-${boutId.slice(0, 8)}.html`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-
   async function copyBoutLink() {
     const url = `${window.location.origin}/vegas/bout/${boutId}${localToken ? `?t=${localToken}` : ""}`;
     try {
@@ -856,13 +737,6 @@ ${centre.games.length > 0 ? `<section><h2>Games</h2><table><tr><th>Game</th><th 
       <section className={`${cardCls} mt-4`} aria-label="Money scorecard">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <h2 className="text-[13.5px] font-semibold text-ink">Money, as agreed</h2>
-          <button
-            type="button"
-            onClick={exportScorecard}
-            className="cursor-pointer text-[13px] font-bold text-gold-ink underline-offset-4 hover:underline"
-          >
-            Export scorecard
-          </button>
         </div>
         {completed && winnerBoutPlayer !== null ? (
           <>

@@ -11,6 +11,7 @@ import {
   BIGGIE_META,
   downloadVegasScorecard,
   type VegasScorecardModel,
+  type VegasScorecardRow,
   type VegasTerms,
 } from "@/lib/vegasScorecard";
 import type { ClientGameView } from "@/server/gameStore";
@@ -37,7 +38,10 @@ interface VegasGameData {
   finished: boolean;
   seriesDecided: boolean;
   terms: VegasTerms | null;
-  players: [{ handle: string; fullName?: string | null } | null, { handle: string; fullName?: string | null } | null];
+  players: [
+    { handle: string; fullName?: string | null; userId?: string | null } | null,
+    { handle: string; fullName?: string | null; userId?: string | null } | null,
+  ];
   gamesWon: [number, number];
   totals: [number, number];
   currentGame: { gameNumber: number; awards: VegasAward[] };
@@ -203,6 +207,19 @@ export function PostGameCard({
 
   const handleExportScorecard = () => {
     if (!vdata) return;
+    const seatUserId = viewerSeat === 0 ? game.playerOne.userId : viewerSeat === 1 ? game.playerTwo.userId : undefined;
+    let subjectIdx = 0;
+    if (seatUserId) {
+      const i = vdata.players.findIndex((p) => p?.userId === seatUserId);
+      if (i >= 0) subjectIdx = i;
+    } else if (typeof viewerSeat === "number") {
+      subjectIdx = viewerSeat;
+    }
+    const oppIdx = subjectIdx === 0 ? 1 : 0;
+    const subjectHandle = scoringHandles[subjectIdx];
+    const opponentHandle = scoringHandles[oppIdx];
+    const subjectPlayer = vdata.players[subjectIdx];
+    const playerName = subjectPlayer?.fullName?.trim().split(/\s+/)[0] || subjectHandle;
     const terms = vdata.terms;
     const formatLabel = terms ? (terms.bestOf === 1 ? "One game" : `Best of ${terms.bestOf}`) : "Single game";
     const winnerIdx = vdata.gamesWon[0] > vdata.gamesWon[1] ? 0 : 1;
@@ -229,6 +246,42 @@ export function PostGameCard({
     } else {
       net = { kind: "none", message: "Scoring only — no stake was agreed for this game." };
     }
+    const rows = vdata.games.map((g) => {
+      const pair = g.scoreLabel.split("–").map((s) => parseInt(s.trim(), 10));
+      const ownScore = Number.isFinite(pair[subjectIdx]) ? pair[subjectIdx] : null;
+      const oppScore = Number.isFinite(pair[oppIdx]) ? pair[oppIdx] : null;
+      const ownBiggies = g.awards.filter((a) => a.seriesPlayerIndex === subjectIdx).length;
+      const oppBiggies = g.awards.filter((a) => a.seriesPlayerIndex === oppIdx).length;
+      return {
+        round: g.gameNumber,
+        opponent: opponentHandle,
+        result: (g.winnerSeriesIndex === null
+          ? g.status === "done"
+            ? "D"
+            : g.status === "live"
+              ? "live"
+              : "pending"
+          : g.winnerSeriesIndex === subjectIdx
+            ? "W"
+            : "L") as VegasScorecardRow["result"],
+        scoreOwn: ownScore,
+        scoreOpp: oppScore,
+        biggiesOwn: g.status === "waiting" ? null : ownBiggies,
+        biggiesOpp: g.status === "waiting" ? null : oppBiggies,
+      };
+    });
+    const totalRounds = terms?.bestOf ?? vdata.games.length;
+    for (let n = vdata.games.length + 1; n <= totalRounds; n++) {
+      rows.push({
+        round: n,
+        opponent: opponentHandle,
+        result: "pending",
+        scoreOwn: null,
+        scoreOpp: null,
+        biggiesOwn: null,
+        biggiesOpp: null,
+      });
+    }
     const challengeLabels: Record<string, string> = {
       void: "Void",
       single: "Single",
@@ -238,30 +291,19 @@ export function PostGameCard({
       triple: "Triple",
     };
     downloadVegasScorecard({
-      title: `@${scoringHandles[0]} vs @${scoringHandles[1]}`,
-      stateLine: vdata.seriesDecided
-        ? `@${winnerHandle} wins the series · ${formatLabel}`
-        : `Final · ${formatLabel}`,
-      matchupLine: null,
+      playerName,
+      subjectHandle,
+      opponentHandle,
+      stateLine: vdata.seriesDecided ? `@${winnerHandle} wins the series · ${formatLabel}` : `Final · ${formatLabel}`,
       description: null,
-      handle0: scoringHandles[0],
-      handle1: scoringHandles[1],
-      fullName0: vdata.players[0]?.fullName ?? null,
-      fullName1: vdata.players[1]?.fullName ?? null,
-      gamesWon: [...vdata.gamesWon] as [number, number],
+      gamesWonOwn: vdata.gamesWon[subjectIdx],
+      gamesWonOpp: vdata.gamesWon[oppIdx],
       stakeKobo: terms?.stakeKobo ?? 0,
       biggieValueKobo: terms?.biggieValueKobo ?? 0,
-      totals: [...vdata.totals] as [number, number],
-      categoryRows: vdata.categoryBreakdown.map((c) => ({ label: c.label, counts: c.counts })),
-      games: vdata.games.map((g) => ({
-        gameNumber: g.gameNumber,
-        scoreLabel: g.scoreLabel,
-        winnerHandle: g.winnerSeriesIndex !== null ? scoringHandles[g.winnerSeriesIndex] : null,
-        wonBy: [
-          g.awards.filter((a) => a.seriesPlayerIndex === 0).map((a) => BIGGIE_META.find((m) => m.key === a.category)?.label ?? a.category).join(", "),
-          g.awards.filter((a) => a.seriesPlayerIndex === 1).map((a) => BIGGIE_META.find((m) => m.key === a.category)?.label ?? a.category).join(", "),
-        ] as [string, string],
-      })),
+      totalsOwn: vdata.totals[subjectIdx],
+      totalsOpp: vdata.totals[oppIdx],
+      rows,
+      categoryRows: vdata.categoryBreakdown.map((c) => ({ label: c.label, own: c.counts[subjectIdx], opp: c.counts[oppIdx] })),
       termsRows: [
         ["Format", terms ? (terms.bestOf === 1 ? "One game" : `Best of ${terms.bestOf} · First to ${terms.gamesRequiredToWin}`) : "Single game"],
         ["Stake, each player", terms ? fmtNairaAbs(terms.stakeKobo) : "No stake agreed"],
