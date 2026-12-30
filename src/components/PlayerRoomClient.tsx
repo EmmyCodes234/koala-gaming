@@ -2311,10 +2311,11 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
 
             {/* Post-game analysis lives in the (otherwise empty) left rail on
                 desktop so it is visible without scrolling past the board. */}
-            <div className="order-first flex shrink-0 flex-col gap-3">
+            <div className={`order-first flex flex-col gap-3 ${game.status === "done" && analyzing ? "min-h-0 flex-1" : "shrink-0"}`}>
             {game.status === "done" && analyzing && (
               <>
                 <AnalyzerCard
+                  fill
                   candidates={analysisCandidates}
                   loading={analysisLoading}
                   hoveredIdx={hoveredCandIdx}

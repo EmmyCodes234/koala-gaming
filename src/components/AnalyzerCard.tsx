@@ -73,6 +73,7 @@ export const AnalyzerCard = memo(function AnalyzerCard({
   onToggleDeep,
   onHover,
   onSelect,
+  fill = false,
 }: {
   candidates: AnalysisCandidate[];
   loading: boolean;
@@ -85,14 +86,28 @@ export const AnalyzerCard = memo(function AnalyzerCard({
   onToggleDeep?: () => void;
   onHover: (idx: number | null) => void;
   onSelect: (idx: number) => void;
+  fill?: boolean;
 }) {
   const matchedIdx = playedMove ? candidates.findIndex((c) => sameCandidatePlay(c, playedMove)) : -1;
-  const isEmpty = !loading && candidates.length === 0;
+  // Drop exact duplicate rows (same coord, word, score) the engine sometimes
+  // emits, keeping each row's original index for hover/pin ghost mapping.
+  const entries = candidates
+    .map((cand, origIdx) => ({ cand, origIdx }))
+    .filter(
+      (e, i, arr) =>
+        arr.findIndex(
+          (x) =>
+            x.cand.coord === e.cand.coord &&
+            x.cand.word.toUpperCase() === e.cand.word.toUpperCase() &&
+            x.cand.score === e.cand.score,
+        ) === i,
+    );
+  const isEmpty = !loading && entries.length === 0;
 
   return (
     <div
-      className={`flex shrink-0 flex-col rounded-[16px] border border-line bg-surface ${
-        isEmpty ? "min-h-[112px]" : "h-[216px] lg:h-[244px]"
+      className={`flex flex-col rounded-[16px] border border-line bg-surface ${
+        fill ? "min-h-0 flex-1" : isEmpty ? "shrink-0 min-h-[112px]" : "h-[216px] shrink-0 lg:h-[244px]"
       }`}
     >
       {/* Simple Clean Header */}
@@ -125,7 +140,7 @@ export const AnalyzerCard = memo(function AnalyzerCard({
             </button>
           )}
           <span className="text-[10.5px] font-medium tabular-nums text-muted-2">
-            {loading ? "Analyzing…" : candidates.length > 0 ? `Top ${candidates.length}` : "Ackee"}
+            {loading ? "Analyzing…" : entries.length > 0 ? `Top ${entries.length}` : "Ackee"}
           </span>
         </div>
       </div>
@@ -152,17 +167,17 @@ export const AnalyzerCard = memo(function AnalyzerCard({
         className="min-h-0 flex-1 overflow-y-auto px-2 py-1.5 font-mono text-[11.5px] tabular-nums"
         style={{ scrollbarGutter: "stable" }}
       >
-        {loading && candidates.length === 0 ? (
+        {loading && entries.length === 0 ? (
           <div className="py-8 text-center font-sans text-xs text-muted-2">
             Finding best plays…
           </div>
-        ) : candidates.length === 0 ? (
+        ) : entries.length === 0 ? (
           <div className="py-8 text-center font-sans text-[11px] text-muted-2">
             No legal moves on this turn.
           </div>
         ) : (
           <div className="space-y-0.5">
-            {candidates.map((cand, idx) => {
+            {entries.map(({ cand, origIdx: idx }) => {
               const active = pinnedIdx === idx || hoveredIdx === idx;
               const isPlayed = idx === matchedIdx;
               const hasSim = cand.winPct !== undefined || cand.endgameWdl !== undefined;

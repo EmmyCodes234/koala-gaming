@@ -801,9 +801,9 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
     <AppShell active="watch" compact lockDesktopHeight focus>
       {realtimeWatcher}
       <div className="h-full overflow-y-auto pb-16 lg:overflow-hidden lg:pb-0">
-        <main className="mx-auto grid w-full max-w-[1280px] lg:max-w-[1440px] grid-cols-1 gap-4 p-4 lg:h-full lg:min-h-0 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] lg:gap-5 lg:p-5">
+        <main className="mx-auto grid w-full max-w-[1280px] lg:max-w-[1440px] grid-cols-1 gap-4 p-4 lg:h-full lg:min-h-0 lg:grid-cols-[minmax(248px,288px)_minmax(0,1fr)_minmax(256px,300px)] lg:grid-rows-[minmax(0,1fr)] lg:gap-5 lg:p-5">
           {/* ================= LEFT COLUMN (Desktop): Back + Players/Crowd Chat + Bottom Analyzer Card ================= */}
-          <aside className="hidden flex-col gap-3.5 lg:col-span-3 lg:flex lg:min-h-0 lg:overflow-y-auto lg:pr-1 [scrollbar-width:thin]">
+          <aside className="hidden flex-col gap-3.5 lg:flex lg:min-h-0 lg:overflow-y-auto lg:pr-1 [scrollbar-width:thin]">
             <Link
               href={backTarget.href}
               className="inline-flex shrink-0 items-center gap-2 px-1 py-0.5 text-[12.5px] font-bold text-ink-2 transition hover:text-ink"
@@ -1049,6 +1049,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
             {analyzing && !game.boutMeta && !game.vegasScoring && (
               <>
                 <AnalyzerCard
+                  fill={postGameAnalysis}
                   candidates={candidates}
                   loading={analysisLoading}
                   hoveredIdx={hoveredCandIdx}
@@ -1066,7 +1067,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
           </aside>
 
           {/* ================= CENTER COLUMN: Mobile Top HUD + 15x15 Board + Racks Beneath + Simple << < > >> Bar ================= */}
-          <section className="flex min-h-0 flex-col items-center justify-start lg:col-span-6 lg:min-h-0 lg:justify-start lg:overflow-y-auto">
+          <section className="flex min-h-0 flex-col items-center justify-start lg:min-h-0 lg:justify-start lg:overflow-y-auto">
             <div className="mb-1 flex w-full max-w-[540px] flex-wrap items-center gap-2 lg:max-w-[720px] lg:hidden">
               <Link
                 href={backTarget.href}
@@ -1200,9 +1201,10 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                         !viewState.isHistorical;
                       return (
                         <div key={seat} className="flex items-center gap-2">
-                          <span className="flex w-[92px] shrink-0 items-center gap-1.5">
+                          <span className="flex w-[128px] shrink-0 items-center gap-1.5">
                             <PlayerAvatar src={pl.avatarUrl} name={pl.name} size={18} />
                             <span
+                              title={pl.name}
                               className={`min-w-0 truncate text-[11px] ${
                                 isActive ? "font-bold text-ink" : "font-semibold text-muted"
                               }`}
@@ -1352,7 +1354,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
           </section>
 
           {/* ================= RIGHT COLUMN: Match Info + Turn Log + Bag + Stacked Scores ================= */}
-          <aside className="flex flex-col gap-3.5 lg:col-span-3 lg:min-h-0 lg:overflow-y-auto lg:pr-1 [scrollbar-width:thin]">
+          <aside className="flex flex-col gap-3.5 lg:min-h-0 lg:overflow-y-auto lg:pr-1 [scrollbar-width:thin]">
             {game.status === "done" && !postGameAnalysis && (
               <div className="hidden lg:block">
                 <PostGameCard
@@ -1687,7 +1689,6 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
             </div>
 
             {/* Desktop Turn Log */}
-            {!postGameAnalysis && (
             <div className="hidden max-h-[340px] min-h-[160px] flex-1 flex-col rounded-[12px] border border-line bg-surface lg:flex">
               <div className="flex shrink-0 items-center justify-between border-b border-line px-4 py-2.5">
                 <span className="text-xs font-bold text-ink">
@@ -1726,7 +1727,6 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                 />
               </div>
             </div>
-            )}
 
             {/* Desktop Physical Tile Bag Tracker */}
             {!postGameAnalysis && (

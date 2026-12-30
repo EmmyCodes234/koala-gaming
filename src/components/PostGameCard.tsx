@@ -186,7 +186,7 @@ export function PostGameCard({
 
   if (analyzing) {
     return (
-      <div className="mt-2.5 flex w-full max-w-[540px] items-center justify-between gap-2 rounded-[12px] border border-line bg-surface px-3 py-2 tabular-nums lg:w-[min(100%,510px)] [@media(min-height:830px)_and_(min-width:1440px)]:w-[min(100%,620px)]">
+      <div className="sticky bottom-2 z-20 mt-2.5 flex w-full max-w-[540px] items-center justify-between gap-2 rounded-[12px] border border-line bg-surface px-3 py-2 shadow-float tabular-nums lg:w-[min(100%,510px)] [@media(min-height:830px)_and_(min-width:1440px)]:w-[min(100%,620px)]">
         <div className="flex flex-1 items-center justify-center gap-1.5 sm:justify-start">
           <button
             type="button"
