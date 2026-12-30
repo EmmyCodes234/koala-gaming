@@ -732,7 +732,7 @@ export function ClubRoomClient({ slug }: { slug: string }) {
                   <Row label="Rated" value={club.defaults.rated ? "Yes" : "No"} />
                   <Row label="Vegas scoring" value={club.defaults.vegasScoring ? "On" : "Off"} />
                 </dl>
-                {isDirector ? <p className="mt-4 text-[12px] leading-relaxed text-muted">Need to change these? Use the club settings (edit coming) or create a table with the settings you want.</p> : <p className="mt-4 text-[12px] leading-relaxed text-muted">Use “Start a table” to open a game and pick the same settings.</p>}
+                {isDirector ? <p className="mt-4 text-[12px] leading-relaxed text-muted">Use ?Club settings? above to change these defaults.</p> : <p className="mt-4 text-[12px] leading-relaxed text-muted">Use “Start a table” to open a game and pick the same settings.</p>}
               </section>
             </div>
           </div>
