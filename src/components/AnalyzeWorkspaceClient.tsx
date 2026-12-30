@@ -8,12 +8,14 @@ import type {
   PositionAnalysisResult,
 } from "@/lib/ackee/analyzer";
 import { LETTER_SCORES } from "@/lib/ackee/constants";
-import { drawBoard, renderBoardCanvas } from "@/lib/boardImage";
-import { downloadBlob, encodeGif, quantizeFrame } from "@/lib/gif";
+import { renderBoardCanvas } from "@/lib/boardImage";
+import { buildBoardGif } from "@/lib/boardGif";
+import { downloadBlob } from "@/lib/gif";
 import { buildBoardAtPly, exportGameToGcg, parseGcgToGame, type ParsedGcgGame } from "@/lib/gcg";
 import { BONUS_MAP } from "@/lib/scrabbleData";
 import { AnalyzedTurnMove, AnalyzerCard, toAnalyzedTurnMove } from "./AnalyzerCard";
 import { AppShell } from "./AppShell";
+import { GifPreviewModal } from "./GifPreviewModal";
 import { GhostBoardTile, LiveGameBoard } from "./LiveGameBoard";
 import { MatchReportCard } from "./MatchReportCard";
 import { MoveLogList } from "./MoveLogList";
@@ -90,6 +92,14 @@ export function AnalyzeWorkspaceClient() {
   const [overlay, setOverlay] = useState<"none" | "hooks" | "threats">("none");
   const [inferOpen, setInferOpen] = useState(false);
   const [exporting, setExporting] = useState<"png" | "gif" | null>(null);
+  const [gifProgress, setGifProgress] = useState(0);
+  const [gifPreview, setGifPreview] = useState<{
+    blob: Blob;
+    filename: string;
+    width: number;
+    height: number;
+    frameCount: number;
+  } | null>(null);
 
   const reqSeqRef = useRef(0);
   const reportSeqRef = useRef(0);
@@ -339,32 +349,28 @@ export function AnalyzeWorkspaceClient() {
   const handleExportGif = async () => {
     if (exporting) return;
     setExporting("gif");
+    setGifProgress(0);
     try {
-      const size = 300;
-      const canvas = document.createElement("canvas");
-      canvas.width = size;
-      canvas.height = size;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-      const step = Math.max(1, Math.ceil(totalMoves / 60));
-      const frames: { indices: Uint8Array }[] = [];
-      for (let ply = 0; ply <= totalMoves; ply += step) {
-        const view = buildBoardAtPly(parsed.moves, ply);
-        drawBoard(ctx, view.board, size, view.lastWordKeys);
-        const img = ctx.getImageData(0, 0, size, size);
-        frames.push({ indices: quantizeFrame(img.data, size * size) });
-      }
-      if (frames.length === 0) {
-        const view = buildBoardAtPly(parsed.moves, clampedPly);
-        drawBoard(ctx, view.board, size, view.lastWordKeys);
-        const img = ctx.getImageData(0, 0, size, size);
-        frames.push({ indices: quantizeFrame(img.data, size * size) });
-      }
-      const bytes = encodeGif(frames, size, size, 40);
-      const buffer = new Uint8Array(bytes);
-      downloadBlob(new Blob([buffer], { type: "image/gif" }), "koala-game.gif");
+      // Let the "Building…" state paint before the heavy encode starts.
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      const result = await buildBoardGif(
+        parsed.moves,
+        { handle: parsed.playerOne.handle, name: parsed.playerOne.name },
+        { handle: parsed.playerTwo.handle, name: parsed.playerTwo.name },
+        { onProgress: setGifProgress },
+      );
+      setGifPreview({
+        blob: new Blob([new Uint8Array(result.bytes)], { type: "image/gif" }),
+        filename: "koala-game.gif",
+        width: result.width,
+        height: result.height,
+        frameCount: result.frameCount,
+      });
+    } catch {
+      window.alert("Could not build that GIF. Please try again.");
     } finally {
       setExporting(null);
+      setGifProgress(0);
     }
   };
 
@@ -572,7 +578,7 @@ export function AnalyzeWorkspaceClient() {
                     disabled={exporting === "gif"}
                     className="cursor-pointer transition hover:text-ink disabled:opacity-50"
                   >
-                    {exporting === "gif" ? "Building…" : "GIF"}
+                    {exporting === "gif" ? `Building… ${Math.round(gifProgress * 100)}%` : "GIF"}
                   </button>
                 </div>
               </div>
@@ -803,6 +809,15 @@ export function AnalyzeWorkspaceClient() {
           </div>
         </div>
       </div>
+
+      <GifPreviewModal
+        blob={gifPreview?.blob ?? null}
+        filename={gifPreview?.filename ?? "koala-game.gif"}
+        width={gifPreview?.width ?? 0}
+        height={gifPreview?.height ?? 0}
+        frameCount={gifPreview?.frameCount ?? 0}
+        onClose={() => setGifPreview(null)}
+      />
     </AppShell>
   );
 }

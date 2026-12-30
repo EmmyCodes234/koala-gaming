@@ -1,9 +1,10 @@
 /**
  * Minimal GIF89a encoder for Koala board exports.
  *
- * Uses a fixed 3-3-2 RGB cube (256 colours) so no external dependency or
- * per-frame palette negotiation is needed. Frames are indexed pixel buffers
- * produced by the canvas board renderer.
+ * Frames are indexed pixel buffers produced by the canvas board renderer.
+ * Colour fidelity comes from an adaptive median-cut palette built from the
+ * actual frames (see `buildAdaptivePalette`); the fixed 3-3-2 cube below
+ * remains the fallback when no palette is supplied.
  */
 
 const PALETTE_BITS = 8;
@@ -23,6 +24,111 @@ function buildPalette(): Uint8Array {
 }
 
 const PALETTE = buildPalette();
+
+/**
+ * Build a 256-colour palette (768 bytes, RGB triples) from packed RGB
+ * samples (`r<<16 | g<<8 | b`) via median cut. Callers sample the rendered
+ * frames sparsely; the returned palette holds the exact flat colours a
+ * board render is made of, so exports stay crisp instead of muddy.
+ */
+export function buildAdaptivePalette(samples: number[], maxColors = 256): Uint8Array {
+  const palette = new Uint8Array(maxColors * 3);
+  if (samples.length === 0) return palette;
+  const boxes: number[][] = [[...samples]];
+  const channelStats = (box: number[]) => {
+    let rMin = 255, rMax = 0, gMin = 255, gMax = 0, bMin = 255, bMax = 0;
+    for (const p of box) {
+      const r = (p >> 16) & 0xff, g = (p >> 8) & 0xff, b = p & 0xff;
+      if (r < rMin) rMin = r; if (r > rMax) rMax = r;
+      if (g < gMin) gMin = g; if (g > gMax) gMax = g;
+      if (b < bMin) bMin = b; if (b > bMax) bMax = b;
+    }
+    return [
+      { shift: 16, range: rMax - rMin },
+      { shift: 8, range: gMax - gMin },
+      { shift: 0, range: bMax - bMin },
+    ];
+  };
+  while (boxes.length < maxColors) {
+    let bestIdx = -1;
+    let bestShift = 16;
+    let bestRange = 0;
+    let bestPop = 0;
+    for (let i = 0; i < boxes.length; i++) {
+      const stats = channelStats(boxes[i]);
+      for (const s of stats) {
+        if (s.range > bestRange || (s.range === bestRange && boxes[i].length > bestPop)) {
+          bestRange = s.range;
+          bestIdx = i;
+          bestShift = s.shift;
+          bestPop = boxes[i].length;
+        }
+      }
+    }
+    if (bestIdx < 0 || bestRange === 0) break;
+    const box = boxes[bestIdx];
+    box.sort((a, b) => ((a >> bestShift) & 0xff) - ((b >> bestShift) & 0xff));
+    const mid = box.length >> 1;
+    const lower = box.slice(0, mid);
+    const upper = box.slice(mid);
+    boxes.splice(bestIdx, 1, lower, upper);
+  }
+  for (let i = 0; i < boxes.length; i++) {
+    const box = boxes[i];
+    let r = 0, g = 0, b = 0;
+    for (const p of box) {
+      r += (p >> 16) & 0xff; g += (p >> 8) & 0xff; b += p & 0xff;
+    }
+    const n = Math.max(1, box.length);
+    palette[i * 3] = Math.round(r / n);
+    palette[i * 3 + 1] = Math.round(g / n);
+    palette[i * 3 + 2] = Math.round(b / n);
+  }
+  return palette;
+}
+
+/**
+ * Map RGBA pixels to the nearest entries of an adaptive palette. Results
+ * are cached on a 15-bit colour key (shared across frames) so the
+ * 256-colour search runs once per distinct shade, not per pixel.
+ */
+export function quantizeFrameAdaptive(
+  rgba: Uint8ClampedArray,
+  pixelCount: number,
+  palette: Uint8Array,
+  cache: Map<number, number> = new Map(),
+): Uint8Array {
+  const out = new Uint8Array(pixelCount);
+  const colors = palette.length / 3;
+  for (let i = 0; i < pixelCount; i++) {
+    const r = rgba[i * 4];
+    const g = rgba[i * 4 + 1];
+    const b = rgba[i * 4 + 2];
+    const key = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
+    let idx = cache.get(key);
+    if (idx === undefined) {
+      const cr = ((r >> 3) << 3) + 4;
+      const cg = ((g >> 3) << 3) + 4;
+      const cb = ((b >> 3) << 3) + 4;
+      let best = 0;
+      let bestDist = Infinity;
+      for (let c = 0; c < colors; c++) {
+        const dr = cr - palette[c * 3];
+        const dg = cg - palette[c * 3 + 1];
+        const db = cb - palette[c * 3 + 2];
+        const dist = dr * dr * 30 + dg * dg * 59 + db * db * 11;
+        if (dist < bestDist) {
+          bestDist = dist;
+          best = c;
+        }
+      }
+      cache.set(key, best);
+      idx = best;
+    }
+    out[i] = idx;
+  }
+  return out;
+}
 
 /** Map RGBA pixels to the 3-3-2 cube indices. */
 export function quantizeFrame(rgba: Uint8ClampedArray, pixelCount: number): Uint8Array {
@@ -127,7 +233,9 @@ export function encodeGif(
   width: number,
   height: number,
   delayCs = 40,
+  palette: Uint8Array = PALETTE,
 ): Uint8Array {
+  const table = palette.length === PALETTE_SIZE * 3 ? palette : PALETTE;
   const bytes: number[] = [];
 
   // Header
@@ -141,7 +249,7 @@ export function encodeGif(
   bytes.push(0x00); // pixel aspect ratio
 
   // Global colour table
-  for (const byte of PALETTE) bytes.push(byte);
+  for (const byte of table) bytes.push(byte);
 
   // Netscape loop extension
   bytes.push(0x21, 0xff, 0x0b);
