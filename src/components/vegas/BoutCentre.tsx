@@ -235,7 +235,6 @@ export function BoutCentre({
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [localToken, setLocalToken] = useState<string | undefined>(token);
-  const [barOpen, setBarOpen] = useState(false);
   const [selectedGameId, setSelectedGameId] = useState<string | null>(null);
   const [openBiggie, setOpenBiggie] = useState<string | null>(null);
 
@@ -344,17 +343,6 @@ export function BoutCentre({
           : "These terms lock once both players accept them."
         : "Both players accepted these terms.";
   const termsSummary = `${formatLabel} · ${fmtNaira(bout.matchStakeKobo)} each · ${fmtNaira(bout.biggieValueKobo)} per Biggie`;
-  const barBalance =
-    bout.status === "in_progress"
-      ? biggieDiff === 0
-        ? "Level"
-        : `${fmtNaira(Math.abs(biggieDiff) * bout.biggieValueKobo)} to @${biggieLeaderHandle}`
-      : completed
-        ? biggieDiff === 0
-          ? "Level"
-          : `${fmtNaira(Math.abs(biggieDiff) * bout.biggieValueKobo)} to @${biggieLeaderHandle}`
-        : "Not counted yet";
-
   function inspectGame(gameId: string) {
     setSelectedGameId(gameId);
     setOpenBiggie(null);
@@ -598,9 +586,6 @@ ${centre.games.length > 0 ? `<section><h2>Games</h2><table><tr><th>Game</th><th 
             aria-hidden="true"
           />
           <h1 className="min-w-0 text-[20px] leading-tight font-extrabold text-ink [overflow-wrap:anywhere] sm:text-[23px]">{heading}</h1>
-          <span className="shrink-0 rounded-full bg-[#F1D100] px-2.5 py-1 text-[10px] font-extrabold tracking-[0.14em] text-black">
-            VEGAS BOUT
-          </span>
           <button
             type="button"
             onClick={() => void copyBoutLink()}
@@ -609,10 +594,7 @@ ${centre.games.length > 0 ? `<section><h2>Games</h2><table><tr><th>Game</th><th 
             {copied ? "Copied!" : "Copy link"}
           </button>
         </div>
-        <p className="mt-1 line-clamp-2 text-[12.5px] leading-relaxed font-semibold text-muted">
-          {summaryLine}
-          <span className="hidden sm:inline"> · Stake {fmtNaira(bout.matchStakeKobo)} each · {fmtNaira(bout.biggieValueKobo)} per Biggie</span>
-        </p>
+        <p className="mt-1 text-[12.5px] leading-relaxed font-semibold text-muted">{summaryLine}</p>
         {bout.title?.trim() ? (
           <p className="mt-2 text-[13.5px] font-semibold text-muted [overflow-wrap:anywhere]">{matchupTitle}</p>
         ) : null}
@@ -642,47 +624,11 @@ ${centre.games.length > 0 ? `<section><h2>Games</h2><table><tr><th>Game</th><th 
           </div>
           <BarSide player={players[1]} align="right" />
         </div>
-        <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-line pt-1.5 text-[12px]">
-          <span className="shrink-0 font-semibold text-muted">{statusWord(bout.status)}</span>
-          <button
-            type="button"
-            onClick={() => setBarOpen((v) => !v)}
-            aria-expanded={barOpen}
-            aria-label={barOpen ? "Hide match details" : "Show match details"}
-            className={`flex min-w-1 flex-1 cursor-pointer items-center justify-center gap-1 text-center leading-tight [overflow-wrap:anywhere] ${
-              biggieDiff !== 0 ? "font-extrabold text-gold-ink" : "font-semibold text-muted"
-            }`}
-          >
-            <span>{biggieDiff !== 0 ? `+${Math.abs(biggieDiff)} Biggies to @${biggieLeaderHandle}` : "Level on Biggies"}</span>
-            <Chevron open={barOpen} />
-          </button>
+        <div className="mt-1.5 flex items-center justify-center border-t border-line pt-1.5 text-[12px]">
+          <span className={`text-center leading-tight [overflow-wrap:anywhere] ${biggieDiff !== 0 ? "font-extrabold text-gold-ink" : "font-semibold text-muted"}`}>
+            {biggieDiff !== 0 ? `+${Math.abs(biggieDiff)} Biggies to @${biggieLeaderHandle}` : "Level on Biggies"}
+          </span>
         </div>
-        {barOpen ? (
-          <dl className="mt-1 space-y-1.5 border-t border-line pt-2.5 text-[12.5px]">
-            <div className="flex items-center justify-between gap-3">
-              <dt className="text-muted">Biggies, all games</dt>
-              <dd className="shrink-0 font-bold tabular-nums text-ink">
-                {totals[0]}–{totals[1]}
-              </dd>
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <dt className="text-muted">Biggie balance</dt>
-              <dd className="max-w-[60%] text-right font-bold text-ink [overflow-wrap:anywhere]">{barBalance}</dd>
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <dt className="text-muted">Stake each · per Biggie</dt>
-              <dd className="shrink-0 font-bold tabular-nums text-ink">
-                {fmtNaira(bout.matchStakeKobo)} · {fmtNaira(bout.biggieValueKobo)}
-              </dd>
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <dt className="text-muted">Format</dt>
-              <dd className="shrink-0 font-bold text-ink">
-                {bout.formatBestOf === 1 ? "One game" : `Best of ${bout.formatBestOf} · First to ${bout.gamesRequiredToWin}`}
-              </dd>
-            </div>
-          </dl>
-        ) : null}
       </div>
 
       {/* Straight into the current game */}
@@ -759,12 +705,7 @@ ${centre.games.length > 0 ? `<section><h2>Games</h2><table><tr><th>Game</th><th 
 
       {/* Biggies: bout-wide first, then by category, then per game */}
       <section id="vegas-biggies" className={`${cardCls} mt-4 scroll-mt-[150px]`} aria-label="Biggies">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <h2 className="text-[13.5px] font-semibold text-ink">Biggies</h2>
-          <span className="text-[12.5px] font-semibold text-muted">
-            {centre.games.length > 0 ? `${totalAwards} awarded · ${centre.games.length} ${centre.games.length === 1 ? "game" : "games"}` : "Not started yet"}
-          </span>
-        </div>
+        <h2 className="text-[13.5px] font-semibold text-ink">Biggies</h2>
 
         <p className="mt-3.5 text-[12px] font-bold text-muted">Bout-wide — all games</p>
         <div className="mt-1.5 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
@@ -776,35 +717,15 @@ ${centre.games.length > 0 ? `<section><h2>Games</h2><table><tr><th>Game</th><th 
           </p>
           <p className="min-w-0 text-right text-[14px] leading-tight font-extrabold text-ink [overflow-wrap:anywhere]">@{handle1}</p>
         </div>
-        {totalAwards > 0 ? (
-          <>
-            <p className="mt-2 text-[13px] font-semibold text-ink">
-              {biggieDiff === 0 ? (
-                "Level overall — no Biggie advantage."
-              ) : (
-                <>
-                  +{Math.abs(biggieDiff)} Biggies to @{biggieLeaderHandle}
-                  {bout.biggieValueKobo > 0 ? (
-                    <span className="hidden sm:inline"> · {fmtNaira(Math.abs(biggieDiff) * bout.biggieValueKobo)} advantage</span>
-                  ) : null}
-                </>
-              )}
-            </p>
-          </>
-        ) : (
+        {totalAwards === 0 ? (
           <p className="mt-2 text-[13.5px] text-faint">
             {centre.games.length > 0 ? "No Biggies awarded yet in this bout." : "Biggies appear here once Game 1 starts."}
           </p>
-        )}
+        ) : null}
 
         {centre.games.length > 0 ? (
           <>
-            <div className="mt-4 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-              <h3 className="text-[13px] font-semibold text-ink">By category — all games</h3>
-              <span className="text-[11.5px] font-semibold text-muted tabular-nums">
-                @{handle0} – @{handle1}
-              </span>
-            </div>
+            <h3 className="mt-4 text-[13px] font-semibold text-ink">By category — all games</h3>
             <div className="mt-2 divide-y divide-line rounded-xl border border-line px-3">
               {categoryBreakdown.map(({ cat, perGame, counts }) => (
                 <details key={cat.key} className="group">
@@ -973,10 +894,6 @@ ${centre.games.length > 0 ? `<section><h2>Games</h2><table><tr><th>Game</th><th 
                 </dt>
                 <dd className="shrink-0 font-bold tabular-nums text-ink">{fmtNaira(Math.abs(biggieToWinnerKobo))}</dd>
               </div>
-              <div className="flex items-center justify-between gap-3 border-t border-line pt-2.5">
-                <dt className="min-w-0 font-extrabold text-ink">Total</dt>
-                <dd className="shrink-0 text-[15px] font-bold tabular-nums text-ink">{fmtNaira(netAmountKobo)}</dd>
-              </div>
             </dl>
           </>
         ) : bout.status === "in_progress" ? (
@@ -996,14 +913,6 @@ ${centre.games.length > 0 ? `<section><h2>Games</h2><table><tr><th>Game</th><th 
               <div className="flex items-center justify-between gap-3">
                 <dt className="min-w-0 text-muted">Each Biggie</dt>
                 <dd className="shrink-0 font-bold tabular-nums text-ink">{fmtNaira(bout.biggieValueKobo)}</dd>
-              </div>
-              <div className="flex items-center justify-between gap-3">
-                <dt className="min-w-0 text-muted">
-                  Biggies so far <span className="text-faint">(all games)</span>
-                </dt>
-                <dd className="shrink-0 font-bold tabular-nums text-ink">
-                  {totals[0]}–{totals[1]}
-                </dd>
               </div>
             </dl>
           </>
@@ -1036,12 +945,7 @@ ${centre.games.length > 0 ? `<section><h2>Games</h2><table><tr><th>Game</th><th 
       {/* Games history */}
       {centre.games.length > 0 ? (
         <section className="mt-4 overflow-hidden rounded-[10px] border border-line bg-surface" aria-label="Games">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-5 pt-4">
-            <h2 className="text-[13.5px] font-semibold text-ink">Games</h2>
-            <span className="text-[12.5px] font-semibold text-muted">
-              {gamesPlayed > 0 ? `${gamesPlayed} of ${bout.formatBestOf} played` : `${centre.games.length} ${centre.games.length === 1 ? "game" : "games"} · ${statusWord(bout.status)}`}
-            </span>
-          </div>
+          <h2 className="px-5 pt-4 text-[13.5px] font-semibold text-ink">Games</h2>
           <div className="mt-3 divide-y divide-line border-t border-line">
             {centre.games.map((g) => {
               const awards = awardsForGame(g);
