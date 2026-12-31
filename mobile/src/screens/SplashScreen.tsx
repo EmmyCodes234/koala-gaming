@@ -44,7 +44,7 @@ export function SplashScreen({ navigation }: Props) {
     done.current = true;
     const seen = await SecureStore.getItemAsync(ONBOARD_KEY);
     if (user) {
-      navigation.replace('BotSelect');
+      navigation.replace('Main');
     } else if (seen === '1') {
       navigation.replace('Login');
     } else {

@@ -110,7 +110,7 @@ export function ResultScreen({ navigation, route }: Props) {
             <Text style={styles.secondaryCtaText}>REMATCH</Text>
           </Pressable>
         ) : null}
-        <Pressable style={styles.secondaryCta} onPress={() => navigation.replace('BotSelect')}>
+        <Pressable style={styles.secondaryCta} onPress={() => (navigation as any).getParent?.()?.navigate('Bots')}>
           <Text style={styles.secondaryCtaText}>PLAY ANOTHER BOT</Text>
         </Pressable>
       </View>

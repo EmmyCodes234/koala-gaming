@@ -10,7 +10,7 @@ export async function GET(req: NextRequest, context: { params: Promise<{ slug: s
   const ip = getClientIp(req);
   const limited = rateLimit(`club_room::${ip}`, 240, 60_000);
   if (!limited.allowed) return NextResponse.json({ error: "Too many requests." }, { status: 429 });
-  const user = await getCurrentUser();
+  const user = await getCurrentUser(req);
   const room = await getClubRoom(slug, user?.id);
   if (!room) return NextResponse.json({ error: "Club not found." }, { status: 404 });
   const canSeeEvents =
@@ -22,7 +22,7 @@ export async function GET(req: NextRequest, context: { params: Promise<{ slug: s
 export async function PATCH(req: NextRequest, context: { params: Promise<{ slug: string }> }) {
   if (!isSameOriginRequest(req)) return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
   const { slug } = await context.params;
-  const user = await getCurrentUser();
+  const user = await getCurrentUser(req);
   if (!user || user.isGuest) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
   const ip = getClientIp(req);
   const limited = rateLimit(`club_patch::${user.id}::${ip}`, 40, 60_000);
@@ -45,7 +45,7 @@ export async function PATCH(req: NextRequest, context: { params: Promise<{ slug:
 export async function DELETE(req: NextRequest, context: { params: Promise<{ slug: string }> }) {
   if (!isSameOriginRequest(req)) return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
   const { slug } = await context.params;
-  const user = await getCurrentUser();
+  const user = await getCurrentUser(req);
   if (!user || user.isGuest) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
   const ip = getClientIp(req);
   const limited = rateLimit(`club_delete::${user.id}::${ip}`, 10, 60_000);

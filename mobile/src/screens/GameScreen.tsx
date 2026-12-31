@@ -457,6 +457,11 @@ export function GameScreen({ navigation, route }: Props) {
   const isMyTurn = Boolean(game && game.status === 'live' && mySeat !== null && game.turnIndex === mySeat);
   const canDraft = Boolean(game && game.status === 'live' && mySeat !== null);
   const awaitingOutplay = Boolean(game && game.status === 'live' && isMyTurn && game.pendingOutplay);
+  const pausedForReady = Boolean(
+    game && game.status === 'live' && (game.mode === 'friend' || game.mode === 'seek') &&
+    game.moves.length === 0 && game.readySeats && (!game.readySeats[0] || !game.readySeats[1]),
+  );
+  const iAmReady = Boolean(game && mySeat !== null && game.readySeats?.[mySeat]);
   const lastMove: MoveLogItem | undefined = game?.moves?.[game.moves.length - 1];
   const canChallenge = Boolean(
     game && game.status === 'live' && isMyTurn && lastMove && lastMove.kind === 'play' &&
@@ -1288,6 +1293,33 @@ export function GameScreen({ navigation, route }: Props) {
             </View>
           ) : null}
 
+          {pausedForReady ? (
+            <View style={styles.readyBanner}>
+              <Text style={styles.readyText}>
+                Waiting for both players to load — Turn 1 clock starts automatically once ready.
+              </Text>
+              {!iAmReady ? (
+                <Pressable
+                  style={[styles.readyBtn, submitting && styles.btnDisabled]}
+                  disabled={submitting}
+                  onPress={async () => {
+                    setSubmitting(true);
+                    try {
+                      const data = await postAction({ action: 'ready' });
+                      setNotice(data.notice ?? null);
+                    } catch (e: any) {
+                      setNotice(e?.message || 'Could not ready up.');
+                    } finally { setSubmitting(false); }
+                  }}
+                >
+                  <Text style={styles.readyBtnText}>READY</Text>
+                </Pressable>
+              ) : (
+                <Text style={styles.readyDone}>You&rsquo;re ready ✓</Text>
+              )}
+            </View>
+          ) : null}
+
           {canDraft && !isMyTurn && game.status === 'live' ? (
             <View style={styles.premoveBanner}>
               <Text style={styles.premoveText}>
@@ -1896,6 +1928,17 @@ const styles = StyleSheet.create({
   },
   outplayText: { color: colors.ink2, fontSize: 11.5, fontFamily: fonts.medium, lineHeight: 16 },
   outplayStrong: { color: colors.ink, fontFamily: fonts.extraBold },
+  readyBanner: {
+    marginTop: 6, borderRadius: 10, backgroundColor: 'rgba(59,120,168,0.1)', paddingHorizontal: 12, paddingVertical: 10,
+    borderWidth: 1, borderColor: 'rgba(59,120,168,0.35)', alignItems: 'center', gap: 10,
+  },
+  readyText: { color: colors.skyInk, fontSize: 11, fontFamily: fonts.bold, textAlign: 'center', lineHeight: 16 },
+  readyBtn: {
+    backgroundColor: colors.gold, borderRadius: 10, paddingHorizontal: 22, paddingVertical: 10,
+    borderBottomWidth: 3, borderBottomColor: colors.goldEdge,
+  },
+  readyBtnText: { color: '#181715', fontSize: 13, fontFamily: fonts.extraBold, letterSpacing: 0.5 },
+  readyDone: { color: colors.emeraldInk, fontSize: 12, fontFamily: fonts.bold },
   premoveBanner: {
     marginTop: 6, borderRadius: 10, backgroundColor: 'rgba(59,120,168,0.2)', paddingHorizontal: 12, paddingVertical: 6,
     borderWidth: 1, borderColor: 'rgba(59,120,168,0.3)', alignItems: 'center',

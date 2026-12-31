@@ -16,8 +16,8 @@ import { readJsonBody, safeInteger } from "@/server/httpBody";
 import { parseVegasTerms } from "@/lib/vegasScorecard";
 import { getClientIp, rateLimit } from "@/server/rateLimit";
 
-export async function GET() {
-  const user = await getCurrentUser();
+export async function GET(req: NextRequest) {
+  const user = await getCurrentUser(req);
   const seeks = await listActiveSeeks(user?.id);
   const matched = user ? await findMatchedSeekForUser(user.id) : null;
   return NextResponse.json(
@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
   if (!isSameOriginRequest(req)) {
     return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
   }
-  const user = await getCurrentUser();
+  const user = await getCurrentUser(req);
   if (!user || user.isGuest) {
     return NextResponse.json({ error: "Create an account to publish or join open seeks." }, { status: 401 });
   }
@@ -132,7 +132,7 @@ export async function DELETE(req: NextRequest) {
   if (!isSameOriginRequest(req)) {
     return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
   }
-  const user = await getCurrentUser();
+  const user = await getCurrentUser(req);
   if (!user) {
     return NextResponse.json({ error: "Sign in required." }, { status: 401 });
   }

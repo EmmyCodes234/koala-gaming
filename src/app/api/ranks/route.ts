@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
   const raw = req.nextUrl.searchParams.get("category");
   const category: RatingCategory = isCategory(raw) ? raw : "cswRapid";
   const scope = req.nextUrl.searchParams.get("scope") === "forge" ? "forge" : "club";
-  const user = await getCurrentUser();
+  const user = await getCurrentUser(req);
 
   try {
     let ranked;

@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
   if (!limited.allowed) {
     return NextResponse.json({ error: "Too many requests." }, { status: 429 });
   }
-  const user = await getCurrentUser();
+  const user = await getCurrentUser(req);
   const data = await listNoticeboardTournaments(user?.id);
   return NextResponse.json(data, { headers: { "Cache-Control": "no-store" } });
 }
@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
   if (!isSameOriginRequest(req)) {
     return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
   }
-  const user = await getCurrentUser();
+  const user = await getCurrentUser(req);
   if (!user || user.isGuest) {
     return NextResponse.json(
       { error: "Create an account to start a tournament." },

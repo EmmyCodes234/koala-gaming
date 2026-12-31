@@ -21,7 +21,7 @@ export function LoginScreen({ navigation }: Props) {
     setBusy(true);
     try {
       await signIn(handle.trim(), password);
-      navigation.reset({ index: 0, routes: [{ name: 'BotSelect' }] });
+      navigation.reset({ index: 0, routes: [{ name: 'Main' }] });
     } catch (e: any) {
       setError(e?.message || 'Could not sign in.');
     } finally {

@@ -4,7 +4,7 @@ import { getCurrentUser, isSameOriginRequest } from "@/server/httpAuth";
 import { readJsonBody } from "@/server/httpBody";
 import { getClientIp, rateLimit } from "@/server/rateLimit";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   return NextResponse.json(
     { messages: await listLobbyChat() },
     { headers: { "Cache-Control": "no-store" } },
@@ -15,7 +15,7 @@ export async function POST(req: NextRequest) {
   if (!isSameOriginRequest(req)) {
     return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
   }
-  const user = await getCurrentUser();
+  const user = await getCurrentUser(req);
   if (!user || user.isGuest) {
     return NextResponse.json(
       {

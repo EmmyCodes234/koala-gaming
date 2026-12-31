@@ -5,27 +5,21 @@ import { RootStackParamList } from '@/navigation/RootNavigator';
 import { useAuth } from '@/auth/AuthContext';
 import { BOTS } from '@/lib/bots';
 import { colors, fonts } from '@/theme/tokens';
-import { KoalaMark } from '@/components/KoalaMark';
+import { AppHeader } from '@/components/AppHeader';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'BotSelect'>;
 
 export function BotSelectScreen({ navigation }: Props) {
-  const { user, signOut } = useAuth();
+  const { user } = useAuth();
+  const insets = useSafeAreaInsets();
 
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <View style={styles.brandRow}>
-          <View style={styles.badge}><KoalaMark size={24} color="#173d2f" inner="#f7eed6" /></View>
-          <Text style={styles.brand}>Koala<Text style={{ color: colors.gold }}>.</Text></Text>
-        </View>
-        <Pressable onPress={async () => { await signOut(); navigation.reset({ index: 0, routes: [{ name: 'Login' }] }); }}>
-          <Text style={styles.signOut}>Sign out</Text>
-        </Pressable>
-      </View>
+    <View style={[styles.container, { paddingTop: insets.top + 6 }]}>
+      <AppHeader navigation={navigation} />
 
-      <Text style={styles.title}>Choose your bot</Text>
-      <Text style={styles.sub}>Pick an opponent, set the rules, then play a full game.</Text>
+      <Text style={styles.title}>Play a Koala</Text>
+      <Text style={styles.sub}>Seven house bots — pick an opponent, set the rules, then play a full game.</Text>
       {user ? <Text style={styles.signedIn}>Signed in as <Text style={{ color: colors.goldInk, fontFamily: fonts.bold }}>@{user.handle}</Text></Text> : null}
 
       <FlatList

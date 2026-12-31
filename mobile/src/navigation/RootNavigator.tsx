@@ -1,31 +1,65 @@
 import React from 'react';
+import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { useAuth } from '@/auth/AuthContext';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { colors, fonts } from '@/theme/tokens';
 import { SplashScreen } from '@/screens/SplashScreen';
 import { OnboardingScreen } from '@/screens/OnboardingScreen';
 import { LoginScreen } from '@/screens/LoginScreen';
 import { SignupScreen } from '@/screens/SignupScreen';
+import { PlayScreen } from '@/screens/PlayScreen';
+import { WatchScreen } from '@/screens/WatchScreen';
+import { WatchGameScreen } from '@/screens/WatchGameScreen';
 import { BotSelectScreen } from '@/screens/BotSelectScreen';
+import { ClubsScreen, CreateClubScreen } from '@/screens/ClubsScreen';
+import { ClubDetailScreen } from '@/screens/ClubDetailScreen';
+import { TournamentsScreen } from '@/screens/TournamentsScreen';
+import { TournamentDetailScreen } from '@/screens/TournamentDetailScreen';
+import { ProfileScreen } from '@/screens/ProfileScreen';
+import { SettingsScreen } from '@/screens/SettingsScreen';
+import { RanksScreen } from '@/screens/RanksScreen';
 import { GameSetupScreen } from '@/screens/GameSetupScreen';
 import { GameScreen } from '@/screens/GameScreen';
 import { ResultScreen } from '@/screens/ResultScreen';
 import { AnalyzerScreen } from '@/screens/AnalyzerScreen';
-import { colors } from '@/theme/tokens';
+import { NavPlayIcon, NavWatchIcon, NavBotsIcon, NavClubsIcon } from '@/components/NavIcons';
 
+// Route names used across screens (each stack registers a subset).
 export type RootStackParamList = {
   Splash: undefined;
   Onboarding: undefined;
   Login: undefined;
   Signup: undefined;
+  Main: undefined;
+  PlayHub: undefined;
+  WatchList: undefined;
+  WatchGame: { gameId: string };
   BotSelect: undefined;
   GameSetup: { botId: string };
   Game: { gameId: string };
   Result: { gameId: string };
   Analyzer: { gameId: string; ply?: number };
+  ClubsList: undefined;
+  CreateClub: undefined;
+  ClubDetail: { slug: string };
+  Tournaments: undefined;
+  TournamentDetail: { slug: string };
+  Profile: undefined;
+  Settings: undefined;
+  Ranks: undefined;
+};
+
+type MainTabParamList = {
+  Play: undefined;
+  Watch: undefined;
+  Bots: undefined;
+  Clubs: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
+const Tab = createBottomTabNavigator<MainTabParamList>();
 
 const navTheme = {
   ...DefaultTheme,
@@ -39,28 +73,190 @@ const navTheme = {
   },
 };
 
+const screenOptions = {
+  headerShown: false,
+  contentStyle: { backgroundColor: colors.bg },
+  animation: 'fade' as const,
+};
+
+// Shared screens registered inside each tab stack (web parity: the same
+// game/analyzer/account flows are reachable from every tab).
+function gameScreens(StackNav: any) {
+  return (
+    <>
+      <StackNav.Screen name="Game" component={GameScreen} options={{ animation: 'fade', gestureEnabled: false }} />
+      <StackNav.Screen name="Result" component={ResultScreen} options={{ animation: 'slide_from_bottom' }} />
+      <StackNav.Screen name="Analyzer" component={AnalyzerScreen} options={{ animation: 'slide_from_right' }} />
+    </>
+  );
+}
+
+function accountScreens(StackNav: any) {
+  return (
+    <>
+      <StackNav.Screen name="Profile" component={ProfileScreen} options={{ animation: 'slide_from_right' }} />
+      <StackNav.Screen name="Settings" component={SettingsScreen} options={{ animation: 'slide_from_right' }} />
+      <StackNav.Screen name="Ranks" component={RanksScreen} options={{ animation: 'slide_from_right' }} />
+    </>
+  );
+}
+
+function PlayStackNav() {
+  const S = createNativeStackNavigator<RootStackParamList>();
+  return (
+    <S.Navigator screenOptions={screenOptions}>
+      <S.Screen name="PlayHub" component={PlayScreen} />
+      <S.Screen name="GameSetup" component={GameSetupScreen} options={{ animation: 'slide_from_right' }} />
+      <S.Screen name="WatchGame" component={WatchGameScreen} />
+      <S.Screen name="Tournaments" component={TournamentsScreen} options={{ animation: 'slide_from_right' }} />
+      <S.Screen name="TournamentDetail" component={TournamentDetailScreen} options={{ animation: 'slide_from_right' }} />
+      <S.Screen name="ClubDetail" component={ClubDetailScreen} options={{ animation: 'slide_from_right' }} />
+      {gameScreens(S)}
+      {accountScreens(S)}
+    </S.Navigator>
+  );
+}
+
+function WatchStackNav() {
+  const S = createNativeStackNavigator<RootStackParamList>();
+  return (
+    <S.Navigator screenOptions={screenOptions}>
+      <S.Screen name="WatchList" component={WatchScreen} />
+      <S.Screen name="WatchGame" component={WatchGameScreen} />
+      {accountScreens(S)}
+    </S.Navigator>
+  );
+}
+
+function BotsStackNav() {
+  const S = createNativeStackNavigator<RootStackParamList>();
+  return (
+    <S.Navigator screenOptions={screenOptions}>
+      <S.Screen name="BotSelect" component={BotSelectScreen} />
+      <S.Screen name="GameSetup" component={GameSetupScreen} options={{ animation: 'slide_from_right' }} />
+      {gameScreens(S)}
+      {accountScreens(S)}
+    </S.Navigator>
+  );
+}
+
+function ClubsStackNav() {
+  const S = createNativeStackNavigator<RootStackParamList>();
+  return (
+    <S.Navigator screenOptions={screenOptions}>
+      <S.Screen name="ClubsList" component={ClubsScreen} />
+      <S.Screen name="CreateClub" component={CreateClubScreen} options={{ animation: 'slide_from_right' }} />
+      <S.Screen name="ClubDetail" component={ClubDetailScreen} options={{ animation: 'slide_from_right' }} />
+      <S.Screen name="Tournaments" component={TournamentsScreen} options={{ animation: 'slide_from_right' }} />
+      <S.Screen name="TournamentDetail" component={TournamentDetailScreen} options={{ animation: 'slide_from_right' }} />
+      {gameScreens(S)}
+      {accountScreens(S)}
+    </S.Navigator>
+  );
+}
+
+const TAB_META: Array<{ name: keyof MainTabParamList; label: string }> = [
+  { name: 'Play', label: 'Play' },
+  { name: 'Watch', label: 'Watch' },
+  { name: 'Bots', label: 'Bots' },
+  { name: 'Clubs', label: 'Clubs' },
+];
+
+function TabIcon({ name, focused }: { name: string; focused: boolean }) {
+  const opacity = focused ? 1 : 0.75;
+  if (name === 'Play') return <View style={{ opacity }}><NavPlayIcon size={23} /></View>;
+  if (name === 'Watch') return <View style={{ opacity }}><NavWatchIcon size={23} /></View>;
+  if (name === 'Bots') return <View style={{ opacity }}><NavBotsIcon size={23} /></View>;
+  return <NavClubsIcon size={23} color={focused ? colors.ink : colors.muted} />;
+}
+
+/** Web mobile bottom dock clone (AppShell): rail bar, 4 tabs, safe-area pad.
+ *  Hidden on immersive board screens (web `focus` mode). */
+function TabBar({ state, navigation }: any) {
+  const insets = useSafeAreaInsets();
+  const focusedRoute = state.routes[state.index];
+  const stackState = focusedRoute?.state as any;
+  const activeScreen: string | undefined = stackState?.routes?.[stackState.index]?.name;
+  if (activeScreen === 'Game' || activeScreen === 'Analyzer') return null;
+
+  return (
+    <View style={[styles.tabBar, { paddingBottom: Math.max(insets.bottom, 8) + 8 }]}>
+      {state.routes.map((route: any, index: number) => {
+        const meta = TAB_META.find((t) => t.name === route.name);
+        const label = meta?.label ?? route.name;
+        const focused = state.index === index;
+        const onPress = () => {
+          const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+          if (!focused && !event.defaultPrevented) {
+            navigation.navigate(route.name);
+          }
+        };
+        return (
+          <Pressable
+            key={route.key}
+            onPress={onPress}
+            accessibilityLabel={label}
+            accessibilityRole="tab"
+            accessibilityState={focused ? { selected: true } : {}}
+            style={[styles.tabItem, focused && styles.tabItemActive]}
+          >
+            <TabIcon name={route.name} focused={focused} />
+            <Text style={[styles.tabLabel, focused && styles.tabLabelActive]}>{label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+function MainTabs() {
+  return (
+    <Tab.Navigator
+      tabBar={(props: any) => <TabBar {...props} />}
+      screenOptions={{ headerShown: false }}
+    >
+      <Tab.Screen name="Play" component={PlayStackNav} />
+      <Tab.Screen name="Watch" component={WatchStackNav} />
+      <Tab.Screen name="Bots" component={BotsStackNav} />
+      <Tab.Screen name="Clubs" component={ClubsStackNav} />
+    </Tab.Navigator>
+  );
+}
+
 export function RootNavigator() {
-  const { loading } = useAuth();
   return (
     <NavigationContainer theme={navTheme}>
-      <Stack.Navigator
-        initialRouteName="Splash"
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: colors.bg },
-          animation: 'fade',
-        }}
-      >
+      <Stack.Navigator initialRouteName="Splash" screenOptions={screenOptions}>
         <Stack.Screen name="Splash" component={SplashScreen} />
         <Stack.Screen name="Onboarding" component={OnboardingScreen} />
         <Stack.Screen name="Login" component={LoginScreen} options={{ animation: 'slide_from_bottom' }} />
         <Stack.Screen name="Signup" component={SignupScreen} options={{ animation: 'slide_from_right' }} />
-        <Stack.Screen name="BotSelect" component={BotSelectScreen} />
-        <Stack.Screen name="GameSetup" component={GameSetupScreen} options={{ animation: 'slide_from_right' }} />
-        <Stack.Screen name="Game" component={GameScreen} options={{ animation: 'fade', gestureEnabled: false }} />
-        <Stack.Screen name="Result" component={ResultScreen} options={{ animation: 'slide_from_bottom' }} />
-        <Stack.Screen name="Analyzer" component={AnalyzerScreen} options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="Main" component={MainTabs} options={{ animation: 'fade', gestureEnabled: false }} />
       </Stack.Navigator>
     </NavigationContainer>
   );
 }
+
+const styles = StyleSheet.create({
+  tabBar: {
+    flexDirection: 'row',
+    backgroundColor: 'rgba(33,32,29,0.95)',
+    borderTopWidth: 1,
+    borderTopColor: colors.line,
+    paddingHorizontal: 8,
+    paddingTop: 8,
+  },
+  tabItem: {
+    flex: 1,
+    minHeight: 52,
+    borderRadius: 11,
+    paddingHorizontal: 6,
+    paddingVertical: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  tabItemActive: { backgroundColor: colors.wash },
+  tabLabel: { color: colors.muted, fontSize: 11, fontFamily: fonts.bold },
+  tabLabelActive: { color: colors.ink },
+});

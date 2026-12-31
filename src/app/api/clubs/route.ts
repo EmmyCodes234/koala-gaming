@@ -8,7 +8,7 @@ export async function GET(req: NextRequest) {
   const ip = getClientIp(req);
   const limited = rateLimit(`clubs_list::${ip}`, 180, 60_000);
   if (!limited.allowed) return NextResponse.json({ error: "Too many requests." }, { status: 429 });
-  const user = await getCurrentUser();
+  const user = await getCurrentUser(req);
   const mine = req.nextUrl.searchParams.get("mine") === "1";
   const clubs = mine && user ? await listMyClubs(user.id) : await listClubs();
   return NextResponse.json({ clubs }, { headers: { "Cache-Control": "no-store" } });
@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   if (!isSameOriginRequest(req)) return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
-  const user = await getCurrentUser();
+  const user = await getCurrentUser(req);
   if (!user || user.isGuest) return NextResponse.json({ error: "Sign in to create a club." }, { status: 401 });
   const ip = getClientIp(req);
   const limited = rateLimit(`clubs_create::${user.id}::${ip}`, 10, 60_000);

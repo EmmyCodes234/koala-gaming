@@ -1,0 +1,484 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  View, Text, StyleSheet, Pressable, ScrollView, TextInput, Image, ActivityIndicator, useWindowDimensions,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { RootStackParamList } from '@/navigation/RootNavigator';
+import { API_BASE, apiFetch } from '@/api/client';
+import { colors, fonts, boardTheme, tileColors } from '@/theme/tokens';
+import { formatClock } from '@/lib/clock';
+
+type Props = NativeStackScreenProps<RootStackParamList, 'WatchGame'>;
+
+type BoardTile = { letter: string; points: number; isBlank?: boolean; locked?: boolean };
+type BoardMap = Record<string, BoardTile>;
+type RackTile = { id: string; letter: string; points: number };
+type Seat = {
+  name: string; handle: string; avatarUrl: string; rating: number; score: number; clockSec: number;
+  rack: RackTile[]; rackCount: number; botId?: string | null;
+};
+type MoveLogItem = {
+  turn: number; playerIndex: 0 | 1; playerName: string; avatarUrl: string; coord: string;
+  hookedWord: string; rackStr: string; points: number; totalScore: number; clockSecAfter: number;
+  kind: string; tilesPlaced?: Array<{ r: number; c: number; letter: string; isBlank?: boolean }>;
+  challenged?: boolean; challengeResult?: string;
+};
+type ChatItem = { id: string; sender: string; handle: string; avatarUrl: string; text: string; time: string };
+type GameState = {
+  id: string; mode: string; dictionary: string; minutesPerSide: number; status: string;
+  turnIndex: 0 | 1; turnCount: number; endReason?: string; winnerIndex?: 0 | 1 | 'draw';
+  playerOne: Seat; playerTwo: Seat; bagCount: number; unseenCount: number;
+  board: BoardMap; lastWordKeys: string[]; moves: MoveLogItem[]; crowdComments: ChatItem[];
+  viewerCount: number; isBotThinking?: boolean; overtimeMaxSec?: number;
+};
+
+const BONUS_MAP: Record<string, 'TW' | 'DW' | 'TL' | 'DL' | 'STAR'> = {};
+function addSymmetry(coords: [number, number][], type: 'TW' | 'DW' | 'TL' | 'DL') {
+  for (const [r, c] of coords) {
+    for (const [sr, sc] of [[r, c], [r, 14 - c], [14 - r, c], [14 - r, 14 - c]] as [number, number][]) {
+      BONUS_MAP[`${sr},${sc}`] = type;
+    }
+  }
+}
+addSymmetry([[0, 0], [0, 7], [7, 0]], 'TW');
+addSymmetry([[1, 1], [2, 2], [3, 3], [4, 4]], 'DW');
+addSymmetry([[1, 5], [5, 1], [5, 5]], 'TL');
+addSymmetry([[0, 3], [2, 6], [3, 0], [3, 7], [6, 2], [6, 6], [7, 3]], 'DL');
+BONUS_MAP['7,7'] = 'STAR';
+const BONUS_STYLE: Record<string, { bg: string; fg: string; label: string }> = {
+  TW: { bg: boardTheme.twBg, fg: '#FFF8F7', label: '3W' },
+  DW: { bg: boardTheme.dwBg, fg: '#5C1B1B', label: '2W' },
+  STAR: { bg: boardTheme.dwBg, fg: '#5C1B1B', label: '★' },
+  TL: { bg: boardTheme.tlBg, fg: '#F4F9FD', label: '3L' },
+  DL: { bg: boardTheme.dlBg, fg: '#143752', label: '2L' },
+};
+
+function resolveAvatar(url?: string | null): string | undefined {
+  if (!url) return undefined;
+  return url.startsWith('/') ? `${API_BASE}${url}` : url;
+}
+
+function rackNotation(m: MoveLogItem): string {
+  if (!m.rackStr) return '';
+  const blanks = (m.tilesPlaced ?? []).filter((t) => t.isBlank).map((t) => t.letter.toUpperCase());
+  let i = 0;
+  return m.rackStr.split('').map((ch) => (ch === '?' ? `(${blanks[i++] ?? '?'})` : ch)).join('');
+}
+
+export function WatchGameScreen({ navigation, route }: Props) {
+  const { gameId } = route.params;
+  const insets = useSafeAreaInsets();
+  const { width: winW, height: winH } = useWindowDimensions();
+  const [game, setGame] = useState<GameState | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [tab, setTab] = useState<'moves' | 'chat'>('moves');
+  const [chatText, setChatText] = useState('');
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const movesScrollRef = useRef<any>(null);
+  const chatScrollRef = useRef<any>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const data = await apiFetch<{ game: GameState }>(`/api/games/${encodeURIComponent(gameId)}?view=watch`);
+      setGame(data.game);
+    } catch {
+      // keep last state; poll retries
+    } finally {
+      setLoading(false);
+    }
+  }, [gameId]);
+
+  useEffect(() => {
+    void load();
+    const t = setInterval(() => { void load(); }, 2500);
+    return () => clearInterval(t);
+  }, [load]);
+
+  useEffect(() => {
+    if (tab === 'moves') movesScrollRef.current?.scrollToEnd?.({ animated: true });
+    else chatScrollRef.current?.scrollToEnd?.({ animated: true });
+  }, [game?.moves?.length, game?.crowdComments?.length, tab]);
+
+  const boardW = Math.min(winW - 24, 540);
+  const widthCell = Math.max(12, Math.floor((boardW - 12 - 13) / 15));
+  const fitCell = Math.floor((winH - insets.top - 330) / 15);
+  const cellPx = Math.max(11, Math.min(widthCell, fitCell > 0 ? fitCell : widthCell));
+  const lastSet = useMemo(() => new Set(game?.lastWordKeys ?? []), [game?.lastWordKeys]);
+  const cols = Array.from({ length: 15 }, (_, i) => String.fromCharCode(65 + i));
+
+  async function sendChat() {
+    const text = chatText.trim();
+    if (!text || busy) return;
+    setChatText('');
+    setBusy(true);
+    setNotice(null);
+    try {
+      const data = await apiFetch<{ game: GameState }>(`/api/games/${encodeURIComponent(gameId)}`, {
+        method: 'POST',
+        body: JSON.stringify({ action: 'crowd_chat', text }),
+      });
+      setGame(data.game);
+    } catch (e: any) {
+      setNotice(e?.message || 'Could not send message.');
+      void load();
+    } finally { setBusy(false); }
+  }
+
+  const renderCell = (r: number, c: number) => {
+    const key = `${r},${c}`;
+    const tile = game?.board?.[key];
+    const bonus = BONUS_MAP[key];
+    const isLast = lastSet.has(key);
+    return (
+      <View
+        key={key}
+        style={[
+          styles.cell,
+          { width: cellPx, height: cellPx, backgroundColor: tile ? boardTheme.gridBg : bonus ? BONUS_STYLE[bonus].bg : boardTheme.cellBg },
+        ]}
+      >
+        {tile ? (
+          <View
+            style={[
+              styles.boardTile,
+              tile.isBlank ? styles.tileRound : styles.tileSquare,
+              {
+                backgroundColor: isLast ? tileColors.goldBg : tileColors.ivoryBg,
+                borderColor: isLast ? tileColors.goldBorder : tileColors.ivoryBorder,
+                borderBottomColor: isLast ? tileColors.goldEdge : tileColors.ivoryEdge,
+              },
+            ]}
+          >
+            <Text style={{ fontFamily: fonts.extraBold, fontSize: Math.max(9, cellPx * 0.44), color: tileColors.ivoryText, lineHeight: Math.max(10, cellPx * 0.46) }}>
+              {tile.letter}
+            </Text>
+            {!tile.isBlank ? <Text style={[styles.tilePoints, { color: tileColors.ivoryText }]}>{tile.points}</Text> : null}
+          </View>
+        ) : bonus === 'STAR' ? (
+          <Text style={[styles.bonusIcon, { color: '#5C1B1B', fontSize: cellPx * 0.52 }]}>★</Text>
+        ) : bonus ? (
+          <Text style={[styles.bonusLabel, { color: BONUS_STYLE[bonus].fg }]}>{BONUS_STYLE[bonus].label}</Text>
+        ) : null}
+      </View>
+    );
+  };
+
+  if (loading && !game) {
+    return (
+      <View style={[styles.center, { paddingTop: insets.top }]}>
+        <ActivityIndicator color={colors.gold} />
+        <Text style={styles.muted}>Loading board…</Text>
+      </View>
+    );
+  }
+  if (!game) {
+    return (
+      <View style={[styles.center, { paddingTop: insets.top }]}>
+        <Text style={styles.errText}>Game not found.</Text>
+        <Pressable onPress={() => navigation.goBack()}><Text style={styles.linkText}>Back</Text></Pressable>
+      </View>
+    );
+  }
+
+  const seats = [
+    { seat: 0 as const, player: game.playerOne, label: '1st' },
+    { seat: 1 as const, player: game.playerTwo, label: '2nd' },
+  ];
+
+  return (
+    <View style={[styles.container, { paddingTop: insets.top + 8 }]}>
+      <View style={styles.column}>
+        <View style={styles.headerRow}>
+          <Pressable style={styles.backBtn} onPress={() => navigation.goBack()} accessibilityLabel="Back">
+            <Text style={styles.backBtnText}>←</Text>
+          </Pressable>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text numberOfLines={1} style={styles.headerTitle}>{game.playerOne.name} vs {game.playerTwo.name}</Text>
+            <Text style={styles.headerSub}>
+              {game.dictionary} · {game.minutesPerSide} min · {game.viewerCount} watching
+            </Text>
+          </View>
+          <View style={styles.liveBadge}><View style={styles.liveDot} /><Text style={styles.liveBadgeText}>{game.status === 'done' ? 'FINAL' : 'LIVE'}</Text></View>
+        </View>
+
+        <View style={styles.hudGrid}>
+          {seats.map(({ seat, player: pl, label }) => {
+            const isTurn = game.status === 'live' && game.turnIndex === seat;
+            const avatar = resolveAvatar(pl.avatarUrl);
+            return (
+              <View key={seat} style={[styles.hudCard, isTurn ? styles.hudActive : styles.hudIdle]}>
+                <View style={styles.hudIdent}>
+                  {avatar ? <Image source={{ uri: avatar }} style={styles.hudAvatar} /> : <View style={[styles.hudAvatar, styles.hudAvatarFallback]}><Text style={styles.hudAvatarText}>{pl.name.slice(0, 1)}</Text></View>}
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text numberOfLines={1} style={styles.hudName}>{pl.name}</Text>
+                    <Text style={styles.hudSub}>{label} · {pl.rating}{isTurn && pl.botId ? ' · thinking…' : ''}</Text>
+                  </View>
+                </View>
+                <View style={styles.hudScoreRow}>
+                  <View style={styles.hudScore}><Text style={styles.hudScoreText}>{pl.score}</Text></View>
+                  <View style={styles.hudClock}><Text style={styles.hudClockText}>{formatClock(pl.clockSec, game.overtimeMaxSec)}</Text></View>
+                </View>
+              </View>
+            );
+          })}
+        </View>
+
+        {game.status === 'done' ? (
+          <Text style={styles.doneLine}>{game.endReason || 'Game finished.'}</Text>
+        ) : null}
+
+        <View style={styles.boardFrame}>
+          <View style={styles.coordRow}>
+            <View style={{ width: 13 }} />
+            {cols.map((c) => (
+              <Text key={c} style={[styles.coordLabel, { width: cellPx }]}>{c}</Text>
+            ))}
+          </View>
+          <View style={styles.boardBodyRow}>
+            <View style={styles.rowCoordCol}>
+              {Array.from({ length: 15 }, (_, r) => (
+                <Text key={r} style={[styles.rowCoord, { height: cellPx, lineHeight: cellPx }]}>{r + 1}</Text>
+              ))}
+            </View>
+            <View style={styles.grid}>
+              {Array.from({ length: 15 }, (_, r) => (
+                <View key={r} style={styles.gridRow}>
+                  {Array.from({ length: 15 }, (_, c) => renderCell(r, c))}
+                </View>
+              ))}
+            </View>
+          </View>
+        </View>
+
+        {seats.map(({ player: pl }) => (
+          <View key={pl.handle} style={styles.rackLine}>
+            <Text style={styles.rackLabel} numberOfLines={1}>{pl.name}</Text>
+            <View style={styles.rackRow}>
+              {(pl.rack ?? []).map((t) => (
+                <View key={t.id} style={styles.miniTile}>
+                  <Text style={styles.miniTileLetter}>{t.letter === '?' ? '' : t.letter}</Text>
+                  {t.letter !== '?' ? <Text style={styles.miniTilePoints}>{t.points}</Text> : null}
+                </View>
+              ))}
+              {(pl.rack ?? []).length === 0 ? <Text style={styles.rackEmpty}>—</Text> : null}
+            </View>
+          </View>
+        ))}
+
+        <View style={styles.tabsBar}>
+          <Pressable style={[styles.tabBtn, tab === 'moves' && styles.tabBtnActive]} onPress={() => setTab('moves')}>
+            <Text style={[styles.tabText, tab === 'moves' && styles.tabTextActive]}>Moves</Text>
+          </Pressable>
+          <Pressable style={[styles.tabBtn, tab === 'chat' && styles.tabBtnActive]} onPress={() => setTab('chat')}>
+            <Text style={[styles.tabText, tab === 'chat' && styles.tabTextActive]}>Chat ({game.crowdComments.length})</Text>
+          </Pressable>
+        </View>
+
+        <View style={styles.panel}>
+          {tab === 'moves' ? (
+            <ScrollView ref={movesScrollRef} style={styles.panelScroll} contentContainerStyle={styles.movesList} showsVerticalScrollIndicator={false}>
+              {game.moves.length === 0 ? (
+                <Text style={styles.emptyText}>Waiting for first word.</Text>
+              ) : (
+                game.moves.map((m, idx) => {
+                  const isNegative = m.points < 0;
+                  const isBingo = (m.tilesPlaced?.length ?? 0) === 7;
+                  const avatar = resolveAvatar(m.avatarUrl);
+                  return (
+                    <View key={`${m.turn}-${m.kind}-${idx}`} style={styles.moveRow}>
+                      {avatar ? <Image source={{ uri: avatar }} style={styles.moveAvatar} /> : <View style={[styles.moveAvatar, styles.moveAvatarFallback]}><Text style={styles.moveAvatarText}>{(m.playerName || '?').slice(0, 1)}</Text></View>}
+                      <View style={styles.moveCoord}>
+                        <Text style={styles.moveCoordTop}>{m.coord}</Text>
+                        <Text style={styles.moveClock}>{formatClock(m.clockSecAfter, game.overtimeMaxSec)}</Text>
+                      </View>
+                      <View style={styles.moveMain}>
+                        <View style={styles.moveWordRow}>
+                          <Text numberOfLines={1} style={[styles.moveWord, m.kind === 'play' ? { color: colors.ink } : { color: colors.ink2 }]}>{m.hookedWord}</Text>
+                          {(isBingo || m.points >= 50) ? <Text style={[styles.bingoStar, { fontSize: isBingo ? 15 : 13 }]}>★</Text> : null}
+                          {m.challenged && m.challengeResult === 'upheld' ? <Text style={styles.verdictBad}>Challenged off</Text> : null}
+                          {m.challenged && m.challengeResult === 'denied' ? <Text style={styles.verdictGood}>Challenge failed</Text> : null}
+                        </View>
+                        {m.rackStr ? <Text numberOfLines={1} style={styles.moveRack}>{rackNotation(m)}</Text> : null}
+                      </View>
+                      <View style={styles.moveScoreCol}>
+                        <Text style={[styles.movePoints, isNegative ? { color: colors.crimsonInk } : null]}>{isNegative ? `-${Math.abs(m.points)}` : `+${m.points}`}</Text>
+                        <Text style={styles.moveTotal}>{m.totalScore}</Text>
+                      </View>
+                    </View>
+                  );
+                })
+              )}
+            </ScrollView>
+          ) : (
+            <View style={styles.panelFill}>
+              <ScrollView ref={chatScrollRef} style={styles.panelScroll} contentContainerStyle={styles.chatList} showsVerticalScrollIndicator={false}>
+                {game.crowdComments.length === 0 ? (
+                  <Text style={styles.emptyText}>No crowd messages yet.</Text>
+                ) : (
+                  game.crowdComments.map((c) => (
+                    <View key={c.id} style={styles.chatItem}>
+                      <View style={styles.chatHead}>
+                        <Text style={styles.chatSender}>{c.sender}</Text>
+                        <Text style={styles.chatTime}>{c.time}</Text>
+                      </View>
+                      <Text style={styles.chatBody}>{c.text}</Text>
+                    </View>
+                  ))
+                )}
+              </ScrollView>
+              {notice ? <Text style={styles.chatNotice}>{notice}</Text> : null}
+              <View style={styles.chatForm}>
+                <TextInput
+                  value={chatText}
+                  onChangeText={setChatText}
+                  placeholder="Message the crowd…"
+                  placeholderTextColor={colors.muted2}
+                  style={styles.chatInput}
+                  returnKeyType="send"
+                  onSubmitEditing={() => void sendChat()}
+                />
+                <Pressable style={[styles.chatSend, (!chatText.trim() || busy) && styles.btnDisabled]} onPress={() => void sendChat()} disabled={!chatText.trim() || busy}>
+                  <Text style={styles.chatSendText}>Send</Text>
+                </Pressable>
+              </View>
+            </View>
+          )}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: 12, paddingBottom: 12 },
+  column: { flex: 1, width: '100%', maxWidth: 540, alignSelf: 'center' },
+  center: { flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', gap: 12 },
+  muted: { color: colors.muted, fontSize: 14, fontFamily: fonts.regular },
+  errText: { color: colors.crimsonInk, fontSize: 14, fontFamily: fonts.bold },
+  linkText: { color: colors.goldInk, fontSize: 15, fontFamily: fonts.bold },
+  btnDisabled: { opacity: 0.45 },
+
+  headerRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 },
+  backBtn: {
+    width: 36, height: 36, borderRadius: 9, backgroundColor: colors.surface3,
+    borderBottomWidth: 3, borderBottomColor: colors.surface4, alignItems: 'center', justifyContent: 'center',
+  },
+  backBtnText: { color: colors.ink, fontSize: 18, fontFamily: fonts.bold, lineHeight: 20 },
+  headerTitle: { color: colors.ink, fontSize: 16, fontFamily: fonts.extraBold },
+  headerSub: { color: colors.muted, fontSize: 11, fontFamily: fonts.regular, marginTop: 2 },
+  liveBadge: {
+    flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 6,
+    backgroundColor: 'rgba(224,62,82,0.15)', paddingHorizontal: 7, paddingVertical: 4,
+  },
+  liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.crimson },
+  liveBadgeText: { color: colors.crimsonInk, fontSize: 10, fontFamily: fonts.extraBold, letterSpacing: 0.6 },
+
+  hudGrid: { flexDirection: 'row', gap: 12, marginBottom: 10 },
+  hudCard: { flex: 1, borderRadius: 14, borderWidth: 1, padding: 12 },
+  hudIdle: { borderColor: colors.line, backgroundColor: colors.surface },
+  hudActive: { borderColor: colors.sky, backgroundColor: 'rgba(59,120,168,0.1)' },
+  hudIdent: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  hudAvatar: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.surface3 },
+  hudAvatarFallback: { alignItems: 'center', justifyContent: 'center' },
+  hudAvatarText: { color: colors.ink2, fontSize: 11, fontFamily: fonts.bold },
+  hudName: { color: colors.ink, fontSize: 12, fontFamily: fonts.bold, lineHeight: 16 },
+  hudSub: { color: colors.muted, fontSize: 11, fontFamily: fonts.medium, marginTop: 2 },
+  hudScoreRow: { flexDirection: 'row', gap: 6, marginTop: 8 },
+  hudScore: { flex: 1, height: 28, borderRadius: 7, backgroundColor: 'rgba(59,120,168,0.15)', alignItems: 'center', justifyContent: 'center' },
+  hudScoreText: { color: colors.skyInk, fontSize: 14, fontFamily: fonts.extraBold },
+  hudClock: { flex: 1, height: 28, borderRadius: 7, backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
+  hudClockText: { color: colors.ink2, fontSize: 12, fontFamily: fonts.bold },
+  doneLine: { color: colors.goldInk, fontSize: 12, fontFamily: fonts.bold, textAlign: 'center', marginBottom: 8 },
+
+  boardFrame: {
+    backgroundColor: boardTheme.frameBg, borderRadius: 12, borderWidth: 1, borderColor: colors.line,
+    padding: 6, marginBottom: 6, alignSelf: 'center',
+  },
+  coordRow: { flexDirection: 'row', marginBottom: 2 },
+  coordLabel: { textAlign: 'center', fontSize: 8, fontFamily: fonts.bold, color: 'rgba(255,255,255,0.45)' },
+  boardBodyRow: { flexDirection: 'row' },
+  rowCoordCol: { width: 13 },
+  rowCoord: { textAlign: 'right', fontSize: 7.5, fontFamily: fonts.bold, color: 'rgba(255,255,255,0.45)', paddingRight: 2 },
+  grid: {
+    backgroundColor: boardTheme.gridBg, borderRadius: 8, overflow: 'hidden',
+    borderWidth: 1, borderColor: 'rgba(0,0,0,0.3)',
+  },
+  gridRow: { flexDirection: 'row' },
+  cell: {
+    alignItems: 'center', justifyContent: 'center',
+    borderRightWidth: 0.5, borderBottomWidth: 0.5, borderColor: 'rgba(0,0,0,0.15)',
+  },
+  boardTile: {
+    width: '92%', height: '92%', alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1, borderBottomWidth: 2,
+  },
+  tileSquare: { borderRadius: 4 },
+  tileRound: { borderRadius: 999 },
+  tilePoints: { position: 'absolute', right: 1.5, bottom: 1, fontSize: 5.5, fontFamily: fonts.bold, opacity: 0.65 },
+  bonusLabel: { fontSize: 6.5, fontFamily: fonts.extraBold, letterSpacing: -0.3 },
+  bonusIcon: { fontFamily: fonts.extraBold },
+
+  rackLine: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
+  rackLabel: { width: 92, color: colors.muted, fontSize: 10, fontFamily: fonts.bold },
+  rackRow: { flex: 1, flexDirection: 'row', gap: 3, flexWrap: 'wrap' },
+  rackEmpty: { color: colors.faint, fontSize: 12, fontFamily: fonts.bold },
+  miniTile: {
+    width: 26, height: 26, borderRadius: 7, backgroundColor: tileColors.ivoryBg,
+    borderWidth: 1, borderColor: tileColors.ivoryBorder, borderBottomWidth: 2, borderBottomColor: tileColors.ivoryEdge,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  miniTileLetter: { color: tileColors.ivoryText, fontSize: 12, fontFamily: fonts.extraBold },
+  miniTilePoints: { position: 'absolute', right: 2, bottom: 1, fontSize: 5.5, fontFamily: fonts.bold, color: tileColors.ivoryText, opacity: 0.65 },
+
+  tabsBar: { flexDirection: 'row', gap: 4, borderRadius: 10, backgroundColor: colors.rail, padding: 4, marginTop: 10 },
+  tabBtn: { flex: 1, borderRadius: 8, paddingVertical: 7, alignItems: 'center' },
+  tabBtnActive: { backgroundColor: colors.surface4 },
+  tabText: { color: colors.muted2, fontSize: 12, fontFamily: fonts.bold },
+  tabTextActive: { color: colors.ink },
+
+  panel: {
+    flex: 1, minHeight: 120, marginTop: 8, borderRadius: 14, borderWidth: 1, borderColor: colors.line,
+    backgroundColor: colors.surface, overflow: 'hidden',
+  },
+  panelFill: { flex: 1 },
+  panelScroll: { flex: 1 },
+  movesList: { padding: 8 },
+  emptyText: { color: colors.muted2, fontSize: 12, fontFamily: fonts.regular, padding: 8 },
+  moveRow: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 8 },
+  moveAvatar: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.surface3 },
+  moveAvatarFallback: { alignItems: 'center', justifyContent: 'center' },
+  moveAvatarText: { color: colors.ink2, fontSize: 12, fontFamily: fonts.bold },
+  moveCoord: { width: 44, flexShrink: 0 },
+  moveCoordTop: { color: colors.ink, fontSize: 12.5, fontFamily: fonts.bold },
+  moveClock: { color: colors.muted, fontSize: 11, fontFamily: fonts.regular },
+  moveMain: { flex: 1, minWidth: 0 },
+  moveWordRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  moveWord: { fontSize: 14, fontFamily: fonts.bold, flexShrink: 1 },
+  bingoStar: { color: colors.goldInk, fontFamily: fonts.extraBold },
+  verdictBad: { color: colors.crimsonInk, fontSize: 10, fontFamily: fonts.bold },
+  verdictGood: { color: colors.emeraldInk, fontSize: 10, fontFamily: fonts.bold },
+  moveRack: { marginTop: 2, color: colors.muted, fontSize: 11.5, fontFamily: fonts.regular, letterSpacing: 0.9 },
+  moveScoreCol: { width: 54, flexShrink: 0, alignItems: 'flex-end' },
+  movePoints: { color: colors.muted, fontSize: 12, fontFamily: fonts.medium },
+  moveTotal: { color: colors.ink, fontSize: 15, fontFamily: fonts.extraBold },
+
+  chatList: { padding: 12 },
+  chatItem: { borderRadius: 11, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface2, paddingHorizontal: 12, paddingVertical: 8, marginBottom: 8 },
+  chatHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  chatSender: { color: colors.ink, fontSize: 12, fontFamily: fonts.bold },
+  chatTime: { color: colors.muted2, fontSize: 11, fontFamily: fonts.regular },
+  chatBody: { marginTop: 4, color: colors.ink2, fontSize: 12, fontFamily: fonts.regular },
+  chatNotice: { color: colors.crimsonInk, fontSize: 11, fontFamily: fonts.bold, paddingHorizontal: 12, paddingBottom: 4 },
+  chatForm: { flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: 1, borderTopColor: colors.line, padding: 10 },
+  chatInput: {
+    flex: 1, borderRadius: 10, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.rail,
+    paddingHorizontal: 12, paddingVertical: 9, color: colors.ink, fontSize: 13, fontFamily: fonts.regular,
+  },
+  chatSend: {
+    borderRadius: 10, backgroundColor: colors.gold, borderBottomWidth: 3, borderBottomColor: colors.goldEdge,
+    paddingHorizontal: 14, paddingVertical: 10, justifyContent: 'center',
+  },
+  chatSendText: { color: '#181715', fontSize: 12, fontFamily: fonts.extraBold },
+});

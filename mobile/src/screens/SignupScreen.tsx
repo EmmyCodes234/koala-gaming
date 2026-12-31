@@ -30,7 +30,7 @@ export function SignupScreen({ navigation }: Props) {
         password: form.password,
         confirmPassword: form.confirmPassword,
       });
-      navigation.reset({ index: 0, routes: [{ name: 'BotSelect' }] });
+      navigation.reset({ index: 0, routes: [{ name: 'Main' }] });
     } catch (e: any) {
       setError(e?.message || 'Could not create account.');
     } finally {
