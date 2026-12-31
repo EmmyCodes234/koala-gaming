@@ -78,8 +78,7 @@ export function ResultScreen({ navigation, route }: Props) {
   return (
     <ScrollView
       style={styles.container}
-      contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + 20 }]}
-    >
+      contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + 20 }]} showsVerticalScrollIndicator={false}>
       <View style={styles.column}>
         <Text style={styles.eyebrow}>GAME OVER</Text>
         <Text style={styles.title}>{headline}</Text>

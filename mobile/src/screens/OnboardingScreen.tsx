@@ -35,7 +35,7 @@ const slides = [
 
 export function OnboardingScreen({ navigation }: Props) {
   const [index, setIndex] = useState(0);
-  const listRef = useRef<FlatList>(null);
+  const listRef = useRef<any>(null);
   const bob = useRef(new Animated.Value(0)).current;
 
   React.useEffect(() => {
@@ -73,6 +73,7 @@ export function OnboardingScreen({ navigation }: Props) {
         pagingEnabled
         showsHorizontalScrollIndicator={false}
         keyExtractor={(s) => s.key}
+        showsVerticalScrollIndicator={false}
         onMomentumScrollEnd={(e) => setIndex(Math.round(e.nativeEvent.contentOffset.x / width))}
         renderItem={({ item }) => (
           <View style={styles.slide}>

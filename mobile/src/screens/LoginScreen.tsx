@@ -31,7 +31,7 @@ export function LoginScreen({ navigation }: Props) {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View style={styles.brand}>
           <View style={styles.badge}><KoalaMark size={40} color="#173d2f" inner="#f7eed6" /></View>
           <Text style={styles.wordmark}>Koala<Text style={styles.dot}>.</Text></Text>

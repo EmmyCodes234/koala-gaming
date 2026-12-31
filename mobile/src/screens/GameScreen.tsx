@@ -1407,7 +1407,7 @@ export function GameScreen({ navigation, route }: Props) {
         </View>
       </View>
 
-      <ScrollView style={styles.deckScroll} contentContainerStyle={styles.deckContent} keyboardShouldPersistTaps="handled">
+      <ScrollView style={styles.deckScroll} contentContainerStyle={styles.deckContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View style={styles.column}>
           {/* Below-board deck (web mobile) — only this area scrolls */}
           <View style={styles.infoStrip}>
@@ -1500,7 +1500,7 @@ export function GameScreen({ navigation, route }: Props) {
                   ref={movesScrollRef}
                   style={styles.movesScroll}
                   nestedScrollEnabled
-                  showsVerticalScrollIndicator
+                  showsVerticalScrollIndicator={false}
                 >
                   {game.moves.length === 0 ? (
                     <Text style={styles.emptyText}>Waiting for first word.</Text>
@@ -1511,7 +1511,7 @@ export function GameScreen({ navigation, route }: Props) {
               </View>
             ) : mobileTab === 'chat' ? (
               <View style={{ marginTop: 10 }}>
-                <ScrollView ref={chatScrollRef} style={styles.chatScroll} nestedScrollEnabled>
+                <ScrollView ref={chatScrollRef} style={styles.chatScroll} nestedScrollEnabled showsVerticalScrollIndicator={false}>
                   {game.playerChat.length === 0 ? (
                     <View style={styles.chatEmpty}>
                       <Text style={styles.chatEmptyText}>No messages yet — say hi to {opp.name}.</Text>

@@ -31,6 +31,7 @@ export function BotSelectScreen({ navigation }: Props) {
       <FlatList
         data={BOTS}
         keyExtractor={(b) => b.id}
+        showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 40, paddingTop: 8 }}
         renderItem={({ item }) => (
           <Pressable style={styles.card} onPress={() => navigation.navigate('GameSetup', { botId: item.id })}>

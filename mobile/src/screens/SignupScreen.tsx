@@ -49,7 +49,7 @@ export function SignupScreen({ navigation }: Props) {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <Pressable onPress={() => navigation.goBack()} style={{ marginBottom: 10 }}><Text style={styles.back}>← Back</Text></Pressable>
         <Text style={styles.title}>Create your Koala</Text>
         <Text style={styles.sub}>One account for your games, stats, and streaks.</Text>

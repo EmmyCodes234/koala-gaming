@@ -477,7 +477,7 @@ export function AnalyzerScreen({ navigation, route }: Props) {
                   </View>
                 ) : null}
 
-                <ScrollView style={styles.panelScroll} contentContainerStyle={styles.candList} showsVerticalScrollIndicator>
+                <ScrollView style={styles.panelScroll} contentContainerStyle={styles.candList} showsVerticalScrollIndicator={false}>
                   {analysisLoading && entries.length === 0 ? (
                     <View style={styles.analyzerEmptyWrap}><Text style={styles.analyzerEmpty}>Finding best plays…</Text></View>
                   ) : entries.length === 0 ? (
@@ -549,7 +549,7 @@ export function AnalyzerScreen({ navigation, route }: Props) {
                   <Text style={styles.movesToggle}>{detailedLog ? 'Detailed' : 'Compact'}</Text>
                 </Pressable>
               </View>
-              <ScrollView ref={movesScrollRef} style={styles.panelScroll} contentContainerStyle={styles.movesList} showsVerticalScrollIndicator>
+              <ScrollView ref={movesScrollRef} style={styles.panelScroll} contentContainerStyle={styles.movesList} showsVerticalScrollIndicator={false}>
                 {game.moves.length === 0 ? (
                   <Text style={styles.emptyText}>Waiting for first word.</Text>
                 ) : (
