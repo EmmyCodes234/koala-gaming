@@ -248,8 +248,21 @@ function MainTabs() {
 }
 
 export function RootNavigator() {
+  const colors = useKoalaColors();
+  const theme = useMemo(() => ({
+    ...DefaultTheme,
+    colors: {
+      ...DefaultTheme.colors,
+      background: colors.bg,
+      card: colors.bg,
+      text: colors.ink,
+      border: colors.line,
+      primary: colors.gold,
+    },
+  }), [colors]);
+  void navTheme;
   return (
-    <NavigationContainer theme={navTheme}>
+    <NavigationContainer theme={theme}>
       <Stack.Navigator initialRouteName="Splash" screenOptions={screenOptions}>
         <Stack.Screen name="Splash" component={SplashScreen} />
         <Stack.Screen name="Onboarding" component={OnboardingScreen} />

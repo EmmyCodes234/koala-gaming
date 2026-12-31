@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useState, useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView, Image, ActivityIndicator } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,6 +7,7 @@ import { RootStackParamList } from '@/navigation/RootNavigator';
 import { API_BASE, apiFetch } from '@/api/client';
 import { useAuth } from '@/auth/AuthContext';
 import { colors, fonts } from '@/theme/tokens';
+import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Ranks'>;
 
@@ -30,6 +31,8 @@ function resolveAvatar(url?: string | null): string | undefined {
 
 export function RanksScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
+  const colors = useKoalaColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { user } = useAuth();
   const [category, setCategory] = useState('cswRapid');
   const [scope, setScope] = useState<'club' | 'forge'>('club');
@@ -113,7 +116,8 @@ export function RanksScreen({ navigation }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: ThemeColors) {
+  return StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   scrollContent: { paddingHorizontal: 12, paddingBottom: 32 },
   column: { width: '100%', maxWidth: 540, alignSelf: 'center' },
@@ -150,4 +154,5 @@ const styles = StyleSheet.create({
   playerName: { color: colors.ink, fontSize: 13, fontFamily: fonts.bold },
   playerHandle: { color: colors.muted, fontSize: 11, fontFamily: fonts.regular },
   rating: { color: colors.goldInk, fontSize: 15, fontFamily: fonts.extraBold },
-});
+  });
+}

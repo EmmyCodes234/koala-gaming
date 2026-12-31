@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView, Image, ActivityIndicator } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/RootNavigator';
 import { getBot } from '@/lib/bots';
 import { apiFetch } from '@/api/client';
 import { colors, fonts } from '@/theme/tokens';
+import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'GameSetup'>;
 
@@ -17,6 +18,8 @@ const RULES = [
 ] as const;
 
 export function GameSetupScreen({ navigation, route }: Props) {
+  const colors = useKoalaColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const bot = getBot(route.params.botId);
   const [dictionary, setDictionary] = useState<'CSW24' | 'NWL23'>('CSW24');
   const [minutes, setMinutes] = useState<number>(10);
@@ -110,7 +113,8 @@ export function GameSetupScreen({ navigation, route }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: ThemeColors) {
+  return StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: 24, paddingTop: 64 },
   back: { color: colors.muted, fontSize: 15, fontFamily: fonts.medium },
   hero: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 10, marginBottom: 18, backgroundColor: colors.surface2, padding: 16, borderRadius: 20, borderWidth: 1, borderColor: colors.lineStrong },
@@ -133,4 +137,5 @@ const styles = StyleSheet.create({
   ctaText: { color: '#1a2a16', fontSize: 16, fontFamily: fonts.extraBold, letterSpacing: 0.5 },
   errorBox: { backgroundColor: 'rgba(224,62,82,0.12)', borderRadius: 12, padding: 12, marginTop: 8, borderWidth: 1, borderColor: 'rgba(224,62,82,0.25)' },
   errorText: { color: '#ff8a98', fontSize: 14, lineHeight: 20 },
-});
+  });
+}

@@ -1,13 +1,16 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { View, Text, StyleSheet, TextInput, Pressable, KeyboardAvoidingView, Platform, ScrollView, ActivityIndicator } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/RootNavigator';
 import { useAuth } from '@/auth/AuthContext';
 import { colors, fonts } from '@/theme/tokens';
+import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Signup'>;
 
 export function SignupScreen({ navigation }: Props) {
+  const colors = useKoalaColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { signUp } = useAuth();
   const [form, setForm] = useState({ handle: '', fullName: '', email: '', countryCode: 'NG', password: '', confirmPassword: '' });
   const [busy, setBusy] = useState(false);
@@ -84,7 +87,8 @@ export function SignupScreen({ navigation }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: ThemeColors) {
+  return StyleSheet.create({
   container: { flexGrow: 1, paddingHorizontal: 28, paddingTop: 64, paddingBottom: 40 },
   back: { color: colors.muted, fontSize: 15, fontFamily: fonts.medium },
   title: { fontSize: 32, fontFamily: fonts.extraBold, color: colors.ink, letterSpacing: -0.5, marginBottom: 8, marginTop: 8 },
@@ -100,4 +104,5 @@ const styles = StyleSheet.create({
   linkGold: { color: colors.goldInk, fontFamily: fonts.bold },
   errorBox: { backgroundColor: 'rgba(224,62,82,0.12)', borderRadius: 12, padding: 12, marginBottom: 10, borderWidth: 1, borderColor: 'rgba(224,62,82,0.25)' },
   errorText: { color: '#ff8a98', fontSize: 14, lineHeight: 20 },
-});
+  });
+}

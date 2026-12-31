@@ -7,6 +7,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/RootNavigator';
 import { API_BASE, apiFetch } from '@/api/client';
 import { colors, fonts, boardTheme, tileColors } from '@/theme/tokens';
+import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import { BOARD_THEMES, TILE_STYLE_META, DEFAULT_PREFERENCES, mergePreferences, type KoalaPreferences } from '@/lib/preferences';
 import { formatClock } from '@/lib/clock';
 
@@ -84,6 +85,8 @@ export function WatchGameScreen({ navigation, route }: Props) {
 
   const { gameId } = route.params;
   const insets = useSafeAreaInsets();
+  const colors = useKoalaColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { width: winW, height: winH } = useWindowDimensions();
   const [game, setGame] = useState<GameState | null>(null);
   const [loading, setLoading] = useState(true);
@@ -370,7 +373,8 @@ export function WatchGameScreen({ navigation, route }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: ThemeColors) {
+  return StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: 12, paddingBottom: 12 },
   column: { flex: 1, width: '100%', maxWidth: 540, alignSelf: 'center' },
   center: { flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', gap: 12 },
@@ -500,4 +504,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14, paddingVertical: 10, justifyContent: 'center',
   },
   chatSendText: { color: '#181715', fontSize: 12, fontFamily: fonts.extraBold },
-});
+  });
+}

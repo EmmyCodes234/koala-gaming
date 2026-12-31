@@ -628,8 +628,8 @@ export function SettingsScreen({ navigation }: Props) {
                   <View style={styles.audioTestRow}>
                     {([
                       { id: 'tile' as SoundKind, label: 'Tile' },
-                      { id: 'move' as SoundKind, label: 'Your move' },
-                      { id: 'opp' as SoundKind, label: 'Opp move' },
+                      { id: 'makeMove' as SoundKind, label: 'Your move' },
+                      { id: 'oppMove' as SoundKind, label: 'Opp move' },
                       { id: 'bingo' as SoundKind, label: 'Bingo' },
                     ]).map((b) => (
                       <Pressable

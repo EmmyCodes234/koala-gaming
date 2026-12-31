@@ -9,6 +9,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/RootNavigator';
 import { apiFetch } from '@/api/client';
 import { colors, fonts } from '@/theme/tokens';
+import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import { AppHeader } from '@/components/AppHeader';
 import { MiniBoard } from '@/components/MiniBoard';
 import { XIcon } from '@/components/TileIcons';
@@ -44,6 +45,8 @@ function samePlay(cand: Candidate, playedTiles?: Array<{ r: number; c: number; l
 
 export function ImportAnalyzeScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
+  const colors = useKoalaColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { width } = useWindowDimensions();
   const boardSize = Math.min(width - 72, 360);
 
@@ -334,7 +337,8 @@ export function ImportAnalyzeScreen({ navigation }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: ThemeColors) {
+  return StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   scrollContent: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 40 },
   column: { width: '100%', maxWidth: 640, alignSelf: 'center' },
@@ -424,4 +428,5 @@ const styles = StyleSheet.create({
 
   newImportBtn: { alignSelf: 'center', marginTop: 18, minHeight: 38, justifyContent: 'center', paddingHorizontal: 12 },
   newImportText: { color: colors.goldInk, fontSize: 12, fontFamily: fonts.bold },
-});
+  });
+}

@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useState, useMemo } from 'react';
 import {
   View, Text, StyleSheet, Pressable, ScrollView, TextInput, Image, ActivityIndicator,
 } from 'react-native';
@@ -8,6 +8,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/RootNavigator';
 import { API_BASE, apiFetch } from '@/api/client';
 import { colors, fonts } from '@/theme/tokens';
+import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import { AppHeader } from '@/components/AppHeader';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ClubsList'>;
@@ -35,6 +36,8 @@ export function resolveClubLogo(club: Club): string | undefined {
 
 export function ClubsScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
+  const colors = useKoalaColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const [tab, setTab] = useState<'discover' | 'mine'>('discover');
   const [clubs, setClubs] = useState<Club[]>([]);
   const [loading, setLoading] = useState(true);
@@ -121,6 +124,8 @@ export function ClubsScreen({ navigation }: Props) {
 
 export function CreateClubScreen({ navigation }: CreateProps) {
   const insets = useSafeAreaInsets();
+  const colors = useKoalaColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const [form, setForm] = useState({
     name: '', description: '', motto: '', city: '', countryCode: '',
     visibility: 'public' as 'public' | 'private',
@@ -217,7 +222,8 @@ export function CreateClubScreen({ navigation }: CreateProps) {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: ThemeColors) {
+  return StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   scrollContent: { paddingHorizontal: 12, paddingBottom: 32 },
   column: { width: '100%', maxWidth: 540, alignSelf: 'center' },
@@ -285,4 +291,5 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: 'rgba(224,62,82,0.25)',
   },
   errorTextBox: { color: colors.crimsonInk, fontSize: 13, fontFamily: fonts.medium, lineHeight: 19 },
-});
+  });
+}

@@ -69,7 +69,7 @@ const PATRON_ART: Record<string, string> = {
   patron_guardian: '/badges/patron-guardian.png',
   patron_sponsor: '/badges/patron-sponsor.png',
 };
-const BADGE_ART: Record<string, string> = { ...PATRON_ART, beta_tester: '/badges/beta-tester.webp' };
+const BADGE_ART: Record<string, string> = { ...PATRON_ART, beta_tester: '/badges/beta-tester.png' };
 
 function Garland() {
   const leaves = [

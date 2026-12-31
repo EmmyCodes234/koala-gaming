@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useState, useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView, ActivityIndicator } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -6,6 +6,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/RootNavigator';
 import { apiFetch } from '@/api/client';
 import { colors, fonts } from '@/theme/tokens';
+import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import { AppHeader } from '@/components/AppHeader';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Tournaments'>;
@@ -43,6 +44,8 @@ function kindLabel(kind: string): string {
 
 export function TournamentsScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
+  const colors = useKoalaColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const [data, setData] = useState<Noticeboard | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -132,7 +135,8 @@ export function TournamentsScreen({ navigation }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: ThemeColors) {
+  return StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   scrollContent: { paddingHorizontal: 12, paddingBottom: 32 },
   column: { width: '100%', maxWidth: 540, alignSelf: 'center' },
@@ -165,4 +169,5 @@ const styles = StyleSheet.create({
   statusChipText: { color: colors.ink2, fontSize: 10, fontFamily: fonts.extraBold, textTransform: 'uppercase' },
   eventMeta: { color: colors.muted, fontSize: 12, fontFamily: fonts.regular, marginTop: 4 },
   eventHost: { color: colors.muted2, fontSize: 11, fontFamily: fonts.regular, marginTop: 4 },
-});
+  });
+}

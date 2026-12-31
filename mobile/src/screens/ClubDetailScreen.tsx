@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useState, useMemo } from 'react';
 import {
   View, Text, StyleSheet, Pressable, ScrollView, TextInput, Image, ActivityIndicator, Alert,
 } from 'react-native';
@@ -9,6 +9,7 @@ import { RootStackParamList } from '@/navigation/RootNavigator';
 import { API_BASE, apiFetch } from '@/api/client';
 import { useAuth } from '@/auth/AuthContext';
 import { colors, fonts } from '@/theme/tokens';
+import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import type { Club } from '@/screens/ClubsScreen';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ClubDetail'>;
@@ -44,6 +45,8 @@ function fmtDate(ts: number): string {
 export function ClubDetailScreen({ navigation, route }: Props) {
   const { slug } = route.params;
   const insets = useSafeAreaInsets();
+  const colors = useKoalaColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { user } = useAuth();
   const [room, setRoom] = useState<Room | null>(null);
   const [loading, setLoading] = useState(true);
@@ -282,7 +285,8 @@ export function ClubDetailScreen({ navigation, route }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: ThemeColors) {
+  return StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   scrollContent: { paddingHorizontal: 12, paddingBottom: 32 },
   column: { width: '100%', maxWidth: 540, alignSelf: 'center' },
@@ -379,4 +383,5 @@ const styles = StyleSheet.create({
   },
   msgSendText: { color: '#181715', fontSize: 12, fontFamily: fonts.extraBold },
   msgHint: { color: colors.muted2, fontSize: 12, fontFamily: fonts.regular, paddingTop: 10 },
-});
+  });
+}

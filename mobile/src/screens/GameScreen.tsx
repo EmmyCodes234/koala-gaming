@@ -19,6 +19,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/RootNavigator';
 import { API_BASE, apiFetch } from '@/api/client';
 import { colors, fonts, boardTheme, tileColors } from '@/theme/tokens';
+import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import {
   buildRackSlots,
   compactRack,
@@ -199,6 +200,8 @@ function ArrowIcon({ size = 16, direction = 'down', color = colors.ink }: { size
 export function GameScreen({ navigation, route }: Props) {
   const { gameId } = route.params;
   const insets = useSafeAreaInsets();
+  const colors = useKoalaColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { width: winW, height: winH } = useWindowDimensions();
 
   const [game, setGame] = useState<GameState | null>(null);
@@ -237,9 +240,10 @@ export function GameScreen({ navigation, route }: Props) {
   const tileMeta = TILE_STYLE_META[prefs.tileStyle];
   const spotifyEmbed = useMemo(() => {
     const m = prefs.musicPlaylistUri.match(/spotify:(playlist|album):([A-Za-z0-9]{22})/);
-    return m ? `https://open.spotify.com/embed/${m[1]}/${m[2]}` : null;
+    return m ? `https://open.spotify.com/embed/${m[1]}/${m[2]}?utm_source=koala&theme=0` : null;
   }, [prefs.musicPlaylistUri]);
   const [confirmArmed, setConfirmArmed] = useState(false);
+  const [spotifyOpen, setSpotifyOpen] = useState(false);
 
   // Drag state (web rackDrag/draft drag) + measured geometry for hit-testing
   const [drag, setDrag] = useState<DragState | null>(null);
@@ -487,19 +491,62 @@ export function GameScreen({ navigation, route }: Props) {
   const iAmReady = Boolean(game && mySeat !== null && game.readySeats?.[mySeat]);
   const lastMove: MoveLogItem | undefined = game?.moves?.[game.moves.length - 1];
 
-  // Sound cues on new moves (gated by audio prefs).
-  const prevMoveCountRef = useRef<number | null>(null);
+  // Gameplay audio (web PlayerRoomClient parity).
+  const gameStartSoundIdRef = useRef<string | null>(null);
   useEffect(() => {
-    const count = game?.moves?.length ?? 0;
-    const prev = prevMoveCountRef.current;
-    prevMoveCountRef.current = count;
-    if (prev === null || count <= prev || !game || game.status !== 'live') return;
-    const mv = game.moves[count - 1];
-    if (!mv) return;
-    const isBingo = mv.kind === 'play' && ((mv.tilesPlaced?.length ?? 0) === 7 || (mv.word?.length ?? 0) >= 7);
-    const kind = isBingo ? 'bingo' : mv.kind !== 'play' ? 'tile' : mv.playerIndex === mySeat ? 'move' : 'opp';
-    void playSound(kind, { enabled: prefs.soundEnabled, volume: prefs.soundVolume });
-  }, [game?.moves, game?.status, mySeat, prefs.soundEnabled, prefs.soundVolume]);
+    if (!game || game.status !== 'live') return;
+    if (gameStartSoundIdRef.current === game.id) return;
+    gameStartSoundIdRef.current = game.id;
+    if (game.moves.length <= 1) void playSound('gameStart', { enabled: prefs.soundEnabled, volume: prefs.soundVolume });
+  }, [game?.id, game?.status, game?.moves.length, prefs.soundEnabled, prefs.soundVolume]);
+
+  const lastMoveSoundKey = lastMove
+    ? [game?.id ?? '', game?.moves.length ?? 0, lastMove.turn, lastMove.kind, lastMove.challengeResult ?? '', lastMove.challenged ? '1' : '0'].join(':')
+    : null;
+  const lastMoveSoundKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!lastMove || !lastMoveSoundKey) return;
+    if (lastMoveSoundKeyRef.current === null) { lastMoveSoundKeyRef.current = lastMoveSoundKey; return; }
+    if (lastMoveSoundKeyRef.current === lastMoveSoundKey) return;
+    lastMoveSoundKeyRef.current = lastMoveSoundKey;
+    const opts = { enabled: prefs.soundEnabled, volume: prefs.soundVolume };
+    if (game?.status === 'done') void playSound('endGame', opts);
+    else if (lastMove.challengeResult === 'upheld') void playSound('challengeUpheld', opts);
+    else if (lastMove.challengeResult === 'denied') void playSound('challengeDenied', opts);
+    else if (lastMove.kind === 'play' && (lastMove.tilesPlaced?.length ?? 0) === 7 && !(lastMove.challenged && lastMove.challengeResult === 'upheld')) void playSound('bingo', opts);
+    else void playSound(lastMove.playerIndex === mySeat ? 'makeMove' : 'oppMove', opts);
+  }, [lastMove, lastMoveSoundKey, game?.status, mySeat, prefs.soundEnabled, prefs.soundVolume]);
+
+  const prevChatLenRef = useRef(-1);
+  useEffect(() => {
+    if (!game) return;
+    const prevLen = prevChatLenRef.current;
+    const curLen = game.playerChat.length;
+    if (curLen > prevLen && prevLen >= 0) {
+      const newest = game.playerChat[curLen - 1];
+      const myHandle = mySeat === 0 ? game.playerOne.handle : mySeat === 1 ? game.playerTwo.handle : null;
+      if (newest && newest.handle !== myHandle) void playSound('chat', { enabled: prefs.soundEnabled, volume: prefs.soundVolume });
+    }
+    prevChatLenRef.current = curLen;
+  }, [game?.playerChat.length, game, mySeat, prefs.soundEnabled, prefs.soundVolume]);
+
+  const lowTimeSoundRef = useRef('');
+  useEffect(() => {
+    if (!game || game.status !== 'live' || pausedForReady || !isMyTurn) return;
+    if (!isLowTimeClock(activeClockSec, game.minutesPerSide)) return;
+    const key = `${game.id}:${game.turnCount}`;
+    if (lowTimeSoundRef.current === key) return;
+    lowTimeSoundRef.current = key;
+    void playSound('lowTime', { enabled: prefs.soundEnabled, volume: prefs.soundVolume });
+  }, [game?.id, game?.status, game?.turnCount, game?.minutesPerSide, pausedForReady, isMyTurn, activeClockSec, prefs.soundEnabled, prefs.soundVolume]);
+
+  const prevDraftLenRef = useRef(0);
+  useEffect(() => {
+    if (drafted.length > prevDraftLenRef.current) {
+      void playSound('tile', { enabled: prefs.soundEnabled, volume: prefs.soundVolume });
+    }
+    prevDraftLenRef.current = drafted.length;
+  }, [drafted.length, prefs.soundEnabled, prefs.soundVolume]);
   const canChallenge = Boolean(
     game && game.status === 'live' && isMyTurn && lastMove && lastMove.kind === 'play' &&
     !lastMove.challenged && lastMove.playerIndex !== mySeat,
@@ -1340,13 +1387,24 @@ export function GameScreen({ navigation, route }: Props) {
 
           {prefs.musicEnabled && spotifyEmbed ? (
             <View style={styles.spotifyBox}>
-              <WebView
-                source={{ uri: spotifyEmbed }}
-                style={styles.spotifyWeb}
-                javaScriptEnabled
-                domStorageEnabled
-                startInLoadingState
-              />
+              <View style={styles.spotifyHead}>
+                <Text style={styles.spotifyTitle}>Music</Text>
+                <Pressable onPress={() => setSpotifyOpen((v) => !v)} hitSlop={8}>
+                  <Text style={styles.spotifyToggle}>{spotifyOpen ? 'Hide player' : 'Show player'}</Text>
+                </Pressable>
+              </View>
+              {spotifyOpen ? (
+                <View style={styles.spotifyWebWrap}>
+                  <WebView
+                    source={{ uri: spotifyEmbed }}
+                    style={styles.spotifyWeb}
+                    javaScriptEnabled
+                    domStorageEnabled
+                    allowsInlineMediaPlayback
+                    startInLoadingState
+                  />
+                </View>
+              ) : null}
             </View>
           ) : null}
 
@@ -1873,6 +1931,8 @@ export function GameScreen({ navigation, route }: Props) {
 }
 
 function ClockPill({ clockSec, minutesPerSide, overtimeMaxSec, isActive }: { clockSec: number; minutesPerSide: number; overtimeMaxSec: number; isActive: boolean }) {
+  const colors = useKoalaColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const inOvertime = clockSec < 0;
   const lowTime = isLowTimeClock(clockSec, minutesPerSide);
   return (
@@ -1894,7 +1954,8 @@ function ClockPill({ clockSec, minutesPerSide, overtimeMaxSec, isActive }: { clo
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: ThemeColors) {
+  return StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   fixedSection: { paddingHorizontal: 12 },
   deckScroll: { flex: 1 },
@@ -1960,10 +2021,14 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: 'rgba(0,0,0,0.3)',
   },
   spotifyBox: {
-    marginBottom: 6, borderRadius: 12, overflow: 'hidden', borderWidth: 1, borderColor: colors.line,
-    backgroundColor: colors.surface,
+    marginBottom: 6, borderRadius: 16, borderWidth: 1, borderColor: colors.line,
+    backgroundColor: colors.surface, padding: 12,
   },
-  spotifyWeb: { height: 160, width: '100%' },
+  spotifyHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  spotifyTitle: { color: colors.ink, fontSize: 12.5, fontFamily: fonts.bold },
+  spotifyToggle: { color: colors.goldInk, fontSize: 11.5, fontFamily: fonts.bold, textDecorationLine: 'underline' },
+  spotifyWebWrap: { marginTop: 8, height: 152, borderRadius: 12, overflow: 'hidden' },
+  spotifyWeb: { flex: 1, width: '100%' },
   gridRow: { flexDirection: 'row' },
   cell: {
     alignItems: 'center', justifyContent: 'center',
@@ -2277,4 +2342,5 @@ const styles = StyleSheet.create({
   resignYes: { borderRadius: 6, backgroundColor: colors.crimson, paddingHorizontal: 8, paddingVertical: 2 },
   resignYesText: { color: '#fff', fontSize: 12, fontFamily: fonts.bold },
   resignCancel: { color: colors.muted, fontSize: 11, fontFamily: fonts.regular },
-});
+  });
+}

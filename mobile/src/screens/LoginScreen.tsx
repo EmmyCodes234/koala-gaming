@@ -1,14 +1,17 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { View, Text, StyleSheet, TextInput, Pressable, KeyboardAvoidingView, Platform, ScrollView, ActivityIndicator } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/RootNavigator';
 import { useAuth } from '@/auth/AuthContext';
 import { colors, fonts } from '@/theme/tokens';
+import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import { KoalaMark } from '@/components/KoalaMark';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Login'>;
 
 export function LoginScreen({ navigation }: Props) {
+  const colors = useKoalaColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { signIn } = useAuth();
   const [handle, setHandle] = useState('');
   const [password, setPassword] = useState('');
@@ -75,7 +78,8 @@ export function LoginScreen({ navigation }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: ThemeColors) {
+  return StyleSheet.create({
   container: { flexGrow: 1, paddingHorizontal: 28, paddingTop: 90, paddingBottom: 40 },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 32 },
   badge: { width: 54, height: 54, borderRadius: 16, backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center' },
@@ -94,4 +98,5 @@ const styles = StyleSheet.create({
   linkGold: { color: colors.goldInk, fontFamily: fonts.bold },
   errorBox: { backgroundColor: 'rgba(224,62,82,0.12)', borderRadius: 12, padding: 12, marginBottom: 10, borderWidth: 1, borderColor: 'rgba(224,62,82,0.25)' },
   errorText: { color: '#ff8a98', fontSize: 14, lineHeight: 20 },
-});
+  });
+}

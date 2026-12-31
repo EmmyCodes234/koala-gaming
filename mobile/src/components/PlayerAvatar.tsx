@@ -24,9 +24,11 @@ export function PlayerAvatar({
   useEffect(() => { setFailed(false); }, [src]);
 
   const radius = size >= 52 ? 14 : size >= 34 ? 10 : 8;
+  // RN Image can't render SVG: dicebear avatars (web default + server-seeded) must load as PNG.
+  const toPng = (u: string) => (u.includes('dicebear.com') ? u.replace('/svg?', '/png?').replace('/svg&', '/png&').replace(/\/svg$/, '/png') : u);
   const resolved = src
-    ? (src.startsWith('/') ? `${API_BASE}${src}` : src)
-    : `https://api.dicebear.com/9.x/thumbs/svg?seed=${encodeURIComponent(name.trim() || 'koala')}&backgroundColor=f5b800,229968,3b78a8,e03e52`;
+    ? toPng(src.startsWith('/') ? `${API_BASE}${src}` : src)
+    : `https://api.dicebear.com/9.x/thumbs/png?seed=${encodeURIComponent(name.trim() || 'koala')}&backgroundColor=f5b800,229968,3b78a8,e03e52`;
 
   return (
     <View style={{ width: size, height: size }}>

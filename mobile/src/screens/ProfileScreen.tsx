@@ -242,8 +242,8 @@ export function ProfileScreen({ navigation }: Props) {
     setProfileMsg(null);
     const seed = `${user.handle}-${Math.random().toString(36).slice(2, 7)}`;
     const nextUrl = styleId === 'thumbs'
-      ? `https://api.dicebear.com/9.x/thumbs/svg?seed=${encodeURIComponent(seed)}&backgroundColor=f5b800,229968,3b78a8,e03e52`
-      : `https://api.dicebear.com/9.x/${styleId}/svg?seed=${encodeURIComponent(seed)}`;
+      ? `https://api.dicebear.com/9.x/thumbs/png?seed=${encodeURIComponent(seed)}&backgroundColor=f5b800,229968,3b78a8,e03e52`
+      : `https://api.dicebear.com/9.x/${styleId}/png?seed=${encodeURIComponent(seed)}`;
     setAvatarUrl(nextUrl);
     if (!editing) {
       try {

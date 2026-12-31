@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView, ActivityIndicator } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -6,6 +6,7 @@ import { RootStackParamList } from '@/navigation/RootNavigator';
 import { apiFetch } from '@/api/client';
 import { useAuth } from '@/auth/AuthContext';
 import { colors, fonts } from '@/theme/tokens';
+import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Result'>;
 
@@ -33,6 +34,8 @@ export function ResultScreen({ navigation, route }: Props) {
   const { gameId } = route.params;
   const { user } = useAuth();
   const insets = useSafeAreaInsets();
+  const colors = useKoalaColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const [game, setGame] = useState<GameState | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -118,7 +121,8 @@ export function ResultScreen({ navigation, route }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: ThemeColors) {
+  return StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   scrollContent: { paddingHorizontal: 12, paddingBottom: 40 },
   column: { width: '100%', maxWidth: 540, alignSelf: 'center' },
@@ -154,4 +158,5 @@ const styles = StyleSheet.create({
   turningText: { flex: 1, color: colors.ink3, fontSize: 11, fontFamily: fonts.regular, lineHeight: 16 },
   turningStrong: { color: colors.ink, fontFamily: fonts.bold },
   turningLoss: { color: colors.crimsonInk, fontSize: 11, fontFamily: fonts.bold },
-});
+  });
+}
