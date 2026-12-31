@@ -1,9 +1,9 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { listUserGameHistory } from "@/server/gameStore";
 import { getCurrentUser } from "@/server/httpAuth";
 
-export async function GET() {
-  const user = await getCurrentUser();
+export async function GET(req: NextRequest) {
+  const user = await getCurrentUser(req);
   if (!user) {
     return NextResponse.json({ error: "Sign in required." }, { status: 401 });
   }

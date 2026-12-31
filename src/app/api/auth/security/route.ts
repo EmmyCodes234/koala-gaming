@@ -14,7 +14,7 @@ export async function POST(req: NextRequest) {
   if (!isSameOriginRequest(req)) {
     return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
   }
-  const user = await getCurrentUser();
+  const user = await getCurrentUser(req);
   if (!user) {
     return NextResponse.json({ error: "Sign in required." }, { status: 401 });
   }
@@ -89,7 +89,7 @@ export async function POST(req: NextRequest) {
           text: msg.text,
         });
       }
-      const response = NextResponse.json({ ok: true });
+      const response = NextResponse.json({ ok: true, token: res.token });
       return attachSessionCookie(response, res.token, isHttps);
     }
 

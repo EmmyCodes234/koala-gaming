@@ -1,10 +1,10 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { KOALA_BOTS } from "@/lib/scrabbleData";
 import { getUserBotProgress, type BotMasteryEntry } from "@/server/gameStore";
 import { getCurrentUser } from "@/server/httpAuth";
 
-export async function GET() {
-  const user = await getCurrentUser();
+export async function GET(req: NextRequest) {
+  const user = await getCurrentUser(req);
   if (!user) {
     const empty: Record<string, BotMasteryEntry> = {};
     for (const b of KOALA_BOTS) {

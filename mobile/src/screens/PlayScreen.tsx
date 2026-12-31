@@ -1,92 +1,175 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  View, Text, StyleSheet, Pressable, ScrollView, TextInput, Image, ActivityIndicator,
+  View, Text, StyleSheet, Pressable, ScrollView, TextInput, ActivityIndicator,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/RootNavigator';
-import { API_BASE, apiFetch } from '@/api/client';
+import * as Clipboard from 'expo-clipboard';
+import { apiFetch, API_BASE } from '@/api/client';
 import { useAuth } from '@/auth/AuthContext';
 import { colors, fonts } from '@/theme/tokens';
+import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import { AppHeader } from '@/components/AppHeader';
-import { MiniBoard } from '@/components/MiniBoard';
-import { formatGameFormatLine, formatChallengeRuleLabel } from '@/lib/gameFormat';
+import { PlayerAvatar } from '@/components/PlayerAvatar';
+import { CountryFlag } from '@/components/CountryFlag';
+import { BadgeArt } from '@/components/BadgeArt';
+import { TrophyTileIcon, ClockTileIcon, XIcon } from '@/components/TileIcons';
+import { SeekSheet, type SeekAudience, type VegasTermsInput } from '@/components/SeekSheet';
+import {
+  formatChallengeRuleShort, getEloDelta, DEFAULT_RATING, CHALLENGE_RULES, type ChallengeRuleId,
+} from '@/lib/gameFormat';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'PlayHub'>;
 
-type BoardTile = { letter: string; points: number; isBlank?: boolean };
-type BoardMap = Record<string, BoardTile>;
-type WatchCard = {
-  id: string; mode: string; dictionary: string; minutesPerSide: number;
-  playerOne: { name: string; handle: string; avatarUrl: string; rating: number; score: number };
-  playerTwo: { name: string; handle: string; avatarUrl: string; rating: number; score: number };
-  lastMoveWord?: string; lastMovePoints?: number; viewerCount: number;
-  board: BoardMap; lastWordKeys: string[];
-};
+type WatchCard = { id: string };
 type ActiveGame = {
   id: string; dictionary: string; minutesPerSide: number; status: string; turnIndex: number;
   playerOne: { name: string; handle: string; score: number; rating: number };
-  playerTwo: { name: string; handle: string; score: number; rating: number };
+  playerTwo: { name: string; handle: string; avatarUrl: string; countryCode: string; score: number; rating: number };
 };
 type Seek = {
-  id: string; creatorUserId: string; hostName: string; hostHandle: string; avatarUrl: string;
-  rating: number; dictionary: string; minutesPerSide: number; challengeRule: string;
-  rated: boolean; targetHandle?: string; createdAt: number;
+  id: string; creatorUserId: string; hostName: string; hostHandle: string; avatarUrl: string; countryCode: string;
+  rating: number; dictionary: string; minutesPerSide: number; overtimeMinutes?: number; incrementSec?: number;
+  challengeRule: string; rated: boolean; vegasScoring?: boolean;
+  vegasTerms?: { stakeKobo: number; biggieValueKobo: number; bestOf: number } | null;
+  targetUserId?: string; targetHandle?: string; createdAt: number;
 };
-type ChatMsg = { id: string; sender: string; handle: string; avatarUrl: string; text: string; time: string };
-type Player = { id: string; handle: string; fullName: string; avatarUrl: string; countryCode: string; rating?: number; ratings?: Record<string, number>; online?: boolean };
-type HostedEvent = {
-  id: string; slug: string; name: string; status: string; startsAt: number; kind: string; where: string;
+type ChatMsg = {
+  id: string; sender: string; handle: string; avatarUrl: string; countryCode: string;
+  highestBadgeId?: string; isFoundingPlayer?: boolean; text: string; time: string;
 };
-type Noticeboard = {
-  nextUp: { tournamentName: string; line: string; slug: string; ctaLabel: string } | null;
-  onNow: HostedEvent[]; tonight: HostedEvent[]; thisWeek: HostedEvent[]; entryCounts: Record<string, number>;
+type Player = {
+  id: string; handle: string; fullName: string; avatarUrl: string; countryCode: string;
+  ratings?: { cswRapid?: number }; online?: boolean; isFoundingPlayer?: boolean; highestBadgeId?: string;
+  achievements?: Array<{ badgeId: string }>;
+};
+type NextUpItem = {
+  eyebrow?: string; line: string; href: string; ctaLabel: string; urgency: number; moreCount: number;
 };
 
-const DICTS = ['CSW24', 'NWL23'] as const;
-const TIMES = [3, 5, 10, 20] as const;
-const RULES = [
-  { id: 'void', label: 'Void' },
-  { id: 'single', label: 'Single' },
-  { id: 'double', label: 'Double' },
-  { id: 'five', label: '+5pt' },
-] as const;
-
-function avatarUrl(url?: string | null): string | undefined {
-  if (!url) return undefined;
-  return url.startsWith('/') ? `${API_BASE}${url}` : url;
+function fmtNaira(kobo: number): string {
+  return `₦${new Intl.NumberFormat('en-NG', { maximumFractionDigits: 0 }).format(kobo / 100)}`;
 }
 
-function fmtTime(ts: number): string {
-  const d = new Date(ts);
-  const today = new Date();
-  const sameDay = d.toDateString() === today.toDateString();
-  const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  if (sameDay) return `Today ${time}`;
-  return `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })} ${time}`;
+// Tiny flair token standing in for web BadgeMedal/FoundingBadge at 15-17px.
+function Flair({ player, size = 16 }: { player: { isFoundingPlayer?: boolean; highestBadgeId?: string }; size?: number }) {
+  if (player.isFoundingPlayer) {
+    return (
+      <View style={{ width: size + 1, height: size + 1, borderRadius: (size + 1) / 2, backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+        <Text style={{ color: '#181715', fontSize: 9, fontFamily: fonts.extraBold, lineHeight: 10 }}>★</Text>
+      </View>
+    );
+  }
+  if (player.highestBadgeId) {
+    return <BadgeArt badgeId={player.highestBadgeId} size={size} />;
+  }
+  return null;
+}
+
+// Seasonal strip (web SantaCard): only through the Dec 1–25 event window.
+function SantaStrip({ navigation }: { navigation: any }) {
+  const colors = useKoalaColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const [status, setStatus] = useState<{ today: { liveGameId: string | null; complete: boolean } | null; liveGameId: string | null; canStart: boolean } | null>(null);
+
+  useEffect(() => {
+    const day = new Date().toISOString().slice(0, 10);
+    if (day < '2026-12-01' || day > '2026-12-25') return;
+    let active = true;
+    void apiFetch<any>('/api/santa/status')
+      .then((data) => { if (active && data) setStatus(data); })
+      .catch(() => null);
+    return () => { active = false; };
+  }, []);
+
+  const day = new Date().toISOString().slice(0, 10);
+  if (day < '2026-12-01' || day > '2026-12-25' || !status) return null;
+
+  const live = Boolean(status.today?.liveGameId);
+  const taken = Boolean(status.today?.complete);
+  const canStart = Boolean(status.canStart);
+  const badge = live ? 'Series live' : taken ? 'Door closed' : canStart ? 'Door open' : 'Opens 14 Dec';
+  const copy = live
+    ? 'Your series is waiting to be resumed.'
+    : taken
+      ? 'Come back tomorrow for the next door.'
+      : 'One series a day. First to three, five minutes a side, unrated.';
+
+  return (
+    <Pressable
+      style={styles.santaCard}
+      onPress={() => {
+        if (live && status.today?.liveGameId) navigation.navigate('Game', { gameId: status.today.liveGameId });
+        else (navigation as any).getParent?.()?.navigate('Bots');
+      }}
+    >
+      <View style={styles.santaRow}>
+        <PlayerAvatar src="/avatars/bot-santa.png" name="Santa Koalaus" size={40} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <View style={styles.santaTitleRow}>
+            <Text style={styles.santaTitle}>Santa's Twelve Doors</Text>
+            <View style={[
+              styles.santaBadge,
+              live ? styles.santaBadgeLive : canStart ? styles.santaBadgeOpen : styles.santaBadgeMuted,
+            ]}>
+              <Text style={[
+                styles.santaBadgeText,
+                live ? styles.santaBadgeTextLive : canStart ? styles.santaBadgeTextOpen : styles.santaBadgeTextMuted,
+              ]}>
+                {badge}
+              </Text>
+            </View>
+          </View>
+          <Text style={styles.santaCopy}>{copy}</Text>
+        </View>
+      </View>
+      <View style={styles.santaCta}>
+        <Text style={styles.santaCtaText}>{live ? 'Resume' : canStart ? 'Face Santa' : 'View doors'} →</Text>
+      </View>
+    </Pressable>
+  );
 }
 
 export function PlayScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
+  const colors = useKoalaColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { user } = useAuth();
+
   const [dictionary, setDictionary] = useState<'CSW24' | 'NWL23'>('CSW24');
   const [minutes, setMinutes] = useState<number>(10);
   const [challengeRule, setChallengeRule] = useState<string>('void');
   const [rated, setRated] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [vegasScoring, setVegasScoring] = useState(false);
+  const [vegasBestOf, setVegasBestOf] = useState(7);
+  const [vegasStakeNaira, setVegasStakeNaira] = useState('50000');
+  const [vegasBiggieNaira, setVegasBiggieNaira] = useState('5000');
 
-  const [liveGames, setLiveGames] = useState<WatchCard[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [seekNotice, setSeekNotice] = useState<string | null>(null);
+
+  const [liveCount, setLiveCount] = useState(0);
   const [myGames, setMyGames] = useState<ActiveGame[]>([]);
   const [seeks, setSeeks] = useState<Seek[]>([]);
   const [matchedGameId, setMatchedGameId] = useState<string | null>(null);
   const [chat, setChat] = useState<ChatMsg[]>([]);
   const [chatText, setChatText] = useState('');
+  const [socialTab, setSocialTab] = useState<'players' | 'chat'>('chat');
+  const [playerSearch, setPlayerSearch] = useState('');
+  const [searchingPlayers, setSearchingPlayers] = useState(false);
+  const [extraPlayers, setExtraPlayers] = useState<Player[]>([]);
   const [players, setPlayers] = useState<Player[]>([]);
-  const [board, setBoard] = useState<Noticeboard | null>(null);
-  const [challengeInput, setChallengeInput] = useState('');
-  const [suggestions, setSuggestions] = useState<Player[]>([]);
+  const [gamesPlayed, setGamesPlayed] = useState(0);
+  const [nextUp, setNextUp] = useState<NextUpItem | null>(null);
+
+  const [seekSheetOpen, setSeekSheetOpen] = useState(false);
+  const [seekAudience, setSeekAudience] = useState<SeekAudience>('anyone');
+  const [seekTargetHandle, setSeekTargetHandle] = useState<string | undefined>(undefined);
+  const [sheetError, setSheetError] = useState<string | null>(null);
+
   const prefsAppliedRef = useRef(false);
   const chatScrollRef = useRef<any>(null);
 
@@ -100,24 +183,28 @@ export function PlayScreen({ navigation }: Props) {
   }), [dictionary, minutes, challengeRule, rated]);
 
   const loadAll = useCallback(async () => {
-    const [gamesRes, seeksRes, chatRes, meRes, boardRes] = await Promise.allSettled([
+    const [gamesRes, seeksRes, chatRes, meRes, nextUpRes] = await Promise.allSettled([
       apiFetch<any>('/api/games'),
       apiFetch<any>('/api/seeks'),
       apiFetch<any>('/api/chat/lobby'),
-      apiFetch<any>('/api/auth/me?lite=1&players=1'),
-      apiFetch<any>('/api/tournaments'),
+      apiFetch<any>('/api/auth/me?players=1'),
+      apiFetch<any>('/api/tournaments/next-up'),
     ]);
     if (gamesRes.status === 'fulfilled') {
-      setLiveGames(gamesRes.value.liveWatchGames ?? []);
+      setLiveCount((gamesRes.value.liveWatchGames ?? []).length);
       setMyGames(gamesRes.value.userActiveGames ?? []);
     }
     if (seeksRes.status === 'fulfilled') {
       setSeeks(seeksRes.value.seeks ?? []);
       setMatchedGameId(seeksRes.value.matchedGameId ?? null);
     }
-    if (chatRes.status === 'fulfilled') setChat(chatRes.value.messages ?? []);
+    if (chatRes.status === 'fulfilled') {
+      setChat(chatRes.value.messages ?? []);
+      setTimeout(() => chatScrollRef.current?.scrollToEnd?.({ animated: false }), 60);
+    }
     if (meRes.status === 'fulfilled') {
       setPlayers((meRes.value.onlinePlayers ?? []) as Player[]);
+      setGamesPlayed(meRes.value.stats?.gamesPlayed ?? 0);
       if (!prefsAppliedRef.current && meRes.value.user?.preferences) {
         prefsAppliedRef.current = true;
         const p = meRes.value.user.preferences;
@@ -127,7 +214,7 @@ export function PlayScreen({ navigation }: Props) {
         if (typeof p.defaultRated === 'boolean') setRated(p.defaultRated);
       }
     }
-    if (boardRes.status === 'fulfilled') setBoard(boardRes.value as Noticeboard);
+    if (nextUpRes.status === 'fulfilled') setNextUp(nextUpRes.value.nextUp ?? null);
   }, []);
 
   useFocusEffect(
@@ -138,28 +225,39 @@ export function PlayScreen({ navigation }: Props) {
     }, [loadAll]),
   );
 
+  // Server player suggestions for the roster search (web usePlayerSearch).
   useEffect(() => {
-    chatScrollRef.current?.scrollToEnd?.({ animated: true });
-  }, [chat.length]);
-
-  // Player search suggestions for direct challenges (web usePlayerSearch)
-  useEffect(() => {
-    const term = challengeInput.trim().replace(/^@/, '');
-    if (term.length < 2) { setSuggestions([]); return; }
+    const term = playerSearch.trim();
+    if (term.length < 2) { setExtraPlayers([]); setSearchingPlayers(false); return; }
     let cancelled = false;
+    setSearchingPlayers(true);
     const t = setTimeout(async () => {
       try {
         const data = await apiFetch<{ players: Player[] }>(`/api/players?q=${encodeURIComponent(term)}`);
-        if (!cancelled) setSuggestions((data.players ?? []).slice(0, 5));
+        if (!cancelled) setExtraPlayers(data.players ?? []);
       } catch {
-        if (!cancelled) setSuggestions([]);
+        if (!cancelled) setExtraPlayers([]);
       }
+      if (!cancelled) setSearchingPlayers(false);
     }, 250);
     return () => { cancelled = true; clearTimeout(t); };
-  }, [challengeInput]);
+  }, [playerSearch]);
+
+  function goAuth(route: 'Login' | 'Signup') {
+    (navigation as any).getParent?.()?.getParent?.()?.navigate?.(route);
+  }
+
+  function openSeekSetup(audience: SeekAudience, targetHandle?: string) {
+    if (!user && audience === 'anyone') { goAuth('Signup'); return; }
+    setActionError(null);
+    setSheetError(null);
+    setSeekAudience(audience);
+    setSeekTargetHandle(targetHandle);
+    setSeekSheetOpen(true);
+  }
 
   async function quickStart() {
-    setBusy(true); setNotice(null);
+    setBusy(true); setActionError(null);
     try {
       const data = await apiFetch<{ gameId: string }>('/api/games', {
         method: 'POST',
@@ -167,32 +265,59 @@ export function PlayScreen({ navigation }: Props) {
       });
       navigation.navigate('Game', { gameId: data.gameId });
     } catch (e: any) {
-      if (e?.data?.gameId) {
-        navigation.navigate('Game', { gameId: e.data.gameId });
-      } else {
-        setNotice(e?.message || 'Could not start a quick match.');
-      }
+      if (e?.data?.gameId) navigation.navigate('Game', { gameId: e.data.gameId });
+      else setActionError(e?.message || 'Could not start a quick match.');
     } finally { setBusy(false); }
   }
 
-  async function openTable(targetHandle?: string) {
-    setBusy(true); setNotice(null);
+  async function publishSeek(targetHandle?: string, vegasTerms?: VegasTermsInput | null) {
+    if (!user) { setSeekSheetOpen(false); goAuth('Signup'); return; }
+    setBusy(true); setSheetError(null);
     try {
       await apiFetch('/api/seeks', {
         method: 'POST',
-        body: JSON.stringify({ ...setupPayload(), ...(targetHandle ? { targetHandle } : {}) }),
+        body: JSON.stringify({
+          ...setupPayload(),
+          ...(vegasScoring ? { vegasScoring: true, ...(vegasTerms ? { vegasTerms } : {}) } : {}),
+          ...(targetHandle ? { targetHandle } : {}),
+        }),
       });
-      setNotice(targetHandle ? `Challenge sent to @${targetHandle}.` : 'Table open — waiting for an opponent.');
-      setChallengeInput('');
-      setSuggestions([]);
+      setSeekSheetOpen(false);
+      setSeekNotice(targetHandle
+        ? `Direct challenge sent to @${targetHandle.replace(/^@/, '')}.`
+        : 'Your seek is live — anyone online can join.');
       void loadAll();
     } catch (e: any) {
-      setNotice(e?.message || 'Could not open a table.');
+      setSheetError(e?.message || 'Could not publish this table.');
+    } finally { setBusy(false); }
+  }
+
+  async function createInviteLink() {
+    setBusy(true); setSheetError(null);
+    try {
+      const data = await apiFetch<{ gameId: string; inviteToken?: string }>('/api/games', {
+        method: 'POST',
+        body: JSON.stringify({
+          mode: 'friend',
+          ...setupPayload(),
+          ...(vegasScoring ? { vegasScoring: true } : {}),
+        }),
+      });
+      setSeekSheetOpen(false);
+      if (data.gameId) {
+        const path = `/game/${data.gameId}?join=1${data.inviteToken ? `&invite=${encodeURIComponent(data.inviteToken)}` : ''}`;
+        try { await Clipboard.setStringAsync(`${API_BASE}${path}`); } catch { /* ignore clipboard denial */ }
+        navigation.navigate('Game', { gameId: data.gameId });
+      }
+    } catch (e: any) {
+      setSheetError(e?.data?.gameId ? null : (e?.message || 'Could not create a friend table.'));
+      if (e?.data?.gameId) navigation.navigate('Game', { gameId: e.data.gameId });
     } finally { setBusy(false); }
   }
 
   async function acceptSeek(seek: Seek) {
-    setBusy(true); setNotice(null);
+    if (!user) { goAuth('Signup'); return; }
+    setBusy(true); setActionError(null);
     try {
       const data = await apiFetch<{ gameId: string }>(`/api/seeks/${encodeURIComponent(seek.id)}/accept`, {
         method: 'POST',
@@ -200,55 +325,210 @@ export function PlayScreen({ navigation }: Props) {
       });
       navigation.navigate('Game', { gameId: data.gameId });
     } catch (e: any) {
-      setNotice(e?.message || 'Could not join that table.');
+      setActionError(e?.message || 'Could not join that table.');
       void loadAll();
     } finally { setBusy(false); }
   }
 
   async function cancelSeek(seekId: string) {
-    setBusy(true);
     try {
       await apiFetch(`/api/seeks?id=${encodeURIComponent(seekId)}`, { method: 'DELETE' });
       void loadAll();
     } catch (e: any) {
-      setNotice(e?.message || 'Could not cancel table.');
-    } finally { setBusy(false); }
+      setActionError(e?.message || 'Could not cancel table.');
+    }
   }
 
   async function sendChat() {
     const text = chatText.trim();
     if (!text || busy) return;
+    if (!user) { goAuth('Login'); return; }
     setChatText('');
     try {
       await apiFetch('/api/chat/lobby', { method: 'POST', body: JSON.stringify({ text }) });
-      void loadAll();
+      await loadAll();
+      setTimeout(() => chatScrollRef.current?.scrollToEnd?.({ animated: true }), 80);
     } catch (e: any) {
-      setNotice(e?.message || 'Could not send message.');
+      setChatText(text);
+      setActionError(e?.message || 'Could not send message.');
     }
   }
 
-  const chipRow = (items: Array<{ key: string; label: string }>, value: string, onPick: (k: string) => void) => (
-    <View style={styles.chipRow}>
-      {items.map((it) => (
-        <Pressable key={it.key} style={[styles.chip, value === it.key && styles.chipOn]} onPress={() => onPick(it.key)}>
-          <Text style={[styles.chipText, value === it.key && styles.chipTextOn]}>{it.label}</Text>
-        </Pressable>
-      ))}
-    </View>
-  );
+  const toggleDict = () => setDictionary((d) => (d === 'CSW24' ? 'NWL23' : 'CSW24'));
+  const toggleRule = () => {
+    const idx = CHALLENGE_RULES.indexOf(challengeRule as ChallengeRuleId);
+    setChallengeRule(CHALLENGE_RULES[(idx + 1) % CHALLENGE_RULES.length] ?? 'void');
+  };
 
-  const upcoming = board ? [...board.onNow, ...board.tonight, ...board.thisWeek].slice(0, 4) : [];
+  const myRating = user?.ratings?.cswRapid ?? DEFAULT_RATING;
+  const onlineCount = players.filter((p) => p.online).length;
+
+  // Web ordering: direct challenges to you pin on top; others' direct seeks hidden.
+  const orderedSeeks = useMemo(() => {
+    const directToMe = user
+      ? seeks.filter((s) => s.targetUserId === user.id && s.creatorUserId !== user.id)
+      : [];
+    return [
+      ...directToMe,
+      ...seeks.filter(
+        (s) => !directToMe.includes(s) && (!s.targetUserId || s.targetUserId === user?.id || s.creatorUserId === user?.id),
+      ),
+    ];
+  }, [seeks, user?.id]);
+
+  const roster = useMemo(() => {
+    const term = playerSearch.trim().toLowerCase();
+    return [...players]
+      .sort((a, b) => Number(b.online ?? false) - Number(a.online ?? false))
+      .filter((p) => !term || p.fullName.toLowerCase().includes(term) || p.handle.toLowerCase().includes(term));
+  }, [players, playerSearch]);
+
+  const extras = useMemo(() => {
+    const ids = new Set(players.map((p) => p.id));
+    return extraPlayers.filter((p) => !ids.has(p.id));
+  }, [extraPlayers, players]);
+
+  const nextUpEyebrow = nextUp
+    ? (nextUp.eyebrow ?? (nextUp.urgency >= 95 ? 'Live now'
+      : nextUp.urgency >= 90 ? 'Your move'
+      : nextUp.urgency >= 70 ? 'Result filed'
+      : nextUp.urgency >= 60 ? 'Round in progress'
+      : nextUp.urgency >= 40 ? "You're entered" : 'Update'))
+    : '';
+
+  function openNextUp() {
+    if (!nextUp) return;
+    const t = /\/tournaments\/([^/?#]+)/.exec(nextUp.href);
+    if (t) { navigation.navigate('TournamentDetail', { slug: decodeURIComponent(t[1]) }); return; }
+    const g = /\/game\/([^/?#]+)/.exec(nextUp.href);
+    if (g) { navigation.navigate('Game', { gameId: decodeURIComponent(g[1]) }); return; }
+    navigation.navigate('Tournaments');
+  }
+
+  const rosterRow = (p: Player) => {
+    const isSelf = user?.id === p.id;
+    return (
+      <View key={p.id} style={styles.rosterRow}>
+        <View style={styles.rosterLeft}>
+          <PlayerAvatar src={p.avatarUrl} name={p.fullName} size={32} statusDot={p.online ? 'online' : null} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <View style={styles.rosterNameRow}>
+              <Text numberOfLines={1} style={styles.rosterHandle}>{isSelf ? 'You' : `@${p.handle}`}</Text>
+              {!isSelf ? <CountryFlag code={p.countryCode} size={13} /> : null}
+              <Flair player={p} size={16} />
+            </View>
+            <Text numberOfLines={1} style={styles.rosterMeta}>
+              {isSelf ? `@${p.handle}` : p.fullName} · {p.ratings?.cswRapid ?? DEFAULT_RATING}
+            </Text>
+          </View>
+        </View>
+        {isSelf ? (
+          <View style={styles.youPill}><Text style={styles.youPillText}>You</Text></View>
+        ) : (
+          <Pressable style={styles.challengePill} onPress={() => openSeekSetup('direct', p.handle)}>
+            <Text style={styles.challengePillText}>Challenge</Text>
+          </Pressable>
+        )}
+      </View>
+    );
+  };
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top + 6 }]}>
+    <View style={[styles.container, { paddingTop: insets.top }]}>
       <AppHeader navigation={navigation} />
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View style={styles.column}>
-          <Text style={styles.pageTitle}>Play</Text>
-          <Text style={styles.pageSub}>Quick match, open tables, and live boards.</Text>
 
-          {notice ? (
-            <View style={styles.noticeBanner}><Text style={styles.noticeText}>{notice}</Text></View>
+          {/* AccountStrip + links (web LobbyClient top row) */}
+          <View style={styles.accountRow}>
+            {user ? (
+              <View style={styles.accountLeft}>
+                <PlayerAvatar src={user.avatarUrl} name={user.fullName} size={38} statusDot="online" />
+                <View style={styles.accountTexts}>
+                  <View style={styles.accountNameRow}>
+                    <Text numberOfLines={1} style={styles.accountName}>{user.fullName}</Text>
+                    <CountryFlag code={user.countryCode} size={15} />
+                  </View>
+                  <Text style={styles.accountHandle}>@{user.handle}</Text>
+                </View>
+              </View>
+            ) : (
+              <View style={styles.accountLeft}>
+                <Text style={styles.readyText}>Ready for a game?</Text>
+                <Pressable
+                  style={({ pressed }) => [styles.createAcctBtn, pressed && styles.btnPressed2]}
+                  onPress={() => goAuth('Signup')}
+                >
+                  <Text style={styles.createAcctText}>Create account</Text>
+                </Pressable>
+              </View>
+            )}
+            <View style={styles.topLinks}>
+              <Pressable style={styles.topLinkBtn} onPress={() => navigation.navigate('Tournaments')} hitSlop={8}>
+                <TrophyTileIcon size={14} color={colors.goldInk} />
+                <Text style={styles.topLinkText}>Tournaments</Text>
+              </Pressable>
+              <Pressable style={styles.topLinkBtn} onPress={() => navigation.navigate('Ranks')} hitSlop={8}>
+                <Text style={styles.topLinkText}>Ranks</Text>
+              </Pressable>
+              {user ? (
+                <Pressable style={styles.ratingPill} onPress={() => navigation.navigate('Profile')} hitSlop={8}>
+                  <ClockTileIcon size={13} color={colors.muted} />
+                  <Text style={styles.ratingPillMain}>{myRating} Rapid</Text>
+                  <Text style={styles.ratingPillDot}>·</Text>
+                  <Text style={styles.ratingPillGames}>{gamesPlayed} Games</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          </View>
+
+          {actionError ? (
+            <View style={styles.errorBanner}>
+              <Text style={styles.errorBannerText}>{actionError}</Text>
+              <Pressable onPress={() => setActionError(null)} hitSlop={8} accessibilityLabel="Dismiss error">
+                <XIcon size={13} color={colors.ink} />
+              </Pressable>
+            </View>
+          ) : null}
+
+          {user && nextUp ? (
+            <View style={styles.nextUpCard}>
+              <View style={styles.nextUpRow}>
+                <View style={styles.nextUpLeft}>
+                  <View style={styles.nextUpIconBox}>
+                    <TrophyTileIcon size={18} color="#f5c642" />
+                  </View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <View style={styles.nextUpEyebrowRow}>
+                      <View style={[styles.nextUpDot, { backgroundColor: nextUp.urgency >= 90 ? '#4ee2a4' : '#f5c642' }]} />
+                      <Text style={styles.nextUpEyebrow}>{nextUpEyebrow}</Text>
+                    </View>
+                    <Text style={styles.nextUpLine}>{nextUp.line}</Text>
+                    {nextUp.moreCount > 0 ? (
+                      <Pressable onPress={() => navigation.navigate('Tournaments')} hitSlop={6}>
+                        <Text style={styles.nextUpMore}>
+                          {nextUp.moreCount} more event{nextUp.moreCount === 1 ? '' : 's'}
+                        </Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                </View>
+                <Pressable style={({ pressed }) => [styles.nextUpCta, pressed && styles.btnPressed2]} onPress={openNextUp}>
+                  <Text style={styles.nextUpCtaText}>{nextUp.ctaLabel}</Text>
+                </Pressable>
+              </View>
+            </View>
+          ) : null}
+
+          <SantaStrip navigation={navigation} />
+
+          {seekNotice ? (
+            <View style={styles.seekNotice}>
+              <Text style={styles.seekNoticeText}>{seekNotice}</Text>
+              <Pressable onPress={() => setSeekNotice(null)} hitSlop={8}>
+                <Text style={styles.seekNoticeDismiss}>Dismiss</Text>
+              </Pressable>
+            </View>
           ) : null}
 
           {matchedGameId ? (
@@ -262,107 +542,179 @@ export function PlayScreen({ navigation }: Props) {
             </Pressable>
           ) : null}
 
-          {myGames.length > 0 ? (
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Your games</Text>
-              {myGames.map((g) => (
-                <Pressable key={g.id} style={styles.rowCard} onPress={() => navigation.navigate('Game', { gameId: g.id })}>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text numberOfLines={1} style={styles.rowTitle}>{g.playerOne.name} vs {g.playerTwo.name}</Text>
-                    <Text style={styles.rowSub}>{g.playerOne.score} – {g.playerTwo.score} · {g.status === 'waiting' ? 'Waiting' : 'Live'} · {g.dictionary}</Text>
-                  </View>
-                  <Text style={styles.rowCta}>{g.turnIndex === 0 || g.turnIndex === 1 ? 'Resume →' : ''}</Text>
+          {/* Quick match */}
+          <View style={styles.panel}>
+            <View style={styles.quickPad}>
+              <View style={styles.quickHead}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={styles.kicker}>Quick match</Text>
+                  <Text style={styles.panelTitle}>Play online</Text>
+                </View>
+                <Pressable onPress={() => (navigation as any).getParent?.()?.navigate('Watch')} hitSlop={8}>
+                  <Text style={styles.liveLink}>{liveCount} live to watch</Text>
                 </Pressable>
-              ))}
-            </View>
-          ) : null}
+              </View>
+              <Text style={styles.panelSub}>Paired with an open table when one fits, otherwise a calibrated Koala.</Text>
 
-          {board?.nextUp ? (
-            <Pressable
-              style={styles.nextUpCard}
-              onPress={() => navigation.navigate('TournamentDetail', { slug: board.nextUp!.slug })}
-            >
-              <Text style={styles.nextUpEyebrow}>UP NEXT</Text>
-              <Text style={styles.nextUpTitle}>{board.nextUp.tournamentName}</Text>
-              <Text style={styles.nextUpLine}>{board.nextUp.line}</Text>
-              <Text style={styles.nextUpCta}>{board.nextUp.ctaLabel} →</Text>
-            </Pressable>
-          ) : null}
+              <View style={styles.settingsStack}>
+                <View style={styles.settingRow}>
+                  <Text style={styles.settingLabel}>Dictionary</Text>
+                  <Pressable style={styles.toggleBtn} onPress={toggleDict} accessibilityLabel="Switch dictionary">
+                    <View style={styles.lexBadge}><Text style={styles.lexBadgeText}>{dictionary}</Text></View>
+                  </Pressable>
+                </View>
+                <View style={styles.settingRow}>
+                  <Text style={styles.settingLabel}>Challenge</Text>
+                  <Pressable style={styles.ruleBtn} onPress={toggleRule} accessibilityLabel="Switch challenge rule">
+                    <Text style={styles.ruleBtnText}>{formatChallengeRuleShort(challengeRule)}</Text>
+                  </Pressable>
+                </View>
+              </View>
 
-          {/* Quick match setup */}
-          <View style={styles.setupCard}>
-            <Text style={styles.label}>DICTIONARY</Text>
-            {chipRow(DICTS.map((d) => ({ key: d, label: d })), dictionary, (k) => setDictionary(k as any))}
-            <Text style={[styles.label, { marginTop: 14 }]}>MINUTES PER SIDE</Text>
-            {chipRow(TIMES.map((t) => ({ key: String(t), label: String(t) })), String(minutes), (k) => setMinutes(Number(k)))}
-            <Text style={[styles.label, { marginTop: 14 }]}>CHALLENGE RULE</Text>
-            {chipRow(RULES.map((r) => ({ key: r.id, label: r.label })), challengeRule, (k) => setChallengeRule(k))}
-            <Text style={[styles.label, { marginTop: 14 }]}>MODE</Text>
-            {chipRow([{ key: 'rated', label: 'Rated' }, { key: 'casual', label: 'Casual' }], rated ? 'rated' : 'casual', (k) => setRated(k === 'rated'))}
+              <View style={styles.timeRow}>
+                {[{ m: 10, label: '10 min' }, { m: 5, label: '5 min' }, { m: 3, label: '3 min' }].map((item) => {
+                  const active = minutes === item.m;
+                  return (
+                    <Pressable
+                      key={item.m}
+                      style={[styles.timeBtn, active && styles.timeBtnActive]}
+                      onPress={() => setMinutes(item.m)}
+                      accessibilityState={active ? { selected: true } : {}}
+                    >
+                      <Text style={[styles.timeBtnText, active && styles.timeBtnTextActive]}>{item.label}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
 
-            <Pressable style={[styles.amberCta, busy && styles.btnDisabled]} onPress={quickStart} disabled={busy}>
-              {busy ? <ActivityIndicator color="#181715" /> : <Text style={styles.amberCtaText}>QUICK MATCH</Text>}
-            </Pressable>
-            <Pressable style={[styles.slateCta, busy && styles.btnDisabled]} onPress={() => void openTable()} disabled={busy}>
-              <Text style={styles.slateCtaText}>Open a table</Text>
-            </Pressable>
-
-            <Text style={[styles.label, { marginTop: 18 }]}>CHALLENGE A PLAYER</Text>
-            <View style={styles.challengeRow}>
-              <TextInput
-                value={challengeInput}
-                onChangeText={setChallengeInput}
-                placeholder="@handle"
-                placeholderTextColor={colors.faint}
-                style={styles.challengeInput}
-                autoCapitalize="none"
-                autoCorrect={false}
-              />
               <Pressable
-                style={[styles.challengeBtn, busy && styles.btnDisabled]}
-                onPress={() => void openTable(challengeInput.trim().replace(/^@/, ''))}
-                disabled={busy || challengeInput.trim().length < 2}
+                style={({ pressed }) => [styles.startBtn, busy && styles.btnDisabled, pressed && styles.btnPressed2]}
+                onPress={() => void quickStart()}
+                disabled={busy}
               >
-                <Text style={styles.challengeBtnText}>Challenge</Text>
+                {busy ? <ActivityIndicator color="#181715" /> : <Text style={styles.startBtnText}>Start Game</Text>}
               </Pressable>
             </View>
-            {suggestions.length > 0 ? (
-              <View style={styles.suggestBox}>
-                {suggestions.map((p) => (
-                  <Pressable key={p.id} style={styles.suggestRow} onPress={() => { setChallengeInput(p.handle); setSuggestions([]); }}>
-                    {avatarUrl(p.avatarUrl) ? <Image source={{ uri: avatarUrl(p.avatarUrl) }} style={styles.suggestAvatar} /> : <View style={[styles.suggestAvatar, styles.avatarFallback]}><Text style={styles.avatarFallbackText}>{p.handle.slice(0, 1).toUpperCase()}</Text></View>}
-                    <Text style={styles.suggestName}>{p.fullName}</Text>
-                    <Text style={styles.suggestHandle}>@{p.handle}</Text>
-                  </Pressable>
-                ))}
+
+            <View style={styles.secondaryWrap}>
+              <View style={styles.secondaryRow}>
+                <Pressable
+                  style={styles.secondaryBtn}
+                  onPress={() => (navigation as any).getParent?.()?.navigate('Bots')}
+                  disabled={busy}
+                >
+                  <Text style={styles.secondaryBtnText}>Play a koala</Text>
+                </Pressable>
+                <Pressable style={styles.secondaryBtn} onPress={() => openSeekSetup('direct')} disabled={busy}>
+                  <Text style={styles.secondaryBtnText}>Challenge a friend</Text>
+                </Pressable>
+                <Pressable style={styles.secondaryBtn} onPress={() => openSeekSetup('anyone')} disabled={busy}>
+                  <Text style={styles.secondaryBtnText}>Open a table</Text>
+                </Pressable>
               </View>
-            ) : null}
+            </View>
+          </View>
+
+          {/* Your games */}
+          <View style={[styles.panel, { marginTop: 16 }]}>
+            <View style={styles.panelHeader}>
+              <Text style={styles.panelHeaderTitle}>Your games</Text>
+              <Text style={styles.panelHeaderCount}>{myGames.length}</Text>
+            </View>
+            {!user ? (
+              <View style={styles.signedOutRow}>
+                <Text style={styles.signedOutText}>Sign in to keep your games and ratings.</Text>
+                <Pressable onPress={() => goAuth('Login')} hitSlop={8}>
+                  <Text style={styles.signInLink}>Sign in</Text>
+                </Pressable>
+              </View>
+            ) : myGames.length === 0 ? (
+              <View style={styles.emptyPad}>
+                <Text style={styles.emptyText}>No active games yet — your next board is one Start away.</Text>
+              </View>
+            ) : (
+              myGames.map((g, i) => (
+                <Pressable
+                  key={g.id}
+                  style={[styles.gameRow, i === myGames.length - 1 && styles.rowLast]}
+                  onPress={() => navigation.navigate('Game', { gameId: g.id })}
+                >
+                  <View style={styles.gameRowLeft}>
+                    <PlayerAvatar src={g.playerTwo.avatarUrl} name={g.playerTwo.name} size={34} />
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <View style={styles.gameNameRow}>
+                        <Text numberOfLines={1} style={styles.gameTitle}>vs {g.playerTwo.name}</Text>
+                        <CountryFlag code={g.playerTwo.countryCode} size={12} />
+                      </View>
+                      <Text style={styles.gameSub}>
+                        {g.dictionary} · {g.playerOne.score}–{g.playerTwo.score} · {g.minutesPerSide}m
+                      </Text>
+                    </View>
+                  </View>
+                  <View style={styles.resumeBtn}><Text style={styles.resumeBtnText}>Resume</Text></View>
+                </Pressable>
+              ))
+            )}
           </View>
 
           {/* Open tables */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Open tables</Text>
-            {seeks.length === 0 ? (
-              <Text style={styles.emptyText}>No open tables right now. Open one above.</Text>
+          <View style={[styles.panel, { marginTop: 16 }]}>
+            <View style={styles.panelHeader}>
+              <View style={styles.panelHeaderLeft}>
+                <Text style={styles.panelHeaderTitle}>Open tables</Text>
+                <Text style={styles.panelHeaderCount}>{orderedSeeks.length}</Text>
+              </View>
+            </View>
+            {orderedSeeks.length === 0 ? (
+              <View style={styles.emptyPadLg}>
+                <Text style={styles.emptyTextLg}>No open tables right now.</Text>
+              </View>
             ) : (
-              seeks.map((s) => {
+              orderedSeeks.map((s, i) => {
                 const mine = user?.id === s.creatorUserId;
+                const delta = getEloDelta(myRating, s.rating);
                 return (
-                  <View key={s.id} style={styles.rowCard}>
-                    {avatarUrl(s.avatarUrl) ? <Image source={{ uri: avatarUrl(s.avatarUrl) }} style={styles.rowAvatar} /> : <View style={[styles.rowAvatar, styles.avatarFallback]}><Text style={styles.avatarFallbackText}>{s.hostName.slice(0, 1)}</Text></View>}
-                    <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text numberOfLines={1} style={styles.rowTitle}>{s.hostName} <Text style={styles.rowHandle}>@{s.hostHandle}</Text></Text>
-                      <Text style={styles.rowSub}>
-                        {formatGameFormatLine({ dictionary: s.dictionary, minutesPerSide: s.minutesPerSide, variant: 'Classic' })} · {formatChallengeRuleLabel(s.challengeRule)} · {s.rated ? 'Rated' : 'Casual'}
-                        {s.targetHandle ? ` · for @${s.targetHandle}` : ''}
-                      </Text>
+                  <View key={s.id} style={[styles.seekRow, i === orderedSeeks.length - 1 && styles.rowLast]}>
+                    <View style={styles.seekLeft}>
+                      <PlayerAvatar src={s.avatarUrl} name={s.hostName} size={34} />
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <View style={styles.seekNameRow}>
+                          <Text numberOfLines={1} style={styles.seekHandle}>@{s.hostHandle}</Text>
+                          <CountryFlag code={s.countryCode} size={12} />
+                          <Text style={styles.seekRating}>· {s.rating}</Text>
+                          {s.vegasScoring ? (
+                            <View style={styles.vegasBadge}><Text style={styles.vegasBadgeText}>VEGAS</Text></View>
+                          ) : null}
+                        </View>
+                        <Text style={styles.seekSub}>
+                          {`${s.dictionary} · ${s.minutesPerSide}${s.incrementSec ? `+${s.incrementSec}` : 'm'} · +${s.overtimeMinutes ?? 5}m OT · ${formatChallengeRuleShort(s.challengeRule)} · ${s.rated ? 'Rated' : 'Casual'}`}
+                          {s.vegasScoring ? (
+                            <Text style={styles.seekVegas}>
+                              {` · Vegas${s.vegasTerms ? ` · Best of ${s.vegasTerms.bestOf} · ${fmtNaira(s.vegasTerms.stakeKobo)} stake` : ''}`}
+                            </Text>
+                          ) : null}
+                          {s.targetUserId && s.creatorUserId !== user?.id
+                            ? ' · Direct to you'
+                            : s.targetHandle
+                              ? ` · Direct → @${s.targetHandle}`
+                              : ''}
+                          {!mine ? ` · +${delta.win}/-${delta.loss}` : ''}
+                        </Text>
+                      </View>
                     </View>
                     {mine ? (
-                      <Pressable style={styles.cancelBtn} onPress={() => void cancelSeek(s.id)} disabled={busy}>
+                      <Pressable
+                        style={({ pressed }) => [styles.cancelBtn, pressed && styles.btnPressed1]}
+                        onPress={() => void cancelSeek(s.id)}
+                      >
                         <Text style={styles.cancelBtnText}>Cancel</Text>
                       </Pressable>
                     ) : (
-                      <Pressable style={styles.joinBtn} onPress={() => void acceptSeek(s)} disabled={busy}>
+                      <Pressable
+                        style={({ pressed }) => [styles.joinBtn, pressed && styles.btnPressed1]}
+                        onPress={() => void acceptSeek(s)}
+                        disabled={busy}
+                      >
                         <Text style={styles.joinBtnText}>Join</Text>
                       </Pressable>
                     )}
@@ -372,240 +724,459 @@ export function PlayScreen({ navigation }: Props) {
             )}
           </View>
 
-          {/* Live now */}
-          {liveGames.length > 0 ? (
-            <View style={styles.section}>
-              <View style={styles.sectionHead}>
-                <Text style={styles.sectionTitle}>Live now</Text>
-                <Pressable onPress={() => navigation.getParent()?.navigate('Watch')}><Text style={styles.sectionLink}>Watch all →</Text></Pressable>
+          {/* Players / Chat */}
+          <View style={[styles.panel, { marginTop: 16 }]}>
+            <View style={styles.socialTabs}>
+              <Pressable
+                style={styles.socialTabBtn}
+                onPress={() => setSocialTab('players')}
+                accessibilityRole="tab"
+                accessibilityState={socialTab === 'players' ? { selected: true } : {}}
+              >
+                <Text style={[styles.socialTabText, socialTab === 'players' && styles.socialTabTextOn]}>Players</Text>
+                <View style={[styles.socialTabLine, socialTab === 'players' && styles.socialTabLineOn]} />
+              </Pressable>
+              <Pressable
+                style={styles.socialTabBtn}
+                onPress={() => { setSocialTab('chat'); setTimeout(() => chatScrollRef.current?.scrollToEnd?.({ animated: false }), 60); }}
+                accessibilityRole="tab"
+                accessibilityState={socialTab === 'chat' ? { selected: true } : {}}
+              >
+                <Text style={[styles.socialTabText, socialTab === 'chat' && styles.socialTabTextOn]}>Chat</Text>
+                <View style={[styles.socialTabLine, socialTab === 'chat' && styles.socialTabLineOn]} />
+              </Pressable>
+              <View style={styles.onlineWrap}>
+                <Text style={styles.onlineCount}>{onlineCount} online</Text>
               </View>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.liveRow}>
-                {liveGames.map((g) => (
-                  <Pressable key={g.id} style={styles.liveCard} onPress={() => navigation.navigate('WatchGame', { gameId: g.id })}>
-                    <MiniBoard board={g.board} lastWordKeys={g.lastWordKeys} size={132} />
-                    <Text numberOfLines={1} style={styles.liveNames}>{g.playerOne.name} vs {g.playerTwo.name}</Text>
-                    <Text style={styles.liveMeta}>{g.playerOne.score} – {g.playerTwo.score} · {g.viewerCount} watching</Text>
-                    {g.lastMoveWord ? <Text numberOfLines={1} style={styles.liveLast}>{g.lastMoveWord}{g.lastMovePoints != null ? ` +${g.lastMovePoints}` : ''}</Text> : null}
-                  </Pressable>
-                ))}
-              </ScrollView>
             </View>
-          ) : null}
 
-          {/* Tournaments coming up */}
-          <View style={styles.section}>
-            <View style={styles.sectionHead}>
-              <Text style={styles.sectionTitle}>Tournaments</Text>
-              <Pressable onPress={() => navigation.navigate('Tournaments')}><Text style={styles.sectionLink}>All events →</Text></Pressable>
-            </View>
-            {upcoming.length === 0 ? (
-              <Text style={styles.emptyText}>Nothing scheduled right now.</Text>
-            ) : (
-              upcoming.map((t) => (
-                <Pressable key={t.id} style={styles.rowCard} onPress={() => navigation.navigate('TournamentDetail', { slug: t.slug })}>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text numberOfLines={1} style={styles.rowTitle}>{t.name}</Text>
-                    <Text style={styles.rowSub}>{fmtTime(t.startsAt)} · {t.status === 'live' ? 'Live now' : t.where === 'in_person' ? 'In person' : 'Online'} · {board?.entryCounts[t.id] ?? 0} entered</Text>
-                  </View>
-                  <Text style={styles.rowCta}>›</Text>
-                </Pressable>
-              ))
-            )}
-          </View>
-
-          {/* Players online */}
-          {players.length > 0 ? (
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Players</Text>
-              {players.slice(0, 12).map((p) => (
-                <View key={p.id} style={styles.rowCard}>
-                  {avatarUrl(p.avatarUrl) ? <Image source={{ uri: avatarUrl(p.avatarUrl) }} style={styles.rowAvatar} /> : <View style={[styles.rowAvatar, styles.avatarFallback]}><Text style={styles.avatarFallbackText}>{p.handle.slice(0, 1).toUpperCase()}</Text></View>}
-                  <View style={styles.onlineDotWrap}><View style={[styles.onlineDot, p.online ? styles.onlineDotOn : styles.onlineDotOff]} /></View>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text numberOfLines={1} style={styles.rowTitle}>{p.fullName}</Text>
-                    <Text style={styles.rowSub}>@{p.handle}{p.ratings?.cswRapid ? ` · ${p.ratings.cswRapid}` : ''}</Text>
-                  </View>
-                  {user?.id !== p.id ? (
-                    <Pressable style={styles.joinBtn} onPress={() => void openTable(p.handle)} disabled={busy}>
-                      <Text style={styles.joinBtnText}>Challenge</Text>
-                    </Pressable>
-                  ) : null}
-                </View>
-              ))}
-            </View>
-          ) : null}
-
-          {/* Lobby chat */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Clubroom chat</Text>
-            <View style={styles.chatCard}>
-              <ScrollView ref={chatScrollRef} style={styles.chatScroll} showsVerticalScrollIndicator={false}>
-                {chat.length === 0 ? (
-                  <Text style={styles.emptyText}>No messages yet — say hi.</Text>
-                ) : (
-                  chat.slice(-40).map((m) => (
-                    <View key={m.id} style={styles.chatRow}>
-                      <Text style={styles.chatSender}>{m.sender}</Text>
-                      <Text style={styles.chatText}>{m.text}</Text>
-                      <Text style={styles.chatTime}>{m.time}</Text>
-                    </View>
-                  ))
-                )}
-              </ScrollView>
-              <View style={styles.chatForm}>
+            {socialTab === 'players' ? (
+              <View style={styles.socialBody}>
                 <TextInput
-                  value={chatText}
-                  onChangeText={setChatText}
-                  placeholder="Message the clubroom…"
+                  value={playerSearch}
+                  onChangeText={setPlayerSearch}
+                  placeholder="Search players"
                   placeholderTextColor={colors.muted2}
-                  style={styles.chatInput}
-                  returnKeyType="send"
-                  onSubmitEditing={() => void sendChat()}
+                  style={styles.playerSearch}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  accessibilityLabel="Search players"
                 />
-                <Pressable style={[styles.chatSend, (!chatText.trim() || busy) && styles.btnDisabled]} onPress={() => void sendChat()} disabled={!chatText.trim() || busy}>
-                  <Text style={styles.chatSendText}>Send</Text>
-                </Pressable>
+                <View style={styles.rosterList}>
+                  {roster.length === 0 && extras.length === 0 ? (
+                    <Text style={styles.rosterEmpty}>
+                      {searchingPlayers ? 'Searching…' : playerSearch ? 'No players match that search.' : 'Nobody else is online right now.'}
+                    </Text>
+                  ) : (
+                    <>
+                      {roster.map(rosterRow)}
+                      {extras.length > 0 ? (
+                        <>
+                          <Text style={styles.allPlayersHead}>All players</Text>
+                          {extras.map(rosterRow)}
+                        </>
+                      ) : null}
+                      {searchingPlayers ? <Text style={styles.rosterSearching}>Searching…</Text> : null}
+                    </>
+                  )}
+                </View>
               </View>
-            </View>
+            ) : (
+              <View style={styles.socialBody}>
+                <ScrollView
+                  ref={chatScrollRef}
+                  style={styles.chatList}
+                  contentContainerStyle={styles.chatListContent}
+                  showsVerticalScrollIndicator={false}
+                  nestedScrollEnabled
+                  keyboardShouldPersistTaps="handled"
+                >
+                  {chat.length === 0 ? (
+                    <View style={styles.chatEmptyBox}>
+                      <Text style={styles.chatEmptyText}>Clubroom chat is quiet — say hello to start a conversation.</Text>
+                    </View>
+                  ) : (
+                    chat.map((m, i) => (
+                      <View key={m.id} style={[styles.chatMsg, i === chat.length - 1 && styles.rowLast]}>
+                        <PlayerAvatar src={m.avatarUrl} name={m.sender} size={22} />
+                        <View style={{ flex: 1, minWidth: 0 }}>
+                          <View style={styles.chatMetaRow}>
+                            <Text numberOfLines={1} style={styles.chatSender}>@{m.handle}</Text>
+                            <CountryFlag code={m.countryCode} size={12} />
+                            <Flair player={m} size={15} />
+                            <Text style={styles.chatTime}>{m.time}</Text>
+                          </View>
+                          <Text style={styles.chatText}>{m.text}</Text>
+                        </View>
+                      </View>
+                    ))
+                  )}
+                </ScrollView>
+                {user ? (
+                  <View style={styles.chatForm}>
+                    <TextInput
+                      value={chatText}
+                      onChangeText={setChatText}
+                      placeholder="Say hello..."
+                      placeholderTextColor={colors.muted2}
+                      style={styles.chatInput}
+                      returnKeyType="send"
+                      maxLength={280}
+                      onSubmitEditing={() => void sendChat()}
+                    />
+                    <Pressable
+                      style={({ pressed }) => [styles.chatSend, (!chatText.trim() || busy) && styles.btnDisabled, pressed && styles.btnPressed1]}
+                      onPress={() => void sendChat()}
+                      disabled={!chatText.trim() || busy}
+                    >
+                      <Text style={styles.chatSendText}>Send</Text>
+                    </Pressable>
+                  </View>
+                ) : (
+                  <View style={styles.chatSignInBar}>
+                    <Text style={styles.chatSignInText}>Sign in to join clubroom chat</Text>
+                    <View style={styles.chatSignInBtns}>
+                      <Pressable style={styles.chatSignInSlate} onPress={() => goAuth('Login')}>
+                        <Text style={styles.chatSignInSlateText}>Sign in</Text>
+                      </Pressable>
+                      <Pressable style={({ pressed }) => [styles.chatSignInAmber, pressed && styles.btnPressed1]} onPress={() => goAuth('Signup')}>
+                        <Text style={styles.chatSignInAmberText}>Sign up</Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                )}
+              </View>
+            )}
           </View>
         </View>
       </ScrollView>
+
+      <SeekSheet
+        visible={seekSheetOpen}
+        initialAudience={seekAudience}
+        initialTargetHandle={seekTargetHandle}
+        onClose={() => setSeekSheetOpen(false)}
+        busy={busy}
+        error={sheetError}
+        user={user}
+        dictionary={dictionary}
+        minutes={minutes}
+        challengeRule={challengeRule}
+        rated={rated}
+        vegasScoring={vegasScoring}
+        vegasBestOf={vegasBestOf}
+        vegasStakeNaira={vegasStakeNaira}
+        vegasBiggieNaira={vegasBiggieNaira}
+        onDictionaryChange={setDictionary}
+        onMinutesChange={setMinutes}
+        onChallengeRuleChange={(v) => setChallengeRule(v)}
+        onRatedChange={setRated}
+        onVegasScoringChange={setVegasScoring}
+        onVegasBestOfChange={setVegasBestOf}
+        onVegasStakeChange={setVegasStakeNaira}
+        onVegasBiggieChange={setVegasBiggieNaira}
+        onPublish={(target, terms) => void publishSeek(target, terms)}
+        onCreateInviteLink={() => void createInviteLink()}
+      />
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: ThemeColors) {
+  return StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  scrollContent: { paddingHorizontal: 12, paddingBottom: 32 },
-  column: { width: '100%', maxWidth: 540, alignSelf: 'center' },
-  pageTitle: { color: colors.ink, fontSize: 30, fontFamily: fonts.extraBold, letterSpacing: -0.5, marginTop: 4 },
-  pageSub: { color: colors.muted, fontSize: 14, fontFamily: fonts.regular, marginTop: 4, marginBottom: 14 },
-  btnDisabled: { opacity: 0.45 },
+  scrollContent: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 40 },
+  column: { width: '100%', maxWidth: 640, alignSelf: 'center' },
+  btnDisabled: { opacity: 0.6 },
+  btnPressed2: { transform: [{ translateY: 2 }], borderBottomWidth: 2 },
+  btnPressed1: { transform: [{ translateY: 1 }], borderBottomWidth: 2 },
 
-  noticeBanner: {
-    borderRadius: 10, backgroundColor: colors.rail, paddingHorizontal: 12, paddingVertical: 8,
-    borderWidth: 1, borderColor: colors.line, marginBottom: 12, alignItems: 'center',
+  // AccountStrip row
+  accountRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 16 },
+  accountLeft: { flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 0, flexShrink: 1 },
+  accountTexts: { minWidth: 0 },
+  accountNameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  accountName: { color: colors.ink, fontSize: 15, fontFamily: fonts.bold, flexShrink: 1 },
+  accountHandle: { color: colors.muted, fontSize: 11, fontFamily: fonts.medium, marginTop: 2 },
+  readyText: { color: colors.ink, fontSize: 14, fontFamily: fonts.bold },
+  createAcctBtn: {
+    minHeight: 38, borderRadius: 10, backgroundColor: colors.gold,
+    borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.45)', borderBottomWidth: 4, borderBottomColor: colors.goldEdge,
+    paddingHorizontal: 14, paddingVertical: 6, justifyContent: 'center',
   },
-  noticeText: { color: colors.goldInk, fontSize: 12, fontFamily: fonts.bold, textAlign: 'center' },
+  createAcctText: { color: '#181715', fontSize: 12, fontFamily: fonts.extraBold },
+  topLinks: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  topLinkBtn: { minHeight: 38, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 4 },
+  topLinkText: { color: colors.muted, fontSize: 12, fontFamily: fonts.bold },
+  ratingPill: { minHeight: 38, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 4, paddingVertical: 6 },
+  ratingPillMain: { color: colors.ink, fontSize: 11, fontFamily: fonts.bold, fontVariant: ['tabular-nums'] },
+  ratingPillDot: { color: 'rgba(245,243,238,0.3)', fontSize: 11, fontFamily: fonts.bold },
+  ratingPillGames: { color: colors.ink3, fontSize: 11, fontFamily: fonts.bold, fontVariant: ['tabular-nums'] },
+
+  errorBanner: {
+    flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12,
+    marginBottom: 16, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(224,62,82,0.3)',
+    backgroundColor: 'rgba(224,62,82,0.12)', paddingHorizontal: 16, paddingVertical: 12,
+  },
+  errorBannerText: { flex: 1, color: colors.crimsonInk, fontSize: 13, fontFamily: fonts.medium, lineHeight: 19 },
+
+  nextUpCard: {
+    marginBottom: 16, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)',
+    backgroundColor: '#12352b', padding: 16, overflow: 'hidden',
+  },
+  nextUpRow: { flexDirection: 'column', gap: 12 },
+  nextUpLeft: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  nextUpIconBox: {
+    width: 40, height: 40, borderRadius: 11, backgroundColor: 'rgba(245,184,0,0.15)',
+    alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+  },
+  nextUpEyebrowRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  nextUpDot: { width: 6, height: 6, borderRadius: 3 },
+  nextUpEyebrow: { color: '#f5c642', fontSize: 11, fontFamily: fonts.bold },
+  nextUpLine: { color: '#f5f3ee', fontSize: 14.5, fontFamily: fonts.bold, marginTop: 2, lineHeight: 20 },
+  nextUpMore: { color: 'rgba(216,211,200,0.75)', fontSize: 11.5, fontFamily: fonts.medium, marginTop: 2, textDecorationLine: 'underline' },
+  nextUpCta: {
+    alignSelf: 'flex-start', minHeight: 44, borderRadius: 10, backgroundColor: colors.gold,
+    borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.45)', borderBottomWidth: 4, borderBottomColor: colors.goldEdge,
+    paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center',
+  },
+  nextUpCtaText: { color: '#181715', fontSize: 13, fontFamily: fonts.extraBold },
+
+  seekNotice: {
+    flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12,
+    marginBottom: 16, borderRadius: 10, borderWidth: 1, borderColor: 'rgba(34,153,104,0.4)',
+    backgroundColor: 'rgba(34,153,104,0.15)', paddingHorizontal: 14, paddingVertical: 10,
+  },
+  seekNoticeText: { flex: 1, color: colors.emeraldInk, fontSize: 11.5, fontFamily: fonts.medium, lineHeight: 17 },
+  seekNoticeDismiss: { color: colors.emeraldInk, fontSize: 10.5, fontFamily: fonts.bold, opacity: 0.8 },
+
   matchedCard: {
-    flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 14, borderWidth: 1,
-    borderColor: 'rgba(245,184,0,0.45)', backgroundColor: 'rgba(245,184,0,0.1)',
-    paddingHorizontal: 14, paddingVertical: 12, marginBottom: 12,
+    flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 16, borderRadius: 14,
+    borderWidth: 1, borderColor: 'rgba(245,184,0,0.45)', backgroundColor: 'rgba(245,184,0,0.1)',
+    paddingHorizontal: 14, paddingVertical: 12,
   },
   liveDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.emerald },
   matchedTitle: { color: colors.ink, fontSize: 14, fontFamily: fonts.bold },
   matchedSub: { color: colors.goldInk, fontSize: 12, fontFamily: fonts.medium, marginTop: 2 },
   matchedCta: { color: colors.goldInk, fontSize: 13, fontFamily: fonts.extraBold },
 
-  nextUpCard: {
-    borderRadius: 14, borderWidth: 1, borderColor: 'rgba(245,184,0,0.35)',
-    backgroundColor: colors.surface, padding: 16, marginBottom: 14,
+  panel: { borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, overflow: 'hidden' },
+  panelHeader: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8,
+    paddingHorizontal: 20, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: colors.line,
   },
-  nextUpEyebrow: { color: colors.gold, fontSize: 10, fontFamily: fonts.extraBold, letterSpacing: 1.4 },
-  nextUpTitle: { color: colors.ink, fontSize: 18, fontFamily: fonts.extraBold, marginTop: 4 },
-  nextUpLine: { color: colors.ink2, fontSize: 13, fontFamily: fonts.regular, marginTop: 4 },
-  nextUpCta: { color: colors.goldInk, fontSize: 12, fontFamily: fonts.bold, marginTop: 8 },
+  panelHeaderLeft: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  panelHeaderTitle: { color: colors.ink, fontSize: 15, fontFamily: fonts.bold },
+  panelHeaderCount: { color: colors.muted2, fontSize: 11.5, fontFamily: fonts.bold, fontVariant: ['tabular-nums'] },
 
-  section: { marginTop: 18 },
-  sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
-  sectionTitle: { color: colors.ink, fontSize: 16, fontFamily: fonts.extraBold, marginBottom: 10 },
-  sectionHeadTitle: { color: colors.ink, fontSize: 16, fontFamily: fonts.extraBold },
-  sectionLink: { color: colors.goldInk, fontSize: 12, fontFamily: fonts.bold },
-  emptyText: { color: colors.muted2, fontSize: 13, fontFamily: fonts.regular, paddingVertical: 6 },
+  quickPad: { padding: 16 },
+  quickHead: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },
+  kicker: { color: colors.muted2, fontSize: 11, fontFamily: fonts.bold },
+  panelTitle: { color: colors.ink, fontSize: 19, fontFamily: fonts.bold, marginTop: 4, letterSpacing: -0.3 },
+  liveLink: { color: colors.muted, fontSize: 11, fontFamily: fonts.medium, marginTop: 2 },
+  panelSub: { color: colors.muted, fontSize: 12, fontFamily: fonts.regular, lineHeight: 18, marginTop: 8 },
 
-  setupCard: {
-    borderRadius: 14, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, padding: 16,
+  settingsStack: { gap: 8, marginTop: 16 },
+  settingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  settingLabel: { color: colors.muted, fontSize: 11, fontFamily: fonts.bold },
+  toggleBtn: {
+    minHeight: 34, borderRadius: 8, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.rail,
+    paddingHorizontal: 8, paddingVertical: 4, justifyContent: 'center',
   },
-  label: { color: colors.muted, fontSize: 11, fontFamily: fonts.bold, letterSpacing: 0.8, marginBottom: 8 },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: {
-    paddingHorizontal: 14, paddingVertical: 9, borderRadius: 10, backgroundColor: colors.surface2,
-    borderWidth: 1, borderColor: colors.lineStrong,
+  lexBadge: { borderRadius: 5, backgroundColor: colors.wash, paddingHorizontal: 6, paddingVertical: 2 },
+  lexBadgeText: { color: colors.ink3, fontSize: 10.5, fontFamily: fonts.bold, letterSpacing: -0.2 },
+  ruleBtn: {
+    minHeight: 34, borderRadius: 8, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.rail,
+    paddingHorizontal: 10, paddingVertical: 4, justifyContent: 'center',
   },
-  chipOn: { backgroundColor: 'rgba(245,184,0,0.14)', borderColor: 'rgba(245,184,0,0.55)' },
-  chipText: { color: colors.ink2, fontSize: 13, fontFamily: fonts.bold },
-  chipTextOn: { color: colors.goldInk },
-  amberCta: {
-    marginTop: 20, backgroundColor: colors.gold, borderRadius: 12, paddingVertical: 14,
-    borderBottomWidth: 4, borderBottomColor: colors.goldEdge, alignItems: 'center',
-  },
-  amberCtaText: { color: '#181715', fontSize: 14, fontFamily: fonts.extraBold, letterSpacing: 0.5 },
-  slateCta: {
-    marginTop: 10, backgroundColor: colors.surface3, borderRadius: 11, paddingVertical: 12,
-    borderBottomWidth: 3, borderBottomColor: colors.surface4, alignItems: 'center',
-  },
-  slateCtaText: { color: colors.ink, fontSize: 13, fontFamily: fonts.bold },
-  challengeRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
-  challengeInput: {
-    flex: 1, backgroundColor: colors.rail, color: colors.ink, borderRadius: 10,
-    borderWidth: 1, borderColor: colors.lineStrong, paddingHorizontal: 12, paddingVertical: 11,
-    fontSize: 14, fontFamily: fonts.regular,
-  },
-  challengeBtn: {
-    backgroundColor: colors.surface3, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 11,
-    borderBottomWidth: 3, borderBottomColor: colors.surface4,
-  },
-  challengeBtnText: { color: colors.ink, fontSize: 13, fontFamily: fonts.bold },
-  suggestBox: {
-    marginTop: 8, borderRadius: 10, borderWidth: 1, borderColor: colors.lineStrong,
-    backgroundColor: colors.rail, overflow: 'hidden',
-  },
-  suggestRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 8 },
-  suggestAvatar: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.surface3 },
-  suggestName: { color: colors.ink, fontSize: 13, fontFamily: fonts.bold },
-  suggestHandle: { color: colors.muted, fontSize: 12, fontFamily: fonts.regular },
+  ruleBtnText: { color: colors.ink3, fontSize: 11, fontFamily: fonts.bold },
 
-  rowCard: {
-    flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 12, borderWidth: 1,
-    borderColor: colors.line, backgroundColor: colors.surface, padding: 12, marginBottom: 8,
+  timeRow: { flexDirection: 'row', gap: 6, marginTop: 20, fontVariant: ['tabular-nums'] },
+  timeBtn: {
+    flex: 1, minHeight: 42, borderRadius: 10, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.rail,
+    alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, paddingVertical: 8,
   },
-  rowAvatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surface3 },
-  avatarFallback: { alignItems: 'center', justifyContent: 'center' },
-  avatarFallbackText: { color: colors.ink2, fontSize: 13, fontFamily: fonts.bold },
-  rowTitle: { color: colors.ink, fontSize: 14, fontFamily: fonts.bold },
-  rowHandle: { color: colors.muted, fontSize: 12, fontFamily: fonts.regular },
-  rowSub: { color: colors.muted, fontSize: 12, fontFamily: fonts.regular, marginTop: 2 },
-  rowCta: { color: colors.goldInk, fontSize: 13, fontFamily: fonts.bold },
+  timeBtnActive: { borderColor: colors.gold, backgroundColor: colors.surface3 },
+  timeBtnText: { color: colors.muted, fontSize: 12, fontFamily: fonts.bold },
+  timeBtnTextActive: { color: colors.ink },
+
+  startBtn: {
+    marginTop: 10, minHeight: 52, width: '100%', borderRadius: 12, backgroundColor: colors.gold,
+    borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.45)', borderBottomWidth: 4, borderBottomColor: colors.goldEdge,
+    alignItems: 'center', justifyContent: 'center', paddingVertical: 14,
+  },
+  startBtnText: { color: '#181715', fontSize: 17, fontFamily: fonts.extraBold, letterSpacing: -0.3 },
+
+  secondaryWrap: { paddingHorizontal: 16, paddingBottom: 16 },
+  secondaryRow: {
+    marginTop: 12, flexDirection: 'row', gap: 4, borderRadius: 10, borderWidth: 1, borderColor: colors.line,
+    backgroundColor: colors.rail, padding: 4,
+  },
+  secondaryBtn: {
+    flex: 1, minHeight: 42, borderRadius: 8, backgroundColor: colors.surface2,
+    paddingHorizontal: 6, paddingVertical: 6, alignItems: 'center', justifyContent: 'center',
+  },
+  secondaryBtnText: { color: colors.ink3, fontSize: 11, fontFamily: fonts.bold, textAlign: 'center', lineHeight: 14 },
+
+  signedOutRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 20, paddingVertical: 16 },
+  signedOutText: { flex: 1, color: colors.muted, fontSize: 12.5, fontFamily: fonts.regular, lineHeight: 18 },
+  signInLink: { color: colors.goldInk, fontSize: 11.5, fontFamily: fonts.bold },
+  emptyPad: { paddingHorizontal: 20, paddingVertical: 16 },
+  emptyText: { color: colors.muted, fontSize: 12.5, fontFamily: fonts.regular, lineHeight: 18 },
+  emptyPadLg: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 40 },
+  emptyTextLg: { color: colors.muted, fontSize: 13, fontFamily: fonts.regular, lineHeight: 19, textAlign: 'center', maxWidth: 320 },
+
+  rowLast: { borderBottomWidth: 0 },
+  gameRow: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12,
+    paddingHorizontal: 20, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: colors.line,
+  },
+  gameRowLeft: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  gameNameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  gameTitle: { color: colors.ink, fontSize: 14, fontFamily: fonts.bold, flexShrink: 1 },
+  gameSub: { color: colors.muted, fontSize: 11.5, fontFamily: fonts.regular, marginTop: 4, fontVariant: ['tabular-nums'] },
+  resumeBtn: {
+    minHeight: 34, borderRadius: 9, backgroundColor: colors.surface3,
+    borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.08)', borderBottomWidth: 3, borderBottomColor: colors.surface4,
+    paddingHorizontal: 12, paddingVertical: 6, justifyContent: 'center', flexShrink: 0,
+  },
+  resumeBtnText: { color: colors.ink, fontSize: 12, fontFamily: fonts.bold },
+
+  seekRow: {
+    flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12,
+    paddingHorizontal: 20, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: colors.line,
+  },
+  seekLeft: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  seekNameRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
+  seekHandle: { color: colors.ink, fontSize: 14, fontFamily: fonts.bold, flexShrink: 1 },
+  seekRating: { color: colors.muted2, fontSize: 11.5, fontFamily: fonts.bold, fontVariant: ['tabular-nums'] },
+  vegasBadge: { borderRadius: 999, backgroundColor: colors.gold, paddingHorizontal: 6, paddingVertical: 2 },
+  vegasBadgeText: { color: '#000000', fontSize: 9, fontFamily: fonts.extraBold, letterSpacing: 1 },
+  seekSub: { color: colors.muted, fontSize: 11.5, fontFamily: fonts.regular, lineHeight: 17, marginTop: 4, fontVariant: ['tabular-nums'] },
+  seekVegas: { color: colors.goldInk, fontFamily: fonts.bold },
   joinBtn: {
-    backgroundColor: colors.gold, borderRadius: 9, paddingHorizontal: 14, paddingVertical: 8,
-    borderBottomWidth: 3, borderBottomColor: colors.goldEdge,
+    minHeight: 34, borderRadius: 9, backgroundColor: colors.emerald,
+    borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.25)', borderBottomWidth: 3, borderBottomColor: colors.emeraldEdge,
+    paddingHorizontal: 16, paddingVertical: 6, justifyContent: 'center', flexShrink: 0, marginTop: 2,
   },
-  joinBtnText: { color: '#181715', fontSize: 12, fontFamily: fonts.extraBold },
+  joinBtnText: { color: '#FFFFFF', fontSize: 12, fontFamily: fonts.extraBold },
   cancelBtn: {
-    backgroundColor: colors.surface3, borderRadius: 9, paddingHorizontal: 12, paddingVertical: 8,
-    borderBottomWidth: 3, borderBottomColor: colors.surface4,
+    minHeight: 34, borderRadius: 9, backgroundColor: colors.surface3,
+    borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.08)', borderBottomWidth: 3, borderBottomColor: colors.surface4,
+    paddingHorizontal: 14, paddingVertical: 6, justifyContent: 'center', flexShrink: 0, marginTop: 2,
   },
-  cancelBtnText: { color: colors.crimsonInk, fontSize: 12, fontFamily: fonts.bold },
-  onlineDotWrap: { marginLeft: -14, marginTop: 18 },
-  onlineDot: { width: 9, height: 9, borderRadius: 5, borderWidth: 2, borderColor: colors.surface },
-  onlineDotOn: { backgroundColor: colors.emerald },
-  onlineDotOff: { backgroundColor: colors.faint },
+  cancelBtnText: { color: colors.ink, fontSize: 12, fontFamily: fonts.bold },
 
-  liveRow: { gap: 10, paddingBottom: 4 },
-  liveCard: {
-    width: 164, borderRadius: 14, borderWidth: 1, borderColor: colors.line,
-    backgroundColor: colors.surface, padding: 10, alignItems: 'center',
+  socialTabs: { flexDirection: 'row', alignItems: 'stretch', borderBottomWidth: 1, borderBottomColor: colors.line, paddingHorizontal: 12 },
+  socialTabBtn: { flex: 1, minHeight: 38, paddingHorizontal: 8, justifyContent: 'flex-end' },
+  socialTabText: {
+    color: colors.muted, fontSize: 11, fontFamily: fonts.bold, letterSpacing: 0.9,
+    textTransform: 'uppercase', textAlign: 'center', paddingBottom: 10,
   },
-  liveNames: { color: colors.ink, fontSize: 12, fontFamily: fonts.bold, marginTop: 8, textAlign: 'center' },
-  liveMeta: { color: colors.muted, fontSize: 11, fontFamily: fonts.regular, marginTop: 2, textAlign: 'center' },
-  liveLast: { color: colors.goldInk, fontSize: 11, fontFamily: fonts.bold, marginTop: 2, textAlign: 'center' },
+  socialTabTextOn: { color: colors.ink },
+  socialTabLine: { height: 2, backgroundColor: 'transparent', marginHorizontal: -8 },
+  socialTabLineOn: { backgroundColor: colors.goldInk },
+  onlineWrap: { justifyContent: 'flex-end', paddingBottom: 12, paddingRight: 4 },
+  onlineCount: { color: colors.emeraldInk, fontSize: 11, fontFamily: fonts.bold, fontVariant: ['tabular-nums'] },
+  socialBody: { padding: 14 },
 
-  chatCard: {
-    borderRadius: 14, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, padding: 12,
+  playerSearch: {
+    minHeight: 38, width: '100%', borderRadius: 10, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.rail,
+    paddingHorizontal: 12, paddingVertical: 8, color: colors.ink, fontSize: 12, fontFamily: fonts.regular,
   },
-  chatScroll: { maxHeight: 220 },
-  chatRow: { flexDirection: 'row', alignItems: 'baseline', gap: 6, paddingVertical: 3 },
-  chatSender: { color: colors.ink, fontSize: 12, fontFamily: fonts.bold },
-  chatText: { flex: 1, color: colors.ink2, fontSize: 12, fontFamily: fonts.regular },
-  chatTime: { color: colors.muted2, fontSize: 10, fontFamily: fonts.regular },
-  chatForm: { flexDirection: 'row', gap: 8, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 10, marginTop: 6 },
+  rosterList: { marginTop: 12 },
+  rosterEmpty: { color: colors.muted, fontSize: 12, fontFamily: fonts.regular, textAlign: 'center', paddingHorizontal: 4, paddingVertical: 16 },
+  rosterSearching: { color: colors.muted2, fontSize: 11, fontFamily: fonts.regular, textAlign: 'center', paddingVertical: 8 },
+  allPlayersHead: {
+    color: colors.muted2, fontSize: 10.5, fontFamily: fonts.extraBold, letterSpacing: 0.6,
+    textTransform: 'uppercase', paddingHorizontal: 4, paddingTop: 12, paddingBottom: 4,
+  },
+  rosterRow: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8,
+    paddingHorizontal: 4, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.035)',
+  },
+  rosterLeft: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  rosterNameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  rosterHandle: { color: colors.ink, fontSize: 12, fontFamily: fonts.bold, flexShrink: 1 },
+  rosterMeta: { color: colors.muted, fontSize: 11, fontFamily: fonts.regular, marginTop: 2, fontVariant: ['tabular-nums'] },
+  youPill: { borderRadius: 999, backgroundColor: 'rgba(34,153,104,0.15)', paddingHorizontal: 8, paddingVertical: 2, flexShrink: 0 },
+  youPillText: { color: colors.emeraldInk, fontSize: 11, fontFamily: fonts.bold },
+  challengePill: {
+    borderRadius: 999, borderWidth: 1, borderColor: colors.lineStrong,
+    paddingHorizontal: 12, paddingVertical: 4, flexShrink: 0,
+  },
+  challengePillText: { color: colors.muted, fontSize: 11, fontFamily: fonts.bold },
+  flairFounding: { backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  flairMedal: {
+    backgroundColor: 'rgba(245,184,0,0.18)', borderWidth: 1, borderColor: colors.goldEdge,
+    alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+  },
+  flairStar: { color: '#181715', fontSize: 9, fontFamily: fonts.extraBold, lineHeight: 10 },
+
+  chatList: { maxHeight: 224 },
+  chatListContent: { paddingBottom: 2 },
+  chatEmptyBox: { borderRadius: 10, backgroundColor: colors.surface2, padding: 12 },
+  chatEmptyText: { color: colors.muted, fontSize: 12, fontFamily: fonts.regular, lineHeight: 18, textAlign: 'center' },
+  chatMsg: {
+    flexDirection: 'row', alignItems: 'flex-start', gap: 10,
+    paddingHorizontal: 4, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.line,
+  },
+  chatMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  chatSender: { color: colors.ink, fontSize: 12, fontFamily: fonts.bold, flexShrink: 1 },
+  chatTime: { marginLeft: 'auto', color: colors.muted2, fontSize: 10, fontFamily: fonts.regular, flexShrink: 0 },
+  chatText: { color: colors.ink2, fontSize: 12, fontFamily: fonts.regular, lineHeight: 17, marginTop: 2 },
+  chatForm: { flexDirection: 'row', gap: 6, marginTop: 10 },
   chatInput: {
-    flex: 1, borderRadius: 10, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.rail,
-    paddingHorizontal: 12, paddingVertical: 9, color: colors.ink, fontSize: 13, fontFamily: fonts.regular,
+    flex: 1, minHeight: 38, borderRadius: 9, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.rail,
+    paddingHorizontal: 12, paddingVertical: 8, color: colors.ink, fontSize: 12, fontFamily: fonts.regular,
   },
   chatSend: {
-    borderRadius: 10, backgroundColor: colors.gold, borderBottomWidth: 3, borderBottomColor: colors.goldEdge,
-    paddingHorizontal: 14, paddingVertical: 9, justifyContent: 'center',
+    minHeight: 38, borderRadius: 9, backgroundColor: colors.gold,
+    borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.45)', borderBottomWidth: 4, borderBottomColor: colors.goldEdge,
+    paddingHorizontal: 14, paddingVertical: 8, justifyContent: 'center',
   },
   chatSendText: { color: '#181715', fontSize: 12, fontFamily: fonts.extraBold },
-});
+  chatSignInBar: {
+    flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8,
+    marginTop: 10, borderRadius: 10, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.rail,
+    paddingHorizontal: 12, paddingVertical: 8,
+  },
+  chatSignInText: { color: colors.muted, fontSize: 12, fontFamily: fonts.regular },
+  chatSignInBtns: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  chatSignInSlate: {
+    minHeight: 32, borderRadius: 8, backgroundColor: colors.surface3,
+    borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.08)', borderBottomWidth: 3, borderBottomColor: colors.surface4,
+    paddingHorizontal: 10, paddingVertical: 4, justifyContent: 'center',
+  },
+  chatSignInSlateText: { color: colors.ink, fontSize: 11, fontFamily: fonts.bold },
+  chatSignInAmber: {
+    minHeight: 32, borderRadius: 8, backgroundColor: colors.gold,
+    borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.45)', borderBottomWidth: 4, borderBottomColor: colors.goldEdge,
+    paddingHorizontal: 10, paddingVertical: 4, justifyContent: 'center',
+  },
+  chatSignInAmberText: { color: '#181715', fontSize: 11, fontFamily: fonts.extraBold },
+
+  santaCard: {
+    marginBottom: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.line,
+    backgroundColor: colors.surface, padding: 16,
+  },
+  santaRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  santaTitleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  santaTitle: { color: colors.ink, fontSize: 14, fontFamily: fonts.bold },
+  santaBadge: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
+  santaBadgeLive: { backgroundColor: 'rgba(34,153,104,0.12)' },
+  santaBadgeOpen: { backgroundColor: 'rgba(245,184,0,0.12)' },
+  santaBadgeMuted: { backgroundColor: colors.wash },
+  santaBadgeText: { fontSize: 10, fontFamily: fonts.bold },
+  santaBadgeTextLive: { color: colors.emeraldInk },
+  santaBadgeTextOpen: { color: colors.goldInk },
+  santaBadgeTextMuted: { color: colors.muted },
+  santaCopy: { color: colors.muted, fontSize: 12, fontFamily: fonts.regular, lineHeight: 17, marginTop: 4 },
+  santaCta: {
+    marginTop: 12, minHeight: 42, width: '100%', borderRadius: 10, backgroundColor: colors.surface3,
+    borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.08)', borderBottomWidth: 3, borderBottomColor: colors.surface4,
+    alignItems: 'center', justifyContent: 'center', paddingVertical: 8,
+  },
+  santaCtaText: { color: colors.ink, fontSize: 12.5, fontFamily: fonts.extraBold },
+  });
+}

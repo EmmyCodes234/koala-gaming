@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fonts } from '@/theme/tokens';
+import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import { SplashScreen } from '@/screens/SplashScreen';
 import { OnboardingScreen } from '@/screens/OnboardingScreen';
 import { LoginScreen } from '@/screens/LoginScreen';
@@ -24,6 +25,8 @@ import { GameSetupScreen } from '@/screens/GameSetupScreen';
 import { GameScreen } from '@/screens/GameScreen';
 import { ResultScreen } from '@/screens/ResultScreen';
 import { AnalyzerScreen } from '@/screens/AnalyzerScreen';
+import { ArenaScreen } from '@/screens/ArenaScreen';
+import { ImportAnalyzeScreen } from '@/screens/ImportAnalyzeScreen';
 import { NavPlayIcon, NavWatchIcon, NavBotsIcon, NavClubsIcon } from '@/components/NavIcons';
 
 // Route names used across screens (each stack registers a subset).
@@ -49,6 +52,8 @@ export type RootStackParamList = {
   Profile: undefined;
   Settings: undefined;
   Ranks: undefined;
+  Arena: undefined;
+  ImportAnalyze: undefined;
 };
 
 type MainTabParamList = {
@@ -91,6 +96,15 @@ function gameScreens(StackNav: any) {
   );
 }
 
+function exploreScreens(StackNav: any) {
+  return (
+    <>
+      <StackNav.Screen name="Arena" component={ArenaScreen} options={{ animation: 'slide_from_right' }} />
+      <StackNav.Screen name="ImportAnalyze" component={ImportAnalyzeScreen} options={{ animation: 'slide_from_right' }} />
+    </>
+  );
+}
+
 function accountScreens(StackNav: any) {
   return (
     <>
@@ -113,6 +127,7 @@ function PlayStackNav() {
       <S.Screen name="ClubDetail" component={ClubDetailScreen} options={{ animation: 'slide_from_right' }} />
       {gameScreens(S)}
       {accountScreens(S)}
+      {exploreScreens(S)}
     </S.Navigator>
   );
 }
@@ -124,6 +139,7 @@ function WatchStackNav() {
       <S.Screen name="WatchList" component={WatchScreen} />
       <S.Screen name="WatchGame" component={WatchGameScreen} />
       {accountScreens(S)}
+      {exploreScreens(S)}
     </S.Navigator>
   );
 }
@@ -134,8 +150,10 @@ function BotsStackNav() {
     <S.Navigator screenOptions={screenOptions}>
       <S.Screen name="BotSelect" component={BotSelectScreen} />
       <S.Screen name="GameSetup" component={GameSetupScreen} options={{ animation: 'slide_from_right' }} />
+      <S.Screen name="WatchGame" component={WatchGameScreen} />
       {gameScreens(S)}
       {accountScreens(S)}
+      {exploreScreens(S)}
     </S.Navigator>
   );
 }
@@ -149,8 +167,10 @@ function ClubsStackNav() {
       <S.Screen name="ClubDetail" component={ClubDetailScreen} options={{ animation: 'slide_from_right' }} />
       <S.Screen name="Tournaments" component={TournamentsScreen} options={{ animation: 'slide_from_right' }} />
       <S.Screen name="TournamentDetail" component={TournamentDetailScreen} options={{ animation: 'slide_from_right' }} />
+      <S.Screen name="WatchGame" component={WatchGameScreen} />
       {gameScreens(S)}
       {accountScreens(S)}
+      {exploreScreens(S)}
     </S.Navigator>
   );
 }
@@ -163,6 +183,8 @@ const TAB_META: Array<{ name: keyof MainTabParamList; label: string }> = [
 ];
 
 function TabIcon({ name, focused }: { name: string; focused: boolean }) {
+  const colors = useKoalaColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const opacity = focused ? 1 : 0.75;
   if (name === 'Play') return <View style={{ opacity }}><NavPlayIcon size={23} /></View>;
   if (name === 'Watch') return <View style={{ opacity }}><NavWatchIcon size={23} /></View>;
@@ -174,6 +196,8 @@ function TabIcon({ name, focused }: { name: string; focused: boolean }) {
  *  Hidden on immersive board screens (web `focus` mode). */
 function TabBar({ state, navigation }: any) {
   const insets = useSafeAreaInsets();
+  const colors = useKoalaColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const focusedRoute = state.routes[state.index];
   const stackState = focusedRoute?.state as any;
   const activeScreen: string | undefined = stackState?.routes?.[stackState.index]?.name;
@@ -237,7 +261,8 @@ export function RootNavigator() {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: ThemeColors) {
+  return StyleSheet.create({
   tabBar: {
     flexDirection: 'row',
     backgroundColor: 'rgba(33,32,29,0.95)',
@@ -259,4 +284,5 @@ const styles = StyleSheet.create({
   tabItemActive: { backgroundColor: colors.wash },
   tabLabel: { color: colors.muted, fontSize: 11, fontFamily: fonts.bold },
   tabLabelActive: { color: colors.ink },
-});
+  });
+}

@@ -56,6 +56,12 @@ export type ApiUser = {
   online?: boolean;
   isGuest?: boolean;
   email?: string;
+  preferences?: Record<string, unknown>;
+  achievements?: Array<{ badgeId: string; earnedAt: number; detail?: string }>;
+  highestBadgeId?: string;
+  isFoundingPlayer?: boolean;
+  dailyBestStreak?: number;
+  forgeBestStreak?: number;
 };
 
 export type AuthResponse = { user: ApiUser; token: string };

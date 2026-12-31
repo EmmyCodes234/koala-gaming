@@ -1,54 +1,88 @@
-import React from 'react';
-import { View, Text, StyleSheet, Pressable, Image } from 'react-native';
+import React, { useMemo } from 'react';
+import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { useAuth } from '@/auth/AuthContext';
-import { API_BASE } from '@/api/client';
 import { colors, fonts } from '@/theme/tokens';
+import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import { KoalaMark } from '@/components/KoalaMark';
+import { PlayerAvatar } from '@/components/PlayerAvatar';
+import { TrophyTileIcon, SettingsGearIcon } from '@/components/TileIcons';
 
-/** Web AppShell top bar (mobile): Koala wordmark left, account avatar right. */
+// Web AppShell mobile top bar: 60px, bg-rail, border-b line, px-4;
+// logo 26 + "Koala." 17px bold; right 40px icon buttons (bg-app, rounded-10).
 export function AppHeader({ navigation }: { navigation: any }) {
   const { user } = useAuth();
-  const avatar = user?.avatarUrl
-    ? user.avatarUrl.startsWith('/') ? `${API_BASE}${user.avatarUrl}` : user.avatarUrl
-    : null;
+  const colors = useKoalaColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
 
   function openProfile() {
+    try { navigation.navigate('Profile'); } catch { /* noop */ }
+  }
+  function openSettings() {
+    try { navigation.navigate('Settings'); } catch { /* noop */ }
+  }
+  function openTournaments() {
     try {
-      navigation.navigate('Profile');
+      navigation.navigate('Tournaments');
     } catch {
-      navigation.getParent?.()?.navigate('Play', { screen: 'Profile' });
+      try { navigation.getParent?.()?.navigate('Play', { screen: 'Tournaments' }); } catch { /* noop */ }
     }
+  }
+  function openLogin() {
+    try { navigation.getParent?.()?.getParent?.()?.navigate?.('Login'); } catch { /* noop */ }
   }
 
   return (
     <View style={styles.row}>
       <View style={styles.brandRow}>
-        <View style={styles.badge}><KoalaMark size={24} color="#173d2f" inner="#f7eed6" /></View>
+        <KoalaMark size={27} color="#173d2f" inner="#f7eed6" />
         <Text style={styles.brand}>Koala<Text style={{ color: colors.gold }}>.</Text></Text>
       </View>
-      <Pressable onPress={openProfile} accessibilityLabel="Your profile" style={styles.avatarBtn}>
-        {avatar ? (
-          <Image source={{ uri: avatar }} style={styles.avatar} />
+
+      <View style={styles.actions}>
+        <Pressable onPress={openTournaments} accessibilityLabel="Tournaments" style={styles.iconBtn}>
+          <TrophyTileIcon size={16} color={colors.ink} />
+        </Pressable>
+        <Pressable onPress={openSettings} accessibilityLabel="Settings" style={styles.iconBtn}>
+          <SettingsGearIcon size={16} color={colors.ink} />
+        </Pressable>
+        {user ? (
+          <Pressable onPress={openProfile} accessibilityLabel="Your profile">
+            <PlayerAvatar src={user.avatarUrl} name={user.fullName} size={36} statusDot="online" />
+          </Pressable>
         ) : (
-          <View style={[styles.avatar, styles.avatarFallback]}>
-            <Text style={styles.avatarText}>{(user?.handle || 'K').slice(0, 1).toUpperCase()}</Text>
-          </View>
+          <Pressable onPress={openLogin} hitSlop={8}>
+            <Text style={styles.signIn}>Sign in</Text>
+          </Pressable>
         )}
-      </Pressable>
+      </View>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: ThemeColors) {
+  return StyleSheet.create({
   row: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: 16, paddingBottom: 10,
+    height: 60,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    backgroundColor: colors.rail,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.line,
+    marginBottom: 4,
   },
-  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  badge: { width: 38, height: 38, borderRadius: 12, backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center' },
-  brand: { fontSize: 26, fontFamily: fonts.extraBold, color: colors.ink, letterSpacing: -0.5 },
-  avatarBtn: { borderRadius: 999 },
-  avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surface3 },
-  avatarFallback: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface3 },
-  avatarText: { color: colors.ink2, fontSize: 14, fontFamily: fonts.bold },
-});
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 },
+  brand: { fontSize: 17, fontFamily: fonts.bold, color: colors.ink, letterSpacing: -0.5 },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  iconBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    backgroundColor: colors.app,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  signIn: { color: colors.goldInk, fontSize: 13, fontFamily: fonts.bold, paddingHorizontal: 4 },
+  });
+}

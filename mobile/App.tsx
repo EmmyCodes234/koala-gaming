@@ -5,7 +5,18 @@ import { useFonts } from 'expo-font';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from '@/auth/AuthContext';
 import { RootNavigator } from '@/navigation/RootNavigator';
+import { ThemeProvider, useKoalaAppearance } from '@/theme/ThemeContext';
 import { colors, fonts } from '@/theme/tokens';
+
+function Shell() {
+  const { resolvedMode } = useKoalaAppearance();
+  return (
+    <>
+      <StatusBar style={resolvedMode === 'light' ? 'dark' : 'light'} />
+      <RootNavigator />
+    </>
+  );
+}
 
 export default function App() {
   const [fontsLoaded] = useFonts({
@@ -21,10 +32,11 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <AuthProvider>
-        <StatusBar style="light" />
-        <RootNavigator />
-      </AuthProvider>
+      <ThemeProvider>
+        <AuthProvider>
+          <Shell />
+        </AuthProvider>
+      </ThemeProvider>
     </SafeAreaProvider>
   );
 }

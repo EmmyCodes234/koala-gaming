@@ -14,6 +14,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/RootNavigator';
 import { API_BASE, apiFetch } from '@/api/client';
 import { colors, fonts, boardTheme, tileColors } from '@/theme/tokens';
+import { BOARD_THEMES, TILE_STYLE_META, DEFAULT_PREFERENCES, mergePreferences, type KoalaPreferences } from '@/lib/preferences';
 import { formatClock } from '@/lib/clock';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Analyzer'>;
@@ -67,13 +68,15 @@ addSymmetry([[1, 1], [2, 2], [3, 3], [4, 4]], 'DW');
 addSymmetry([[1, 5], [5, 1], [5, 5]], 'TL');
 addSymmetry([[0, 3], [2, 6], [3, 0], [3, 7], [6, 2], [6, 6], [7, 3]], 'DL');
 BONUS_MAP['7,7'] = 'STAR';
-const BONUS_STYLE: Record<string, { bg: string; fg: string; label: string }> = {
-  TW: { bg: boardTheme.twBg, fg: '#FFF8F7', label: '3W' },
-  DW: { bg: boardTheme.dwBg, fg: '#5C1B1B', label: '2W' },
-  STAR: { bg: boardTheme.dwBg, fg: '#5C1B1B', label: '★' },
-  TL: { bg: boardTheme.tlBg, fg: '#F4F9FD', label: '3L' },
-  DL: { bg: boardTheme.dlBg, fg: '#143752', label: '2L' },
-};
+function bonusStyleFor(theme: (typeof BOARD_THEMES)[keyof typeof BOARD_THEMES]): Record<string, { bg: string; fg: string; label: string }> {
+  return {
+    TW: { bg: theme.twBg, fg: '#FFF8F7', label: '3W' },
+    DW: { bg: theme.dwBg, fg: '#5C1B1B', label: '2W' },
+    STAR: { bg: theme.dwBg, fg: '#5C1B1B', label: '★' },
+    TL: { bg: theme.tlBg, fg: '#F4F9FD', label: '3L' },
+    DL: { bg: theme.dlBg, fg: '#143752', label: '2L' },
+  };
+}
 
 function resolveAvatar(url?: string | null): string | undefined {
   if (!url) return undefined;
@@ -109,6 +112,18 @@ function sameCandidatePlay(cand: Candidate, played: MoveLogItem | null): boolean
 }
 
 export function AnalyzerScreen({ navigation, route }: Props) {
+  const [prefs, setPrefs] = useState<KoalaPreferences>({ ...DEFAULT_PREFERENCES });
+  const theme = BOARD_THEMES[prefs.boardTheme];
+  const bonusStyle = useMemo(() => bonusStyleFor(theme), [theme]);
+  const tileMeta = TILE_STYLE_META[prefs.tileStyle];
+  useEffect(() => {
+    let active = true;
+    void apiFetch<any>('/api/auth/me?lite=1&players=0')
+      .then((d) => { if (active && d.user?.preferences) setPrefs(mergePreferences(d.user.preferences)); })
+      .catch(() => { /* keep defaults */ });
+    return () => { active = false; };
+  }, []);
+
   const { gameId } = route.params;
   const insets = useSafeAreaInsets();
   const { width: winW, height: winH } = useWindowDimensions();
@@ -305,10 +320,11 @@ export function AnalyzerScreen({ navigation, route }: Props) {
         </View>
       );
     } else if (committed) {
-      const bg = isLast ? tileColors.goldBg : tileColors.ivoryBg;
-      const bd = isLast ? tileColors.goldBorder : tileColors.ivoryBorder;
-      const edge = isLast ? tileColors.goldEdge : tileColors.ivoryEdge;
-      const fg = tileColors.ivoryText;
+      const hl = isLast && prefs.highlightLastMove;
+      const bg = hl ? tileColors.goldBg : tileMeta.bg;
+      const bd = hl ? tileColors.goldBorder : tileMeta.border;
+      const edge = hl ? tileColors.goldEdge : tileMeta.border;
+      const fg = hl ? tileColors.goldText : tileMeta.text;
       inner = (
         <View style={[styles.boardTile, committed.isBlank ? styles.tileRound : styles.tileSquare, { backgroundColor: bg, borderColor: bd, borderBottomColor: edge }]}>
           <Text style={{ fontFamily: fonts.extraBold, fontSize: Math.max(9, cellPx * 0.44), color: fg, lineHeight: Math.max(10, cellPx * 0.46) }}>
@@ -326,7 +342,7 @@ export function AnalyzerScreen({ navigation, route }: Props) {
     } else if (bonus === 'STAR') {
       inner = <Text style={[styles.bonusIcon, { color: '#5C1B1B', fontSize: cellPx * 0.52 }]}>★</Text>;
     } else if (bonus) {
-      inner = <Text style={[styles.bonusLabel, { color: BONUS_STYLE[bonus].fg }]}>{BONUS_STYLE[bonus].label}</Text>;
+      inner = <Text style={[styles.bonusLabel, { color: bonusStyle[bonus].fg }]}>{bonusStyle[bonus].label}</Text>;
     }
 
     return (
@@ -337,7 +353,7 @@ export function AnalyzerScreen({ navigation, route }: Props) {
           {
             width: cellPx,
             height: cellPx,
-            backgroundColor: committed || showGhostTile ? boardTheme.gridBg : bonus ? BONUS_STYLE[bonus].bg : boardTheme.cellBg,
+            backgroundColor: committed || showGhostTile ? theme.gridBg : bonus ? bonusStyle[bonus].bg : theme.cellBg,
           },
         ]}
       >
@@ -379,20 +395,24 @@ export function AnalyzerScreen({ navigation, route }: Props) {
         </View>
 
         {/* Board */}
-        <View style={styles.boardFrame}>
-          <View style={styles.coordRow}>
-            <View style={{ width: 13 }} />
-            {cols.map((c) => (
-              <Text key={c} style={[styles.coordLabel, { width: cellPx }]}>{c}</Text>
-            ))}
-          </View>
-          <View style={styles.boardBodyRow}>
-            <View style={styles.rowCoordCol}>
-              {Array.from({ length: 15 }, (_, r) => (
-                <Text key={r} style={[styles.rowCoord, { height: cellPx, lineHeight: cellPx }]}>{r + 1}</Text>
+        <View style={[styles.boardFrame, { backgroundColor: theme.frameBg }]}>
+          {prefs.showBoardCoords ? (
+            <View style={styles.coordRow}>
+              <View style={{ width: 13 }} />
+              {cols.map((c) => (
+                <Text key={c} style={[styles.coordLabel, { width: cellPx }]}>{c}</Text>
               ))}
             </View>
-            <View style={styles.grid}>
+          ) : null}
+          <View style={styles.boardBodyRow}>
+            {prefs.showBoardCoords ? (
+              <View style={styles.rowCoordCol}>
+                {Array.from({ length: 15 }, (_, r) => (
+                  <Text key={r} style={[styles.rowCoord, { height: cellPx, lineHeight: cellPx }]}>{r + 1}</Text>
+                ))}
+              </View>
+            ) : null}
+            <View style={[styles.grid, { backgroundColor: theme.gridBg }]}>
               {Array.from({ length: 15 }, (_, r) => (
                 <View key={r} style={styles.gridRow}>
                   {Array.from({ length: 15 }, (_, c) => renderCell(r, c))}
@@ -421,9 +441,9 @@ export function AnalyzerScreen({ navigation, route }: Props) {
           <Text style={styles.rackLineLabel} numberOfLines={1}>{activeName}&rsquo;s rack</Text>
           <View style={styles.rackRow}>
             {replay?.rackTiles.map((t) => (
-              <View key={t.id} style={styles.miniTile}>
-                <Text style={styles.miniTileLetter}>{t.letter === '?' ? '' : t.letter}</Text>
-                {t.letter !== '?' ? <Text style={styles.miniTilePoints}>{t.points}</Text> : null}
+              <View key={t.id} style={[styles.miniTile, { backgroundColor: tileMeta.bg, borderColor: tileMeta.border, borderBottomColor: tileMeta.border }]}>
+                <Text style={[styles.miniTileLetter, { color: tileMeta.text }]}>{t.letter === '?' ? '' : t.letter}</Text>
+                {t.letter !== '?' ? <Text style={[styles.miniTilePoints, { color: tileMeta.text }]}>{t.points}</Text> : null}
               </View>
             ))}
           </View>

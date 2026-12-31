@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
   }
 
-  const user = await getCurrentUser();
+  const user = await getCurrentUser(req);
   const ip = getClientIp(req);
   const limited = rateLimit(
     user ? `analyze-pos::${user.id}::${ip}` : `analyze-pos::guest::${ip}`,

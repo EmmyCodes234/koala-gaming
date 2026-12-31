@@ -24,7 +24,7 @@ export async function POST(req: NextRequest) {
   try {
     const body = (await readJsonBody<{ identifier?: unknown; useSignedIn?: unknown }>(req, 1_024)) ?? {};
     if (body.useSignedIn === true) {
-      const signedIn = await getCurrentUser();
+      const signedIn = await getCurrentUser(req);
       if (!signedIn) {
         return NextResponse.json({ error: "Please sign in first." }, { status: 401 });
       }

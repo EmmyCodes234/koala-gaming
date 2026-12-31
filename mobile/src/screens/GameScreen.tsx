@@ -29,6 +29,9 @@ import {
 } from '@/lib/rack';
 import { formatClock, formatClockPrecise, isLowTimeClock, OVERTIME_MAX_SEC } from '@/lib/clock';
 import { formatChallengeRuleLabel, formatGameFormatLine } from '@/lib/gameFormat';
+import { BOARD_THEMES, TILE_STYLE_META, DEFAULT_PREFERENCES, mergePreferences, type KoalaPreferences } from '@/lib/preferences';
+import { playSound } from '@/lib/sounds';
+import { WebView } from 'react-native-webview';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Game'>;
 
@@ -83,13 +86,15 @@ addSymmetry([[1, 5], [5, 1], [5, 5]], 'TL');
 addSymmetry([[0, 3], [2, 6], [3, 0], [3, 7], [6, 2], [6, 6], [7, 3]], 'DL');
 BONUS_MAP['7,7'] = 'STAR';
 
-const BONUS_STYLE: Record<string, { bg: string; fg: string; label: string }> = {
-  TW: { bg: boardTheme.twBg, fg: '#FFF8F7', label: '3W' },
-  DW: { bg: boardTheme.dwBg, fg: '#5C1B1B', label: '2W' },
-  STAR: { bg: boardTheme.dwBg, fg: '#5C1B1B', label: '★' },
-  TL: { bg: boardTheme.tlBg, fg: '#F4F9FD', label: '3L' },
-  DL: { bg: boardTheme.dlBg, fg: '#143752', label: '2L' },
-};
+function bonusStyleFor(theme: (typeof BOARD_THEMES)[keyof typeof BOARD_THEMES]): Record<string, { bg: string; fg: string; label: string }> {
+  return {
+    TW: { bg: theme.twBg, fg: '#FFF8F7', label: '3W' },
+    DW: { bg: theme.dwBg, fg: '#5C1B1B', label: '2W' },
+    STAR: { bg: theme.dwBg, fg: '#5C1B1B', label: '★' },
+    TL: { bg: theme.tlBg, fg: '#F4F9FD', label: '3L' },
+    DL: { bg: theme.dlBg, fg: '#143752', label: '2L' },
+  };
+}
 
 const VOWELS = new Set(['A', 'E', 'I', 'O', 'U']);
 
@@ -226,6 +231,15 @@ export function GameScreen({ navigation, route }: Props) {
   const [chatText, setChatText] = useState('');
   const [notes, setNotes] = useState('');
   const [spreadSeat, setSpreadSeat] = useState<0 | 1 | null>(null);
+  const [prefs, setPrefs] = useState<KoalaPreferences>({ ...DEFAULT_PREFERENCES });
+  const theme = BOARD_THEMES[prefs.boardTheme];
+  const bonusStyle = useMemo(() => bonusStyleFor(theme), [theme]);
+  const tileMeta = TILE_STYLE_META[prefs.tileStyle];
+  const spotifyEmbed = useMemo(() => {
+    const m = prefs.musicPlaylistUri.match(/spotify:(playlist|album):([A-Za-z0-9]{22})/);
+    return m ? `https://open.spotify.com/embed/${m[1]}/${m[2]}` : null;
+  }, [prefs.musicPlaylistUri]);
+  const [confirmArmed, setConfirmArmed] = useState(false);
 
   // Drag state (web rackDrag/draft drag) + measured geometry for hit-testing
   const [drag, setDrag] = useState<DragState | null>(null);
@@ -280,6 +294,15 @@ export function GameScreen({ navigation, route }: Props) {
   }, [gameId]);
 
   useEffect(() => { void load(); }, [load]);
+
+  // Preferences (board theme/tile style/coords/highlight/audio/spotify) sync from the account.
+  useEffect(() => {
+    let active = true;
+    void apiFetch<any>('/api/auth/me?lite=1&players=0')
+      .then((data) => { if (active && data.user?.preferences) setPrefs(mergePreferences(data.user.preferences)); })
+      .catch(() => { /* keep defaults */ });
+    return () => { active = false; };
+  }, []);
   useEffect(() => {
     const t = setInterval(() => { void load(); }, 2500);
     return () => clearInterval(t);
@@ -463,6 +486,20 @@ export function GameScreen({ navigation, route }: Props) {
   );
   const iAmReady = Boolean(game && mySeat !== null && game.readySeats?.[mySeat]);
   const lastMove: MoveLogItem | undefined = game?.moves?.[game.moves.length - 1];
+
+  // Sound cues on new moves (gated by audio prefs).
+  const prevMoveCountRef = useRef<number | null>(null);
+  useEffect(() => {
+    const count = game?.moves?.length ?? 0;
+    const prev = prevMoveCountRef.current;
+    prevMoveCountRef.current = count;
+    if (prev === null || count <= prev || !game || game.status !== 'live') return;
+    const mv = game.moves[count - 1];
+    if (!mv) return;
+    const isBingo = mv.kind === 'play' && ((mv.tilesPlaced?.length ?? 0) === 7 || (mv.word?.length ?? 0) >= 7);
+    const kind = isBingo ? 'bingo' : mv.kind !== 'play' ? 'tile' : mv.playerIndex === mySeat ? 'move' : 'opp';
+    void playSound(kind, { enabled: prefs.soundEnabled, volume: prefs.soundVolume });
+  }, [game?.moves, game?.status, mySeat, prefs.soundEnabled, prefs.soundVolume]);
   const canChallenge = Boolean(
     game && game.status === 'live' && isMyTurn && lastMove && lastMove.kind === 'play' &&
     !lastMove.challenged && lastMove.playerIndex !== mySeat,
@@ -728,6 +765,12 @@ export function GameScreen({ navigation, route }: Props) {
 
   const submitPlayMove = useCallback(async () => {
     if (!game || !isMyTurn || drafted.length === 0 || submitting || awaitingOutplay) return;
+    if (prefs.confirmMoves && !confirmArmed) {
+      setConfirmArmed(true);
+      setNotice('Press Play again to confirm your move.');
+      return;
+    }
+    setConfirmArmed(false);
     setSubmitting(true);
     setNotice(null);
     try {
@@ -745,7 +788,10 @@ export function GameScreen({ navigation, route }: Props) {
     } finally {
       setSubmitting(false);
     }
-  }, [game, isMyTurn, drafted, submitting, awaitingOutplay, postAction, load]);
+  }, [game, isMyTurn, drafted, submitting, awaitingOutplay, postAction, load, prefs.confirmMoves, confirmArmed]);
+
+  // Any draft change disarms the confirm-move second tap.
+  useEffect(() => { setConfirmArmed(false); }, [drafted]);
 
   const handlePass = useCallback(async () => {
     if (!isMyTurn || submitting) return;
@@ -987,6 +1033,14 @@ export function GameScreen({ navigation, route }: Props) {
       if (notesSaveRef.current) clearTimeout(notesSaveRef.current);
       notesSaveRef.current = setTimeout(() => {
         SecureStore.setItemAsync(`koala-notes-${gameId}`, v).catch(() => null);
+        // Index note game ids so Settings can clear local notes (SecureStore has no key listing).
+        SecureStore.getItemAsync('koala-notes-index')
+          .then((raw) => {
+            const ids: string[] = raw ? (JSON.parse(raw) as string[]) : [];
+            if (!ids.includes(gameId)) ids.push(gameId);
+            return SecureStore.setItemAsync('koala-notes-index', JSON.stringify(ids));
+          })
+          .catch(() => null);
       }, 400);
     },
     [gameId],
@@ -1030,13 +1084,13 @@ export function GameScreen({ navigation, route }: Props) {
     const isLast = !isDraft && lastSet.has(key);
     const isAim = Boolean(canDraft && aimCell && aimCell.r === r && aimCell.c === c && !committed && !draft);
 
-    let tileBg: string = tileColors.ivoryBg;
-    let tileBorder: string = tileColors.ivoryBorder;
-    let tileEdge: string = tileColors.ivoryEdge;
-    let tileFg: string = tileColors.ivoryText;
+    let tileBg: string = tileMeta.bg;
+    let tileBorder: string = tileMeta.border;
+    let tileEdge: string = tileMeta.border;
+    let tileFg: string = tileMeta.text;
     if (isDraft) {
       tileBg = tileColors.draftBg; tileBorder = tileColors.draftBorder; tileEdge = tileColors.draftEdge; tileFg = tileColors.draftText;
-    } else if (isLast) {
+    } else if (isLast && prefs.highlightLastMove) {
       tileBg = tileColors.goldBg; tileBorder = tileColors.goldBorder; tileEdge = tileColors.goldEdge; tileFg = tileColors.goldText;
     }
 
@@ -1067,7 +1121,7 @@ export function GameScreen({ navigation, route }: Props) {
           {
             width: cellPx,
             height: cellPx,
-            backgroundColor: showTile ? boardTheme.gridBg : bonus ? BONUS_STYLE[bonus].bg : boardTheme.cellBg,
+            backgroundColor: showTile ? theme.gridBg : bonus ? bonusStyle[bonus].bg : theme.cellBg,
           },
         ]}
         accessibilityLabel={`${key} ${showTile ? showTile.letter : ''}`}
@@ -1091,7 +1145,7 @@ export function GameScreen({ navigation, route }: Props) {
         ) : bonus === 'STAR' ? (
           <Text style={[styles.bonusIcon, { color: '#5C1B1B', fontSize: cellPx * 0.52 }]}>★</Text>
         ) : bonus ? (
-          <Text style={[styles.bonusLabel, { color: BONUS_STYLE[bonus].fg }]}>{BONUS_STYLE[bonus].label}</Text>
+          <Text style={[styles.bonusLabel, { color: bonusStyle[bonus].fg }]}>{bonusStyle[bonus].label}</Text>
         ) : null}
         {isHover ? <View style={styles.cellHover} pointerEvents="none" /> : null}
       </Pressable>
@@ -1119,13 +1173,13 @@ export function GameScreen({ navigation, route }: Props) {
           onPress={() => handleRackPress(tile)}
           style={[
             styles.rackTile,
-            { flex: 1 },
+            { flex: 1, backgroundColor: tileMeta.bg, borderColor: tileMeta.border, borderBottomColor: tileMeta.border },
             isDragging ? styles.rackTileDragging : selected ? styles.rackTileSelected : isDropTarget ? styles.rackTileDropTarget : null,
           ]}
           accessibilityLabel={`Tile ${tile.letter === '?' ? 'blank' : tile.letter}`}
         >
-          <Text style={styles.rackLetter}>{tile.letter === '?' ? '' : tile.letter}</Text>
-          {tile.letter !== '?' ? <Text style={styles.rackPoints}>{tile.points}</Text> : null}
+          <Text style={[styles.rackLetter, { color: tileMeta.text }]}>{tile.letter === '?' ? '' : tile.letter}</Text>
+          {tile.letter !== '?' ? <Text style={[styles.rackPoints, { color: tileMeta.text }]}>{tile.points}</Text> : null}
         </Pressable>
       </Draggable>
     );
@@ -1181,10 +1235,10 @@ export function GameScreen({ navigation, route }: Props) {
       onPress={() =>
         setExchangeSelectedIds((prev) => (prev.includes(tile.id) ? prev.filter((id) => id !== tile.id) : [...prev, tile.id]))
       }
-      style={[styles.exchangeTile, active ? styles.exchangeTileActive : styles.exchangeTileIdle]}
+      style={[styles.exchangeTile, { backgroundColor: tileMeta.bg, borderColor: tileMeta.border, borderBottomColor: tileMeta.border }, active ? styles.exchangeTileActive : styles.exchangeTileIdle]}
     >
-      <Text style={styles.exchangeTileLetter}>{tile.letter === '?' ? '' : tile.letter}</Text>
-      {tile.letter !== '?' ? <Text style={styles.exchangeTilePoints}>{tile.points}</Text> : null}
+      <Text style={[styles.exchangeTileLetter, { color: tileMeta.text }]}>{tile.letter === '?' ? '' : tile.letter}</Text>
+      {tile.letter !== '?' ? <Text style={[styles.exchangeTilePoints, { color: tileMeta.text }]}>{tile.points}</Text> : null}
     </Pressable>
   );
 
@@ -1255,22 +1309,26 @@ export function GameScreen({ navigation, route }: Props) {
           </View>
 
           {/* Board frame: classic "Tournament Linen" (web default) */}
-          <View style={styles.boardFrame}>
-            <View style={styles.coordRow}>
-              <View style={{ width: 13 }} />
-              {displayCols.map((c) => (
-                <Text key={c} style={[styles.coordLabel, { width: cellPx }]}>{c}</Text>
-              ))}
-            </View>
-            <View style={styles.boardBodyRow}>
-              <View style={styles.rowCoordCol}>
-                {Array.from({ length: 15 }, (_, displayR) => (
-                  <Text key={displayR} style={[styles.rowCoord, { height: cellPx, lineHeight: cellPx }]}>
-                    {boardFlipped ? 15 - displayR : displayR + 1}
-                  </Text>
+          <View style={[styles.boardFrame, { backgroundColor: theme.frameBg }]}>
+            {prefs.showBoardCoords ? (
+              <View style={styles.coordRow}>
+                <View style={{ width: 13 }} />
+                {displayCols.map((c) => (
+                  <Text key={c} style={[styles.coordLabel, { width: cellPx }]}>{c}</Text>
                 ))}
               </View>
-              <View style={styles.grid} ref={gridRef}>
+            ) : null}
+            <View style={styles.boardBodyRow}>
+              {prefs.showBoardCoords ? (
+                <View style={styles.rowCoordCol}>
+                  {Array.from({ length: 15 }, (_, displayR) => (
+                    <Text key={displayR} style={[styles.rowCoord, { height: cellPx, lineHeight: cellPx }]}>
+                      {boardFlipped ? 15 - displayR : displayR + 1}
+                    </Text>
+                  ))}
+                </View>
+              ) : null}
+              <View style={[styles.grid, { backgroundColor: theme.gridBg }]} ref={gridRef}>
                 {Array.from({ length: 15 }, (_, displayR) => (
                   <View key={displayR} style={styles.gridRow}>
                     {Array.from({ length: 15 }, (_, displayC) => renderCell(displayR, displayC))}
@@ -1279,6 +1337,18 @@ export function GameScreen({ navigation, route }: Props) {
               </View>
             </View>
           </View>
+
+          {prefs.musicEnabled && spotifyEmbed ? (
+            <View style={styles.spotifyBox}>
+              <WebView
+                source={{ uri: spotifyEmbed }}
+                style={styles.spotifyWeb}
+                javaScriptEnabled
+                domStorageEnabled
+                startInLoadingState
+              />
+            </View>
+          ) : null}
 
           {notice ? (
             <View style={styles.noticeBanner}><Text style={styles.noticeText}>{notice}</Text></View>
@@ -1343,7 +1413,7 @@ export function GameScreen({ navigation, route }: Props) {
           {canDraft && drafted.length > 0 ? (
             <Text style={styles.rackHint}>Tap a placed tile to take it back.</Text>
           ) : null}
-          {liveEval && drafted.length > 0 ? (
+          {prefs.showLiveWordCheck && liveEval && drafted.length > 0 ? (
             <Text style={[styles.evalLine, liveEval.ok ? styles.evalOk : styles.evalBad]} numberOfLines={2}>
               {liveEval.ok
                 ? `${liveEval.word ? `${liveEval.word} ` : ''}+${liveEval.score ?? 0}`
@@ -1364,16 +1434,16 @@ export function GameScreen({ navigation, route }: Props) {
               </View>
               <View style={styles.typePadGrid}>
                 {'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((ch) => (
-                  <Pressable key={ch} style={styles.typeKey} onPress={() => handleTypeKey(ch)}>
-                    <Text style={styles.typeKeyText}>{ch}</Text>
+                  <Pressable key={ch} style={[styles.typeKey, { backgroundColor: tileMeta.bg, borderColor: tileMeta.border, borderBottomColor: tileMeta.border }]} onPress={() => handleTypeKey(ch)}>
+                    <Text style={[styles.typeKeyText, { color: tileMeta.text }]}>{ch}</Text>
                   </Pressable>
                 ))}
                 <Pressable
-                  style={[styles.typeKey, forceBlank ? styles.typeKeyActive : null]}
+                  style={[styles.typeKey, { backgroundColor: tileMeta.bg, borderColor: tileMeta.border, borderBottomColor: tileMeta.border }, forceBlank ? styles.typeKeyActive : null]}
                   onPress={() => setForceBlank((v) => !v)}
                   accessibilityLabel="Force blank for next letter"
                 >
-                  <Text style={styles.typeKeyText}>?</Text>
+                  <Text style={[styles.typeKeyText, { color: tileMeta.text }]}>?</Text>
                 </Pressable>
               </View>
               <View style={styles.typePadControls}>
@@ -1413,8 +1483,8 @@ export function GameScreen({ navigation, route }: Props) {
               onPress={submitPlayMove}
               disabled={!isMyTurn || drafted.length === 0 || submitting || awaitingOutplay}
             >
-              <Text style={styles.playBtnText}>Play</Text>
-              {liveEval?.ok && drafted.length > 0 && liveEval.tiles === drafted.length ? (
+              <Text style={styles.playBtnText}>{prefs.confirmMoves && confirmArmed ? 'Confirm?' : 'Play'}</Text>
+              {prefs.showLiveWordCheck && liveEval?.ok && drafted.length > 0 && liveEval.tiles === drafted.length ? (
                 <Text style={styles.playBtnScore}>+{liveEval.score}</Text>
               ) : null}
             </Pressable>
@@ -1610,16 +1680,16 @@ export function GameScreen({ navigation, route }: Props) {
                   width: size,
                   height: size,
                   borderRadius: s.kind === 'rack' ? 10 : isBlank ? 999 : 4,
-                  backgroundColor: isDraftLike ? tileColors.draftBg : tileColors.ivoryBg,
-                  borderBottomColor: isDraftLike ? tileColors.draftEdge : tileColors.ivoryEdge,
+                  backgroundColor: isDraftLike ? tileColors.draftBg : tileMeta.bg,
+                  borderBottomColor: isDraftLike ? tileColors.draftEdge : tileMeta.border,
                 },
               ]}
             >
-              <Text style={{ fontFamily: fonts.extraBold, fontSize: Math.max(9, size * 0.4), color: isDraftLike ? tileColors.draftText : tileColors.ivoryText }}>
+              <Text style={{ fontFamily: fonts.extraBold, fontSize: Math.max(9, size * 0.4), color: isDraftLike ? tileColors.draftText : tileMeta.text }}>
                 {blindfold ? '•' : letter === '?' ? '' : letter}
               </Text>
               {!isBlank && !blindfold ? (
-                <Text style={{ position: 'absolute', right: 3, bottom: 2, fontSize: 7, fontFamily: fonts.bold, color: isDraftLike ? tileColors.draftText : tileColors.ivoryText, opacity: 0.65 }}>
+                <Text style={{ position: 'absolute', right: 3, bottom: 2, fontSize: 7, fontFamily: fonts.bold, color: isDraftLike ? tileColors.draftText : tileMeta.text, opacity: 0.65 }}>
                   {pts}
                 </Text>
               ) : null}
@@ -1728,13 +1798,13 @@ export function GameScreen({ navigation, route }: Props) {
                 return (
                   <Pressable
                     key={ch}
-                    style={styles.blankTile}
+                    style={[styles.blankTile, { backgroundColor: tileMeta.bg, borderColor: tileMeta.border, borderBottomColor: tileMeta.border }]}
                     onPress={() => {
                       if (tile) placeRackTileAt(tile, blankPrompt.r, blankPrompt.c, ch, blankPrompt.advanceAim, aimCell?.dir ?? 'H');
                       setBlankPrompt(null);
                     }}
                   >
-                    <Text style={styles.blankTileLetter}>{ch}</Text>
+                    <Text style={[styles.blankTileLetter, { color: tileMeta.text }]}>{ch}</Text>
                   </Pressable>
                 );
               })}
@@ -1889,6 +1959,11 @@ const styles = StyleSheet.create({
     flex: 1, backgroundColor: boardTheme.gridBg, borderRadius: 8, overflow: 'hidden',
     borderWidth: 1, borderColor: 'rgba(0,0,0,0.3)',
   },
+  spotifyBox: {
+    marginBottom: 6, borderRadius: 12, overflow: 'hidden', borderWidth: 1, borderColor: colors.line,
+    backgroundColor: colors.surface,
+  },
+  spotifyWeb: { height: 160, width: '100%' },
   gridRow: { flexDirection: 'row' },
   cell: {
     alignItems: 'center', justifyContent: 'center',

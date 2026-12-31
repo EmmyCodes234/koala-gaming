@@ -7,6 +7,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/RootNavigator';
 import { API_BASE, apiFetch } from '@/api/client';
 import { colors, fonts, boardTheme, tileColors } from '@/theme/tokens';
+import { BOARD_THEMES, TILE_STYLE_META, DEFAULT_PREFERENCES, mergePreferences, type KoalaPreferences } from '@/lib/preferences';
 import { formatClock } from '@/lib/clock';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'WatchGame'>;
@@ -46,13 +47,15 @@ addSymmetry([[1, 1], [2, 2], [3, 3], [4, 4]], 'DW');
 addSymmetry([[1, 5], [5, 1], [5, 5]], 'TL');
 addSymmetry([[0, 3], [2, 6], [3, 0], [3, 7], [6, 2], [6, 6], [7, 3]], 'DL');
 BONUS_MAP['7,7'] = 'STAR';
-const BONUS_STYLE: Record<string, { bg: string; fg: string; label: string }> = {
-  TW: { bg: boardTheme.twBg, fg: '#FFF8F7', label: '3W' },
-  DW: { bg: boardTheme.dwBg, fg: '#5C1B1B', label: '2W' },
-  STAR: { bg: boardTheme.dwBg, fg: '#5C1B1B', label: '★' },
-  TL: { bg: boardTheme.tlBg, fg: '#F4F9FD', label: '3L' },
-  DL: { bg: boardTheme.dlBg, fg: '#143752', label: '2L' },
-};
+function bonusStyleFor(theme: (typeof BOARD_THEMES)[keyof typeof BOARD_THEMES]): Record<string, { bg: string; fg: string; label: string }> {
+  return {
+    TW: { bg: theme.twBg, fg: '#FFF8F7', label: '3W' },
+    DW: { bg: theme.dwBg, fg: '#5C1B1B', label: '2W' },
+    STAR: { bg: theme.dwBg, fg: '#5C1B1B', label: '★' },
+    TL: { bg: theme.tlBg, fg: '#F4F9FD', label: '3L' },
+    DL: { bg: theme.dlBg, fg: '#143752', label: '2L' },
+  };
+}
 
 function resolveAvatar(url?: string | null): string | undefined {
   if (!url) return undefined;
@@ -67,6 +70,18 @@ function rackNotation(m: MoveLogItem): string {
 }
 
 export function WatchGameScreen({ navigation, route }: Props) {
+  const [prefs, setPrefs] = useState<KoalaPreferences>({ ...DEFAULT_PREFERENCES });
+  const theme = BOARD_THEMES[prefs.boardTheme];
+  const bonusStyle = useMemo(() => bonusStyleFor(theme), [theme]);
+  const tileMeta = TILE_STYLE_META[prefs.tileStyle];
+  useEffect(() => {
+    let active = true;
+    void apiFetch<any>('/api/auth/me?lite=1&players=0')
+      .then((d) => { if (active && d.user?.preferences) setPrefs(mergePreferences(d.user.preferences)); })
+      .catch(() => { /* keep defaults */ });
+    return () => { active = false; };
+  }, []);
+
   const { gameId } = route.params;
   const insets = useSafeAreaInsets();
   const { width: winW, height: winH } = useWindowDimensions();
@@ -136,7 +151,7 @@ export function WatchGameScreen({ navigation, route }: Props) {
         key={key}
         style={[
           styles.cell,
-          { width: cellPx, height: cellPx, backgroundColor: tile ? boardTheme.gridBg : bonus ? BONUS_STYLE[bonus].bg : boardTheme.cellBg },
+          { width: cellPx, height: cellPx, backgroundColor: tile ? theme.gridBg : bonus ? bonusStyle[bonus].bg : theme.cellBg },
         ]}
       >
         {tile ? (
@@ -145,21 +160,21 @@ export function WatchGameScreen({ navigation, route }: Props) {
               styles.boardTile,
               tile.isBlank ? styles.tileRound : styles.tileSquare,
               {
-                backgroundColor: isLast ? tileColors.goldBg : tileColors.ivoryBg,
-                borderColor: isLast ? tileColors.goldBorder : tileColors.ivoryBorder,
-                borderBottomColor: isLast ? tileColors.goldEdge : tileColors.ivoryEdge,
+                backgroundColor: isLast && prefs.highlightLastMove ? tileColors.goldBg : tileMeta.bg,
+                borderColor: isLast && prefs.highlightLastMove ? tileColors.goldBorder : tileMeta.border,
+                borderBottomColor: isLast && prefs.highlightLastMove ? tileColors.goldEdge : tileMeta.border,
               },
             ]}
           >
-            <Text style={{ fontFamily: fonts.extraBold, fontSize: Math.max(9, cellPx * 0.44), color: tileColors.ivoryText, lineHeight: Math.max(10, cellPx * 0.46) }}>
+            <Text style={{ fontFamily: fonts.extraBold, fontSize: Math.max(9, cellPx * 0.44), color: isLast && prefs.highlightLastMove ? tileColors.goldText : tileMeta.text, lineHeight: Math.max(10, cellPx * 0.46) }}>
               {tile.letter}
             </Text>
-            {!tile.isBlank ? <Text style={[styles.tilePoints, { color: tileColors.ivoryText }]}>{tile.points}</Text> : null}
+            {!tile.isBlank ? <Text style={[styles.tilePoints, { color: isLast && prefs.highlightLastMove ? tileColors.goldText : tileMeta.text }]}>{tile.points}</Text> : null}
           </View>
         ) : bonus === 'STAR' ? (
           <Text style={[styles.bonusIcon, { color: '#5C1B1B', fontSize: cellPx * 0.52 }]}>★</Text>
         ) : bonus ? (
-          <Text style={[styles.bonusLabel, { color: BONUS_STYLE[bonus].fg }]}>{BONUS_STYLE[bonus].label}</Text>
+          <Text style={[styles.bonusLabel, { color: bonusStyle[bonus].fg }]}>{bonusStyle[bonus].label}</Text>
         ) : null}
       </View>
     );
@@ -229,20 +244,24 @@ export function WatchGameScreen({ navigation, route }: Props) {
           <Text style={styles.doneLine}>{game.endReason || 'Game finished.'}</Text>
         ) : null}
 
-        <View style={styles.boardFrame}>
-          <View style={styles.coordRow}>
-            <View style={{ width: 13 }} />
-            {cols.map((c) => (
-              <Text key={c} style={[styles.coordLabel, { width: cellPx }]}>{c}</Text>
-            ))}
-          </View>
-          <View style={styles.boardBodyRow}>
-            <View style={styles.rowCoordCol}>
-              {Array.from({ length: 15 }, (_, r) => (
-                <Text key={r} style={[styles.rowCoord, { height: cellPx, lineHeight: cellPx }]}>{r + 1}</Text>
+        <View style={[styles.boardFrame, { backgroundColor: theme.frameBg }]}>
+          {prefs.showBoardCoords ? (
+            <View style={styles.coordRow}>
+              <View style={{ width: 13 }} />
+              {cols.map((c) => (
+                <Text key={c} style={[styles.coordLabel, { width: cellPx }]}>{c}</Text>
               ))}
             </View>
-            <View style={styles.grid}>
+          ) : null}
+          <View style={styles.boardBodyRow}>
+            {prefs.showBoardCoords ? (
+              <View style={styles.rowCoordCol}>
+                {Array.from({ length: 15 }, (_, r) => (
+                  <Text key={r} style={[styles.rowCoord, { height: cellPx, lineHeight: cellPx }]}>{r + 1}</Text>
+                ))}
+              </View>
+            ) : null}
+            <View style={[styles.grid, { backgroundColor: theme.gridBg }]}>
               {Array.from({ length: 15 }, (_, r) => (
                 <View key={r} style={styles.gridRow}>
                   {Array.from({ length: 15 }, (_, c) => renderCell(r, c))}
@@ -257,9 +276,9 @@ export function WatchGameScreen({ navigation, route }: Props) {
             <Text style={styles.rackLabel} numberOfLines={1}>{pl.name}</Text>
             <View style={styles.rackRow}>
               {(pl.rack ?? []).map((t) => (
-                <View key={t.id} style={styles.miniTile}>
-                  <Text style={styles.miniTileLetter}>{t.letter === '?' ? '' : t.letter}</Text>
-                  {t.letter !== '?' ? <Text style={styles.miniTilePoints}>{t.points}</Text> : null}
+                <View key={t.id} style={[styles.miniTile, { backgroundColor: tileMeta.bg, borderColor: tileMeta.border, borderBottomColor: tileMeta.border }]}>
+                  <Text style={[styles.miniTileLetter, { color: tileMeta.text }]}>{t.letter === '?' ? '' : t.letter}</Text>
+                  {t.letter !== '?' ? <Text style={[styles.miniTilePoints, { color: tileMeta.text }]}>{t.points}</Text> : null}
                 </View>
               ))}
               {(pl.rack ?? []).length === 0 ? <Text style={styles.rackEmpty}>—</Text> : null}
