@@ -18,6 +18,12 @@ import { ClubsScreen, CreateClubScreen } from '@/screens/ClubsScreen';
 import { ClubDetailScreen } from '@/screens/ClubDetailScreen';
 import { TournamentsScreen } from '@/screens/TournamentsScreen';
 import { TournamentDetailScreen } from '@/screens/TournamentDetailScreen';
+import { TournamentTableScreen } from '@/screens/TournamentTableScreen';
+import { TournamentSettingsScreen } from '@/screens/TournamentSettingsScreen';
+import { TournamentReportScreen } from '@/screens/TournamentReportScreen';
+import { TournamentScorecardsScreen } from '@/screens/TournamentScorecardsScreen';
+import { DirectorProfileScreen } from '@/screens/DirectorProfileScreen';
+import { TournamentQrScreen } from '@/screens/TournamentQrScreen';
 import { ProfileScreen } from '@/screens/ProfileScreen';
 import { SettingsScreen } from '@/screens/SettingsScreen';
 import { RanksScreen } from '@/screens/RanksScreen';
@@ -47,8 +53,18 @@ export type RootStackParamList = {
   ClubsList: undefined;
   CreateClub: undefined;
   ClubDetail: { slug: string };
-  Tournaments: undefined;
+  Tournaments: {
+    clubSlug?: string;
+    clubName?: string;
+    defaults?: { dictionary?: string; minutesPerSide?: number; overtimeMinutes?: number; challengeRule?: string; rated?: boolean; vegasScoring?: boolean };
+  } | undefined;
   TournamentDetail: { slug: string };
+  TournamentTable: { slug: string; tableNumber: number };
+  TournamentSettings: { slug: string };
+  TournamentReport: { slug: string };
+  TournamentScorecards: { slug: string };
+  DirectorProfile: { handle: string };
+  TournamentQr: { slug?: string; token?: string } | undefined;
   Profile: undefined;
   Settings: undefined;
   Ranks: undefined;
@@ -96,6 +112,19 @@ function gameScreens(StackNav: any) {
   );
 }
 
+function tournamentScreens(StackNav: any) {
+  return (
+    <>
+      <StackNav.Screen name="TournamentTable" component={TournamentTableScreen} options={{ animation: 'slide_from_right' }} />
+      <StackNav.Screen name="TournamentSettings" component={TournamentSettingsScreen} options={{ animation: 'slide_from_right' }} />
+      <StackNav.Screen name="TournamentReport" component={TournamentReportScreen} options={{ animation: 'slide_from_right' }} />
+      <StackNav.Screen name="TournamentScorecards" component={TournamentScorecardsScreen} options={{ animation: 'slide_from_right' }} />
+      <StackNav.Screen name="DirectorProfile" component={DirectorProfileScreen} options={{ animation: 'slide_from_right' }} />
+      <StackNav.Screen name="TournamentQr" component={TournamentQrScreen} options={{ animation: 'slide_from_right' }} />
+    </>
+  );
+}
+
 function exploreScreens(StackNav: any) {
   return (
     <>
@@ -125,6 +154,7 @@ function PlayStackNav() {
       <S.Screen name="Tournaments" component={TournamentsScreen} options={{ animation: 'slide_from_right' }} />
       <S.Screen name="TournamentDetail" component={TournamentDetailScreen} options={{ animation: 'slide_from_right' }} />
       <S.Screen name="ClubDetail" component={ClubDetailScreen} options={{ animation: 'slide_from_right' }} />
+      {tournamentScreens(S)}
       {gameScreens(S)}
       {accountScreens(S)}
       {exploreScreens(S)}
@@ -138,6 +168,9 @@ function WatchStackNav() {
     <S.Navigator screenOptions={screenOptions}>
       <S.Screen name="WatchList" component={WatchScreen} />
       <S.Screen name="WatchGame" component={WatchGameScreen} />
+      <S.Screen name="TournamentDetail" component={TournamentDetailScreen} options={{ animation: 'slide_from_right' }} />
+      {tournamentScreens(S)}
+      {gameScreens(S)}
       {accountScreens(S)}
       {exploreScreens(S)}
     </S.Navigator>
@@ -168,6 +201,7 @@ function ClubsStackNav() {
       <S.Screen name="Tournaments" component={TournamentsScreen} options={{ animation: 'slide_from_right' }} />
       <S.Screen name="TournamentDetail" component={TournamentDetailScreen} options={{ animation: 'slide_from_right' }} />
       <S.Screen name="WatchGame" component={WatchGameScreen} />
+      {tournamentScreens(S)}
       {gameScreens(S)}
       {accountScreens(S)}
       {exploreScreens(S)}

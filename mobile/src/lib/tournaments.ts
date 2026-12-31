@@ -13,11 +13,42 @@ export type TableStatus = 'waiting' | 'half_seated' | 'set' | 'live' | 'held' | 
 export const DIVISION_DEFAULT_ID = 'div_1';
 export const DIVISION_DEFAULT_NAME = 'Division 1 · Open';
 export const WALKOVER_DEFAULT_SEC = 300;
+export const DEAL_COUNTDOWN_MS = 4_000;
+export const PRESENCE_ONLINE_MS = 45_000;
+export const AUTO_NO_SHOW_DEFAULT_SEC = 900;
+export const AUTO_EJECT_DEFAULT_WALKOVERS = 2;
+
+export function isSeatOnline(seat: TableSeat | undefined, now = Date.now()): boolean {
+  if (!seat) return false;
+  if (seat.seatedAt) return true;
+  if (!seat.lastSeenAt) return false;
+  return now - seat.lastSeenAt <= PRESENCE_ONLINE_MS;
+}
+
+/** Naija sticker ids shipped from the "Naija reality" pack (public/stickers/naija). */
+export const NAIJA_STICKER_IDS: readonly string[] = Array.from(
+  { length: 90 },
+  (_, i) => `naija-${String(i).padStart(2, '0')}`,
+);
 
 export interface DivisionConfig {
   id: string; name: string; minRating?: number; maxRating?: number; totalRounds?: number;
   dictionary?: string; minutesPerSide?: number; incrementSec?: number; overtimeMaxSec?: number;
   challengeRule?: string; rated?: boolean; spreadCap?: number;
+  suspendedResult?: 'void' | 'bye' | 'forfeit';
+}
+
+export interface DivisionRoundRange {
+  fromRound: number; toRound: number; method: PairingMethod; factor?: number; fontesSize?: number;
+}
+export interface DivisionRoundControls {
+  divisionId: string; ranges: DivisionRoundRange[];
+}
+export interface TournamentFieldLock { locked: boolean; reason: string }
+export interface TournamentFieldLocks {
+  name: TournamentFieldLock; startsAt: TournamentFieldLock; where: TournamentFieldLock;
+  visibility: TournamentFieldLock; format: TournamentFieldLock; capacity: TournamentFieldLock;
+  rules: TournamentFieldLock; rated: TournamentFieldLock;
 }
 
 export interface CrewMember { userId: string; handle: string; name: string; avatarUrl: string; role: CrewRole; addedAt: number }
@@ -40,6 +71,8 @@ export interface TournamentRecord {
   rules: TournamentRulesSnapshot; divisions: DivisionConfig[];
   provisionalUntil?: number; archivedAt?: number; finalizedAt?: number;
   walkoverAfterSec?: number; slowModeSec?: number; prizes?: PrizeConfig;
+  autoNoShowAfterSec?: number; autoEjectAfterWalkovers?: number;
+  autoPair?: boolean; pairingLag?: 0 | 1; roundControls?: DivisionRoundControls[];
   clubId?: string; clubSlug?: string; clubName?: string;
   recurrence?: 'none' | 'weekly' | 'biweekly' | 'monthly';
   revision: number; createdAt: number; updatedAt: number;

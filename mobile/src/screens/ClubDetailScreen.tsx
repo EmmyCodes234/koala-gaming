@@ -4,7 +4,7 @@ import {
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
-import * as FileSystem from 'expo-file-system';
+import { File as FsFile, UploadType } from 'expo-file-system';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -320,11 +320,13 @@ export function ClubDetailScreen({ navigation, route }: Props) {
         body: JSON.stringify({ action: 'prepare' }),
       });
       if (!prep.uploadUrl) { Alert.alert('Could not start upload.'); return; }
-      const upload = await FileSystem.uploadAsync(prep.uploadUrl, manipulated.uri, {
+      const task = new FsFile(manipulated.uri).createUploadTask(prep.uploadUrl, {
         httpMethod: 'POST',
-        uploadType: (FileSystem as any).FileSystemUploadType?.BINARY_CONTENT ?? 'BINARY_CONTENT',
+        uploadType: UploadType.BINARY_CONTENT,
         headers: { 'Content-Type': 'image/webp' },
       } as any);
+      const upload = await task.uploadAsync();
+      task.release();
       let storageId: string | null = null;
       try {
         const parsed = JSON.parse(upload.body) as { storageId?: string };

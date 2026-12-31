@@ -4,7 +4,7 @@ import { getCurrentUser } from "@/server/httpAuth";
 
 export async function GET(req: NextRequest) {
   const raw = (req.nextUrl.searchParams.get("q") ?? "").trim().replace(/^@/, "");
-  const user = await getCurrentUser();
+  const user = await getCurrentUser(req);
   const players =
     raw.length >= 2 ? await searchRegisteredPlayers(raw, user?.id, 8) : [];
 
