@@ -88,16 +88,19 @@ export function WatchGameScreen({ navigation, route }: Props) {
   const insets = useSafeAreaInsets();
   const colors = useKoalaColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const { width: winW, height: winH } = useWindowDimensions();
+  const { width: winW } = useWindowDimensions();
   const [game, setGame] = useState<GameState | null>(null);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<'crowd' | 'moves' | 'bag'>('crowd');
-  const [bagView, setBagView] = useState<'alpha' | 'counts' | 'hidden'>('alpha');
+  const [detailedLog, setDetailedLog] = useState(true);
+  const [unreadCrowd, setUnreadCrowd] = useState(false);
   const [chatText, setChatText] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const movesScrollRef = useRef<any>(null);
   const chatScrollRef = useRef<any>(null);
+  const prevMovesLenRef = useRef(-1);
+  const prevCrowdLenRef = useRef(-1);
 
   const load = useCallback(async () => {
     try {
@@ -116,15 +119,35 @@ export function WatchGameScreen({ navigation, route }: Props) {
     return () => clearInterval(t);
   }, [load]);
 
+  // Web parity: auto-scroll only on genuinely new entries; flag unread
+  // crowd chat when it arrives while another tab is open.
   useEffect(() => {
-    if (tab === 'moves') movesScrollRef.current?.scrollToEnd?.({ animated: true });
-    else if (tab === 'crowd') chatScrollRef.current?.scrollToEnd?.({ animated: true });
+    if (!game) return;
+    const prevMoves = prevMovesLenRef.current;
+    const curMoves = game.moves.length;
+    if (curMoves > prevMoves && tab === 'moves') movesScrollRef.current?.scrollToEnd?.({ animated: true });
+    prevMovesLenRef.current = curMoves;
+
+    const prevCrowd = prevCrowdLenRef.current;
+    const curCrowd = game.crowdComments.length;
+    if (curCrowd > prevCrowd) {
+      if (tab === 'crowd') chatScrollRef.current?.scrollToEnd?.({ animated: true });
+      if (prevCrowd >= 0 && tab !== 'crowd') setUnreadCrowd(true);
+    }
+    prevCrowdLenRef.current = curCrowd;
   }, [game?.moves?.length, game?.crowdComments?.length, tab]);
 
+  // Opening Moves/Crowd remounts the list at the top on web (MoveLogList
+  // autoScrolls); jump to the newest entry there too.
+  useEffect(() => {
+    if (tab === 'moves') movesScrollRef.current?.scrollToEnd?.({ animated: false });
+    else if (tab === 'crowd') chatScrollRef.current?.scrollToEnd?.({ animated: false });
+  }, [tab, game?.id]);
+
   const boardW = Math.min(winW - 24, 540);
+  // Web mobile behaviour: the whole page scrolls, so size by width only.
   const widthCell = Math.max(12, Math.floor((boardW - 12 - 13) / 15));
-  const fitCell = Math.floor((winH - insets.top - 330) / 15);
-  const cellPx = Math.max(11, Math.min(widthCell, fitCell > 0 ? fitCell : widthCell));
+  const cellPx = widthCell;
   const lastSet = useMemo(() => new Set(game?.lastWordKeys ?? []), [game?.lastWordKeys]);
   const cols = Array.from({ length: 15 }, (_, i) => String.fromCharCode(65 + i));
 
@@ -210,8 +233,8 @@ export function WatchGameScreen({ navigation, route }: Props) {
   const unseen = game.unseenLetters ?? [];
   const bagDisplay = (() => {
     const sorted = [...unseen].sort((a, b) => {
-      if (a === '?' && b !== '?') return 1;
-      if (b === '?' && a !== '?') return -1;
+      if (a === '?' && b !== '?') return -1;
+      if (b === '?' && a !== '?') return 1;
       return a.localeCompare(b);
     });
     const groups: string[] = [];
@@ -228,7 +251,12 @@ export function WatchGameScreen({ navigation, route }: Props) {
   })();
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top + 8 }]}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + 8 }]}
+      keyboardShouldPersistTaps="handled"
+      showsVerticalScrollIndicator={false}
+    >
       <View style={styles.column}>
         <View style={styles.headerRow}>
           <Pressable style={styles.backBtn} onPress={() => navigation.goBack()} accessibilityLabel="Back">
@@ -312,11 +340,18 @@ export function WatchGameScreen({ navigation, route }: Props) {
         ))}
 
         <View style={styles.tabsBar}>
-          <Pressable style={[styles.tabBtn, tab === 'crowd' && styles.tabBtnActive]} onPress={() => setTab('crowd')}>
+          <Pressable
+            style={[styles.tabBtn, tab === 'crowd' && styles.tabBtnActive]}
+            onPress={() => {
+              setTab('crowd');
+              setUnreadCrowd(false);
+            }}
+          >
             <Text style={[styles.tabText, tab === 'crowd' && styles.tabTextActive]}>Crowd ({game.crowdComments.length})</Text>
+            {unreadCrowd ? <View style={styles.tabDotCrowd} /> : null}
           </Pressable>
           <Pressable style={[styles.tabBtn, tab === 'moves' && styles.tabBtnActive]} onPress={() => setTab('moves')}>
-            <Text style={[styles.tabText, tab === 'moves' && styles.tabTextActive]}>Moves</Text>
+            <Text style={[styles.tabText, tab === 'moves' && styles.tabTextActive]}>Moves ({game.moves.length})</Text>
           </Pressable>
           <Pressable style={[styles.tabBtn, tab === 'bag' && styles.tabBtnActive]} onPress={() => setTab('bag')}>
             <Text style={[styles.tabText, tab === 'bag' && styles.tabTextActive]}>Bag ({bagDisplay.count})</Text>
@@ -325,7 +360,14 @@ export function WatchGameScreen({ navigation, route }: Props) {
 
         <View style={styles.panel}>
           {tab === 'moves' ? (
-            <ScrollView ref={movesScrollRef} style={styles.panelScroll} contentContainerStyle={styles.movesList} showsVerticalScrollIndicator={false} nestedScrollEnabled>
+            <View>
+              <View style={styles.movesHeader}>
+                <Text style={styles.movesTitle}>Turn {game.turnCount}</Text>
+                <Pressable onPress={() => setDetailedLog((v) => !v)}>
+                  <Text style={styles.movesToggle}>{detailedLog ? 'Hide details' : 'Show details'}</Text>
+                </Pressable>
+              </View>
+              <ScrollView ref={movesScrollRef} style={styles.panelScroll} contentContainerStyle={styles.movesList} showsVerticalScrollIndicator={false} nestedScrollEnabled>
               {game.moves.length === 0 ? (
                 <Text style={styles.emptyText}>Waiting for first word.</Text>
               ) : (
@@ -337,17 +379,23 @@ export function WatchGameScreen({ navigation, route }: Props) {
                     <View key={`${m.turn}-${m.kind}-${idx}`} style={styles.moveRow}>
                       {avatar ? <Image source={{ uri: avatar }} style={styles.moveAvatar} /> : <View style={[styles.moveAvatar, styles.moveAvatarFallback]}><Text style={styles.moveAvatarText}>{(m.playerName || '?').slice(0, 1)}</Text></View>}
                       <View style={styles.moveCoord}>
-                        <Text style={styles.moveCoordTop}>{m.coord}</Text>
-                        <Text style={styles.moveClock}>{formatClock(m.clockSecAfter, game.overtimeMaxSec)}</Text>
+                        {m.kind === 'overtime' ? (
+                          <Text style={[styles.moveCoordTop, { color: colors.crimsonInk }]}>{formatClock(m.clockSecAfter, game.overtimeMaxSec)}</Text>
+                        ) : (
+                          <>
+                            <Text style={styles.moveCoordTop}>{m.coord}</Text>
+                            <Text style={styles.moveClock}>{formatClock(m.clockSecAfter, game.overtimeMaxSec)}</Text>
+                          </>
+                        )}
                       </View>
                       <View style={styles.moveMain}>
                         <View style={styles.moveWordRow}>
-                          <Text numberOfLines={1} style={[styles.moveWord, m.kind === 'play' ? { color: colors.ink } : { color: colors.ink2 }]}>{m.hookedWord}</Text>
+                          <Text numberOfLines={1} style={[styles.moveWord, m.kind === 'overtime' ? { color: colors.crimsonInk } : m.kind === 'play' ? { color: colors.ink } : { color: colors.ink2 }]}>{m.hookedWord}</Text>
                           {(isBingo || m.points >= 50) ? <Text style={[styles.bingoStar, { fontSize: isBingo ? 15 : 13 }]}>★</Text> : null}
                           {m.challenged && m.challengeResult === 'upheld' ? <Text style={styles.verdictBad}>Challenged off</Text> : null}
                           {m.challenged && m.challengeResult === 'denied' ? <Text style={styles.verdictGood}>Challenge failed</Text> : null}
                         </View>
-                        {m.rackStr ? <Text numberOfLines={1} style={styles.moveRack}>{rackNotation(m)}</Text> : null}
+                        {detailedLog && m.rackStr ? <Text numberOfLines={1} style={styles.moveRack}>{rackNotation(m)}</Text> : null}
                       </View>
                       <View style={styles.moveScoreCol}>
                         <Text style={[styles.movePoints, isNegative ? { color: colors.crimsonInk } : null]}>{isNegative ? `-${Math.abs(m.points)}` : `+${m.points}`}</Text>
@@ -357,7 +405,8 @@ export function WatchGameScreen({ navigation, route }: Props) {
                   );
                 })
               )}
-            </ScrollView>
+              </ScrollView>
+            </View>
           ) : tab === 'crowd' ? (
             <View style={styles.panelFill}>
               <ScrollView ref={chatScrollRef} style={styles.panelScroll} contentContainerStyle={styles.chatList} showsVerticalScrollIndicator={false} nestedScrollEnabled>
@@ -408,51 +457,38 @@ export function WatchGameScreen({ navigation, route }: Props) {
               </View>
             </View>
           ) : (
-            <ScrollView style={styles.panelScroll} contentContainerStyle={styles.bagPanel} showsVerticalScrollIndicator={false} nestedScrollEnabled>
-              <View style={styles.bagHeader}>
-                <Text style={styles.bagTitle}>{bagDisplay.count} tiles in bag</Text>
-                <View style={styles.segment}>
-                  {([['alpha', 'A–Z'], ['counts', 'V/C'], ['hidden', 'Hide']] as const).map(([id, label]) => (
-                    <Pressable key={id} onPress={() => setBagView(id)} style={[styles.segmentBtn, bagView === id && styles.segmentBtnActive]}>
-                      <Text style={[styles.segmentText, bagView === id && styles.segmentTextActive]}>{label}</Text>
-                    </Pressable>
-                  ))}
-                </View>
-              </View>
-              {bagView === 'alpha' ? (
-                <View style={styles.bagAlpha}>
-                  {bagDisplay.groups.length > 0 ? bagDisplay.groups.map((grp) => (
-                    <View key={grp[0]} style={styles.bagChip}>
-                      <Text style={styles.bagChipLetter}>{grp[0]}</Text>
-                      <Text style={styles.bagChipCount}>{grp.length}</Text>
+            <View style={styles.bagWatch}>
+              <Text style={styles.bagLetters}>{bagDisplay.groups.join(' ')}</Text>
+              {bagDisplay.count > 0 ? (
+                <View style={styles.watchBagBar}>
+                  {bagDisplay.vowels > 0 ? (
+                    <View style={[styles.watchBagVowels, { width: `${Math.max(14, Math.round((bagDisplay.vowels / Math.max(1, bagDisplay.count)) * 100))}%` }]}>
+                      <Text numberOfLines={1} style={styles.watchBagTextSky}>{bagDisplay.vowels} VOWELS</Text>
                     </View>
-                  )) : <Text style={styles.emptyText}>Bag details unavailable.</Text>}
-                </View>
-              ) : bagView === 'counts' ? (
-                <View style={styles.bagBar}>
-                  <View style={[styles.bagBarVowels, { width: `${Math.max(24, Math.round((bagDisplay.vowels / Math.max(1, bagDisplay.count || 1)) * 100))}%` }]}>
-                    <Text style={styles.bagBarTextSky}>{bagDisplay.vowels}V</Text>
+                  ) : null}
+                  {bagDisplay.blanks > 0 ? (
+                    <View style={[styles.watchBagBlanks, { width: `${Math.max(8, Math.round((bagDisplay.blanks / Math.max(1, bagDisplay.count)) * 100))}%` }]}>
+                      <Text numberOfLines={1} style={styles.watchBagTextBlank}>{bagDisplay.blanks}?</Text>
+                    </View>
+                  ) : null}
+                  <View style={styles.watchBagCons}>
+                    <Text numberOfLines={1} style={styles.watchBagTextCons}>{bagDisplay.consonants} CONSONANTS</Text>
                   </View>
-                  <View style={styles.bagBarCons}>
-                    <Text style={styles.bagBarTextInk}>{bagDisplay.consonants}C</Text>
-                  </View>
-                  {bagDisplay.blanks > 0 ? <View style={styles.bagBarBlanks}><Text style={styles.bagBarTextMuted}>{bagDisplay.blanks}?</Text></View> : null}
                 </View>
-              ) : (
-                <Text style={styles.bagHidden}>Pool hidden — count {bagDisplay.count} still shown above.</Text>
-              )}
-            </ScrollView>
+              ) : null}
+            </View>
           )}
         </View>
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
 function makeStyles(colors: ThemeColors) {
   return StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: 12, paddingBottom: 12 },
-  column: { flex: 1, width: '100%', maxWidth: 540, alignSelf: 'center' },
+  container: { flex: 1, backgroundColor: colors.bg },
+  scrollContent: { paddingHorizontal: 12, paddingBottom: 16 },
+  column: { width: '100%', maxWidth: 540, alignSelf: 'center' },
   center: { flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', gap: 12 },
   muted: { color: colors.muted, fontSize: 14, fontFamily: fonts.regular },
   errText: { color: colors.crimsonInk, fontSize: 14, fontFamily: fonts.bold },
@@ -532,8 +568,9 @@ function makeStyles(colors: ThemeColors) {
   miniTilePoints: { position: 'absolute', right: 2, bottom: 1, fontSize: 5.5, fontFamily: fonts.bold, color: tileColors.ivoryText, opacity: 0.65 },
 
   tabsBar: { flexDirection: 'row', gap: 4, borderRadius: 10, backgroundColor: colors.rail, padding: 4, marginTop: 10 },
-  tabBtn: { flex: 1, borderRadius: 8, paddingVertical: 7, alignItems: 'center' },
+  tabBtn: { flex: 1, flexDirection: 'row', borderRadius: 8, paddingVertical: 7, alignItems: 'center', justifyContent: 'center', gap: 4 },
   tabBtnActive: { backgroundColor: colors.surface4 },
+  tabDotCrowd: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.crimson },
   tabText: { color: colors.muted2, fontSize: 12, fontFamily: fonts.bold },
   tabTextActive: { color: colors.ink },
 
@@ -544,26 +581,21 @@ function makeStyles(colors: ThemeColors) {
   panelFill: { minHeight: 120 },
   panelScroll: { maxHeight: 320 },
   movesList: { padding: 8 },
-  bagPanel: { padding: 12 },
-  bagHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 10 },
-  bagTitle: { color: colors.ink, fontSize: 13, fontFamily: fonts.bold },
-  segment: { flexDirection: 'row', backgroundColor: colors.rail, borderRadius: 8, padding: 3, gap: 2 },
-  segmentBtn: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6 },
-  segmentBtnActive: { backgroundColor: colors.surface4 },
-  segmentText: { color: colors.muted2, fontSize: 10.5, fontFamily: fonts.bold },
-  segmentTextActive: { color: colors.ink },
-  bagAlpha: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  bagChip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8, backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.line },
-  bagChipLetter: { color: colors.ink, fontSize: 12, fontFamily: fonts.extraBold },
-  bagChipCount: { color: colors.muted, fontSize: 11, fontFamily: fonts.bold },
-  bagBar: { flexDirection: 'row', minHeight: 34, borderRadius: 10, overflow: 'hidden', borderWidth: 1, borderColor: colors.line },
-  bagBarVowels: { backgroundColor: colors.surface3, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
-  bagBarCons: { flex: 1, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
-  bagBarBlanks: { backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
-  bagBarTextSky: { color: colors.skyInk, fontSize: 11, fontFamily: fonts.extraBold },
-  bagBarTextInk: { color: colors.ink2, fontSize: 11, fontFamily: fonts.extraBold },
-  bagBarTextMuted: { color: '#181715', fontSize: 11, fontFamily: fonts.extraBold },
-  bagHidden: { color: colors.muted, fontSize: 12.5, fontFamily: fonts.regular, lineHeight: 18 },
+  movesHeader: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    borderBottomWidth: 1, borderBottomColor: colors.line, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8, marginBottom: 4,
+  },
+  movesTitle: { color: colors.ink, fontSize: 12, fontFamily: fonts.bold },
+  movesToggle: { color: colors.skyInk, fontSize: 11, fontFamily: fonts.bold },
+  bagWatch: { padding: 12 },
+  bagLetters: { color: colors.ink2, fontSize: 12, fontFamily: fonts.regular, lineHeight: 21, letterSpacing: 0.6 },
+  watchBagBar: { flexDirection: 'row', height: 24, marginTop: 10, borderRadius: 8, overflow: 'hidden' },
+  watchBagVowels: { backgroundColor: 'rgba(59,120,168,0.2)', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  watchBagBlanks: { backgroundColor: 'rgba(245,184,0,0.4)', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  watchBagCons: { flex: 1, backgroundColor: colors.ink, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  watchBagTextSky: { color: colors.skyInk, fontSize: 10, fontFamily: fonts.extraBold, letterSpacing: 0.6 },
+  watchBagTextBlank: { color: colors.ink, fontSize: 10, fontFamily: fonts.extraBold, letterSpacing: 0.6 },
+  watchBagTextCons: { color: colors.white, fontSize: 10, fontFamily: fonts.extraBold, letterSpacing: 0.6 },
   emptyText: { color: colors.muted2, fontSize: 12, fontFamily: fonts.regular, padding: 8 },
   moveRow: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 8 },
   moveAvatar: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.surface3 },

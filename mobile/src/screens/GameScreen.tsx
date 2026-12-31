@@ -203,7 +203,7 @@ export function GameScreen({ navigation, route }: Props) {
   const insets = useSafeAreaInsets();
   const colors = useKoalaColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const { width: winW, height: winH } = useWindowDimensions();
+  const { width: winW } = useWindowDimensions();
 
   const [game, setGame] = useState<GameState | null>(null);
   const [loading, setLoading] = useState(true);
@@ -233,6 +233,7 @@ export function GameScreen({ navigation, route }: Props) {
   const [detailedLog, setDetailedLog] = useState(true);
   const [bagView, setBagView] = useState<'alpha' | 'counts' | 'hidden'>('alpha');
   const [chatText, setChatText] = useState('');
+  const [unreadChat, setUnreadChat] = useState(false);
   const [notes, setNotes] = useState('');
   const [spreadSeat, setSpreadSeat] = useState<0 | 1 | null>(null);
   const [prefs, setPrefs] = useState<KoalaPreferences>({ ...DEFAULT_PREFERENCES });
@@ -527,9 +528,10 @@ export function GameScreen({ navigation, route }: Props) {
       const newest = game.playerChat[curLen - 1];
       const myHandle = mySeat === 0 ? game.playerOne.handle : mySeat === 1 ? game.playerTwo.handle : null;
       if (newest && newest.handle !== myHandle) void playSound('chat', { enabled: prefs.soundEnabled, volume: prefs.soundVolume });
+      if (mobileTab !== 'chat') setUnreadChat(true);
     }
     prevChatLenRef.current = curLen;
-  }, [game?.playerChat.length, game, mySeat, prefs.soundEnabled, prefs.soundVolume]);
+  }, [game?.playerChat.length, game, mySeat, mobileTab, prefs.soundEnabled, prefs.soundVolume]);
 
   const lowTimeSoundRef = useRef('');
   useEffect(() => {
@@ -560,12 +562,10 @@ export function GameScreen({ navigation, route }: Props) {
   displayedLenRef.current = displayedRack.length;
 
   const boardW = Math.min(winW - 24, 540);
-  // Fixed play area (board must not scroll away): shrink cells on short
-  // screens so HUD + board + rack + actions always fit above the deck.
+  // Web mobile behaviour: one page scroll (board, rack, actions, bag and
+  // tabs all scroll together), so the board is sized by width only.
   const widthCell = Math.max(14, Math.floor((boardW - 12 - 13) / 15));
-  const chromeReserve = 425 + (typeMode ? 210 : 0);
-  const fitCell = Math.floor((winH - insets.top - chromeReserve) / 15);
-  const cellPx = Math.max(12, Math.min(widthCell, fitCell > 0 ? fitCell : widthCell));
+  const cellPx = widthCell;
   // Row budget: 36 + 36 side buttons, 2x8 row gaps, 6x4 tile gaps.
   const rackTileSize = Math.min(44, Math.max(28, Math.floor((boardW - 36 - 36 - 16 - 24) / 7)));
   const draftedByKey = useMemo(() => {
@@ -1293,8 +1293,15 @@ export function GameScreen({ navigation, route }: Props) {
 
   return (
     <View style={styles.container}>
-      <View style={[styles.fixedSection, { paddingTop: insets.top + 8 }]}>
-        <View style={styles.column}>
+      <ScrollView
+        style={styles.pageScroll}
+        contentContainerStyle={[styles.pageContent, { paddingTop: insets.top + 8 }]}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        scrollEnabled={!drag}
+      >
+        <View style={styles.fixedSection}>
+          <View style={styles.column}>
           {syncDegraded ? (
             <View style={styles.syncBanner}>
               <View style={styles.syncDot} />
@@ -1566,12 +1573,12 @@ export function GameScreen({ navigation, route }: Props) {
             </View>
           </View>
 
+          </View>
         </View>
-      </View>
 
-      <ScrollView style={styles.deckScroll} contentContainerStyle={styles.deckContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-        <View style={styles.column}>
-          {/* Below-board deck (web mobile) — only this area scrolls */}
+        <View style={styles.deckWrap}>
+          <View style={styles.column}>
+            {/* Below-board deck (web mobile) — same page scroll as the board */}
           <View style={styles.infoStrip}>
             <View style={{ minWidth: 0 }}>
               <Text style={styles.infoLine}>
@@ -1641,11 +1648,14 @@ export function GameScreen({ navigation, route }: Props) {
               {([['moves', 'Moves'], ['chat', `Chat (${game.playerChat.length})`], ['notes', 'Notes']] as const).map(([id, label]) => (
                 <Pressable
                   key={id}
-                  onPress={() => setMobileTab(id)}
+                  onPress={() => {
+                    setMobileTab(id);
+                    if (id === 'chat') setUnreadChat(false);
+                  }}
                   style={[styles.tabBtn, mobileTab === id && styles.tabBtnActive]}
                 >
                   <Text style={[styles.tabText, mobileTab === id && styles.tabTextActive]}>{label}</Text>
-                  {id === 'chat' && game.playerChat.length > 0 ? <View style={styles.tabDot} /> : null}
+                  {id === 'chat' && unreadChat ? <View style={styles.tabDot} /> : null}
                 </Pressable>
               ))}
             </View>
@@ -1731,6 +1741,7 @@ export function GameScreen({ navigation, route }: Props) {
                 textAlignVertical="top"
               />
             )}
+          </View>
           </View>
         </View>
       </ScrollView>
@@ -1974,9 +1985,10 @@ function ClockPill({ clockSec, minutesPerSide, overtimeMaxSec, isActive }: { clo
 function makeStyles(colors: ThemeColors) {
   return StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  fixedSection: { paddingHorizontal: 12 },
-  deckScroll: { flex: 1 },
-  deckContent: { paddingHorizontal: 12, paddingTop: 10, paddingBottom: 28 },
+  pageScroll: { flex: 1 },
+  pageContent: { paddingHorizontal: 12, paddingBottom: 28 },
+  fixedSection: {},
+  deckWrap: {},
   column: { width: '100%', maxWidth: 540, alignSelf: 'center' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
   mutedText: { color: colors.muted, fontSize: 15, fontFamily: fonts.regular },
