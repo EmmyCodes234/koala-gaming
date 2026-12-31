@@ -1,7 +1,8 @@
-import { Audio } from 'expo-av';
+import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import type { SoundVolume } from './preferences';
 
 // Web cue set (src/lib/soundEffects.ts) using the same WAV files as web (public/sounds).
+// expo-av was removed from Expo Go (SDK 58); expo-audio is the replacement.
 export type SoundKind =
   | 'tile' | 'tick' | 'start' | 'gameStart' | 'endGame' | 'makeMove' | 'oppMove'
   | 'bingo' | 'challengeUpheld' | 'challengeDenied' | 'lowTime' | 'chat' | 'matchReq' | 'puzzleWrong';
@@ -33,20 +34,20 @@ const BASE_GAINS: Record<SoundKind, number> = {
 // Web getVolumeMultiplier: soft 0.5 / medium 0.9 / crisp 1.2.
 const MULTIPLIERS: Record<SoundVolume, number> = { soft: 0.5, medium: 0.9, crisp: 1.2 };
 
-const cache = new Map<SoundKind, Audio.Sound>();
+const cache = new Map<SoundKind, AudioPlayer>();
 let configured = false;
 
-async function getSound(kind: SoundKind): Promise<Audio.Sound | null> {
+async function getPlayer(kind: SoundKind): Promise<AudioPlayer | null> {
   const existing = cache.get(kind);
   if (existing) return existing;
   try {
     if (!configured) {
-      await Audio.setAudioModeAsync({ playsInSilentModeIOS: true, staysActiveInBackground: false });
+      await setAudioModeAsync({ playsInSilentMode: true, interruptionMode: 'mixWithOthers' });
       configured = true;
     }
-    const { sound } = await Audio.Sound.createAsync(SOURCES[kind], { volume: 0.7 });
-    cache.set(kind, sound);
-    return sound;
+    const player = createAudioPlayer(SOURCES[kind]);
+    cache.set(kind, player);
+    return player;
   } catch {
     return null;
   }
@@ -59,20 +60,13 @@ export async function playSound(
   const { enabled = true, volume = 'medium', force = false } = opts;
   if (!force && !enabled) return;
   try {
-    const sound = await getSound(kind);
-    if (!sound) return;
-    const gain = Math.min(1, (BASE_GAINS[kind] ?? 0.7) * (MULTIPLIERS[volume] ?? 0.9));
-    await sound.setVolumeAsync(gain);
+    const player = await getPlayer(kind);
+    if (!player) return;
+    player.volume = Math.min(1, (BASE_GAINS[kind] ?? 0.7) * (MULTIPLIERS[volume] ?? 0.9));
     // Slight organic pitch variation on rapid wood tile taps (web parity).
-    if (kind === 'tile' || kind === 'tick') {
-      try { await sound.setRateAsync(0.965 + Math.random() * 0.07, true); } catch { /* ignore */ }
-    }
-    const status = await sound.getStatusAsync();
-    if (status.isLoaded) {
-      if (status.isPlaying) await sound.stopAsync();
-      await sound.setPositionAsync(0);
-    }
-    await sound.playAsync();
+    player.playbackRate = kind === 'tile' || kind === 'tick' ? 0.965 + Math.random() * 0.07 : 1;
+    await player.seekTo(0);
+    player.play();
   } catch {
     // audio is best-effort on mobile
   }
