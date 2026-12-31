@@ -796,20 +796,30 @@ export function PlayScreen({ navigation }: Props) {
                       <Text style={styles.chatEmptyText}>Clubroom chat is quiet — say hello to start a conversation.</Text>
                     </View>
                   ) : (
-                    chat.map((m, i) => (
-                      <View key={m.id} style={[styles.chatMsg, i === chat.length - 1 && styles.rowLast]}>
-                        <PlayerAvatar src={m.avatarUrl} name={m.sender} size={22} />
-                        <View style={{ flex: 1, minWidth: 0 }}>
-                          <View style={styles.chatMetaRow}>
-                            <Text numberOfLines={1} style={styles.chatSender}>@{m.handle}</Text>
-                            <CountryFlag code={m.countryCode} size={12} />
-                            <Flair player={m} size={15} />
-                            <Text style={styles.chatTime}>{m.time}</Text>
+                    chat.map((m, i) => {
+                      const prev = chat[i - 1];
+                      const grouped = Boolean(prev && prev.handle === m.handle);
+                      return (
+                        <View key={m.id} style={[styles.chatMsg, grouped && styles.chatMsgGrouped, i === chat.length - 1 && styles.rowLast]}>
+                          {grouped ? (
+                            <View style={{ width: 30 }} />
+                          ) : (
+                            <PlayerAvatar src={m.avatarUrl} name={m.sender} size={30} />
+                          )}
+                          <View style={{ flex: 1, minWidth: 0 }}>
+                            {!grouped ? (
+                              <View style={styles.chatMetaRow}>
+                                <Text numberOfLines={2} style={styles.chatSender}>@{m.handle}</Text>
+                                <CountryFlag code={m.countryCode} size={12} />
+                                <Flair player={m} size={15} />
+                                <Text style={styles.chatTime}>{m.time}</Text>
+                              </View>
+                            ) : null}
+                            <Text style={styles.chatText}>{m.text}</Text>
                           </View>
-                          <Text style={styles.chatText}>{m.text}</Text>
                         </View>
-                      </View>
-                    ))
+                      );
+                    })
                   )}
                 </ScrollView>
                 {user ? (
@@ -1113,27 +1123,28 @@ function makeStyles(colors: ThemeColors) {
   },
   flairStar: { color: '#181715', fontSize: 9, fontFamily: fonts.extraBold, lineHeight: 10 },
 
-  chatList: { maxHeight: 224 },
+  chatList: { maxHeight: 240 },
   chatListContent: { paddingBottom: 2 },
-  chatEmptyBox: { borderRadius: 10, backgroundColor: colors.surface2, padding: 12 },
-  chatEmptyText: { color: colors.muted, fontSize: 12, fontFamily: fonts.regular, lineHeight: 18, textAlign: 'center' },
+  chatEmptyBox: { borderRadius: 14, backgroundColor: colors.surface2, paddingHorizontal: 16, paddingVertical: 20 },
+  chatEmptyText: { color: colors.muted, fontSize: 12.5, fontFamily: fonts.regular, lineHeight: 19, textAlign: 'center' },
   chatMsg: {
     flexDirection: 'row', alignItems: 'flex-start', gap: 10,
-    paddingHorizontal: 4, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.line,
+    paddingHorizontal: 2, paddingVertical: 8,
   },
+  chatMsgGrouped: { paddingVertical: 3 },
   chatMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  chatSender: { color: colors.ink, fontSize: 12, fontFamily: fonts.bold, flexShrink: 1 },
-  chatTime: { marginLeft: 'auto', color: colors.muted2, fontSize: 10, fontFamily: fonts.regular, flexShrink: 0 },
-  chatText: { color: colors.ink2, fontSize: 12, fontFamily: fonts.regular, lineHeight: 17, marginTop: 2 },
-  chatForm: { flexDirection: 'row', gap: 6, marginTop: 10 },
+  chatSender: { color: colors.ink, fontSize: 12.5, fontFamily: fonts.bold, flexShrink: 1 },
+  chatTime: { marginLeft: 'auto', color: colors.muted2, fontSize: 10.5, fontFamily: fonts.regular, flexShrink: 0 },
+  chatText: { color: colors.ink2, fontSize: 13.5, fontFamily: fonts.regular, lineHeight: 19, marginTop: 2 },
+  chatForm: { flexDirection: 'row', gap: 8, marginTop: 10, alignItems: 'flex-end' },
   chatInput: {
-    flex: 1, minHeight: 38, borderRadius: 9, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.rail,
-    paddingHorizontal: 12, paddingVertical: 8, color: colors.ink, fontSize: 12, fontFamily: fonts.regular,
+    flex: 1, minHeight: 42, borderRadius: 999, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.rail,
+    paddingHorizontal: 16, paddingVertical: 10, color: colors.ink, fontSize: 13, fontFamily: fonts.regular,
   },
   chatSend: {
-    minHeight: 38, borderRadius: 9, backgroundColor: colors.gold,
+    minHeight: 42, borderRadius: 999, backgroundColor: colors.gold,
     borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.45)', borderBottomWidth: 4, borderBottomColor: colors.goldEdge,
-    paddingHorizontal: 14, paddingVertical: 8, justifyContent: 'center',
+    paddingHorizontal: 18, justifyContent: 'center', alignItems: 'center',
   },
   chatSendText: { color: '#181715', fontSize: 12, fontFamily: fonts.extraBold },
   chatSignInBar: {

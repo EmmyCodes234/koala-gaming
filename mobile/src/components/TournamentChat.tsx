@@ -19,6 +19,10 @@ import {
   type TournamentChatItem,
 } from '@/lib/tournaments';
 
+function wrapHandle(text: string): string {
+  return text.replace(/(.{8})/g, '$1\u200b');
+}
+
 const EMOTE_EMOJI: Record<string, string> = {
   'koala-happy': '🙂', 'koala-love': '😍', 'koala-cool': '😎', 'koala-party': '🥳',
 };
@@ -401,7 +405,7 @@ export function TournamentChat({
                   <View style={styles.avatarCol}>
                     {!grouped ? (
                       m.userId ? (
-                        <PlayerAvatar src={m.avatarUrl} name={m.name || m.handle} size={28} />
+                        <PlayerAvatar src={m.avatarUrl} name={m.name || m.handle} size={32} />
                       ) : (
                         <View style={styles.avatarFallback}><Text style={styles.avatarFallbackText}>{m.handle.slice(0, 1).toUpperCase()}</Text></View>
                       )
@@ -410,7 +414,7 @@ export function TournamentChat({
                   <View style={{ flex: 1, minWidth: 0 }}>
                     {!grouped ? (
                       <View style={styles.msgHead}>
-                        <Text style={[styles.msgHandle, m.isCrew && { color: colors.goldInk }]}>@{m.handle}</Text>
+                        <Text numberOfLines={2} style={[styles.msgHandle, m.isCrew && { color: colors.goldInk }]}>{wrapHandle(`@${m.handle}`)}</Text>
                         {m.isCrew ? <Text style={styles.crewBadge}>Director</Text> : null}
                         {m.countryCode ? <CountryFlag code={m.countryCode} size={10} /> : null}
                         <Text style={styles.msgTime}>{formatRelativeAge(m.createdAt)}</Text>
@@ -743,12 +747,12 @@ function makeStyles(colors: ThemeColors) {
     dividerRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
     dividerLine: { flex: 1, height: 1, backgroundColor: 'rgba(245,184,0,0.5)' },
     dividerText: { color: colors.goldInk, fontSize: 10, fontFamily: fonts.extraBold, textTransform: 'uppercase', letterSpacing: 0.6 },
-    msgRow: { flexDirection: 'row', gap: 8 },
-    avatarCol: { width: 28, flexShrink: 0 },
-    avatarFallback: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.rail, alignItems: 'center', justifyContent: 'center' },
-    avatarFallbackText: { color: colors.muted, fontSize: 11, fontFamily: fonts.bold },
+    msgRow: { flexDirection: 'row', gap: 10 },
+    avatarCol: { width: 32, flexShrink: 0 },
+    avatarFallback: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.rail, alignItems: 'center', justifyContent: 'center' },
+    avatarFallbackText: { color: colors.muted, fontSize: 12, fontFamily: fonts.bold },
     msgHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 5 },
-    msgHandle: { color: colors.ink2, fontSize: 12, fontFamily: fonts.bold },
+    msgHandle: { color: colors.ink2, fontSize: 13, fontFamily: fonts.bold, flexShrink: 1 },
     crewBadge: {
       color: colors.goldInk, fontSize: 9.5, fontFamily: fonts.extraBold,
       backgroundColor: 'rgba(245,184,0,0.15)', paddingHorizontal: 6, paddingVertical: 1, borderRadius: 999, overflow: 'hidden',
@@ -757,14 +761,14 @@ function makeStyles(colors: ThemeColors) {
     editedLabel: { color: colors.muted2, fontSize: 10, fontFamily: fonts.regular, fontStyle: 'italic' },
     replyQuote: {
       marginBottom: 4, borderLeftWidth: 2, borderLeftColor: colors.gold,
-      backgroundColor: colors.rail, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 4,
+      backgroundColor: colors.rail, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8,
     },
     replyQuoteText: { color: colors.muted, fontSize: 11, fontFamily: fonts.regular },
-    msgText: { color: colors.ink2, fontSize: 13, fontFamily: fonts.regular, lineHeight: 18 },
+    msgText: { color: colors.ink2, fontSize: 14, fontFamily: fonts.regular, lineHeight: 20 },
     mentionChip: { backgroundColor: 'rgba(245,184,0,0.3)', color: colors.ink, fontFamily: fonts.bold },
     pollBox: { marginTop: 4, borderRadius: 10, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.rail, padding: 10 },
     pollQuestion: { color: colors.ink, fontSize: 13, fontFamily: fonts.bold },
-    pollOption: { borderRadius: 8, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, paddingHorizontal: 10, paddingVertical: 7, overflow: 'hidden' },
+    pollOption: { borderRadius: 10, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, paddingHorizontal: 12, paddingVertical: 9, overflow: 'hidden' },
     pollOptionMine: { borderColor: colors.gold, backgroundColor: 'rgba(245,184,0,0.1)' },
     pollBar: { position: 'absolute', left: 0, top: 0, bottom: 0, backgroundColor: 'rgba(245,184,0,0.2)' },
     pollOptionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
@@ -782,16 +786,16 @@ function makeStyles(colors: ThemeColors) {
     rateBtnActive: { backgroundColor: colors.rail },
     rateText: { color: colors.muted2, fontSize: 10, fontFamily: fonts.bold },
     rateTextActive: { color: colors.ink },
-    reactionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 4 },
-    reactionChip: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, paddingHorizontal: 6, paddingVertical: 2 },
+    reactionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 6 },
+    reactionChip: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, paddingHorizontal: 8, paddingVertical: 3 },
     reactionChipActive: { borderColor: colors.gold, backgroundColor: 'rgba(245,184,0,0.15)' },
-    reactionEmoji: { fontSize: 11 },
+    reactionEmoji: { fontSize: 12 },
     reactionCount: { color: colors.ink2, fontSize: 11, fontFamily: fonts.regular },
-    reactPicker: { flexDirection: 'row', gap: 2, marginTop: 4 },
-    reactPickBtn: { paddingHorizontal: 6, paddingVertical: 4, borderRadius: 8 },
-    reactPickEmoji: { fontSize: 15 },
-    actionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 4, alignItems: 'center' },
-    actionText: { color: colors.muted2, fontSize: 10.5, fontFamily: fonts.bold },
+    reactPicker: { flexDirection: 'row', gap: 2, marginTop: 6 },
+    reactPickBtn: { paddingHorizontal: 7, paddingVertical: 5, borderRadius: 8, backgroundColor: colors.rail },
+    reactPickEmoji: { fontSize: 16 },
+    actionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6, alignItems: 'center' },
+    actionText: { color: colors.muted, fontSize: 11, fontFamily: fonts.bold, backgroundColor: colors.rail, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, overflow: 'hidden' },
     editRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
     editInput: { flex: 1, minHeight: 34, borderRadius: 8, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.rail, paddingHorizontal: 10, color: colors.ink, fontSize: 13, fontFamily: fonts.regular },
     editSaveBtn: { backgroundColor: colors.gold, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
@@ -821,11 +825,11 @@ function makeStyles(colors: ThemeColors) {
     pollPostBtn: { marginLeft: 'auto', minHeight: 38, paddingHorizontal: 14, borderRadius: 8, backgroundColor: colors.gold, borderBottomWidth: 3, borderBottomColor: colors.goldEdge, alignItems: 'center', justifyContent: 'center' },
     pollPostText: { color: '#181715', fontSize: 12.5, fontFamily: fonts.extraBold },
     quickRow: { flexDirection: 'row', gap: 6, paddingHorizontal: 12, paddingTop: 8 },
-    quickChip: { borderRadius: 999, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, paddingHorizontal: 10, paddingVertical: 4 },
-    quickChipText: { color: colors.ink2, fontSize: 11, fontFamily: fonts.bold },
-    composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingHorizontal: 12, paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.line },
+    quickChip: { borderRadius: 999, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, paddingHorizontal: 12, paddingVertical: 6 },
+    quickChipText: { color: colors.ink2, fontSize: 11.5, fontFamily: fonts.bold },
+    composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingHorizontal: 12, paddingVertical: 12, borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.surface },
     composerInputWrap: { flex: 1, position: 'relative' },
-    composerInput: { minHeight: 40, width: '100%', borderRadius: 10, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.rail, paddingHorizontal: 12, paddingRight: 48, color: colors.ink, fontSize: 13, fontFamily: fonts.regular },
+    composerInput: { minHeight: 44, width: '100%', borderRadius: 999, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.rail, paddingHorizontal: 16, paddingRight: 52, color: colors.ink, fontSize: 13.5, fontFamily: fonts.regular },
     recStopBtn: { position: 'absolute', right: 4, top: 4, minHeight: 32, paddingHorizontal: 10, borderRadius: 16, backgroundColor: 'rgba(224,62,82,0.12)', alignItems: 'center', justifyContent: 'center' },
     recStopText: { color: colors.crimsonInk, fontSize: 11, fontFamily: fonts.extraBold },
     fabBtn: { position: 'absolute', right: 4, top: 4, width: 32, height: 32, borderRadius: 16, backgroundColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
@@ -843,7 +847,7 @@ function makeStyles(colors: ThemeColors) {
     stickerBtn: { width: 44, height: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
     stickerNote: { color: colors.muted2, fontSize: 10, fontFamily: fonts.regular, paddingHorizontal: 4, paddingTop: 2, width: '100%' },
     charCount: { color: colors.muted2, fontSize: 10, fontFamily: fonts.regular, alignSelf: 'center' },
-    sendBtn: { minHeight: 40, paddingHorizontal: 16, borderRadius: 10, backgroundColor: colors.gold, borderBottomWidth: 3, borderBottomColor: colors.goldEdge, alignItems: 'center', justifyContent: 'center' },
+    sendBtn: { minHeight: 44, paddingHorizontal: 18, borderRadius: 999, backgroundColor: colors.gold, borderBottomWidth: 3, borderBottomColor: colors.goldEdge, alignItems: 'center', justifyContent: 'center' },
     sendBtnText: { color: '#181715', fontSize: 12.5, fontFamily: fonts.extraBold },
   });
 }

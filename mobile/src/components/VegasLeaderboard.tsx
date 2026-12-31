@@ -9,6 +9,11 @@ import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { CountryFlag } from '@/components/CountryFlag';
 
+/** Insert zero-width spaces so long handles wrap instead of truncating. */
+export function wrapHandle(text: string): string {
+  return text.replace(/(.{8})/g, '$1\u200b');
+}
+
 type VegasRoundResult = 'W' | 'L' | 'D' | 'live' | 'pending';
 interface VegasRound {
   round: number;
@@ -20,7 +25,7 @@ interface VegasRound {
   biggiesOpp: number | null;
   gameId: string | null;
 }
-interface VegasPlayer {
+export interface VegasPlayer {
   userId: string;
   handle: string;
   name: string;
@@ -43,7 +48,7 @@ interface VegasPlayer {
   categories: Array<{ key: string; label: string; own: number; opp: number }>;
   rounds: VegasRound[];
 }
-interface LeaderboardData {
+export interface LeaderboardData {
   tournament: { slug: string; name: string; status: string; kind: string; totalRounds: number; currentRound: number };
   rules: { dictionary: string; minutesPerSide: number; challengeRule: string; rated: boolean };
   players: VegasPlayer[];
@@ -72,7 +77,7 @@ function rankMedalTextStyle(rank: number, tied: boolean, colors: ThemeColors) {
   return { color: colors.ink };
 }
 
-function PlayerBiggiesModal({
+export function PlayerBiggiesModal({
   player, data, onClose,
 }: {
   player: VegasPlayer;
@@ -145,8 +150,8 @@ function PlayerBiggiesModal({
         <View style={styles.modalHead}>
           <PlayerAvatar src={player.avatarUrl} name={player.name} size={44} />
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text numberOfLines={1} style={styles.modalTitle}>{player.firstName}&rsquo;s scorecard</Text>
-            <Text style={styles.modalSub}>@{player.handle} · {playedRounds.length} of {data.tournament.totalRounds} rounds played</Text>
+            <Text numberOfLines={2} style={[styles.modalTitle, { flexShrink: 1 }]}>{wrapHandle(`${player.firstName}’s scorecard`)}</Text>
+            <Text style={[styles.modalSub, { flexShrink: 1 }]}>{wrapHandle(`@${player.handle}`)} · {playedRounds.length} of {data.tournament.totalRounds} rounds played</Text>
           </View>
           <Pressable onPress={onClose} style={styles.modalClose} hitSlop={6}>
             <Text style={styles.modalCloseText}>✕</Text>
@@ -163,12 +168,12 @@ function PlayerBiggiesModal({
         </View>
 
         <View style={styles.roundsHead}>
-          <Text style={[styles.roundsHeadText, { width: 34, textAlign: 'right' }]}>Rnd</Text>
-          <Text style={[styles.roundsHeadText, { flex: 1 }]}>Opponent</Text>
-          <Text style={[styles.roundsHeadText, { width: 64, textAlign: 'center' }]}>Result</Text>
-          <Text style={[styles.roundsHeadText, { width: 96, textAlign: 'right' }]}>Score</Text>
-          <Text style={[styles.roundsHeadText, { width: 56, textAlign: 'right' }]}>Biggies</Text>
-          <Text style={[styles.roundsHeadText, { width: 38, textAlign: 'right' }]}>Net</Text>
+          <Text style={[styles.roundsHeadText, { width: 26, textAlign: 'right' }]}>Rnd</Text>
+          <Text style={[styles.roundsHeadText, { flex: 1, minWidth: 0 }]}>Opponent</Text>
+          <Text style={[styles.roundsHeadText, { width: 56, textAlign: 'center' }]}>Result</Text>
+          <Text style={[styles.roundsHeadText, { flexShrink: 1, minWidth: 84, textAlign: 'right' }]}>Score</Text>
+          <Text style={[styles.roundsHeadText, { width: 54, textAlign: 'right' }]}>Biggies</Text>
+          <Text style={[styles.roundsHeadText, { width: 36, textAlign: 'right' }]}>Net</Text>
         </View>
 
         <ScrollView style={{ maxHeight: 320 }} showsVerticalScrollIndicator={false}>
@@ -178,12 +183,12 @@ function PlayerBiggiesModal({
             const margin = r.scoreOwn !== null && r.scoreOpp !== null ? r.scoreOwn - r.scoreOpp : null;
             return (
               <View key={r.round} style={styles.roundRow}>
-                <Text style={[styles.roundCell, { width: 34, textAlign: 'right', color: colors.muted, fontFamily: fonts.bold }]}>{r.round}</Text>
-                <Text numberOfLines={1} style={[styles.roundCell, { flex: 1, color: colors.ink, fontFamily: fonts.bold }]}>
-                  {r.opponentHandle ? `@${r.opponentHandle}` : '—'}
+                <Text style={[styles.roundCell, { width: 26, textAlign: 'right', color: colors.muted, fontFamily: fonts.bold }]}>{r.round}</Text>
+                <Text numberOfLines={2} style={[styles.roundCell, { flex: 1, minWidth: 0, color: colors.ink, fontFamily: fonts.bold }]}>
+                  {r.opponentHandle ? wrapHandle(`@${r.opponentHandle}`) : '—'}
                 </Text>
-                <View style={{ width: 64, alignItems: 'center' }}><ResultPill result={r.result} /></View>
-                <Text style={[styles.roundCell, { width: 96, textAlign: 'right' }]}>
+                <View style={{ width: 56, alignItems: 'center' }}><ResultPill result={r.result} /></View>
+                <Text style={[styles.roundCell, { flexShrink: 1, minWidth: 84, textAlign: 'right' }]}>
                   {margin !== null ? (
                     <>
                       {r.scoreOwn}–{r.scoreOpp}{' '}
@@ -193,14 +198,14 @@ function PlayerBiggiesModal({
                     </>
                   ) : '—'}
                 </Text>
-                <Text style={[styles.roundCell, { width: 56, textAlign: 'right' }]}>
+                <Text style={[styles.roundCell, { width: 54, textAlign: 'right' }]}>
                   {hasBiggies ? `${r.biggiesOwn}–${r.biggiesOpp}` : '—'}
                 </Text>
                 <Text
                   style={[
                     styles.roundCell,
                     {
-                      width: 38,
+                      width: 36,
                       textAlign: 'right',
                       color: !hasBiggies ? colors.muted2 : runningNet > 0 ? colors.emeraldInk : runningNet < 0 ? colors.crimsonInk : colors.muted,
                       fontFamily: fonts.bold,
@@ -229,7 +234,13 @@ function PlayerBiggiesModal({
   );
 }
 
-export function VegasLeaderboard({ slug, viewerUserId }: { slug: string; viewerUserId?: string }) {
+export function VegasLeaderboard({
+  slug, viewerUserId, onSelectPlayer,
+}: {
+  slug: string;
+  viewerUserId?: string;
+  onSelectPlayer?: (player: VegasPlayer, data: LeaderboardData) => void;
+}) {
   const colors = useKoalaColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [data, setData] = useState<LeaderboardData | null>(null);
@@ -303,7 +314,10 @@ export function VegasLeaderboard({ slug, viewerUserId }: { slug: string; viewerU
               <Pressable
                 key={p.userId}
                 style={[styles.playerRow, isMe && styles.playerRowMe]}
-                onPress={() => setSelectedUserId(p.userId)}
+                onPress={() => {
+                  if (onSelectPlayer) onSelectPlayer(p, data);
+                  else setSelectedUserId(p.userId);
+                }}
                 accessibilityLabel={`${p.firstName}’s Biggies scorecard`}
               >
                 <View style={{ width: 34, alignItems: 'center' }}>
@@ -317,7 +331,7 @@ export function VegasLeaderboard({ slug, viewerUserId }: { slug: string; viewerU
                 </View>
                 <View style={styles.playerCell}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <Text numberOfLines={1} style={styles.playerHandle}>@{p.handle}</Text>
+                    <Text numberOfLines={2} style={styles.playerHandle}>{wrapHandle(`@${p.handle}`)}</Text>
                     {p.countryCode ? <CountryFlag code={p.countryCode} size={10} /> : null}
                   </View>
                 </View>
@@ -378,7 +392,7 @@ function makeStyles(colors: ThemeColors) {
     overlay: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 55, justifyContent: 'flex-end' },
     backdrop: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.45)' },
     modalCard: {
-      maxHeight: '92%', borderTopLeftRadius: 20, borderTopRightRadius: 20,
+      width: '100%', maxHeight: '92%', borderTopLeftRadius: 20, borderTopRightRadius: 20,
       borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface, overflow: 'hidden',
     },
     modalHead: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 20, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: colors.line },
@@ -390,9 +404,9 @@ function makeStyles(colors: ThemeColors) {
     statCell: { flex: 1, alignItems: 'center', paddingHorizontal: 4 },
     statLabel: { color: colors.muted2, fontSize: 10, fontFamily: fonts.extraBold, letterSpacing: 0.8 },
     statValue: { color: colors.ink, fontSize: 16, fontFamily: fonts.extraBold, marginTop: 2, fontVariant: ['tabular-nums'] },
-    roundsHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.line },
+    roundsHead: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.line },
     roundsHeadText: { color: colors.muted2, fontSize: 10.5, fontFamily: fonts.extraBold, textTransform: 'uppercase', letterSpacing: 0.8 },
-    roundRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.line },
+    roundRow: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.line },
     roundCell: { color: colors.ink2, fontSize: 12.5, fontFamily: fonts.regular, fontVariant: ['tabular-nums'] },
     modalFoot: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: 20, paddingVertical: 12, borderTopWidth: 1, borderTopColor: colors.line },
     modalFootText: { color: colors.muted, fontSize: 12, fontFamily: fonts.regular, flex: 1, lineHeight: 17 },

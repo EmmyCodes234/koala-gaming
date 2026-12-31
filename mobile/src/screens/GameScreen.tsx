@@ -33,6 +33,7 @@ import { formatChallengeRuleLabel, formatGameFormatLine } from '@/lib/gameFormat
 import { BOARD_THEMES, TILE_STYLE_META, DEFAULT_PREFERENCES, mergePreferences, type KoalaPreferences } from '@/lib/preferences';
 import { playSound } from '@/lib/sounds';
 import { WebView } from 'react-native-webview';
+import { PlayerAvatar } from '@/components/PlayerAvatar';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Game'>;
 
@@ -1115,6 +1116,7 @@ export function GameScreen({ navigation, route }: Props) {
     { seat: 1, player: game.playerTwo, isSelf: mySeat === 1, turnLabel: '2nd' },
   ];
   const opp = mySeat === 1 ? game.playerOne : game.playerTwo;
+  const myHandle = mySeat === 0 ? game.playerOne.handle : mySeat === 1 ? game.playerTwo.handle : null;
   const playMoves = game.moves.filter((m) => m.kind === 'play').length;
   const cols = Array.from({ length: 15 }, (_, i) => String.fromCharCode(65 + i));
   const displayCols = boardFlipped ? [...cols].reverse() : cols;
@@ -1674,18 +1676,33 @@ export function GameScreen({ navigation, route }: Props) {
                 <ScrollView ref={chatScrollRef} style={styles.chatScroll} nestedScrollEnabled showsVerticalScrollIndicator={false}>
                   {game.playerChat.length === 0 ? (
                     <View style={styles.chatEmpty}>
+                      <Text style={styles.chatEmptyEmoji}>👋</Text>
                       <Text style={styles.chatEmptyText}>No messages yet — say hi to {opp.name}.</Text>
                     </View>
                   ) : (
-                    game.playerChat.map((c) => (
-                      <View key={c.id} style={styles.chatItem}>
-                        <View style={styles.chatHead}>
-                          <Text style={styles.chatSender}>{c.sender}</Text>
-                          <Text style={styles.chatTime}>{c.time}</Text>
+                    game.playerChat.map((c, idx) => {
+                      const mine = c.handle === myHandle;
+                      const prev = game.playerChat[idx - 1];
+                      const grouped = Boolean(prev && prev.handle === c.handle);
+                      return (
+                        <View key={c.id} style={[styles.chatItemRow, mine && styles.chatItemRowMine, grouped && { marginTop: 2 }]}>
+                          {!grouped ? (
+                            <PlayerAvatar src={c.avatarUrl} name={c.sender} size={28} />
+                          ) : (
+                            <View style={{ width: 28 }} />
+                          )}
+                          <View style={[styles.chatBubble, mine ? styles.chatBubbleMine : styles.chatBubbleTheirs]}>
+                            {!grouped ? (
+                              <View style={styles.chatHead}>
+                                <Text numberOfLines={1} style={[styles.chatSender, mine && { color: colors.goldInk }]}>{c.sender}</Text>
+                                <Text style={styles.chatTime}>{c.time}</Text>
+                              </View>
+                            ) : null}
+                            <Text style={styles.chatBody}>{c.text}</Text>
+                          </View>
                         </View>
-                        <Text style={styles.chatBody}>{c.text}</Text>
-                      </View>
-                    ))
+                      );
+                    })
                   )}
                 </ScrollView>
                 <View style={styles.chatForm}>
@@ -2209,22 +2226,27 @@ function makeStyles(colors: ThemeColors) {
   movePoints: { color: colors.muted, fontSize: 12, fontFamily: fonts.medium },
   moveTotal: { color: colors.ink, fontSize: 15, fontFamily: fonts.extraBold },
 
-  chatScroll: { maxHeight: 208 },
-  chatEmpty: { borderRadius: 10, backgroundColor: colors.surface2, padding: 12, alignItems: 'center' },
-  chatEmptyText: { color: colors.muted, fontSize: 12, fontFamily: fonts.regular, textAlign: 'center' },
-  chatItem: { borderRadius: 11, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface2, paddingHorizontal: 12, paddingVertical: 8, marginBottom: 8 },
-  chatHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  chatSender: { color: colors.ink, fontSize: 12, fontFamily: fonts.bold },
-  chatTime: { color: colors.muted2, fontSize: 11, fontFamily: fonts.regular },
-  chatBody: { marginTop: 4, color: colors.ink2, fontSize: 12, fontFamily: fonts.regular },
-  chatForm: { flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 8, marginTop: 2 },
+  chatScroll: { maxHeight: 248 },
+  chatEmpty: { borderRadius: 14, backgroundColor: colors.surface2, paddingHorizontal: 16, paddingVertical: 22, alignItems: 'center', gap: 6 },
+  chatEmptyEmoji: { fontSize: 22 },
+  chatEmptyText: { color: colors.muted, fontSize: 12.5, fontFamily: fonts.regular, textAlign: 'center', lineHeight: 18 },
+  chatItemRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 10, maxWidth: '88%' },
+  chatItemRowMine: { alignSelf: 'flex-end', flexDirection: 'row-reverse' },
+  chatBubble: { borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8, maxWidth: '100%' },
+  chatBubbleTheirs: { backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.line, borderTopLeftRadius: 4 },
+  chatBubbleMine: { backgroundColor: 'rgba(245,184,0,0.12)', borderWidth: 1, borderColor: 'rgba(245,184,0,0.35)', borderTopRightRadius: 4 },
+  chatHead: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 2 },
+  chatSender: { color: colors.ink, fontSize: 12, fontFamily: fonts.bold, flexShrink: 1 },
+  chatTime: { color: colors.muted2, fontSize: 10.5, fontFamily: fonts.regular },
+  chatBody: { color: colors.ink2, fontSize: 13.5, fontFamily: fonts.regular, lineHeight: 19 },
+  chatForm: { flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 10, marginTop: 4 },
   chatInput: {
-    flex: 1, borderRadius: 10, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.rail,
-    paddingHorizontal: 14, paddingVertical: 8, color: colors.ink, fontSize: 12, fontFamily: fonts.regular,
+    flex: 1, minHeight: 42, borderRadius: 999, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.rail,
+    paddingHorizontal: 16, paddingVertical: 10, color: colors.ink, fontSize: 13, fontFamily: fonts.regular,
   },
   chatSend: {
-    borderRadius: 10, backgroundColor: colors.gold, borderBottomWidth: 3, borderBottomColor: colors.goldEdge,
-    paddingHorizontal: 16, paddingVertical: 9,
+    minHeight: 42, borderRadius: 999, backgroundColor: colors.gold, borderBottomWidth: 3, borderBottomColor: colors.goldEdge,
+    paddingHorizontal: 18, justifyContent: 'center',
   },
   chatSendText: { color: '#181715', fontSize: 12, fontFamily: fonts.extraBold },
   notesInput: {

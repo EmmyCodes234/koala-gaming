@@ -10,6 +10,7 @@ import { colors, fonts, boardTheme, tileColors } from '@/theme/tokens';
 import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import { BOARD_THEMES, TILE_STYLE_META, DEFAULT_PREFERENCES, mergePreferences, type KoalaPreferences } from '@/lib/preferences';
 import { formatClock } from '@/lib/clock';
+import { PlayerAvatar } from '@/components/PlayerAvatar';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'WatchGame'>;
 
@@ -337,17 +338,33 @@ export function WatchGameScreen({ navigation, route }: Props) {
             <View style={styles.panelFill}>
               <ScrollView ref={chatScrollRef} style={styles.panelScroll} contentContainerStyle={styles.chatList} showsVerticalScrollIndicator={false}>
                 {game.crowdComments.length === 0 ? (
-                  <Text style={styles.emptyText}>No crowd messages yet.</Text>
+                  <View style={styles.chatEmpty}>
+                    <Text style={styles.chatEmptyEmoji}>💬</Text>
+                    <Text style={styles.emptyText}>No crowd messages yet.</Text>
+                  </View>
                 ) : (
-                  game.crowdComments.map((c) => (
-                    <View key={c.id} style={styles.chatItem}>
-                      <View style={styles.chatHead}>
-                        <Text style={styles.chatSender}>{c.sender}</Text>
-                        <Text style={styles.chatTime}>{c.time}</Text>
+                  game.crowdComments.map((c, idx) => {
+                    const prev = game.crowdComments[idx - 1];
+                    const grouped = Boolean(prev && prev.handle === c.handle);
+                    return (
+                      <View key={c.id} style={[styles.chatItem, grouped && { marginTop: 2 }]}>
+                        {grouped ? (
+                          <View style={{ width: 30 }} />
+                        ) : (
+                          <PlayerAvatar src={c.avatarUrl} name={c.sender} size={30} />
+                        )}
+                        <View style={{ flex: 1, minWidth: 0 }}>
+                          {!grouped ? (
+                            <View style={styles.chatHead}>
+                              <Text numberOfLines={1} style={styles.chatSender}>{c.sender}</Text>
+                              <Text style={styles.chatTime}>{c.time}</Text>
+                            </View>
+                          ) : null}
+                          <Text style={styles.chatBody}>{c.text}</Text>
+                        </View>
                       </View>
-                      <Text style={styles.chatBody}>{c.text}</Text>
-                    </View>
-                  ))
+                    );
+                  })
                 )}
               </ScrollView>
               {notice ? <Text style={styles.chatNotice}>{notice}</Text> : null}
@@ -488,20 +505,22 @@ function makeStyles(colors: ThemeColors) {
   moveTotal: { color: colors.ink, fontSize: 15, fontFamily: fonts.extraBold },
 
   chatList: { padding: 12 },
-  chatItem: { borderRadius: 11, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface2, paddingHorizontal: 12, paddingVertical: 8, marginBottom: 8 },
-  chatHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  chatSender: { color: colors.ink, fontSize: 12, fontFamily: fonts.bold },
-  chatTime: { color: colors.muted2, fontSize: 11, fontFamily: fonts.regular },
-  chatBody: { marginTop: 4, color: colors.ink2, fontSize: 12, fontFamily: fonts.regular },
+  chatEmpty: { alignItems: 'center', gap: 6, paddingVertical: 28 },
+  chatEmptyEmoji: { fontSize: 24 },
+  chatItem: { flexDirection: 'row', alignItems: 'flex-start', gap: 9, marginTop: 10 },
+  chatHead: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 2 },
+  chatSender: { color: colors.ink, fontSize: 12.5, fontFamily: fonts.bold, flexShrink: 1 },
+  chatTime: { color: colors.muted2, fontSize: 10.5, fontFamily: fonts.regular },
+  chatBody: { color: colors.ink2, fontSize: 13.5, fontFamily: fonts.regular, lineHeight: 19 },
   chatNotice: { color: colors.crimsonInk, fontSize: 11, fontFamily: fonts.bold, paddingHorizontal: 12, paddingBottom: 4 },
-  chatForm: { flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: 1, borderTopColor: colors.line, padding: 10 },
+  chatForm: { flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: 1, borderTopColor: colors.line, padding: 10, backgroundColor: colors.surface },
   chatInput: {
-    flex: 1, borderRadius: 10, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.rail,
-    paddingHorizontal: 12, paddingVertical: 9, color: colors.ink, fontSize: 13, fontFamily: fonts.regular,
+    flex: 1, minHeight: 42, borderRadius: 999, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.rail,
+    paddingHorizontal: 16, paddingVertical: 10, color: colors.ink, fontSize: 13, fontFamily: fonts.regular,
   },
   chatSend: {
-    borderRadius: 10, backgroundColor: colors.gold, borderBottomWidth: 3, borderBottomColor: colors.goldEdge,
-    paddingHorizontal: 14, paddingVertical: 10, justifyContent: 'center',
+    minHeight: 42, borderRadius: 999, backgroundColor: colors.gold, borderBottomWidth: 3, borderBottomColor: colors.goldEdge,
+    paddingHorizontal: 18, justifyContent: 'center', alignItems: 'center',
   },
   chatSendText: { color: '#181715', fontSize: 12, fontFamily: fonts.extraBold },
   });

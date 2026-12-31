@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import {
   View, Text, StyleSheet, Pressable, ScrollView, TextInput, Image, ActivityIndicator, Alert, KeyboardAvoidingView, Platform,
 } from 'react-native';
@@ -37,12 +38,12 @@ type Room = {
   tournaments?: ClubTournament[];
 };
 
-const ACCENTS: Record<string, { ring: string; soft: string; text: string; badgeBg: string; badgeText: string; glow: string }> = {
-  gold: { ring: 'rgba(245,184,0,0.3)', soft: 'rgba(245,184,0,0.1)', text: '#f5c642', badgeBg: 'rgba(245,184,0,0.15)', badgeText: '#f5c642', glow: 'rgba(245,184,0,0.16)' },
-  emerald: { ring: 'rgba(34,153,104,0.3)', soft: 'rgba(34,153,104,0.1)', text: '#4ee2a4', badgeBg: 'rgba(34,153,104,0.15)', badgeText: '#4ee2a4', glow: 'rgba(34,153,104,0.16)' },
-  sky: { ring: 'rgba(59,120,168,0.3)', soft: 'rgba(59,120,168,0.1)', text: '#87b3d1', badgeBg: 'rgba(59,120,168,0.15)', badgeText: '#87b3d1', glow: 'rgba(59,120,168,0.16)' },
-  crimson: { ring: 'rgba(224,62,82,0.3)', soft: 'rgba(224,62,82,0.1)', text: '#ff8a98', badgeBg: 'rgba(224,62,82,0.15)', badgeText: '#ff8a98', glow: 'rgba(224,62,82,0.16)' },
-  slate: { ring: 'rgba(255,255,255,0.1)', soft: '#21201d', text: '#f5f3ee', badgeBg: '#21201d', badgeText: '#9e998e', glow: 'rgba(245,243,238,0.07)' },
+const ACCENTS: Record<string, { ring: string; soft: string; text: string; badgeBg: string; badgeText: string; glow: string; glowMid: string; glowRgb: string }> = {
+  gold: { ring: 'rgba(245,184,0,0.3)', soft: 'rgba(245,184,0,0.1)', text: '#f5c642', badgeBg: 'rgba(245,184,0,0.15)', badgeText: '#f5c642', glow: 'rgba(245,184,0,0.18)', glowMid: 'rgba(245,184,0,0.05)', glowRgb: '245,184,0' },
+  emerald: { ring: 'rgba(34,153,104,0.3)', soft: 'rgba(34,153,104,0.1)', text: '#4ee2a4', badgeBg: 'rgba(34,153,104,0.15)', badgeText: '#4ee2a4', glow: 'rgba(34,153,104,0.18)', glowMid: 'rgba(34,153,104,0.05)', glowRgb: '34,153,104' },
+  sky: { ring: 'rgba(59,120,168,0.3)', soft: 'rgba(59,120,168,0.1)', text: '#87b3d1', badgeBg: 'rgba(59,120,168,0.15)', badgeText: '#87b3d1', glow: 'rgba(59,120,168,0.18)', glowMid: 'rgba(59,120,168,0.05)', glowRgb: '59,120,168' },
+  crimson: { ring: 'rgba(224,62,82,0.3)', soft: 'rgba(224,62,82,0.1)', text: '#ff8a98', badgeBg: 'rgba(224,62,82,0.15)', badgeText: '#ff8a98', glow: 'rgba(224,62,82,0.18)', glowMid: 'rgba(224,62,82,0.05)', glowRgb: '224,62,82' },
+  slate: { ring: 'rgba(255,255,255,0.1)', soft: '#21201d', text: '#f5f3ee', badgeBg: '#21201d', badgeText: '#9e998e', glow: 'rgba(245,243,238,0.08)', glowMid: 'rgba(245,243,238,0.02)', glowRgb: '245,243,238' },
 };
 
 function clubInitials(name: string): string {
@@ -122,6 +123,7 @@ export function ClubDetailScreen({ navigation, route }: Props) {
   const [sRated, setSRated] = useState(true);
   const [sVegas, setSVegas] = useState(false);
   const chatScrollRef = useRef<any>(null);
+  const glowId = useId().replace(/[^a-zA-Z0-9]/g, '');
 
   const load = useCallback(async () => {
     try {
@@ -453,7 +455,18 @@ export function ClubDetailScreen({ navigation, route }: Props) {
 
             {/* Hero */}
             <View style={styles.heroCard}>
-              <View style={[styles.heroGlow, { backgroundColor: a.glow }]} />
+              <View style={styles.heroGlow} pointerEvents="none">
+                <Svg width="100%" height={112} preserveAspectRatio="none" viewBox="0 0 100 112">
+                  <Defs>
+                    <LinearGradient id={`clubGlow-${glowId}`} x1="0" y1="0" x2="0" y2="1">
+                      <Stop offset="0" stopColor={`rgba(${a.glowRgb},0.18)`} />
+                      <Stop offset="0.55" stopColor={`rgba(${a.glowRgb},0.05)`} />
+                      <Stop offset="1" stopColor={`rgba(${a.glowRgb},0)`} />
+                    </LinearGradient>
+                  </Defs>
+                  <Rect x="0" y="0" width="100" height="112" fill={`url(#clubGlow-${glowId})`} />
+                </Svg>
+              </View>
               <View style={styles.heroInner}>
                 <View style={styles.heroTop}>
                   <Crest club={club} size={76} />
@@ -824,7 +837,7 @@ export function ClubDetailScreen({ navigation, route }: Props) {
                     ) : (
                       messages.map((m) => (
                         <View key={m.id} style={styles.chatRow}>
-                          <PlayerAvatar src={m.avatarUrl} name={m.name} size={28} />
+                          <PlayerAvatar src={m.avatarUrl} name={m.name} size={32} />
                           <View style={{ flex: 1, minWidth: 0 }}>
                             <Text style={styles.chatSender}>
                               @{m.handle} <Text style={styles.chatTime}>· {fmtTime(m.createdAt)}</Text>
@@ -1127,19 +1140,19 @@ function makeStyles(colors: ThemeColors) {
   annEditForm: { gap: 8, marginTop: 12 },
   annEditBtns: { flexDirection: 'row', alignItems: 'center', gap: 12 },
 
-  chatBox: { marginTop: 16, maxHeight: 360, borderRadius: 14, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.rail },
-  chatEmpty: { color: colors.muted, fontSize: 13, fontFamily: fonts.regular, paddingHorizontal: 8, paddingVertical: 16 },
-  chatRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 6 },
-  chatSender: { color: colors.ink, fontSize: 12, fontFamily: fonts.bold },
-  chatTime: { color: colors.muted2, fontSize: 12, fontFamily: fonts.medium },
-  chatBody: { color: colors.ink2, fontSize: 13, fontFamily: fonts.regular, lineHeight: 19, marginTop: 2 },
-  chatForm: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  chatBox: { marginTop: 16, maxHeight: 380, borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.rail },
+  chatEmpty: { color: colors.muted, fontSize: 13, fontFamily: fonts.regular, paddingHorizontal: 10, paddingVertical: 20, lineHeight: 19 },
+  chatRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 8 },
+  chatSender: { color: colors.ink, fontSize: 13, fontFamily: fonts.bold, flexShrink: 1 },
+  chatTime: { color: colors.muted2, fontSize: 11, fontFamily: fonts.medium },
+  chatBody: { color: colors.ink2, fontSize: 13.5, fontFamily: fonts.regular, lineHeight: 20, marginTop: 2 },
+  chatForm: { flexDirection: 'row', gap: 8, marginTop: 12, alignItems: 'flex-end' },
   chatInput: {
-    flex: 1, borderRadius: 10, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.app,
-    paddingHorizontal: 12, paddingVertical: 10, color: colors.ink, fontSize: 13, fontFamily: fonts.regular,
+    flex: 1, minHeight: 44, borderRadius: 999, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface,
+    paddingHorizontal: 16, paddingVertical: 11, color: colors.ink, fontSize: 13.5, fontFamily: fonts.regular,
   },
   chatSend: {
-    minHeight: 42, borderRadius: 10, backgroundColor: colors.gold, paddingHorizontal: 16,
+    minHeight: 44, borderRadius: 999, backgroundColor: colors.gold, paddingHorizontal: 18,
     borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.45)', borderBottomWidth: 4, borderBottomColor: colors.goldEdge,
     alignItems: 'center', justifyContent: 'center',
   },

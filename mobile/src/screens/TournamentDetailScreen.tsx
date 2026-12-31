@@ -20,7 +20,7 @@ import { DirectorPanel } from '@/components/DirectorPanel';
 import { TournamentChat } from '@/components/TournamentChat';
 import { ResultSheetModal, DisputeModal } from '@/components/ResultSheetModal';
 import { PrizePoolCard } from '@/components/PrizePool';
-import { VegasLeaderboard } from '@/components/VegasLeaderboard';
+import { VegasLeaderboard, PlayerBiggiesModal, wrapHandle, type VegasPlayer, type LeaderboardData } from '@/components/VegasLeaderboard';
 import { playSound } from '@/lib/sounds';
 import { formatChallengeRuleShort } from '@/lib/gameFormat';
 import {
@@ -309,7 +309,7 @@ function StandingsList({
                 <View style={styles.standingPlayerCell}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                     <Pressable onPress={() => onOpenScorecard(row)} hitSlop={4}>
-                      <Text numberOfLines={1} style={styles.standingHandle}>@{row.entry.handle}</Text>
+                      <Text numberOfLines={2} style={styles.standingHandle}>{wrapHandle(`@${row.entry.handle}`)}</Text>
                     </Pressable>
                     {row.entry.countryCode ? <CountryFlag code={row.entry.countryCode} size={10} /> : null}
                     {row.entry.isFoundingPlayer ? <BadgeArt badgeId="founding_player" size={15} /> : null}
@@ -447,13 +447,13 @@ function ScorecardModal({
         <View style={styles.modalHead}>
           <PlayerAvatar src={entry.avatarUrl} name={entry.name} size={44} />
           <View style={{ flex: 1, minWidth: 0 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Text numberOfLines={1} style={styles.modalTitle}>@{entry.handle}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <Text numberOfLines={2} style={[styles.modalTitle, { flexShrink: 1 }]}>{wrapHandle(`@${entry.handle}`)}</Text>
               {entry.countryCode ? <CountryFlag code={entry.countryCode} size={12} /> : null}
               {entry.isFoundingPlayer ? <BadgeArt badgeId="founding_player" size={18} /> : null}
               {entry.highestBadgeId ? <BadgeArt badgeId={entry.highestBadgeId} size={18} /> : null}
             </View>
-            <Text style={styles.modalSub}>{entry.name} · {played} of {totalRounds} rounds played</Text>
+            <Text style={[styles.modalSub, { flexShrink: 1 }]}>{wrapHandle(entry.name)} · {played} of {totalRounds} rounds played</Text>
           </View>
           <Pressable onPress={onClose} style={styles.modalClose} hitSlop={6}>
             <Text style={styles.modalCloseText}>✕</Text>
@@ -470,12 +470,12 @@ function ScorecardModal({
         </View>
 
         <View style={styles.scoreHead}>
-          <Text style={[styles.scoreHeadText, { width: 34 }]}>Rnd</Text>
-          <Text style={[styles.scoreHeadText, { flex: 1 }]}>Opponent</Text>
-          <Text style={[styles.scoreHeadText, { width: 64, textAlign: 'center' }]}>Result</Text>
-          <Text style={[styles.scoreHeadText, { width: 104, textAlign: 'right' }]}>Score</Text>
-          <Text style={[styles.scoreHeadText, { width: 56, textAlign: 'right' }]}>Spread</Text>
-          <Text style={[styles.scoreHeadText, { width: 38, textAlign: 'right' }]}>Pts</Text>
+          <Text style={[styles.scoreHeadText, { width: 26, textAlign: 'right' }]}>Rnd</Text>
+          <Text style={[styles.scoreHeadText, { flex: 1, minWidth: 0 }]}>Opponent</Text>
+          <Text style={[styles.scoreHeadText, { width: 56, textAlign: 'center' }]}>Result</Text>
+          <Text style={[styles.scoreHeadText, { flexShrink: 1, minWidth: 84, textAlign: 'right' }]}>Score</Text>
+          <Text style={[styles.scoreHeadText, { width: 48, textAlign: 'right' }]}>Spread</Text>
+          <Text style={[styles.scoreHeadText, { width: 34, textAlign: 'right' }]}>Pts</Text>
         </View>
 
         <ScrollView style={{ maxHeight: 320 }} showsVerticalScrollIndicator={false}>
@@ -489,11 +489,11 @@ function ScorecardModal({
                   : null;
             return (
               <View key={r.roundNumber} style={styles.scoreRow}>
-                <Text style={[styles.scoreCell, { width: 34, color: colors.muted, fontFamily: fonts.bold }]}>{r.roundNumber}</Text>
-                <Text numberOfLines={1} style={[styles.scoreCell, { flex: 1, color: colors.ink, fontFamily: fonts.bold }]}>
-                  {r.opponentHandle ? `@${r.opponentHandle}` : '—'}
+                <Text style={[styles.scoreCell, { width: 26, textAlign: 'right', color: colors.muted, fontFamily: fonts.bold }]}>{r.roundNumber}</Text>
+                <Text numberOfLines={2} style={[styles.scoreCell, { flex: 1, minWidth: 0, color: colors.ink, fontFamily: fonts.bold }]}>
+                  {r.opponentHandle ? wrapHandle(`@${r.opponentHandle}`) : '—'}
                 </Text>
-                <View style={{ width: 64, alignItems: 'center' }}>
+                <View style={{ width: 56, alignItems: 'center' }}>
                   {r.kind === 'bye' ? (
                     <Text style={styles.resultByeText}>Bye</Text>
                   ) : !r.result ? (
@@ -521,7 +521,7 @@ function ScorecardModal({
                     </>
                   )}
                 </View>
-                <Text style={[styles.scoreCell, { width: 104, textAlign: 'right' }]}>
+                <Text style={[styles.scoreCell, { flexShrink: 1, minWidth: 84, textAlign: 'right' }]}>
                   {margin !== null ? (
                     <>
                       {r.myScore}–{r.oppScore}{' '}
@@ -535,7 +535,7 @@ function ScorecardModal({
                   style={[
                     styles.scoreCell,
                     {
-                      width: 56,
+                      width: 48,
                       textAlign: 'right',
                       color: r.result
                         ? r.spreadAfter > 0
@@ -550,7 +550,7 @@ function ScorecardModal({
                 >
                   {r.result ? formatSpread(r.spreadAfter) : '—'}
                 </Text>
-                <Text style={[styles.scoreCell, { width: 38, textAlign: 'right', color: colors.ink, fontFamily: fonts.bold }]}>
+                <Text style={[styles.scoreCell, { width: 34, textAlign: 'right', color: colors.ink, fontFamily: fonts.bold }]}>
                   {fmtPoints(r.pointsAfter)}
                 </Text>
               </View>
@@ -595,6 +595,7 @@ export function TournamentDetailScreen({ navigation, route }: Props) {
   const [viewRound, setViewRound] = useState<number | null>(null);
   const [selectedDivisionId, setSelectedDivisionId] = useState<string | null>(null);
   const [scoreRow, setScoreRow] = useState<StandingRow | null>(null);
+  const [vegasSel, setVegasSel] = useState<{ player: VegasPlayer; data: LeaderboardData } | null>(null);
   const [resultTable, setResultTable] = useState<TournamentTable | null>(null);
   const [disputeTable, setDisputeTable] = useState<TournamentTable | null>(null);
   const [leftTab, setLeftTab] = useState<LeftTab>('players');
@@ -1136,7 +1137,11 @@ export function TournamentDetailScreen({ navigation, route }: Props) {
                   navigation={navigation}
                 />
               ) : activeTab === 'biggies' ? (
-                <VegasLeaderboard slug={slug} viewerUserId={user?.id} />
+                <VegasLeaderboard
+                  slug={slug}
+                  viewerUserId={user?.id}
+                  onSelectPlayer={(player, data) => setVegasSel({ player, data })}
+                />
               ) : activeTab === 'standings' ? (
                 <View>
                   {viewRound !== null && shownRound < t.currentRound ? (
@@ -1355,7 +1360,7 @@ export function TournamentDetailScreen({ navigation, route }: Props) {
                                 <PlayerAvatar src={e.avatarUrl} name={e.name} size={32} />
                                 <View style={{ flex: 1, minWidth: 0 }}>
                                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                                    <Text numberOfLines={1} style={styles.playerHandle}>@{e.handle}</Text>
+                                    <Text numberOfLines={2} style={styles.playerHandle}>{wrapHandle(`@${e.handle}`)}</Text>
                                     {e.countryCode ? <CountryFlag code={e.countryCode} size={10} /> : null}
                                   </View>
                                   <Text style={styles.playerRating}>
@@ -1504,7 +1509,13 @@ export function TournamentDetailScreen({ navigation, route }: Props) {
         </ScrollView>
       </KeyboardAvoidingView>
 
-      {scoreRow && room.myRole === null ? null : null}
+      {vegasSel ? (
+        <PlayerBiggiesModal
+          player={vegasSel.player}
+          data={vegasSel.data}
+          onClose={() => setVegasSel(null)}
+        />
+      ) : null}
       {scoreRow ? (
         <ScorecardModal
           row={scoreRow}
@@ -1819,7 +1830,7 @@ function makeStyles(colors: ThemeColors) {
     overlay: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 55, justifyContent: 'flex-end' },
     backdrop: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.45)' },
     modalCard: {
-      maxHeight: '92%', borderTopLeftRadius: 20, borderTopRightRadius: 20,
+      width: '100%', maxHeight: '92%', borderTopLeftRadius: 20, borderTopRightRadius: 20,
       borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface, overflow: 'hidden',
     },
     modalHead: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 20, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: colors.line },
@@ -1831,9 +1842,9 @@ function makeStyles(colors: ThemeColors) {
     scoreStatCell: { flex: 1, alignItems: 'center', paddingHorizontal: 4 },
     scoreStatLabel: { color: colors.muted2, fontSize: 10, fontFamily: fonts.extraBold, letterSpacing: 0.8 },
     scoreStatValue: { color: colors.ink, fontSize: 16, fontFamily: fonts.extraBold, marginTop: 2, fontVariant: ['tabular-nums'] },
-    scoreHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.line },
+    scoreHead: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.line },
     scoreHeadText: { color: colors.muted2, fontSize: 10.5, fontFamily: fonts.extraBold, textTransform: 'uppercase', letterSpacing: 0.8 },
-    scoreRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.line },
+    scoreRow: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.line },
     scoreCell: { color: colors.ink2, fontSize: 12.5, fontFamily: fonts.regular, fontVariant: ['tabular-nums'] },
     resultByeText: { color: colors.muted, fontSize: 11.5, fontFamily: fonts.bold },
     resultLabelText: { color: colors.muted, fontSize: 11, fontFamily: fonts.regular, textAlign: 'center' },
