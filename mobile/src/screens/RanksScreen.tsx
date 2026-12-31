@@ -1,32 +1,170 @@
 import React, { useCallback, useState, useMemo } from 'react';
-import { View, Text, StyleSheet, Pressable, ScrollView, Image, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/RootNavigator';
-import { API_BASE, apiFetch } from '@/api/client';
+import { apiFetch } from '@/api/client';
 import { useAuth } from '@/auth/AuthContext';
-import { colors, fonts } from '@/theme/tokens';
+import { fonts } from '@/theme/tokens';
 import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
+import { PlayerAvatar } from '@/components/PlayerAvatar';
+import { CountryFlag } from '@/components/CountryFlag';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Ranks'>;
 
 type RankedPlayer = {
-  id: string; rank: number; handle: string; fullName: string; avatarUrl: string;
-  countryCode: string; rating: number;
+  id: string;
+  rank: number;
+  handle: string;
+  fullName: string;
+  avatarUrl: string;
+  countryCode: string;
+  rating: number;
+  online?: boolean;
 };
-type RanksResponse = { scope: string; category: string; players: RankedPlayer[]; you: RankedPlayer | null };
 
-const CATEGORIES: Array<{ key: string; label: string }> = [
-  { key: 'cswRapid', label: 'CSW Rapid' },
-  { key: 'cswRegular', label: 'CSW Regular' },
-  { key: 'cswBlitz', label: 'CSW Blitz' },
-  { key: 'nwlRapid', label: 'NWL Rapid' },
+type RanksResponse = {
+  scope: string;
+  category: string;
+  players: RankedPlayer[];
+  you?: RankedPlayer | null;
+  updatedAt?: number;
+  error?: string;
+};
+
+type CategoryKey = 'cswRapid' | 'cswRegular' | 'cswBlitz' | 'nwlRapid';
+
+// Mirrors RATING_BUCKETS from src/lib/gameFormat.ts (rankLabel + region).
+const CATEGORY_LABELS: Array<{ id: CategoryKey; label: string; short: string }> = [
+  { id: 'cswRapid', label: 'CSW Rapid', short: 'International' },
+  { id: 'cswRegular', label: 'CSW Regular', short: 'International' },
+  { id: 'cswBlitz', label: 'CSW Blitz', short: 'International' },
+  { id: 'nwlRapid', label: 'NWL Rapid', short: 'North America' },
 ];
 
-function resolveAvatar(url?: string | null): string | undefined {
-  if (!url) return undefined;
-  return url.startsWith('/') ? `${API_BASE}${url}` : url;
+function makeStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    // Outer screen wrapper (kept from the existing mobile screen).
+    container: { flex: 1, backgroundColor: colors.bg },
+    scrollContent: { paddingBottom: 48 },
+    // Web container: mx-auto w-full max-w-[1080px] px-5 pt-6 pb-12.
+    content: { maxWidth: 1080, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 24 },
+    backRow: { marginBottom: 10 },
+    backLink: { color: colors.muted, fontSize: 15, fontFamily: fonts.bold },
+    // Web PageHeader: title + description.
+    pageTitle: { color: colors.ink, fontSize: 28, fontFamily: fonts.bold, letterSpacing: -0.5 },
+    pageSub: { color: colors.muted, fontSize: 13, fontFamily: fonts.regular, marginTop: 10, maxWidth: 560 },
+    // Category chips row: mb-5 flex items-center gap-1 overflow-x-auto rounded-[11px] border border-line bg-rail p-1.
+    chipScroll: { marginBottom: 20 },
+    chipScrollContent: {
+      flexDirection: 'row',
+      gap: 4,
+      padding: 4,
+      borderWidth: 1,
+      borderColor: colors.line,
+      borderRadius: 11,
+      backgroundColor: colors.rail,
+    },
+    chip: {
+      minHeight: 38,
+      flexShrink: 0,
+      borderRadius: 8,
+      paddingHorizontal: 12,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    chipText: { fontSize: 11.5, fontFamily: fonts.bold, color: colors.muted },
+    chipOn: { backgroundColor: colors.wash },
+    chipTextOn: { color: colors.ink },
+    // Main grid: grid grid-cols-1 gap-5.
+    contentColumn: { flexDirection: 'column', gap: 20 },
+    panel: {
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.line,
+      backgroundColor: colors.surface,
+      padding: 32,
+      alignItems: 'center',
+    },
+    panelText: { color: colors.muted2, fontSize: 12 },
+    errorPanel: {
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: 'rgba(224,62,82,0.3)',
+      backgroundColor: colors.surface,
+      padding: 24,
+      alignItems: 'center',
+    },
+    errorText: { color: colors.crimsonInk, fontSize: 14, fontFamily: fonts.bold },
+    tryAgainBtn: {
+      marginTop: 12,
+      height: 36,
+      borderRadius: 9,
+      paddingHorizontal: 16,
+      backgroundColor: colors.surface3,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    tryAgainBtnText: { color: colors.ink, fontSize: 12, fontFamily: fonts.bold },
+    emptyPanel: {
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.line,
+      backgroundColor: colors.surface,
+      padding: 24,
+      alignItems: 'center',
+    },
+    emptyText: { color: colors.muted2, fontSize: 12 },
+    // Podium grid: grid grid-cols-3 gap-2.
+    podiumGrid: { flexDirection: 'row', gap: 8, marginBottom: 12 },
+    // Table card: overflow-hidden rounded-[16px] border border-line bg-surface.
+    tableCard: {
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.line,
+      backgroundColor: colors.surface,
+      overflow: 'hidden',
+    },
+    tableHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      borderBottomWidth: 1,
+      borderBottomColor: colors.line,
+      paddingHorizontal: 20,
+      paddingVertical: 16,
+    },
+    tableHeaderLeft: { fontSize: 12, fontFamily: fonts.medium, color: colors.muted },
+    tableHeaderRight: { fontSize: 11.5, color: colors.muted2 },
+    // PodiumCard.
+    podiumCard: {
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.line,
+      backgroundColor: colors.surface,
+      padding: 14,
+      alignItems: 'center',
+    },
+    podiumCardYou: { borderWidth: 2, borderColor: 'rgba(34,153,104,0.45)' },
+    podiumMedal: { fontSize: 10, fontFamily: fonts.extraBold, letterSpacing: 1 },
+    podiumAvatarWrap: { marginTop: 6, justifyContent: 'center' },
+    podiumHandle: { marginTop: 8, fontSize: 11.5, fontFamily: fonts.bold, color: colors.ink },
+    podiumNameRow: { marginTop: 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
+    podiumName: { fontSize: 10, color: colors.muted2 },
+    podiumRating: { marginTop: 6, fontSize: 18, fontFamily: fonts.extraBold, fontVariant: ['tabular-nums'] },
+    podiumYou: { marginTop: 2, fontSize: 8.5, fontFamily: fonts.extraBold, color: colors.emeraldInk, textTransform: 'uppercase' },
+    // RankRow.
+    row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingVertical: 14, minHeight: 60 },
+    rowDivided: { borderTopWidth: 1, borderTopColor: colors.line },
+    rowYou: { backgroundColor: 'rgba(34,153,104,0.08)' },
+    rowRank: { width: 24, flexShrink: 0, textAlign: 'right', fontSize: 11, fontFamily: fonts.extraBold, fontVariant: ['tabular-nums'], color: colors.faint },
+    rowMiddle: { flex: 1, minWidth: 0 },
+    rowLink: { flexDirection: 'row', alignItems: 'center', minWidth: 0, gap: 6, color: colors.ink, fontSize: 13, fontFamily: fonts.bold },
+    rowFullName: { color: colors.muted2, fontSize: 11.5 },
+    rowRating: { flexShrink: 0, fontSize: 15, fontFamily: fonts.extraBold, fontVariant: ['tabular-nums'], color: colors.goldInk },
+    youBadge: { borderRadius: 5, backgroundColor: 'rgba(34,153,104,0.18)', paddingHorizontal: 4, paddingVertical: 1, fontSize: 8, fontFamily: fonts.extraBold, color: colors.emeraldInk, textTransform: 'uppercase' },
+  });
 }
 
 export function RanksScreen({ navigation }: Props) {
@@ -34,125 +172,174 @@ export function RanksScreen({ navigation }: Props) {
   const colors = useKoalaColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { user } = useAuth();
-  const [category, setCategory] = useState('cswRapid');
-  const [scope, setScope] = useState<'club' | 'forge'>('club');
+  const [category, setCategory] = useState<CategoryKey>('cswRapid');
   const [players, setPlayers] = useState<RankedPlayer[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // Web: fetch(`/api/ranks?${params}`) with params { scope: 'club', category }.
   const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
     try {
-      const data = await apiFetch<RanksResponse>(`/api/ranks?category=${encodeURIComponent(category)}&scope=${scope}`);
-      setPlayers(data.players ?? []);
-      setError(null);
+      const params = new URLSearchParams({ scope: 'club', category });
+      const data = await apiFetch<RanksResponse>(`/api/ranks?${params.toString()}`);
+      if (!data || !Array.isArray(data.players)) {
+        setError(data?.error ?? 'Could not load the rankings.');
+        setPlayers([]);
+        return;
+      }
+      setPlayers(data.players);
     } catch (e: any) {
-      setError(e?.message || 'The clubhouse table is unavailable right now.');
+      setError(e?.message || 'Could not reach the clubhouse. Try again.');
+      setPlayers([]);
     } finally {
       setLoading(false);
     }
-  }, [category, scope]);
+  }, [category]);
 
   useFocusEffect(
     useCallback(() => { void load(); }, [load]),
   );
 
-  const medalColor = (rank: number) =>
-    rank === 1 ? colors.gold : rank === 2 ? '#C0C4CC' : rank === 3 ? colors.bronze : colors.muted;
+  const podium = players.slice(0, 3);
+  const rest = players.slice(3);
+  const activeLabel =
+    CATEGORY_LABELS.find((item) => item.id === category) ?? CATEGORY_LABELS[0];
 
   return (
     <View style={[styles.container, { paddingTop: insets.top + 6 }]}>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <View style={styles.column}>
-          <Pressable onPress={() => navigation.goBack()} style={{ marginBottom: 10 }}><Text style={styles.backLink}>← Back</Text></Pressable>
-          <Text style={styles.pageTitle}>Rankings</Text>
-          <Text style={styles.pageSub}>The clubhouse table, updated after every rated game.</Text>
+        <View style={styles.content}>
+          <Pressable onPress={() => navigation.goBack()} style={styles.backRow}>
+            <Text style={styles.backLink}>← Back</Text>
+          </Pressable>
+          <Text style={styles.pageTitle}>Ranks</Text>
+          <Text style={styles.pageSub}>
+            The clubhouse table, sorted by live ratings. Recently active members only — quiet accounts fall off the board until their next game.
+          </Text>
 
-          <View style={styles.segment}>
-            <Pressable style={[styles.segmentBtn, scope === 'club' && styles.segmentBtnActive]} onPress={() => setScope('club')}>
-              <Text style={[styles.segmentText, scope === 'club' && styles.segmentTextActive]}>Club ratings</Text>
-            </Pressable>
-            <Pressable style={[styles.segmentBtn, scope === 'forge' && styles.segmentBtnActive]} onPress={() => setScope('forge')}>
-              <Text style={[styles.segmentText, scope === 'forge' && styles.segmentTextActive]}>Forge</Text>
-            </Pressable>
-          </View>
-
-          {scope === 'club' ? (
-            <View style={styles.chipRow}>
-              {CATEGORIES.map((c) => (
-                <Pressable key={c.key} style={[styles.chip, category === c.key && styles.chipOn]} onPress={() => setCategory(c.key)}>
-                  <Text style={[styles.chipText, category === c.key && styles.chipTextOn]}>{c.label}</Text>
+          {/* Category chips row (scope is always "club"). */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.chipScroll}
+            contentContainerStyle={styles.chipScrollContent}
+          >
+            {CATEGORY_LABELS.map((item) => {
+              const active = item.id === category;
+              return (
+                <Pressable
+                  key={item.id}
+                  onPress={() => setCategory(item.id)}
+                  style={[styles.chip, active && styles.chipOn]}
+                >
+                  <Text style={[styles.chipText, active && styles.chipTextOn]}>{item.label}</Text>
                 </Pressable>
-              ))}
-            </View>
-          ) : null}
+              );
+            })}
+          </ScrollView>
 
-          {error ? <Text style={styles.errorText}>{error}</Text> : null}
-          {loading && players.length === 0 ? (
-            <View style={styles.center}><ActivityIndicator color={colors.gold} /></View>
-          ) : players.length === 0 ? (
-            <Text style={styles.emptyText}>No ranked players yet.</Text>
-          ) : (
-            <View style={styles.listCard}>
-              {players.map((p) => {
-                const isMe = user?.id === p.id;
-                const av = resolveAvatar(p.avatarUrl);
-                return (
-                  <View key={p.id} style={[styles.row, isMe && styles.rowMe]}>
-                    <Text style={[styles.rankNum, { color: medalColor(p.rank) }]}>{p.rank}</Text>
-                    {av ? <Image source={{ uri: av }} style={styles.avatar} /> : <View style={[styles.avatar, styles.avatarFallback]}><Text style={styles.avatarFallbackText}>{p.handle.slice(0, 1).toUpperCase()}</Text></View>}
-                    <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text numberOfLines={1} style={styles.playerName}>{p.fullName}{isMe ? ' (you)' : ''}</Text>
-                      <Text style={styles.playerHandle}>@{p.handle}</Text>
-                    </View>
-                    <Text style={styles.rating}>{p.rating}</Text>
+          <View style={styles.contentColumn}>
+            {loading ? (
+              <View style={styles.panel}>
+                <Text style={styles.panelText}>Loading the clubhouse table…</Text>
+              </View>
+            ) : error ? (
+              <View style={styles.errorPanel}>
+                <Text style={styles.errorText}>{error}</Text>
+                <Pressable style={styles.tryAgainBtn} onPress={() => void load()}>
+                  <Text style={styles.tryAgainBtnText}>Try again</Text>
+                </Pressable>
+              </View>
+            ) : players.length === 0 ? (
+              <View style={styles.emptyPanel}>
+                <Text style={styles.emptyText}>
+                  No registered players have played recently. Open a seek and put the first name on the board.
+                </Text>
+              </View>
+            ) : (
+              <>
+                {podium.length > 0 && (
+                  <View style={styles.podiumGrid}>
+                    {podium.map((player) => (
+                      <PodiumCard key={player.id} player={player} isYou={player.id === user?.id} />
+                    ))}
                   </View>
-                );
-              })}
-            </View>
-          )}
+                )}
+
+                <View style={styles.tableCard}>
+                  <View style={styles.tableHeader}>
+                    <Text style={styles.tableHeaderLeft}>
+                      {activeLabel.label} · {activeLabel.short}
+                    </Text>
+                    <Text style={styles.tableHeaderRight}>
+                      {players.length} active {players.length === 1 ? 'member' : 'members'}
+                    </Text>
+                  </View>
+                  {rest.map((player, index) => (
+                    <RankRow key={player.id} player={player} isYou={player.id === user?.id} divided={index > 0} />
+                  ))}
+                </View>
+              </>
+            )}
+          </View>
         </View>
       </ScrollView>
     </View>
   );
 }
 
-function makeStyles(colors: ThemeColors) {
-  return StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg },
-  scrollContent: { paddingHorizontal: 12, paddingBottom: 32 },
-  column: { width: '100%', maxWidth: 540, alignSelf: 'center' },
-  center: { paddingVertical: 48, alignItems: 'center' },
-  pageTitle: { color: colors.ink, fontSize: 30, fontFamily: fonts.extraBold, letterSpacing: -0.5 },
-  pageSub: { color: colors.muted, fontSize: 14, fontFamily: fonts.regular, marginTop: 4, marginBottom: 14 },
-  backLink: { color: colors.muted, fontSize: 15, fontFamily: fonts.bold },
-  errorText: { color: colors.crimsonInk, fontSize: 13, fontFamily: fonts.bold, marginBottom: 12 },
-  emptyText: { color: colors.muted2, fontSize: 13, fontFamily: fonts.regular, paddingVertical: 12 },
+function PodiumCard({ player, isYou }: { player: RankedPlayer; isYou: boolean }) {
+  const colors = useKoalaColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const medal =
+    player.rank === 1 ? colors.goldInk : player.rank === 2 ? colors.ink3 : colors.bronze;
+  return (
+    <View style={[styles.podiumCard, isYou && styles.podiumCardYou]}>
+      <Text style={[styles.podiumMedal, { color: medal }]}>
+        {player.rank === 1 ? '1ST' : player.rank === 2 ? '2ND' : '3RD'}
+      </Text>
+      <View style={styles.podiumAvatarWrap}>
+        <PlayerAvatar
+          src={player.avatarUrl}
+          name={player.fullName}
+          size={38}
+          statusDot={player.online ? 'online' : null}
+        />
+      </View>
+      <Text style={styles.podiumHandle}>@{player.handle}</Text>
+      <View style={styles.podiumNameRow}>
+        <CountryFlag code={player.countryCode} size={11} />
+        <Text style={styles.podiumName}>{player.fullName}</Text>
+      </View>
+      <Text style={[styles.podiumRating, { color: medal }]}>{player.rating}</Text>
+      {isYou && <Text style={styles.podiumYou}>You</Text>}
+    </View>
+  );
+}
 
-  segment: { flexDirection: 'row', gap: 2, borderRadius: 10, backgroundColor: colors.rail, padding: 4, marginBottom: 12 },
-  segmentBtn: { flex: 1, borderRadius: 8, paddingVertical: 8, alignItems: 'center' },
-  segmentBtnActive: { backgroundColor: colors.surface4 },
-  segmentText: { color: colors.muted2, fontSize: 12, fontFamily: fonts.bold },
-  segmentTextActive: { color: colors.ink },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 },
-  chip: {
-    paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: colors.surface2,
-    borderWidth: 1, borderColor: colors.lineStrong,
-  },
-  chipOn: { backgroundColor: 'rgba(245,184,0,0.14)', borderColor: 'rgba(245,184,0,0.55)' },
-  chipText: { color: colors.ink2, fontSize: 12, fontFamily: fonts.bold },
-  chipTextOn: { color: colors.goldInk },
-
-  listCard: {
-    borderRadius: 14, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, padding: 8,
-  },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingHorizontal: 6, borderRadius: 9 },
-  rowMe: { backgroundColor: 'rgba(245,184,0,0.1)' },
-  rankNum: { width: 30, textAlign: 'center', fontSize: 15, fontFamily: fonts.extraBold },
-  avatar: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.surface3 },
-  avatarFallback: { alignItems: 'center', justifyContent: 'center' },
-  avatarFallbackText: { color: colors.ink2, fontSize: 12, fontFamily: fonts.bold },
-  playerName: { color: colors.ink, fontSize: 13, fontFamily: fonts.bold },
-  playerHandle: { color: colors.muted, fontSize: 11, fontFamily: fonts.regular },
-  rating: { color: colors.goldInk, fontSize: 15, fontFamily: fonts.extraBold },
-  });
+function RankRow({ player, isYou, divided }: { player: RankedPlayer; isYou: boolean; divided: boolean }) {
+  const colors = useKoalaColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  return (
+    <View style={[styles.row, divided && styles.rowDivided, isYou && styles.rowYou]}>
+      <Text style={styles.rowRank}>{player.rank}</Text>
+      <PlayerAvatar
+        src={player.avatarUrl}
+        name={player.fullName}
+        size={30}
+        statusDot={player.online ? 'online' : null}
+      />
+      <View style={styles.rowMiddle}>
+        <View style={styles.rowLink}>
+          <Text>{`@${player.handle}`}</Text>
+          <CountryFlag code={player.countryCode} size={12} />
+          {isYou && <Text style={styles.youBadge}>You</Text>}
+        </View>
+        <Text style={styles.rowFullName}>{player.fullName}</Text>
+      </View>
+      <Text style={styles.rowRating}>{player.rating}</Text>
+    </View>
+  );
 }

@@ -446,14 +446,14 @@ function ScorecardModal({
       <View style={styles.modalCard}>
         <View style={styles.modalHead}>
           <PlayerAvatar src={entry.avatarUrl} name={entry.name} size={44} />
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-              <Text numberOfLines={2} style={[styles.modalTitle, { flexShrink: 1 }]}>{wrapHandle(`@${entry.handle}`)}</Text>
-              {entry.countryCode ? <CountryFlag code={entry.countryCode} size={12} /> : null}
+          <View style={styles.modalTitleArea}>
+            <View style={styles.modalTitleRow}>
+              <Text numberOfLines={1} style={[styles.modalTitleText, { flexShrink: 1 }]}>{wrapHandle(`@${entry.handle}`)}</Text>
+              {entry.countryCode ? <CountryFlag code={entry.countryCode} size={20} /> : null}
               {entry.isFoundingPlayer ? <BadgeArt badgeId="founding_player" size={18} /> : null}
               {entry.highestBadgeId ? <BadgeArt badgeId={entry.highestBadgeId} size={18} /> : null}
             </View>
-            <Text style={[styles.modalSub, { flexShrink: 1 }]}>{wrapHandle(entry.name)} · {played} of {totalRounds} rounds played</Text>
+            <Text numberOfLines={1} style={styles.modalSub}>{wrapHandle(entry.name)} · {played} of {totalRounds} rounds played</Text>
           </View>
           <Pressable onPress={onClose} style={styles.modalClose} hitSlop={6}>
             <Text style={styles.modalCloseText}>✕</Text>
@@ -463,22 +463,21 @@ function ScorecardModal({
         <View style={styles.scoreStatsRow}>
           {stats.map((s) => (
             <View key={s.label} style={styles.scoreStatCell}>
-              <Text style={styles.scoreStatLabel}>{s.label.toUpperCase()}</Text>
-              <Text style={[styles.scoreStatValue, { color: s.color }]}>{s.value}</Text>
+              <Text style={styles.scoreStatLabel}>{s.label}</Text>
+              <Text style={[styles.scoreStatValue, { color: s.color }]} numberOfLines={1}>{s.value}</Text>
             </View>
           ))}
         </View>
 
         <View style={styles.scoreHead}>
           <Text style={[styles.scoreHeadText, { width: 26, textAlign: 'right' }]}>Rnd</Text>
-          <Text style={[styles.scoreHeadText, { flex: 1, minWidth: 0 }]}>Opponent</Text>
-          <Text style={[styles.scoreHeadText, { width: 56, textAlign: 'center' }]}>Result</Text>
-          <Text style={[styles.scoreHeadText, { flexShrink: 1, minWidth: 84, textAlign: 'right' }]}>Score</Text>
-          <Text style={[styles.scoreHeadText, { width: 48, textAlign: 'right' }]}>Spread</Text>
-          <Text style={[styles.scoreHeadText, { width: 34, textAlign: 'right' }]}>Pts</Text>
+          <Text style={styles.scoreHeadText}>Opponent</Text>
+          <Text style={[styles.scoreHeadText, { width: 54, textAlign: 'center' }]}>Result</Text>
+          <Text style={[styles.scoreHeadText, { flex: 1, minWidth: 84, textAlign: 'right' }]}>Score</Text>
+          <Text style={[styles.scoreHeadText, { width: 46, textAlign: 'right' }]}>Spread</Text>
         </View>
 
-        <ScrollView style={{ maxHeight: 320 }} showsVerticalScrollIndicator={false}>
+        <ScrollView style={styles.scoreRowsScroll} showsVerticalScrollIndicator={false}>
           {rounds.map((r) => {
             const margin = r.myScore !== null && r.oppScore !== null ? r.myScore - r.oppScore : null;
             const qualifier =
@@ -489,11 +488,11 @@ function ScorecardModal({
                   : null;
             return (
               <View key={r.roundNumber} style={styles.scoreRow}>
-                <Text style={[styles.scoreCell, { width: 26, textAlign: 'right', color: colors.muted, fontFamily: fonts.bold }]}>{r.roundNumber}</Text>
-                <Text numberOfLines={2} style={[styles.scoreCell, { flex: 1, minWidth: 0, color: colors.ink, fontFamily: fonts.bold }]}>
+                <Text style={[styles.scoreCellRnd, { width: 26, textAlign: 'right' }]}>{r.roundNumber}</Text>
+                <Text numberOfLines={2} style={[styles.scoreCellOpp, { flex: 1, minWidth: 0 }]}>
                   {r.opponentHandle ? wrapHandle(`@${r.opponentHandle}`) : '—'}
                 </Text>
-                <View style={{ width: 56, alignItems: 'center' }}>
+                <View style={styles.scoreCellResult}>
                   {r.kind === 'bye' ? (
                     <Text style={styles.resultByeText}>Bye</Text>
                   ) : !r.result ? (
@@ -521,7 +520,7 @@ function ScorecardModal({
                     </>
                   )}
                 </View>
-                <Text style={[styles.scoreCell, { flexShrink: 1, minWidth: 84, textAlign: 'right' }]}>
+                <Text style={[styles.scoreCellScore, { flex: 1, minWidth: 84, textAlign: 'right' }]}>
                   {margin !== null ? (
                     <>
                       {r.myScore}–{r.oppScore}{' '}
@@ -533,9 +532,9 @@ function ScorecardModal({
                 </Text>
                 <Text
                   style={[
-                    styles.scoreCell,
+                    styles.scoreCellSpread,
                     {
-                      width: 48,
+                      width: 46,
                       textAlign: 'right',
                       color: r.result
                         ? r.spreadAfter > 0
@@ -544,14 +543,10 @@ function ScorecardModal({
                             ? colors.crimsonInk
                             : colors.muted
                         : colors.muted2,
-                      fontFamily: fonts.bold,
                     },
                   ]}
                 >
                   {r.result ? formatSpread(r.spreadAfter) : '—'}
-                </Text>
-                <Text style={[styles.scoreCell, { width: 34, textAlign: 'right', color: colors.ink, fontFamily: fonts.bold }]}>
-                  {fmtPoints(r.pointsAfter)}
                 </Text>
               </View>
             );
@@ -1553,6 +1548,13 @@ export function TournamentDetailScreen({ navigation, route }: Props) {
   );
 }
 
+function withAlpha(hex: string, alpha: number): string {
+  const m = hex.match(/^#([0-9a-f]{6})$/i);
+  if (!m) return hex;
+  const n = parseInt(m[1], 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+}
+
 function makeStyles(colors: ThemeColors) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.bg },
@@ -1835,17 +1837,25 @@ function makeStyles(colors: ThemeColors) {
     },
     modalHead: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 20, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: colors.line },
     modalTitle: { color: colors.ink, fontSize: 19, fontFamily: fonts.extraBold },
+    modalTitleArea: { flex: 1, minWidth: 0 },
+    modalTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    modalTitleText: { color: colors.ink, fontSize: 19, fontFamily: fonts.extraBold },
     modalSub: { color: colors.muted, fontSize: 12.5, fontFamily: fonts.regular, marginTop: 2 },
-    modalClose: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.rail, alignItems: 'center', justifyContent: 'center' },
-    modalCloseText: { color: colors.muted, fontSize: 14, fontFamily: fonts.bold },
-    scoreStatsRow: { flexDirection: 'row', paddingHorizontal: 8, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.line, backgroundColor: colors.rail },
-    scoreStatCell: { flex: 1, alignItems: 'center', paddingHorizontal: 4 },
-    scoreStatLabel: { color: colors.muted2, fontSize: 10, fontFamily: fonts.extraBold, letterSpacing: 0.8 },
+    modalClose: { width: 40, height: 40, borderRadius: 999, backgroundColor: colors.rail, alignItems: 'center', justifyContent: 'center' },
+    modalCloseText: { color: colors.muted, fontSize: 15, fontFamily: fonts.bold },
+    scoreStatsRow: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: colors.line, backgroundColor: withAlpha(colors.rail, 0.6), paddingHorizontal: 8, paddingVertical: 12 },
+    scoreStatCell: { flex: 1, minWidth: 0, alignItems: 'center', paddingHorizontal: 4 },
+    scoreStatLabel: { color: colors.muted2, fontSize: 10, fontFamily: fonts.extraBold, letterSpacing: 1.2, textTransform: 'uppercase' },
     scoreStatValue: { color: colors.ink, fontSize: 16, fontFamily: fonts.extraBold, marginTop: 2, fontVariant: ['tabular-nums'] },
-    scoreHead: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.line },
+    scoreHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.line },
     scoreHeadText: { color: colors.muted2, fontSize: 10.5, fontFamily: fonts.extraBold, textTransform: 'uppercase', letterSpacing: 0.8 },
-    scoreRow: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.line },
-    scoreCell: { color: colors.ink2, fontSize: 12.5, fontFamily: fonts.regular, fontVariant: ['tabular-nums'] },
+    scoreRowsScroll: { maxHeight: 320 },
+    scoreRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.line },
+    scoreCellRnd: { width: 26, textAlign: 'right', color: colors.muted, fontSize: 13, fontFamily: fonts.bold, fontVariant: ['tabular-nums'] },
+    scoreCellOpp: { flex: 1, minWidth: 0, color: colors.ink, fontSize: 13.5, fontFamily: fonts.medium },
+    scoreCellResult: { width: 54, alignItems: 'center' },
+    scoreCellScore: { flex: 1, minWidth: 84, textAlign: 'right', color: colors.ink2, fontSize: 12.5, fontVariant: ['tabular-nums'] },
+    scoreCellSpread: { width: 46, textAlign: 'right', color: colors.muted, fontSize: 13, fontFamily: fonts.bold, fontVariant: ['tabular-nums'] },
     resultByeText: { color: colors.muted, fontSize: 11.5, fontFamily: fonts.bold },
     resultLabelText: { color: colors.muted, fontSize: 11, fontFamily: fonts.regular, textAlign: 'center' },
     resultPill: { borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3, alignItems: 'center', justifyContent: 'center', minWidth: 44 },
