@@ -15,7 +15,7 @@ export async function GET(
   context: { params: Promise<{ slug: string; n: string }> },
 ) {
   const ip = getClientIp(req);
-  const user = await getCurrentUser();
+  const user = await getCurrentUser(req);
   const sessionKey = user?.id ?? `ip:${ip}`;
   const limited = rateLimit(`trn_tbl_get::${sessionKey}`, 900, 60_000);
   if (!limited.allowed) {
@@ -46,7 +46,7 @@ export async function POST(
     return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
   }
   const ip = getClientIp(req);
-  const user = await getCurrentUser();
+  const user = await getCurrentUser(req);
   const sessionKey = user?.id ?? `ip:${ip}`;
   const limited = rateLimit(`trn_tbl_act::${sessionKey}`, 900, 60_000);
   if (!limited.allowed) {

@@ -7,7 +7,7 @@ import { deleteClubAnnouncement, postClubAnnouncement, updateClubAnnouncement } 
 export async function POST(req: NextRequest, context: { params: Promise<{ slug: string }> }) {
   if (!isSameOriginRequest(req)) return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
   const { slug } = await context.params;
-  const user = await getCurrentUser();
+  const user = await getCurrentUser(req);
   if (!user || user.isGuest) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
   const ip = getClientIp(req);
   const limited = rateLimit(`club_ann::${user.id}::${ip}`, 30, 60_000);
@@ -29,7 +29,7 @@ export async function POST(req: NextRequest, context: { params: Promise<{ slug: 
 export async function DELETE(req: NextRequest, context: { params: Promise<{ slug: string }> }) {
   if (!isSameOriginRequest(req)) return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
   const { slug } = await context.params;
-  const user = await getCurrentUser();
+  const user = await getCurrentUser(req);
   if (!user || user.isGuest) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
   const id = req.nextUrl.searchParams.get("id") ?? "";
   if (!id) return NextResponse.json({ error: "Missing id." }, { status: 400 });
@@ -41,7 +41,7 @@ export async function DELETE(req: NextRequest, context: { params: Promise<{ slug
 export async function PATCH(req: NextRequest, context: { params: Promise<{ slug: string }> }) {
   if (!isSameOriginRequest(req)) return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
   const { slug } = await context.params;
-  const user = await getCurrentUser();
+  const user = await getCurrentUser(req);
   if (!user || user.isGuest) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
   const ip = getClientIp(req);
   const limited = rateLimit(`club_ann::${user.id}::${ip}`, 30, 60_000);

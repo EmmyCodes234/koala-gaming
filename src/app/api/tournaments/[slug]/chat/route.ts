@@ -20,7 +20,7 @@ export async function POST(
   if (!isSameOriginRequest(req)) {
     return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
   }
-  const user = await getCurrentUser();
+  const user = await getCurrentUser(req);
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
   const { slug } = await context.params;
   const ip = getClientIp(req);

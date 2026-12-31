@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
   if (!limited.allowed) {
     return NextResponse.json({ error: "Too many requests." }, { status: 429 });
   }
-  const user = await getCurrentUser();
+  const user = await getCurrentUser(req);
   const [rules, pastEvents] = await Promise.all([
     getHostHouseRules(user?.id),
     user && !user.isGuest ? listHostPastTournaments(user.id) : Promise.resolve([]),
@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
   if (!isSameOriginRequest(req)) {
     return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
   }
-  const user = await getCurrentUser();
+  const user = await getCurrentUser(req);
   if (!user || user.isGuest) {
     return NextResponse.json(
       { error: "Create an account to save house rules." },

@@ -9,7 +9,7 @@ export async function GET(req: NextRequest) {
   if (!limited.allowed) {
     return NextResponse.json({ error: "Too many requests." }, { status: 429 });
   }
-  const user = await getCurrentUser();
+  const user = await getCurrentUser(req);
   const nextUp = await getNextUpForUser(user?.id);
   return NextResponse.json({ nextUp }, { headers: { "Cache-Control": "no-store" } });
 }

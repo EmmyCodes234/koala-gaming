@@ -17,7 +17,7 @@ import {
  */
 export async function GET(req: NextRequest, ctx: { params: Promise<{ slug: string }> }) {
   const { slug } = await ctx.params;
-  const user = await getCurrentUser().catch(() => null);
+  const user = await getCurrentUser(req).catch(() => null);
   const ip = getClientIp(req);
   const limited = rateLimit(`trns_vegas_lb::${slug}::${user?.id ?? ip}::${ip}`, 120, 60_000);
   if (!limited.allowed) {
