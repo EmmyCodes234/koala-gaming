@@ -195,7 +195,7 @@ export function SettingsScreen({ navigation }: Props) {
         body: JSON.stringify({ preferences: next }),
       });
       if (data.user?.preferences) setPrefs(mergePreferences(data.user.preferences));
-      setSaveFeedback({ ok: true, text: user ? 'Saved and synced to your account.' : 'Saved locally on this browser.' });
+      setSaveFeedback({ ok: true, text: user ? 'Saved and synced to your account.' : 'Saved on this device.' });
     } catch {
       setSaveFeedback({ ok: false, text: 'Saved on this device — sync failed. It will retry next change.' });
     }
@@ -310,7 +310,7 @@ export function SettingsScreen({ navigation }: Props) {
                   ? 'Loading preferences...'
                   : user
                     ? `Signed in as @${user.handle} — changes sync across devices.`
-                    : 'Saving locally on this browser. Sign in to sync across devices.'}
+                    : 'Saving on this device. Sign in to sync across devices.'}
               </Text>
               <Pressable
                 style={styles.backToLobby}

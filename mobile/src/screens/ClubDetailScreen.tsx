@@ -510,7 +510,21 @@ export function ClubDetailScreen({ navigation, route }: Props) {
                     </>
                   ) : null}
                   {!isPrivateShell && !isBlocked ? (
-                    <Pressable style={styles.outlineBtn} onPress={() => (navigation as any).getParent?.()?.navigate('Play')}>
+                    <Pressable
+                      style={styles.outlineBtn}
+                      onPress={() => (navigation as any).getParent?.()?.navigate('Play', {
+                        screen: 'PlayHub',
+                        params: {
+                          clubDefaults: {
+                            dictionary: club.defaults.dictionary,
+                            minutesPerSide: club.defaults.minutesPerSide,
+                            challengeRule: club.defaults.challengeRule,
+                            rated: club.defaults.rated,
+                            vegasScoring: club.defaults.vegasScoring,
+                          },
+                        },
+                      })}
+                    >
                       <Text style={styles.outlineBtnText}>Start a table</Text>
                     </Pressable>
                   ) : null}
@@ -924,7 +938,7 @@ export function ClubDetailScreen({ navigation, route }: Props) {
                   <Text style={styles.rulesFoot}>
                     {isDirector
                       ? 'Use "Club settings" above to change these defaults.'
-                      : 'Use “Start a table” to open a game and pick the same settings.'}
+                      : '“Start a table” opens a game with these settings pre-filled.'}
                   </Text>
                 </View>
               </View>

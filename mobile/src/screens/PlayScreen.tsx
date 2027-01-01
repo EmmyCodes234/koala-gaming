@@ -266,6 +266,20 @@ export function PlayScreen({ navigation, route }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [route.params?.challenge]);
 
+  // Club "Start a table": carry the club's house defaults into the Play setup.
+  useEffect(() => {
+    const d = (route.params as {
+      clubDefaults?: { dictionary?: string; minutesPerSide?: number; challengeRule?: string; rated?: boolean; vegasScoring?: boolean };
+    } | undefined)?.clubDefaults;
+    if (!d) return;
+    if (d.dictionary === 'CSW24' || d.dictionary === 'NWL23') setDictionary(d.dictionary);
+    if (typeof d.minutesPerSide === 'number' && d.minutesPerSide > 0) setMinutes(d.minutesPerSide);
+    if (typeof d.challengeRule === 'string' && d.challengeRule) setChallengeRule(d.challengeRule);
+    if (typeof d.rated === 'boolean') setRated(d.rated);
+    if (typeof d.vegasScoring === 'boolean') setVegasScoring(d.vegasScoring);
+    navigation.setParams({ clubDefaults: undefined });
+  }, [route.params?.clubDefaults, navigation]);
+
   async function quickStart() {
     setBusy(true); setActionError(null);
     try {

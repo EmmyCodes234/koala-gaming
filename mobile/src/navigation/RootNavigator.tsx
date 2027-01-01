@@ -46,7 +46,10 @@ export type RootStackParamList = {
   ForgotPassword: undefined;
   ResetPassword: { code?: string } | undefined;
   Main: undefined;
-  PlayHub: { challenge?: string } | undefined;
+  PlayHub: {
+    challenge?: string;
+    clubDefaults?: { dictionary?: string; minutesPerSide?: number; challengeRule?: string; rated?: boolean; vegasScoring?: boolean };
+  } | undefined;
   WatchList: undefined;
   WatchGame: { gameId: string };
   BotSelect: undefined;
