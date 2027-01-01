@@ -20,7 +20,8 @@ import { PlayerFlair } from '@/components/PlayerFlair';
 import { BadgeArt } from '@/components/BadgeArt';
 import { HandshakeArt, ChevronDownIcon } from '@/components/UiIcons';
 import { KoalaButton } from '@/components/KoalaButton';
-import { TrophyGlyph, FriendsGlyph, TableGlyph, AnalyzeGlyph } from '@/components/PlayGlyphs';
+import { AnalyzeGlyph } from '@/components/PlayGlyphs';
+import { Tournament3D, Friends3D, KoalaBot3D, Table3D } from '@/components/PlayBentoIcons';
 import { ClockTileIcon, XIcon, EyeTileIcon, KoalaIcon, ArrowRightIcon } from '@/components/TileIcons';
 import { TournamentSpotlightCard } from '@/components/TournamentSpotlightCard';
 import { openTournamentHref } from '@/lib/tournamentLinks';
@@ -683,68 +684,98 @@ export function PlayScreen({ navigation, route }: Props) {
               <Text style={styles.sectionTitle}>Ways to play</Text>
             </View>
 
-            <View style={styles.seatStack}>
+            <View style={styles.bento}>
+              {/* Feature tile: Tournaments */}
               <Pressable
-                style={({ pressed }) => [styles.featureSeat, pressed && styles.seatPressed]}
+                style={({ pressed }) => [styles.bentoWide, pressed && styles.bentoPressed]}
                 onPress={() => navigation.navigate('Tournaments')}
               >
-                <View style={[styles.seatEmblem, { backgroundColor: 'rgba(245,184,0,0.10)', borderColor: 'rgba(245,184,0,0.26)' }]}>
-                  <TrophyGlyph size={24} />
-                </View>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={styles.featureSeatTitle}>Tournaments</Text>
-                  <Text numberOfLines={1} style={styles.featureSeatSub}>
-                    {nextUp?.tournamentName && !nextUpConcluded
-                      ? `Next up · ${nextUp.tournamentName}`
-                      : 'Club nights and events'}
-                  </Text>
-                </View>
-                <ArrowRightIcon size={14} color={colors.muted2} />
+                <LinearGradient
+                  colors={[colors.surface2, colors.surface] as unknown as [string, string]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.bentoGrad}
+                >
+                  <View style={styles.bentoWideInner}>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={styles.bentoTitle}>Tournaments</Text>
+                      <Text numberOfLines={1} style={styles.bentoSub}>
+                        {nextUp?.tournamentName && !nextUpConcluded
+                          ? `Next up · ${nextUp.tournamentName}`
+                          : 'Club nights and events'}
+                      </Text>
+                    </View>
+                    <Tournament3D size={58} />
+                  </View>
+                </LinearGradient>
               </Pressable>
 
-              <View style={styles.seatGrid}>
+              {/* Square tiles: Friend + Bots */}
+              <View style={styles.bentoRow}>
                 <Pressable
-                  style={({ pressed }) => [styles.seatTile, pressed && styles.seatPressed]}
+                  style={({ pressed }) => [styles.bentoTile, pressed && styles.bentoPressed]}
                   onPress={() => openSeekSetup('direct')}
                   disabled={busy}
                 >
-                  <View style={[styles.seatEmblem, { backgroundColor: 'rgba(59,120,168,0.14)', borderColor: 'rgba(59,120,168,0.30)' }]}>
-                    <FriendsGlyph size={24} />
-                  </View>
-                  <View style={{ marginTop: 14 }}>
-                    <Text style={styles.seatTileTitle}>Play a Friend</Text>
-                    <Text style={styles.seatTileSub}>Send a direct challenge</Text>
-                  </View>
+                  <LinearGradient
+                    colors={[colors.surface2, colors.surface] as unknown as [string, string]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.bentoGrad}
+                  >
+                    <View style={styles.bentoTileInner}>
+                      <Friends3D size={54} />
+                      <View>
+                        <Text style={styles.bentoTitle}>Play a Friend</Text>
+                        <Text style={styles.bentoSub}>Direct challenge</Text>
+                      </View>
+                    </View>
+                  </LinearGradient>
                 </Pressable>
 
                 <Pressable
-                  style={({ pressed }) => [styles.seatTile, pressed && styles.seatPressed]}
+                  style={({ pressed }) => [styles.bentoTile, pressed && styles.bentoPressed]}
                   onPress={() => goParentTab('Bots')}
                   disabled={busy}
                 >
-                  <View style={[styles.seatEmblem, { backgroundColor: 'rgba(34,153,104,0.12)', borderColor: 'rgba(34,153,104,0.30)' }]}>
-                    <KoalaIcon size={23} color={colors.emerald} />
-                  </View>
-                  <View style={{ marginTop: 14 }}>
-                    <Text style={styles.seatTileTitle}>Play Bots</Text>
-                    <Text style={styles.seatTileSub}>Eight Koalas, one ladder</Text>
-                  </View>
+                  <LinearGradient
+                    colors={[colors.surface2, colors.surface] as unknown as [string, string]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.bentoGrad}
+                  >
+                    <View style={styles.bentoTileInner}>
+                      <KoalaBot3D size={54} />
+                      <View>
+                        <Text style={styles.bentoTitle}>Play Bots</Text>
+                        <Text style={styles.bentoSub}>Eight Koalas</Text>
+                      </View>
+                    </View>
+                  </LinearGradient>
                 </Pressable>
               </View>
 
+              {/* Compact feature tile: Open a Table */}
               <Pressable
-                style={({ pressed }) => [styles.featureSeat, pressed && styles.seatPressed]}
+                style={({ pressed }) => [styles.bentoWide, pressed && styles.bentoPressed]}
                 onPress={() => openSeekSetup('anyone')}
                 disabled={busy}
               >
-                <View style={[styles.seatEmblem, { backgroundColor: colors.wash, borderColor: colors.lineStrong }]}>
-                  <TableGlyph size={24} />
-                </View>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={styles.featureSeatTitle}>Open a Table</Text>
-                  <Text numberOfLines={1} style={styles.featureSeatSub}>Post an open challenge</Text>
-                </View>
-                <ArrowRightIcon size={14} color={colors.muted2} />
+                <LinearGradient
+                  colors={[colors.surface2, colors.surface] as unknown as [string, string]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.bentoGrad}
+                >
+                  <View style={[styles.bentoWideInner, styles.bentoWideCompact]}>
+                    <Table3D size={48} />
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={styles.bentoTitle}>Open a Table</Text>
+                      <Text numberOfLines={1} style={styles.bentoSub}>Post an open challenge</Text>
+                    </View>
+                    <ArrowRightIcon size={14} color={colors.muted2} />
+                  </View>
+                </LinearGradient>
               </Pressable>
             </View>
 
@@ -1383,28 +1414,23 @@ function makeStyles(colors: ThemeColors) {
   sectionTitle: { color: colors.ink, fontSize: 18, fontFamily: fonts.bold, letterSpacing: -0.3 },
   sectionMeta: { color: colors.muted, fontSize: 12, fontFamily: fonts.medium, fontVariant: ['tabular-nums'] },
     
-  seatStack: { gap: 10 },
-  seatGrid: { flexDirection: 'row', gap: 10 },
-  seatPressed: { transform: [{ translateY: 1 }], opacity: 0.96 },
-  seatEmblem: {
-    width: 40, height: 40, borderRadius: 13, borderWidth: 1,
-    alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+  bento: { gap: 10 },
+  bentoRow: { flexDirection: 'row', gap: 10 },
+  bentoWide: {
+    borderRadius: 20,
+    shadowColor: '#000000', shadowOpacity: 0.16, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 3,
   },
-  featureSeat: {
-    flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 72,
-    borderRadius: 16, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface,
-    paddingHorizontal: 14, paddingVertical: 12,
-    shadowColor: '#000000', shadowOpacity: 0.14, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 3,
+  bentoTile: {
+    flex: 1, borderRadius: 20,
+    shadowColor: '#000000', shadowOpacity: 0.16, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 3,
   },
-  featureSeatTitle: { color: colors.ink, fontSize: 15, fontFamily: fonts.extraBold, letterSpacing: -0.2 },
-  featureSeatSub: { color: colors.muted, fontSize: 11.5, fontFamily: fonts.regular, marginTop: 2, lineHeight: 16 },
-  seatTile: {
-    flex: 1, minHeight: 122, borderRadius: 16, borderWidth: 1, borderColor: colors.lineStrong,
-    backgroundColor: colors.surface, padding: 13,
-    shadowColor: '#000000', shadowOpacity: 0.14, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 3,
-  },
-  seatTileTitle: { color: colors.ink, fontSize: 14.5, fontFamily: fonts.extraBold, letterSpacing: -0.2 },
-  seatTileSub: { color: colors.muted, fontSize: 11, fontFamily: fonts.regular, lineHeight: 15.5, marginTop: 3 },
+  bentoGrad: { borderRadius: 20, borderWidth: 1, borderColor: colors.lineStrong },
+  bentoPressed: { transform: [{ translateY: 1 }], opacity: 0.95 },
+  bentoWideInner: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 94, paddingHorizontal: 16, paddingVertical: 12 },
+  bentoWideCompact: { minHeight: 80 },
+  bentoTileInner: { flex: 1, minHeight: 132, padding: 14, justifyContent: 'space-between' },
+  bentoTitle: { color: colors.ink, fontSize: 15.5, fontFamily: fonts.extraBold, letterSpacing: -0.25 },
+  bentoSub: { color: colors.muted, fontSize: 11.5, fontFamily: fonts.regular, lineHeight: 15.5, marginTop: 2 },
 
   quietLinks: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, marginTop: 12 },
   quietLink: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 6, paddingHorizontal: 4 },
