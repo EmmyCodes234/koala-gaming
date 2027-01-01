@@ -41,12 +41,18 @@ type ActivitySnapshot = {
 };
 type ActivityTone = 'playing' | 'watching' | 'idle' | 'offline';
 
-const ACTIVITY_TONE: Record<ActivityTone, { dot: string; text: string; ring: string; wash: string }> = {
-  playing: { dot: '#229968', text: '#4ee2a4', ring: 'rgba(34,153,104,0.35)', wash: 'rgba(34,153,104,0.1)' },
-  watching: { dot: '#3b78a8', text: '#87b3d1', ring: 'rgba(59,120,168,0.35)', wash: 'rgba(59,120,168,0.1)' },
-  idle: { dot: '#f5b800', text: '#f5c642', ring: 'rgba(245,184,0,0.3)', wash: 'rgba(245,184,0,0.08)' },
-  offline: { dot: '#8c877d', text: '#9e998e', ring: 'rgba(255,255,255,0.05)', wash: 'rgba(255,255,255,0.06)' },
-};
+function activityToneFor(tone: ActivityTone, colors: ThemeColors): { dot: string; text: string; ring: string; wash: string } {
+  if (tone === 'playing') {
+    return { dot: colors.emerald, text: colors.emeraldInk, ring: 'rgba(34,153,104,0.35)', wash: 'rgba(34,153,104,0.1)' };
+  }
+  if (tone === 'watching') {
+    return { dot: colors.sky, text: colors.skyInk, ring: 'rgba(59,120,168,0.35)', wash: 'rgba(59,120,168,0.1)' };
+  }
+  if (tone === 'idle') {
+    return { dot: colors.gold, text: colors.goldInk, ring: 'rgba(245,184,0,0.3)', wash: 'rgba(245,184,0,0.08)' };
+  }
+  return { dot: colors.muted2, text: colors.muted, ring: colors.line, wash: colors.washSoft };
+}
 
 function describeActivity(snapshot: ActivitySnapshot | null, online?: boolean): { tone: ActivityTone; label: string; detail: string; game: ActivityGame | null } {
   if (!snapshot) {
@@ -158,7 +164,7 @@ export function PublicProfileScreen({ navigation, route }: Props) {
   const trophyCount = cleanAchievements.filter((a) => BADGES[a.badgeId]?.kind === 'trophy').length;
 
   const activityInfo = describeActivity(data?.activity ?? null, player?.online);
-  const activityTone = ACTIVITY_TONE[activityInfo.tone];
+  const activityTone = activityToneFor(activityInfo.tone, colors);
   const followGame = activityInfo.game;
 
   function openChallenge() {

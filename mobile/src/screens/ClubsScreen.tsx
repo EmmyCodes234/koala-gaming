@@ -33,13 +33,15 @@ export type Club = {
 };
 
 type AccentMeta = { ring: string; soft: string; text: string; badgeBg: string; badgeText: string; swatch: string };
-const ACCENTS: Record<string, AccentMeta> = {
-  gold: { ring: 'rgba(245,184,0,0.3)', soft: 'rgba(245,184,0,0.1)', text: '#f5c642', badgeBg: 'rgba(245,184,0,0.15)', badgeText: '#f5c642', swatch: '#f5b800' },
-  emerald: { ring: 'rgba(34,153,104,0.3)', soft: 'rgba(34,153,104,0.1)', text: '#4ee2a4', badgeBg: 'rgba(34,153,104,0.15)', badgeText: '#4ee2a4', swatch: '#229968' },
-  sky: { ring: 'rgba(59,120,168,0.3)', soft: 'rgba(59,120,168,0.1)', text: '#87b3d1', badgeBg: 'rgba(59,120,168,0.15)', badgeText: '#87b3d1', swatch: '#3b78a8' },
-  crimson: { ring: 'rgba(224,62,82,0.3)', soft: 'rgba(224,62,82,0.1)', text: '#ff8a98', badgeBg: 'rgba(224,62,82,0.15)', badgeText: '#ff8a98', swatch: '#e03e52' },
-  slate: { ring: 'rgba(255,255,255,0.1)', soft: '#21201d', text: '#f5f3ee', badgeBg: '#21201d', badgeText: '#9e998e', swatch: '#9e998e' },
-};
+export function makeClubAccents(colors: ThemeColors): Record<string, AccentMeta> {
+  return {
+    gold: { ring: 'rgba(245,184,0,0.35)', soft: 'rgba(245,184,0,0.10)', text: colors.goldInk, badgeBg: 'rgba(245,184,0,0.14)', badgeText: colors.goldInk, swatch: '#f5b800' },
+    emerald: { ring: 'rgba(34,153,104,0.34)', soft: 'rgba(34,153,104,0.10)', text: colors.emeraldInk, badgeBg: 'rgba(34,153,104,0.12)', badgeText: colors.emeraldInk, swatch: '#229968' },
+    sky: { ring: 'rgba(59,120,168,0.34)', soft: 'rgba(59,120,168,0.10)', text: colors.skyInk, badgeBg: 'rgba(59,120,168,0.12)', badgeText: colors.skyInk, swatch: '#3b78a8' },
+    crimson: { ring: 'rgba(224,62,82,0.34)', soft: 'rgba(224,62,82,0.10)', text: colors.crimsonInk, badgeBg: 'rgba(224,62,82,0.12)', badgeText: colors.crimsonInk, swatch: '#e03e52' },
+    slate: { ring: colors.lineStrong, soft: colors.rail, text: colors.ink, badgeBg: colors.wash, badgeText: colors.muted, swatch: colors.muted },
+  };
+}
 
 function clubInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -53,6 +55,8 @@ export function resolveClubLogo(club: Club): string | undefined {
 }
 
 function Crest({ club, size = 48 }: { club: Club; size?: number }) {
+  const colors = useKoalaColors();
+  const ACCENTS = useMemo(() => makeClubAccents(colors), [colors]);
   const a = ACCENTS[club.accent] ?? ACCENTS.gold;
   const logo = resolveClubLogo(club);
   const radius = size >= 64 ? 20 : 15;
@@ -93,6 +97,7 @@ export function ClubsScreen({ navigation }: Props) {
   const colors = useKoalaColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { user } = useAuth();
+  const ACCENTS = useMemo(() => makeClubAccents(colors), [colors]);
   const bootAll = useMemo(() => getCachedApi<{ clubs: Club[] }>('/api/clubs'), []);
   const bootMine = useMemo(() => (user ? getCachedApi<{ clubs: Club[] }>('/api/clubs?mine=1') : null), [user?.id]);
   const [clubs, setClubs] = useState<Club[]>(() => bootAll?.clubs ?? []);
@@ -304,6 +309,7 @@ export function CreateClubScreen({ navigation }: CreateProps) {
   const colors = useKoalaColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { user } = useAuth();
+  const ACCENTS = useMemo(() => makeClubAccents(colors), [colors]);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [motto, setMotto] = useState('');

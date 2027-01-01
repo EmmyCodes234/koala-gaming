@@ -120,7 +120,7 @@ export function TournamentSpotlightCard({
               style={styles.ctaFace}
             >
               <Text style={styles.ctaText}>{item.ctaLabel}</Text>
-              <ArrowRightIcon size={15} color={colors.goldInk} />
+              <ArrowRightIcon size={15} color="#f5c642" />
             </LinearGradient>
           </View>
         </LinearGradient>
@@ -170,6 +170,6 @@ function makeStyles(colors: ThemeColors) {
       minHeight: 46, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
       paddingHorizontal: 18,
     },
-    ctaText: { color: colors.ink, fontSize: 14, fontFamily: fonts.extraBold, letterSpacing: 0.2 },
+    ctaText: { color: '#f5f3ee', fontSize: 14, fontFamily: fonts.extraBold, letterSpacing: 0.2 },
   });
 }

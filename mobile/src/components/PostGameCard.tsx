@@ -721,7 +721,7 @@ function makeStyles(colors: ThemeColors) {
     },
     ratingsLabel: { color: colors.muted, fontSize: 11.5 },
     ratingSide: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-    ratingSep: { color: 'rgba(245,243,238,0.2)', marginRight: 4, fontSize: 11.5 },
+    ratingSep: { color: colors.muted2, marginRight: 4, fontSize: 11.5 },
     ratingName: { color: colors.ink2, fontSize: 11.5, maxWidth: 140 },
     ratingAfter: { color: colors.ink, fontSize: 11.5, fontFamily: fonts.bold, fontVariant: ['tabular-nums'] },
     ratingDelta: { fontSize: 11.5, fontFamily: fonts.bold, fontVariant: ['tabular-nums'] },

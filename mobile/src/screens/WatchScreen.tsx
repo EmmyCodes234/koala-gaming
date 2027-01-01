@@ -252,7 +252,7 @@ function makeStyles(colors: ThemeColors) {
   segmentTextActive: { color: colors.ink },
   segmentTextMuted: { color: colors.muted },
   segmentCount: { fontSize: 10.5, fontFamily: fonts.bold, fontVariant: ['tabular-nums'] },
-  segmentCountActive: { color: 'rgba(245,243,238,0.6)' },
+  segmentCountActive: { color: colors.ink2 },
   segmentCountMuted: { color: colors.faint },
   autoUpdate: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   autoDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.emerald },

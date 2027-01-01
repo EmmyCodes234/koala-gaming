@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { View, Text, StyleSheet, Image, Pressable, FlatList, Dimensions, Animated } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
+import { StatusBar } from 'expo-status-bar';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/RootNavigator';
 import { colors, fonts } from '@/theme/tokens';
@@ -63,6 +64,7 @@ export function OnboardingScreen({ navigation }: Props) {
 
   return (
     <View style={styles.container}>
+      <StatusBar style="light" />
       <View style={styles.topRow}>
         <Pressable onPress={finish} hitSlop={10}><Text style={styles.skip}>Skip</Text></Pressable>
       </View>

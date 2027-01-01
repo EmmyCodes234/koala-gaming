@@ -62,7 +62,7 @@ export function KoalaButton({
         style={[styles.face, compact && styles.faceCompact]}
       >
         {loading ? (
-          <ActivityIndicator color={variant === 'primary' ? '#201806' : colors.ink} />
+          <ActivityIndicator color={variant === 'primary' ? '#201806' : '#f5f3ee'} />
         ) : (
           <Text
             style={[styles.label, compact && styles.labelCompact, variant === 'secondary' && styles.labelSecondary]}
@@ -102,7 +102,7 @@ function makeStyles(colors: ThemeColors) {
     disabled: { opacity: 0.55 },
     label: { color: '#201806', fontSize: 16, fontFamily: fonts.extraBold, letterSpacing: 0.4, textAlign: 'center' },
     labelCompact: { fontSize: 12.5, letterSpacing: 0.2 },
-    labelSecondary: { color: colors.ink },
+    labelSecondary: { color: '#f5f3ee' },
     ghost: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
     pressedGhost: { opacity: 0.7 },
     ghostText: { color: colors.muted, fontSize: 14, fontFamily: fonts.bold },

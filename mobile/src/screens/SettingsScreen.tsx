@@ -834,7 +834,7 @@ function makeStyles(colors: ThemeColors) {
   feedbackText: { flex: 1, fontSize: 12, fontFamily: fonts.medium, lineHeight: 17 },
   feedbackTextOk: { color: colors.emeraldInk },
   feedbackTextErr: { color: colors.crimsonInk },
-  feedbackDismiss: { color: 'rgba(245,243,238,0.7)', fontSize: 11, fontFamily: fonts.bold },
+  feedbackDismiss: { color: colors.muted, fontSize: 11, fontFamily: fonts.bold },
 
   tabsScroll: { marginTop: 24 },
   tabsRow: { flexDirection: 'row', gap: 4, borderRadius: 11, backgroundColor: colors.rail, padding: 4 },
@@ -893,7 +893,7 @@ function makeStyles(colors: ThemeColors) {
   switchTrack: { width: 44, height: 24, borderRadius: 12, borderWidth: 1, marginTop: 2, flexShrink: 0 },
   switchTrackOn: { borderColor: colors.emerald, backgroundColor: colors.emerald },
   switchTrackOff: { borderColor: colors.lineStrong, backgroundColor: colors.surface3 },
-  switchKnob: { position: 'absolute', top: 2, width: 18, height: 18, borderRadius: 9, backgroundColor: '#FFFFFF' },
+  switchKnob: { position: 'absolute', top: 2, width: 18, height: 18, borderRadius: 9, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: colors.lineStrong },
 
   paletteList: { gap: 8, marginTop: 8 },
   paletteBtn: {

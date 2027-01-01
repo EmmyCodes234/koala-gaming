@@ -501,7 +501,7 @@ function makeStyles(colors: ThemeColors) {
   toggleTitle: { color: colors.ink3, fontSize: 12.5, fontFamily: fonts.medium },
   toggleSub: { color: colors.muted2, fontSize: 11.5, fontFamily: fonts.regular, marginTop: 2, lineHeight: 16 },
   switchTrack: { width: 46, height: 26, borderRadius: 13, flexShrink: 0 },
-  switchKnob: { position: 'absolute', top: 3, width: 20, height: 20, borderRadius: 10, backgroundColor: '#FFFFFF' },
+  switchKnob: { position: 'absolute', top: 3, width: 20, height: 20, borderRadius: 10, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: colors.lineStrong },
 
   vegasTerms: { gap: 12, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 12 },
   vegasInputsRow: { flexDirection: 'row', gap: 12 },

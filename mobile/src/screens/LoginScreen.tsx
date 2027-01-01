@@ -116,6 +116,6 @@ function makeStyles(colors: ThemeColors) {
     link: { color: colors.ink2, fontSize: 15, textAlign: 'center' },
     linkGold: { color: colors.goldInk, fontFamily: fonts.bold },
     errorBox: { backgroundColor: 'rgba(224,62,82,0.12)', borderRadius: 14, padding: 12, marginBottom: 6, borderWidth: 1, borderColor: 'rgba(224,62,82,0.25)' },
-    errorText: { color: '#ff8a98', fontSize: 14, lineHeight: 20 },
+    errorText: { color: colors.crimsonInk, fontSize: 14, lineHeight: 20 },
   });
 }

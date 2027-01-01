@@ -50,12 +50,18 @@ type ActivitySnapshot = {
 };
 type ActivityTone = 'playing' | 'watching' | 'idle' | 'offline';
 
-const ACTIVITY_TONE: Record<ActivityTone, { dot: string; text: string; ring: string; wash: string }> = {
-  playing: { dot: '#229968', text: '#4ee2a4', ring: 'rgba(34,153,104,0.35)', wash: 'rgba(34,153,104,0.1)' },
-  watching: { dot: '#3b78a8', text: '#87b3d1', ring: 'rgba(59,120,168,0.35)', wash: 'rgba(59,120,168,0.1)' },
-  idle: { dot: '#f5b800', text: '#f5c642', ring: 'rgba(245,184,0,0.3)', wash: 'rgba(245,184,0,0.08)' },
-  offline: { dot: '#8c877d', text: '#9e998e', ring: 'rgba(255,255,255,0.05)', wash: 'rgba(255,255,255,0.06)' },
-};
+function activityToneFor(tone: ActivityTone, colors: ThemeColors): { dot: string; text: string; ring: string; wash: string } {
+  if (tone === 'playing') {
+    return { dot: colors.emerald, text: colors.emeraldInk, ring: 'rgba(34,153,104,0.35)', wash: 'rgba(34,153,104,0.1)' };
+  }
+  if (tone === 'watching') {
+    return { dot: colors.sky, text: colors.skyInk, ring: 'rgba(59,120,168,0.35)', wash: 'rgba(59,120,168,0.1)' };
+  }
+  if (tone === 'idle') {
+    return { dot: colors.gold, text: colors.goldInk, ring: 'rgba(245,184,0,0.3)', wash: 'rgba(245,184,0,0.08)' };
+  }
+  return { dot: colors.muted2, text: colors.muted, ring: colors.line, wash: colors.washSoft };
+}
 
 function describeActivity(snapshot: ActivitySnapshot | null, online?: boolean): { tone: ActivityTone; label: string; detail: string; game: ActivityGame | null } {
   if (!snapshot) {
@@ -107,9 +113,12 @@ const DICEBEAR_STYLES = [
 ];
 
 const RARITY_LABEL: Record<string, string> = { legendary: 'Legendary', epic: 'Epic', rare: 'Rare', uncommon: 'Uncommon', common: 'Common' };
-const RARITY_TONE: Record<string, string> = {
-  legendary: '#f5c642', epic: '#87b3d1', rare: '#c98b5a', uncommon: '#87b3d1', common: '#4ee2a4',
-};
+function rarityTone(rarity: string, colors: ThemeColors): string {
+  if (rarity === 'legendary') return colors.goldInk;
+  if (rarity === 'epic' || rarity === 'uncommon') return colors.skyInk;
+  if (rarity === 'rare') return colors.bronze;
+  return colors.emeraldInk;
+}
 
 function MedalToken({ badgeId, size, dim = false }: { badgeId: string; size: number; dim?: boolean }) {
   return (
@@ -337,7 +346,7 @@ export function ProfileScreen({ navigation }: Props) {
   const trophyEntries = cleanAchievements.filter((a) => BADGES[a.badgeId]?.kind === 'trophy');
   const activityInfo = describeActivity(activity, user?.online);
   const headerStatus = activityInfo;
-  const activityTone = ACTIVITY_TONE[activityInfo.tone];
+  const activityTone = activityToneFor(activityInfo.tone, colors);
   const followGame = activityInfo.game;
 
   const statBoxes = [
@@ -412,8 +421,8 @@ export function ProfileScreen({ navigation }: Props) {
                   <View style={styles.statusRow}>
                     <Text style={styles.handle}>@{user.handle}</Text>
                     <Text style={styles.statusDotSep}>·</Text>
-                    <View style={[styles.statusDot, { backgroundColor: ACTIVITY_TONE[headerStatus.tone].dot }]} />
-                    <Text style={[styles.statusText, { color: ACTIVITY_TONE[headerStatus.tone].text, fontFamily: fonts.bold }]}>
+                    <View style={[styles.statusDot, { backgroundColor: activityToneFor(headerStatus.tone, colors).dot }]} />
+                    <Text style={[styles.statusText, { color: activityToneFor(headerStatus.tone, colors).text, fontFamily: fonts.bold }]}>
                       {headerStatus.label}
                     </Text>
                   </View>
@@ -793,7 +802,7 @@ export function TrophyCaseMobile({ achievements }: { achievements: UserAchieveme
       <View style={styles.trophyHighest}>
         <MedalToken badgeId={highest.badge.id} size={64} />
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={[styles.trophyRarity, { color: RARITY_TONE[highest.badge.rarity] ?? colors.goldInk }]}>
+          <Text style={[styles.trophyRarity, { color: rarityTone(highest.badge.rarity, colors) }]}>
             {RARITY_LABEL[highest.badge.rarity]}
           </Text>
           <Text style={styles.trophyName}>{highest.badge.name}</Text>
@@ -1057,7 +1066,7 @@ function makeStyles(colors: ThemeColors) {
   followNote: { color: colors.muted, fontSize: 10.5, fontFamily: fonts.medium },
   gameSummaryBox: {
     marginTop: 8, borderRadius: 12, borderWidth: 1, borderColor: colors.line,
-    backgroundColor: 'rgba(38,36,33,0.85)', paddingHorizontal: 12, paddingVertical: 8,
+    backgroundColor: colors.rail, paddingHorizontal: 12, paddingVertical: 8,
   },
   seatRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingVertical: 2 },
   seatLeft: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },

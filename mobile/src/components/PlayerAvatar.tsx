@@ -121,7 +121,7 @@ function makeStyles(colors: ThemeColors) {
       alignItems: 'center',
       justifyContent: 'center',
     },
-    initials: { color: colors.ink, fontFamily: fonts.extraBold },
+    initials: { color: '#f5f3ee', fontFamily: fonts.extraBold },
     dot: {
       position: 'absolute',
       right: -2,

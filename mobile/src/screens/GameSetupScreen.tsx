@@ -137,6 +137,6 @@ function makeStyles(colors: ThemeColors) {
   cta: { marginTop: 28, backgroundColor: colors.gold, borderRadius: 12, paddingVertical: 14, borderBottomWidth: 4, borderBottomColor: colors.goldEdge, alignItems: 'center' },
   ctaText: { color: '#1a2a16', fontSize: 16, fontFamily: fonts.extraBold, letterSpacing: 0.5 },
   errorBox: { backgroundColor: 'rgba(224,62,82,0.12)', borderRadius: 12, padding: 12, marginTop: 8, borderWidth: 1, borderColor: 'rgba(224,62,82,0.25)' },
-  errorText: { color: '#ff8a98', fontSize: 14, lineHeight: 20 },
+  errorText: { color: colors.crimsonInk, fontSize: 14, lineHeight: 20 },
   });
 }

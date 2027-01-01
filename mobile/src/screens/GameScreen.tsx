@@ -192,20 +192,24 @@ function Draggable({
   );
 }
 
-function ShuffleIcon({ size = 16, color = colors.ink }: { size?: number; color?: string }) {
+function ShuffleIcon({ size = 16, color }: { size?: number; color?: string }) {
+  const colors = useKoalaColors();
+  const stroke = color ?? colors.ink;
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <Path d="M16 4.5H20.5V9M20 5L14.2 10.8M4 18.5L9.8 12.7M16 19.5H20.5V15M20 19L4 5" stroke={color} strokeWidth={2.1} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="M16 4.5H20.5V9M20 5L14.2 10.8M4 18.5L9.8 12.7M16 19.5H20.5V15M20 19L4 5" stroke={stroke} strokeWidth={2.1} strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   );
 }
 
-function ArrowIcon({ size = 16, direction = 'down', color = colors.ink }: { size?: number; direction?: 'down' | 'left'; color?: string }) {
+function ArrowIcon({ size = 16, direction = 'down', color }: { size?: number; direction?: 'down' | 'left'; color?: string }) {
+  const colors = useKoalaColors();
+  const stroke = color ?? colors.ink;
   const rot = direction === 'down' ? 'rotate(90 12 12)' : 'rotate(180 12 12)';
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <G transform={rot}>
-        <Path d="M4.5 12H19M19 12L13.2 6.2M19 12L13.2 17.8" stroke={color} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+        <Path d="M4.5 12H19M19 12L13.2 6.2M19 12L13.2 17.8" stroke={stroke} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
       </G>
     </Svg>
   );
@@ -2372,7 +2376,7 @@ function makeStyles(colors: ThemeColors) {
   rackSideBtnPressed: { transform: [{ translateY: 2 }], borderBottomWidth: 1 },
   rackTiles: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center' },
   rackSlot: { flex: 1, alignItems: 'center' },
-  rackHole: { borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.042)' },
+  rackHole: { borderRadius: 10, backgroundColor: colors.wash },
   rackTilePress: { width: '100%', height: '100%' },
   rackTileSelected: { transform: [{ translateY: -6 }] },
   rackTileDragging: { opacity: 0.9, transform: [{ scale: 1.05 }] },

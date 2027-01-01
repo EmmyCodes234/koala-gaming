@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { View, ActivityIndicator, StyleSheet } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/RootNavigator';
-import { colors } from '@/theme/tokens';
+import { useKoalaColors } from '@/theme/ThemeContext';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Result'>;
 
@@ -12,16 +12,13 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Result'>;
  * hands over to the live room view.
  */
 export function ResultScreen({ navigation, route }: Props) {
+  const colors = useKoalaColors();
   useEffect(() => {
     navigation.replace('Game', { gameId: route.params.gameId });
   }, [navigation, route.params.gameId]);
   return (
-    <View style={styles.center}>
+    <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}>
       <ActivityIndicator color={colors.gold} />
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  center: { flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
-});

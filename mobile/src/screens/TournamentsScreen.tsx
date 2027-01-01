@@ -214,7 +214,7 @@ export function TournamentsScreen({ navigation, route }: Props) {
                 <View style={styles.eventEmblemHighlight} />
                 <TrophyTileIcon
                   size={22}
-                  color={isLive ? colors.emeraldInk : isOpen ? '#f5c642' : colors.ink3}
+                  color={isLive ? '#4ee2a4' : isOpen ? '#f5c642' : '#d0c9bb'}
                 />
               </LinearGradient>
             </View>

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Animated, Pressable } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
+import { StatusBar } from 'expo-status-bar';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/RootNavigator';
 import { useAuth } from '@/auth/AuthContext';
@@ -55,6 +56,7 @@ export function SplashScreen({ navigation }: Props) {
 
   return (
     <Pressable style={styles.container} onPress={goNext}>
+      <StatusBar style="light" />
       {/* Perspective board floor (Chess.com splash pattern, Koala palette) */}
       <Svg style={styles.floor} width="100%" height="42%" viewBox="0 0 100 100" preserveAspectRatio="none" pointerEvents="none">
         <Polygon points="0,100 50,30 100,100" fill="#221F1A" />

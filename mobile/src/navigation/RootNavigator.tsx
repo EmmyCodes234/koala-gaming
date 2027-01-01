@@ -88,23 +88,18 @@ type MainTabParamList = {
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
-const navTheme = {
-  ...DefaultTheme,
-  colors: {
-    ...DefaultTheme.colors,
-    background: colors.bg,
-    card: colors.bg,
-    text: colors.ink,
-    border: colors.line,
-    primary: colors.gold,
-  },
-};
 
-const screenOptions = {
-  headerShown: false,
-  contentStyle: { backgroundColor: colors.bg },
-  animation: 'fade' as const,
-};
+function useScreenOptions() {
+  const colors = useKoalaColors();
+  return useMemo(
+    () => ({
+      headerShown: false,
+      contentStyle: { backgroundColor: colors.bg },
+      animation: 'fade' as const,
+    }),
+    [colors],
+  );
+}
 
 // Shared screens registered inside each tab stack (web parity: the same
 // game/analyzer/account flows are reachable from every tab).
@@ -152,6 +147,7 @@ function accountScreens(StackNav: any) {
 
 function PlayStackNav() {
   const S = createNativeStackNavigator<RootStackParamList>();
+  const screenOptions = useScreenOptions();
   return (
     <S.Navigator screenOptions={screenOptions}>
       <S.Screen name="PlayHub" component={PlayScreen} />
@@ -170,6 +166,7 @@ function PlayStackNav() {
 
 function WatchStackNav() {
   const S = createNativeStackNavigator<RootStackParamList>();
+  const screenOptions = useScreenOptions();
   return (
     <S.Navigator screenOptions={screenOptions}>
       <S.Screen name="WatchList" component={WatchScreen} />
@@ -185,6 +182,7 @@ function WatchStackNav() {
 
 function BotsStackNav() {
   const S = createNativeStackNavigator<RootStackParamList>();
+  const screenOptions = useScreenOptions();
   return (
     <S.Navigator screenOptions={screenOptions}>
       <S.Screen name="BotSelect" component={BotSelectScreen} />
@@ -199,6 +197,7 @@ function BotsStackNav() {
 
 function ClubsStackNav() {
   const S = createNativeStackNavigator<RootStackParamList>();
+  const screenOptions = useScreenOptions();
   return (
     <S.Navigator screenOptions={screenOptions}>
       <S.Screen name="ClubsList" component={ClubsScreen} />
@@ -348,6 +347,7 @@ const linking: any = {
 
 export function RootNavigator() {
   const colors = useKoalaColors();
+  const screenOptions = useScreenOptions();
   const theme = useMemo(() => ({
     ...DefaultTheme,
     colors: {
@@ -359,7 +359,6 @@ export function RootNavigator() {
       primary: colors.gold,
     },
   }), [colors]);
-  void navTheme;
   return (
     <NavigationContainer theme={theme} linking={linking}>
       <Stack.Navigator initialRouteName="Splash" screenOptions={screenOptions}>
@@ -379,7 +378,7 @@ function makeStyles(colors: ThemeColors) {
   return StyleSheet.create({
   tabBar: {
     flexDirection: 'row',
-    backgroundColor: 'rgba(33,32,29,0.95)',
+    backgroundColor: colors.rail,
     borderTopWidth: 1,
     borderTopColor: colors.line,
     paddingHorizontal: 8,
@@ -395,7 +394,7 @@ function makeStyles(colors: ThemeColors) {
     justifyContent: 'center',
     gap: 4,
   },
-  tabItemActive: { backgroundColor: colors.wash },
+  tabItemActive: { backgroundColor: colors.surface },
   tabLabel: { color: colors.muted, fontSize: 11, fontFamily: fonts.bold },
   tabLabelActive: { color: colors.ink },
   });
