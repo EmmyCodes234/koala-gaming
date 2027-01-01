@@ -9,6 +9,7 @@ import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { PlayerFlair } from '@/components/PlayerFlair';
 import { CountryFlag } from '@/components/CountryFlag';
+import { CloseIcon } from '@/components/UiIcons';
 import {
   buildVegasScorecardModel, downloadVegasScorecard, setVegasScorecardExportListener,
   getVegasScorecardSize, drawVegasScorecard,
@@ -130,7 +131,7 @@ export function PlayerBiggiesModal({
             <Text style={styles.modalSub}>{wrapHandle(`@${player.handle}`)} · {playedRounds.length} of {data.tournament.totalRounds} rounds played</Text>
           </View>
           <Pressable onPress={onClose} style={styles.modalClose} hitSlop={6}>
-            <Text style={styles.modalCloseText}>✕</Text>
+            <CloseIcon size={16} color={colors.muted} />
           </Pressable>
         </View>
 

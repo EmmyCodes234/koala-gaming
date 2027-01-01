@@ -10,6 +10,7 @@ import { fonts } from '@/theme/tokens';
 import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { CountryFlag } from '@/components/CountryFlag';
+import { RatingIcon } from '@/components/UiIcons';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Ranks'>;
 
@@ -36,11 +37,11 @@ type RanksResponse = {
 type CategoryKey = 'cswRapid' | 'cswRegular' | 'cswBlitz' | 'nwlRapid';
 
 // Mirrors RATING_BUCKETS from src/lib/gameFormat.ts (rankLabel + region).
-const CATEGORY_LABELS: Array<{ id: CategoryKey; label: string; short: string; icon: string }> = [
-  { id: 'cswRapid', label: 'CSW Rapid', short: 'International', icon: '⏱' },
-  { id: 'cswRegular', label: 'CSW Regular', short: 'International', icon: '♟' },
-  { id: 'cswBlitz', label: 'CSW Blitz', short: 'International', icon: '⚡' },
-  { id: 'nwlRapid', label: 'NWL Rapid', short: 'North America', icon: '🌎' },
+const CATEGORY_LABELS: Array<{ id: CategoryKey; label: string; short: string }> = [
+  { id: 'cswRapid', label: 'CSW Rapid', short: 'International' },
+  { id: 'cswRegular', label: 'CSW Regular', short: 'International' },
+  { id: 'cswBlitz', label: 'CSW Blitz', short: 'International' },
+  { id: 'nwlRapid', label: 'NWL Rapid', short: 'North America' },
 ];
 
 function makeStyles(colors: ThemeColors) {
@@ -235,7 +236,10 @@ export function RanksScreen({ navigation }: Props) {
                   onPress={() => setCategory(item.id)}
                   style={[styles.chip, active && styles.chipOn]}
                 >
-                  <Text style={[styles.chipText, active && styles.chipTextOn]}>{item.icon} {item.label}</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <RatingIcon bucket={item.id} size={14} color={active ? colors.ink : colors.muted2} />
+                    <Text style={[styles.chipText, active && styles.chipTextOn]}>{item.label}</Text>
+                  </View>
                 </Pressable>
               );
             })}

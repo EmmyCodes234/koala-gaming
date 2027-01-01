@@ -14,6 +14,7 @@ import { fonts } from '@/theme/tokens';
 import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { CountryFlag } from '@/components/CountryFlag';
+import { CloseIcon, ChevronDownIcon } from '@/components/UiIcons';
 import { BadgeArt } from '@/components/BadgeArt';
 import { PlayerFlair } from '@/components/PlayerFlair';
 import { TrophyTileIcon } from '@/components/TileIcons';
@@ -325,7 +326,7 @@ function StandingsList({
                 <Text style={[styles.standingSpread, styles.standingsColBorder, { width: 76, textAlign: 'right', color: spreadColor }]}>
                   {formatSpread(row.entry.spread)}
                 </Text>
-                <Text style={[styles.chevron, isOpen && styles.chevronOpen]}>▾</Text>
+                <View style={[styles.chevron, isOpen && styles.chevronOpen]}><ChevronDownIcon size={15} color={colors.muted2} /></View>
               </Pressable>
               {isOpen ? (
                 <View style={styles.standingExpanded}>
@@ -457,7 +458,7 @@ function ScorecardModal({
             <Text numberOfLines={1} style={styles.modalSub}>{wrapHandle(entry.name)} · {played} of {totalRounds} rounds played</Text>
           </View>
           <Pressable onPress={onClose} style={styles.modalClose} hitSlop={6}>
-            <Text style={styles.modalCloseText}>✕</Text>
+            <CloseIcon size={16} color={colors.muted} />
           </Pressable>
         </View>
 
@@ -910,7 +911,7 @@ export function TournamentDetailScreen({ navigation, route }: Props) {
             {error ? (
               <View style={styles.errorBox}>
                 <Text style={styles.errorText}>{error}</Text>
-                <Pressable onPress={() => setError(null)} hitSlop={6}><Text style={styles.errorDismiss}>✕</Text></Pressable>
+                <Pressable onPress={() => setError(null)} hitSlop={6}><CloseIcon size={14} color={colors.muted} /></Pressable>
               </View>
             ) : null}
 

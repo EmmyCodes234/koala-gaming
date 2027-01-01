@@ -9,6 +9,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/RootNavigator';
 import { apiFetch } from '@/api/client';
 import { fonts } from '@/theme/tokens';
+import { CloseIcon } from '@/components/UiIcons';
 import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import {
   computeStandings, formatEventStateWord, formatSpread, formatStandingRank, formatTournamentSummaryLine,
@@ -234,7 +235,7 @@ export function TournamentReportScreen({ navigation, route }: Props) {
           {error ? (
             <View style={styles.errorBox}>
               <Text style={styles.errorText}>{error}</Text>
-              <Pressable onPress={() => setError(null)} hitSlop={6}><Text style={styles.errorDismiss}>✕</Text></Pressable>
+              <Pressable onPress={() => setError(null)} hitSlop={6}><CloseIcon size={14} color={colors.muted} /></Pressable>
             </View>
           ) : null}
 

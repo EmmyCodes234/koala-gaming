@@ -13,6 +13,7 @@ import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import { AppHeader } from '@/components/AppHeader';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { CountryFlag } from '@/components/CountryFlag';
+import { StarIcon, CheckIcon } from '@/components/UiIcons';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { KoalaIcon, XIcon, EyeTileIcon } from '@/components/TileIcons';
@@ -123,7 +124,7 @@ export function FoundingToken({ size = 22 }: { size?: number }) {
   const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={[styles.medalToken, { width: size, height: size, borderRadius: size / 2, borderColor: colors.goldEdge, backgroundColor: colors.gold }]}>
-      <Text style={{ color: '#181715', fontSize: Math.round(size * 0.45), lineHeight: Math.round(size * 0.55), fontFamily: fonts.extraBold }}>★</Text>
+      <StarIcon size={Math.round(size * 0.5)} color="#181715" />
     </View>
   );
 }
@@ -765,7 +766,7 @@ export function ProfileScreen({ navigation }: Props) {
                   <CountryFlag code={item.code} size={16} />
                   <Text style={styles.pickerRowName}>{item.name}</Text>
                   <Text style={styles.pickerRowCode}>{item.code}</Text>
-                  {item.code === countryCode ? <Text style={styles.pickerCheck}>✓</Text> : null}
+                  {item.code === countryCode ? <CheckIcon size={16} color={colors.goldInk} /> : null}
                 </Pressable>
               )}
             />

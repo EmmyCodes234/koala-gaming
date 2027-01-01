@@ -17,6 +17,7 @@ import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { CountryFlag } from '@/components/CountryFlag';
 import { PlayerFlair } from '@/components/PlayerFlair';
 import { BadgeArt } from '@/components/BadgeArt';
+import { HandshakeArt } from '@/components/UiIcons';
 import { KoalaButton } from '@/components/KoalaButton';
 import { TrophyTileIcon, ClockTileIcon, XIcon } from '@/components/TileIcons';
 import { SeekSheet, type SeekAudience, type VegasTermsInput } from '@/components/SeekSheet';
@@ -1019,7 +1020,7 @@ export function PlayScreen({ navigation, route }: Props) {
       <Modal visible={fairPlayOpen} transparent animationType="fade" onRequestClose={() => setFairPlayOpen(false)}>
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
-            <Text style={styles.modalEmoji}>🤝</Text>
+            <View style={{ alignItems: 'center' }}><HandshakeArt size={76} /></View>
             <Text style={styles.modalTitle}>Play Fair</Text>
             <Text style={styles.modalSub}>Follow these rules to keep Scrabble fun…</Text>
             <View style={{ gap: 12, marginTop: 14 }}>

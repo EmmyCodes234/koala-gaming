@@ -9,6 +9,7 @@ import { RootStackParamList } from '@/navigation/RootNavigator';
 import { apiFetch } from '@/api/client';
 import { useAuth } from '@/auth/AuthContext';
 import { fonts } from '@/theme/tokens';
+import { CloseIcon } from '@/components/UiIcons';
 import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { CountryFlag } from '@/components/CountryFlag';
@@ -313,7 +314,7 @@ export function TournamentTableScreen({ navigation, route }: Props) {
           {error ? (
             <View style={styles.errorBox}>
               <Text style={styles.errorText}>{error}</Text>
-              <Pressable onPress={() => setError(null)} hitSlop={6}><Text style={styles.errorDismiss}>✕</Text></Pressable>
+              <Pressable onPress={() => setError(null)} hitSlop={6}><CloseIcon size={14} color={colors.muted} /></Pressable>
             </View>
           ) : null}
 

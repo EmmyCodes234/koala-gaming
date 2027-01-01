@@ -6,6 +6,7 @@ import { apiFetch } from '@/api/client';
 import { fonts } from '@/theme/tokens';
 import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
+import { CloseIcon } from '@/components/UiIcons';
 import type { TableDispute, TournamentTable } from '@/lib/tournaments';
 
 const REASON_PRESETS = ['Score correction', 'Wrong table', 'Mis-entered first'] as const;
@@ -105,7 +106,7 @@ export function ResultSheetModal({
           {error ? (
             <View style={styles.errorBox}>
               <Text style={styles.errorText}>{error}</Text>
-              <Pressable onPress={() => setError(null)} hitSlop={6}><Text style={styles.errorDismiss}>✕</Text></Pressable>
+              <Pressable onPress={() => setError(null)} hitSlop={6}><CloseIcon size={14} color={colors.muted} /></Pressable>
             </View>
           ) : null}
 

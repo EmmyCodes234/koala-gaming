@@ -6,6 +6,7 @@ import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import { KoalaMark } from '@/components/KoalaMark';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { TrophyTileIcon, SettingsGearIcon } from '@/components/TileIcons';
+import { FlameIcon } from '@/components/UiIcons';
 
 // Web AppShell mobile top bar: 60px, bg-rail, border-b line, px-4;
 // logo 26 + "Koala." 17px bold; right 40px icon buttons (bg-app, rounded-10).
@@ -38,7 +39,8 @@ export function AppHeader({ navigation }: { navigation: any }) {
         <Text style={styles.brand}>Koala<Text style={{ color: colors.gold }}>.</Text></Text>
         {user && (user.dailyBestStreak ?? 0) > 0 ? (
           <View style={styles.streakChip} accessibilityLabel={`Daily streak ${user.dailyBestStreak}`}>
-            <Text style={styles.streakText}>🔥 {user.dailyBestStreak}</Text>
+            <FlameIcon size={12} />
+            <Text style={styles.streakText}>{user.dailyBestStreak}</Text>
           </View>
         ) : null}
       </View>
@@ -80,7 +82,7 @@ function makeStyles(colors: ThemeColors) {
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 },
   brand: { fontSize: 17, fontFamily: fonts.bold, color: colors.ink, letterSpacing: -0.5 },
   streakChip: {
-    flexDirection: 'row', alignItems: 'center', marginLeft: 2,
+    flexDirection: 'row', alignItems: 'center', gap: 3, marginLeft: 2,
     borderRadius: 999, backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.line,
     paddingHorizontal: 8, paddingVertical: 3,
   },

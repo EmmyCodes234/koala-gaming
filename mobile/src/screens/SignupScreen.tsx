@@ -8,6 +8,8 @@ import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import { BadgeArt } from '@/components/BadgeArt';
 import { AuthField } from '@/components/AuthField';
 import { KoalaButton } from '@/components/KoalaButton';
+import { AtSignIcon, UserIcon, MailIcon, LockIcon } from '@/components/UiIcons';
+import { CountryField, CountryPickerModal } from '@/components/CountryPickerModal';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Signup'>;
 
@@ -18,6 +20,7 @@ export function SignupScreen({ navigation }: Props) {
   const [form, setForm] = useState({ handle: '', fullName: '', email: '', countryCode: 'NG', password: '', confirmPassword: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [countryPickerOpen, setCountryPickerOpen] = useState(false);
   const set = (k: keyof typeof form) => (v: string) => setForm(f => ({ ...f, [k]: v }));
 
   async function onSubmit() {
@@ -44,13 +47,12 @@ export function SignupScreen({ navigation }: Props) {
     }
   }
 
-  const fields: Array<{ key: keyof typeof form; label: string; icon: string; placeholder: string; secure?: boolean; cap?: 'none' | 'words' | 'characters'; keyboardType?: 'email-address' | 'default' }> = [
-    { key: 'handle', label: 'HANDLE', icon: '@', placeholder: 'yourhandle', cap: 'none' },
-    { key: 'fullName', label: 'FULL NAME', icon: '👤', placeholder: 'Your name', cap: 'words' },
-    { key: 'email', label: 'EMAIL', icon: '✉️', placeholder: 'you@example.com', cap: 'none', keyboardType: 'email-address' },
-    { key: 'countryCode', label: 'COUNTRY CODE', icon: '🌍', placeholder: 'NG', cap: 'characters' },
-    { key: 'password', label: 'PASSWORD', icon: '🔒', placeholder: 'At least 8 characters', secure: true, cap: 'none' },
-    { key: 'confirmPassword', label: 'CONFIRM PASSWORD', icon: '🔒', placeholder: 'Repeat password', secure: true, cap: 'none' },
+  const fields: Array<{ key: keyof typeof form; label: string; icon: React.ReactNode; placeholder: string; secure?: boolean; cap?: 'none' | 'words' | 'characters'; keyboardType?: 'email-address' | 'default' }> = [
+    { key: 'handle', label: 'HANDLE', icon: <AtSignIcon size={18} />, placeholder: 'yourhandle', cap: 'none' },
+    { key: 'fullName', label: 'FULL NAME', icon: <UserIcon size={18} />, placeholder: 'Your name', cap: 'words' },
+    { key: 'email', label: 'EMAIL', icon: <MailIcon size={18} />, placeholder: 'you@example.com', cap: 'none', keyboardType: 'email-address' },
+    { key: 'password', label: 'PASSWORD', icon: <LockIcon size={18} />, placeholder: 'At least 8 characters', secure: true, cap: 'none' },
+    { key: 'confirmPassword', label: 'CONFIRM PASSWORD', icon: <LockIcon size={18} />, placeholder: 'Repeat password', secure: true, cap: 'none' },
   ];
 
   return (
@@ -65,21 +67,25 @@ export function SignupScreen({ navigation }: Props) {
 
         {error ? <View style={styles.errorBox}><Text style={styles.errorText}>{error}</Text></View> : null}
 
-        {fields.map(f => (
-          <AuthField
-            key={f.key}
-            label={f.label}
-            icon={f.icon}
-            value={form[f.key]}
-            onChangeText={set(f.key)}
-            placeholder={f.placeholder}
-            autoCapitalize={f.cap ?? 'none'}
-            autoCorrect={false}
-            secure={f.secure}
-            keyboardType={f.keyboardType}
-            returnKeyType={f.key === 'confirmPassword' ? 'done' : 'next'}
-            onSubmitEditing={f.key === 'confirmPassword' ? onSubmit : undefined}
-          />
+        {fields.map((f) => (
+          <React.Fragment key={f.key}>
+            <AuthField
+              label={f.label}
+              icon={f.icon}
+              value={form[f.key]}
+              onChangeText={set(f.key)}
+              placeholder={f.placeholder}
+              autoCapitalize={f.cap ?? 'none'}
+              autoCorrect={false}
+              secure={f.secure}
+              keyboardType={f.keyboardType}
+              returnKeyType={f.key === 'confirmPassword' ? 'done' : 'next'}
+              onSubmitEditing={f.key === 'confirmPassword' ? onSubmit : undefined}
+            />
+            {f.key === 'email' ? (
+              <CountryField value={form.countryCode} onPress={() => setCountryPickerOpen(true)} />
+            ) : null}
+          </React.Fragment>
         ))}
 
         <View style={{ marginTop: 24 }}>
@@ -90,6 +96,12 @@ export function SignupScreen({ navigation }: Props) {
           <Text style={styles.link}>Already have an account? <Text style={styles.linkGold}>Sign in</Text></Text>
         </Pressable>
       </ScrollView>
+      <CountryPickerModal
+        visible={countryPickerOpen}
+        value={form.countryCode}
+        onSelect={(code) => setForm((f) => ({ ...f, countryCode: code }))}
+        onClose={() => setCountryPickerOpen(false)}
+      />
     </KeyboardAvoidingView>
   );
 }

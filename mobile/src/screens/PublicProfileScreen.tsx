@@ -12,6 +12,7 @@ import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { CountryFlag } from '@/components/CountryFlag';
 import { BadgeArt } from '@/components/BadgeArt';
+import { RatingIcon } from '@/components/UiIcons';
 import {
   BADGES, sanitizeAchievements, achievementSignals, type UserAchievement,
 } from '@/lib/badgeCatalog';
@@ -82,11 +83,11 @@ type HistoryItem = {
   opponent: { name: string; handle: string; avatarUrl: string; countryCode: string; rating: number };
 };
 
-const RATING_BUCKETS: Array<{ key: 'cswRapid' | 'cswRegular' | 'cswBlitz' | 'nwlRapid'; title: string; icon: string }> = [
-  { key: 'cswRapid', title: 'CSW24 (Rapid)', icon: '⏱' },
-  { key: 'cswRegular', title: 'CSW24 (Regular)', icon: '♟' },
-  { key: 'cswBlitz', title: 'CSW24 (Blitz)', icon: '⚡' },
-  { key: 'nwlRapid', title: 'NWL23 (Rapid)', icon: '🌎' },
+const RATING_BUCKETS: Array<{ key: 'cswRapid' | 'cswRegular' | 'cswBlitz' | 'nwlRapid'; title: string }> = [
+  { key: 'cswRapid', title: 'CSW24 (Rapid)' },
+  { key: 'cswRegular', title: 'CSW24 (Regular)' },
+  { key: 'cswBlitz', title: 'CSW24 (Blitz)' },
+  { key: 'nwlRapid', title: 'NWL23 (Rapid)' },
 ];
 
 type ProfilePayload = {
@@ -325,7 +326,10 @@ export function PublicProfileScreen({ navigation, route }: Props) {
               return (
                 <View key={bucket.key} style={styles.ratingCard}>
                   <View style={styles.ratingHead}>
-                    <Text style={styles.ratingTitle}>{bucket.icon} {bucket.title}</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                      <RatingIcon bucket={bucket.key} size={16} />
+                      <Text style={styles.ratingTitle}>{bucket.title}</Text>
+                    </View>
                   </View>
                   <View style={{ padding: 16 }}>
                     <Text style={styles.ratingValue}>{rating}</Text>

@@ -8,12 +8,14 @@ import { RootStackParamList } from '@/navigation/RootNavigator';
 import { API_BASE, apiFetch } from '@/api/client';
 import { colors, fonts, boardTheme, tileColors } from '@/theme/tokens';
 import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
+import { StarIcon } from '@/components/UiIcons';
 import { BOARD_THEMES, TILE_STYLE_META, DEFAULT_PREFERENCES, mergePreferences, type KoalaPreferences } from '@/lib/preferences';
 import { formatClock } from '@/lib/clock';
 import { exportGameToGcg, type GcgExportGame } from '@/lib/gcg';
 import { saveAndShareTextFile } from '@/lib/shareFile';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { PlayerFlair } from '@/components/PlayerFlair';
+import { BadgeArt } from '@/components/BadgeArt';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'WatchGame'>;
 
@@ -56,7 +58,7 @@ function bonusStyleFor(theme: (typeof BOARD_THEMES)[keyof typeof BOARD_THEMES]):
   return {
     TW: { bg: theme.twBg, fg: '#FFF8F7', label: '3W' },
     DW: { bg: theme.dwBg, fg: '#5C1B1B', label: '2W' },
-    STAR: { bg: theme.dwBg, fg: '#5C1B1B', label: '★' },
+    STAR: { bg: theme.dwBg, fg: '#5C1B1B', label: '' },
     TL: { bg: theme.tlBg, fg: '#F4F9FD', label: '3L' },
     DL: { bg: theme.dlBg, fg: '#143752', label: '2L' },
   };
@@ -226,7 +228,7 @@ export function WatchGameScreen({ navigation, route }: Props) {
             {!tile.isBlank ? <Text style={[styles.tilePoints, { color: isLast && prefs.highlightLastMove ? tileColors.goldText : tileMeta.text }]}>{tile.points}</Text> : null}
           </View>
         ) : bonus === 'STAR' ? (
-          <Text style={[styles.bonusIcon, { color: '#5C1B1B', fontSize: cellPx * 0.52 }]}>★</Text>
+          <StarIcon size={cellPx * 0.52} color="#5C1B1B" />
         ) : bonus ? (
           <Text style={[styles.bonusLabel, { color: bonusStyle[bonus].fg }]}>{bonusStyle[bonus].label}</Text>
         ) : null}
@@ -463,7 +465,7 @@ export function WatchGameScreen({ navigation, route }: Props) {
                       <View style={styles.moveMain}>
                         <View style={styles.moveWordRow}>
                           <Text numberOfLines={1} style={[styles.moveWord, m.kind === 'overtime' ? { color: colors.crimsonInk } : m.kind === 'play' ? { color: colors.ink } : { color: colors.ink2 }]}>{m.hookedWord}</Text>
-                          {(isBingo || m.points >= 50) ? <Text style={[styles.bingoStar, { fontSize: isBingo ? 15 : 13 }]}>★</Text> : null}
+                          {(isBingo || m.points >= 50) ? <StarIcon size={isBingo ? 15 : 13} color={colors.goldInk} /> : null}
                           {m.challenged && m.challengeResult === 'upheld' ? <Text style={styles.verdictBad}>Challenged off</Text> : null}
                           {m.challenged && m.challengeResult === 'denied' ? <Text style={styles.verdictGood}>Challenge failed</Text> : null}
                         </View>
@@ -484,7 +486,7 @@ export function WatchGameScreen({ navigation, route }: Props) {
               <ScrollView ref={chatScrollRef} style={styles.panelScroll} contentContainerStyle={styles.chatList} showsVerticalScrollIndicator={false} nestedScrollEnabled>
                 {game.crowdComments.length === 0 ? (
                   <View style={styles.chatEmpty}>
-                    <Text style={styles.chatEmptyEmoji}>💬</Text>
+                    <BadgeArt badgeId="first_game" size={52} />
                     <Text style={styles.emptyText}>No crowd messages yet.</Text>
                   </View>
                 ) : (

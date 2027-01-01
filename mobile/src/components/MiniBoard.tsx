@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { fonts } from '@/theme/tokens';
+import { StarIcon } from '@/components/UiIcons';
 
 type BoardTile = { letter: string; points: number; isBlank?: boolean };
 type BoardMap = Record<string, BoardTile>;
@@ -88,7 +89,7 @@ export function MiniBoard({ board, lastWordKeys = [], size = 300 }: { board: Boa
                     </Text>
                   </View>
                 ) : bonus === 'STAR' ? (
-                  <Text style={{ color: 'rgba(92,27,27,0.75)', fontSize: Math.max(6, cell * 0.55), lineHeight: cell * 0.7 }}>★</Text>
+                  <StarIcon size={Math.max(6, cell * 0.55)} color="rgba(92,27,27,0.75)" />
                 ) : null}
               </View>
             );

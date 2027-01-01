@@ -20,6 +20,7 @@ import { RootStackParamList } from '@/navigation/RootNavigator';
 import { API_BASE, apiFetch } from '@/api/client';
 import { colors, fonts, boardTheme, tileColors } from '@/theme/tokens';
 import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
+import { StarIcon, CheckIcon, BackspaceIcon } from '@/components/UiIcons';
 import {
   buildRackSlots,
   compactRack,
@@ -35,6 +36,7 @@ import { playSound } from '@/lib/sounds';
 import { WebView } from 'react-native-webview';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { PlayerFlair } from '@/components/PlayerFlair';
+import { BadgeArt } from '@/components/BadgeArt';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Game'>;
 
@@ -93,7 +95,7 @@ function bonusStyleFor(theme: (typeof BOARD_THEMES)[keyof typeof BOARD_THEMES]):
   return {
     TW: { bg: theme.twBg, fg: '#FFF8F7', label: '3W' },
     DW: { bg: theme.dwBg, fg: '#5C1B1B', label: '2W' },
-    STAR: { bg: theme.dwBg, fg: '#5C1B1B', label: '★' },
+    STAR: { bg: theme.dwBg, fg: '#5C1B1B', label: '' },
     TL: { bg: theme.tlBg, fg: '#F4F9FD', label: '3L' },
     DL: { bg: theme.dlBg, fg: '#143752', label: '2L' },
   };
@@ -1196,7 +1198,7 @@ export function GameScreen({ navigation, route }: Props) {
             <Text style={styles.aimText}>{aimCell?.dir === 'V' ? '↓' : '→'}</Text>
           </View>
         ) : bonus === 'STAR' ? (
-          <Text style={[styles.bonusIcon, { color: '#5C1B1B', fontSize: cellPx * 0.52 }]}>★</Text>
+          <StarIcon size={cellPx * 0.52} color="#5C1B1B" />
         ) : bonus ? (
           <Text style={[styles.bonusLabel, { color: bonusStyle[bonus].fg }]}>{bonusStyle[bonus].label}</Text>
         ) : null}
@@ -1264,7 +1266,7 @@ export function GameScreen({ navigation, route }: Props) {
             <Text numberOfLines={1} style={[styles.moveWord, isOvertime ? { color: colors.crimsonInk } : m.kind === 'play' ? { color: colors.ink } : { color: colors.ink2 }]}>
               {m.hookedWord}
             </Text>
-            {(isBingo || m.points >= 50) ? <Text style={[styles.bingoStar, { fontSize: isBingo ? 15 : 13 }]}>★</Text> : null}
+            {(isBingo || m.points >= 50) ? <StarIcon size={isBingo ? 15 : 13} color={colors.goldInk} /> : null}
             {m.challenged && m.challengeResult === 'upheld' ? <Text style={styles.verdictBad}>Challenged off</Text> : null}
             {m.challenged && m.challengeResult === 'denied' ? <Text style={styles.verdictGood}>Challenge failed</Text> : null}
           </View>
@@ -1467,7 +1469,7 @@ export function GameScreen({ navigation, route }: Props) {
                   <Text style={styles.readyBtnText}>READY</Text>
                 </Pressable>
               ) : (
-                <Text style={styles.readyDone}>You&rsquo;re ready ✓</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Text style={styles.readyDone}>You&rsquo;re ready</Text><CheckIcon size={13} color={colors.emeraldInk} /></View>
               )}
             </View>
           ) : null}
@@ -1529,7 +1531,7 @@ export function GameScreen({ navigation, route }: Props) {
                 </Pressable>
               </View>
               <View style={styles.typePadControls}>
-                <Pressable style={styles.typeCtrl} onPress={() => handleTypeKey('Backspace')}><Text style={styles.typeCtrlText}>⌫</Text></Pressable>
+                <Pressable style={styles.typeCtrl} onPress={() => handleTypeKey('Backspace')}><BackspaceIcon size={18} color={colors.ink} /></Pressable>
                 <Pressable style={styles.typeCtrl} onPress={() => handleTypeKey(' ')}><Text style={styles.typeCtrlText}>{aimCell ? 'Advance' : 'Shuffle'}</Text></Pressable>
                 <Pressable style={styles.typeCtrl} onPress={handleRecall}><Text style={styles.typeCtrlText}>Recall</Text></Pressable>
                 <Pressable style={[styles.typeCtrl, styles.typeCtrlAmber]} onPress={() => void submitPlayMove()}><Text style={[styles.typeCtrlText, { color: '#181715' }]}>Play</Text></Pressable>
@@ -1542,7 +1544,7 @@ export function GameScreen({ navigation, route }: Props) {
                 <Pressable style={styles.typeChip} onPress={() => setBoardFlipped((v) => !v)}><Text style={styles.typeChipText}>Flip</Text></Pressable>
                 <Pressable style={styles.typeChip} onPress={() => setBlindfold((v) => !v)}><Text style={styles.typeChipText}>Blindfold</Text></Pressable>
               </View>
-              <Text style={styles.typePadHint}>? forces the blank for the next letter · ⌫ takes back the last tile</Text>
+              <Text style={styles.typePadHint}>? forces the blank for the next letter · Backspace takes back the last tile</Text>
             </View>
           ) : null}
 
@@ -1701,7 +1703,7 @@ export function GameScreen({ navigation, route }: Props) {
                 <ScrollView ref={chatScrollRef} style={styles.chatScroll} nestedScrollEnabled showsVerticalScrollIndicator={false}>
                   {game.playerChat.length === 0 ? (
                     <View style={styles.chatEmpty}>
-                      <Text style={styles.chatEmptyEmoji}>👋</Text>
+                      <BadgeArt badgeId="first_win" size={52} />
                       <Text style={styles.chatEmptyText}>No messages yet — say hi to {opp.name}.</Text>
                     </View>
                   ) : (

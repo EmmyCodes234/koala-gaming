@@ -8,6 +8,7 @@ import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import { BadgeArt } from '@/components/BadgeArt';
 import { AuthField } from '@/components/AuthField';
 import { KoalaButton } from '@/components/KoalaButton';
+import { AtSignIcon, LockIcon } from '@/components/UiIcons';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Login'>;
 
@@ -62,7 +63,7 @@ export function LoginScreen({ navigation }: Props) {
 
         <AuthField
           label="HANDLE"
-          icon="@"
+          icon={<AtSignIcon size={18} />}
           value={handle}
           onChangeText={setHandle}
           placeholder="@yourhandle"
@@ -71,7 +72,7 @@ export function LoginScreen({ navigation }: Props) {
         />
         <AuthField
           label="PASSWORD"
-          icon="🔒"
+          icon={<LockIcon size={18} />}
           value={password}
           onChangeText={setPassword}
           placeholder="Your password"

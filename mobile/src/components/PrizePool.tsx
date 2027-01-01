@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
 import { fonts } from '@/theme/tokens';
+import { CloseIcon } from '@/components/UiIcons';
 import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import {
   computePrizeAwards, prizePoolForPlayers, prizeTableForFieldSize,
@@ -115,7 +116,7 @@ function PrizeBreakdownSheet({
               </Text>
             </View>
             <Pressable onPress={onClose} style={styles.closeBtn} hitSlop={6}>
-              <Text style={styles.closeText}>✕</Text>
+              <CloseIcon size={16} color={colors.muted} />
             </Pressable>
           </View>
 

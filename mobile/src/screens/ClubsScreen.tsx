@@ -11,6 +11,7 @@ import { useAuth } from '@/auth/AuthContext';
 import { colors, fonts } from '@/theme/tokens';
 import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import { AppHeader } from '@/components/AppHeader';
+import { CheckIcon } from '@/components/UiIcons';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ClubsList'>;
 type CreateProps = NativeStackScreenProps<RootStackParamList, 'CreateClub'>;
@@ -307,7 +308,7 @@ export function CreateClubScreen({ navigation }: CreateProps) {
   const checkboxRow = (label: string, checked: boolean, onToggle: () => void) => (
     <Pressable style={styles.checkboxRow} onPress={onToggle} accessibilityRole="checkbox" accessibilityState={{ checked }}>
       <View style={[styles.checkbox, checked && styles.checkboxOn]}>
-        {checked ? <Text style={styles.checkboxTick}>✓</Text> : null}
+        {checked ? <CheckIcon size={14} color="#181715" /> : null}
       </View>
       <Text style={styles.checkboxLabel}>{label}</Text>
     </Pressable>

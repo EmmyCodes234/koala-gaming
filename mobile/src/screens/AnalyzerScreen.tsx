@@ -15,6 +15,7 @@ import { RootStackParamList } from '@/navigation/RootNavigator';
 import { API_BASE, apiFetch } from '@/api/client';
 import { colors, fonts, boardTheme, tileColors } from '@/theme/tokens';
 import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
+import { StarIcon } from '@/components/UiIcons';
 import { BOARD_THEMES, TILE_STYLE_META, DEFAULT_PREFERENCES, mergePreferences, type KoalaPreferences } from '@/lib/preferences';
 import { formatClock } from '@/lib/clock';
 
@@ -73,7 +74,7 @@ function bonusStyleFor(theme: (typeof BOARD_THEMES)[keyof typeof BOARD_THEMES]):
   return {
     TW: { bg: theme.twBg, fg: '#FFF8F7', label: '3W' },
     DW: { bg: theme.dwBg, fg: '#5C1B1B', label: '2W' },
-    STAR: { bg: theme.dwBg, fg: '#5C1B1B', label: '★' },
+    STAR: { bg: theme.dwBg, fg: '#5C1B1B', label: '' },
     TL: { bg: theme.tlBg, fg: '#F4F9FD', label: '3L' },
     DL: { bg: theme.dlBg, fg: '#143752', label: '2L' },
   };
@@ -343,7 +344,7 @@ export function AnalyzerScreen({ navigation, route }: Props) {
         </View>
       );
     } else if (bonus === 'STAR') {
-      inner = <Text style={[styles.bonusIcon, { color: '#5C1B1B', fontSize: cellPx * 0.52 }]}>★</Text>;
+      inner = <StarIcon size={cellPx * 0.52} color="#5C1B1B" />;
     } else if (bonus) {
       inner = <Text style={[styles.bonusLabel, { color: bonusStyle[bonus].fg }]}>{bonusStyle[bonus].label}</Text>;
     }
@@ -608,7 +609,7 @@ export function AnalyzerScreen({ navigation, route }: Props) {
                             <Text numberOfLines={1} style={[styles.moveWord, isOvertime ? { color: colors.crimsonInk } : m.kind === 'play' ? { color: colors.ink } : { color: colors.ink2 }]}>
                               {m.hookedWord}
                             </Text>
-                            {(isBingo || m.points >= 50) ? <Text style={[styles.bingoStar, { fontSize: isBingo ? 15 : 13 }]}>★</Text> : null}
+                            {(isBingo || m.points >= 50) ? <StarIcon size={isBingo ? 15 : 13} color={colors.goldInk} /> : null}
                             {m.challenged && m.challengeResult === 'upheld' ? <Text style={styles.verdictBad}>Challenged off</Text> : null}
                             {m.challenged && m.challengeResult === 'denied' ? <Text style={styles.verdictGood}>Challenge failed</Text> : null}
                           </View>

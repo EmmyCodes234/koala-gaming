@@ -1,9 +1,10 @@
 // Auth form field (Chess.com welcome-screen quality): 56px tall, icon tile,
 // soft surface fill, gold focus ring, optional password visibility toggle.
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, type ReactNode } from 'react';
 import { View, Text, StyleSheet, TextInput, Pressable, type TextInputProps } from 'react-native';
 import { fonts } from '@/theme/tokens';
 import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
+import { EyeIcon, EyeOffIcon } from '@/components/UiIcons';
 
 export function AuthField({
   label,
@@ -12,7 +13,7 @@ export function AuthField({
   ...props
 }: {
   label: string;
-  icon: string;
+  icon: ReactNode;
   secure?: boolean;
 } & TextInputProps) {
   const colors = useKoalaColors();
@@ -23,9 +24,7 @@ export function AuthField({
     <View>
       <Text style={styles.label}>{label}</Text>
       <View style={[styles.row, focused && styles.rowFocused]}>
-        <View style={styles.iconTile}>
-          <Text style={styles.iconText}>{icon}</Text>
-        </View>
+        <View style={styles.iconTile}>{icon}</View>
         <TextInput
           style={styles.input}
           placeholderTextColor={colors.faint}
@@ -36,7 +35,7 @@ export function AuthField({
         />
         {secure ? (
           <Pressable onPress={() => setVisible((v) => !v)} hitSlop={8} style={styles.eyeBtn} accessibilityLabel={visible ? 'Hide password' : 'Show password'}>
-            <Text style={styles.eyeText}>{visible ? '🙈' : '👁'}</Text>
+            {visible ? <EyeOffIcon size={19} /> : <EyeIcon size={19} />}
           </Pressable>
         ) : null}
       </View>
@@ -57,9 +56,7 @@ function makeStyles(colors: ThemeColors) {
       width: 38, height: 38, borderRadius: 10, backgroundColor: colors.surface4,
       alignItems: 'center', justifyContent: 'center', flexShrink: 0,
     },
-    iconText: { fontSize: 16 },
     input: { flex: 1, minWidth: 0, color: colors.ink, fontSize: 16, fontFamily: fonts.regular, paddingVertical: 14 },
     eyeBtn: { paddingHorizontal: 6, paddingVertical: 8 },
-    eyeText: { fontSize: 16 },
   });
 }

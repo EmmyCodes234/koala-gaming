@@ -4,6 +4,7 @@ import {
 } from 'react-native';
 import { apiFetch } from '@/api/client';
 import { fonts } from '@/theme/tokens';
+import { CheckIcon, CloseIcon } from '@/components/UiIcons';
 import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { CountryFlag } from '@/components/CountryFlag';
@@ -274,7 +275,7 @@ export function DirectorPanel({
   const checkboxRow = (label: string, checked: boolean, onToggle: () => void) => (
     <Pressable style={styles.checkboxRow} onPress={onToggle} accessibilityRole="checkbox" accessibilityState={{ checked }}>
       <View style={[styles.checkbox, checked && styles.checkboxOn]}>
-        {checked ? <Text style={styles.checkboxTick}>✓</Text> : null}
+        {checked ? <CheckIcon size={14} color="#181715" /> : null}
       </View>
       <Text style={styles.checkboxLabel}>{label}</Text>
     </Pressable>
@@ -316,7 +317,7 @@ export function DirectorPanel({
       {error ? (
         <View style={styles.errorBox}>
           <Text style={styles.errorText}>{error}</Text>
-          <Pressable onPress={() => setError(null)} hitSlop={6}><Text style={styles.errorDismiss}>✕</Text></Pressable>
+          <Pressable onPress={() => setError(null)} hitSlop={6}><CloseIcon size={14} color={colors.muted} /></Pressable>
         </View>
       ) : null}
 

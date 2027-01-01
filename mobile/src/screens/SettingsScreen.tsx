@@ -9,6 +9,7 @@ import { RootStackParamList } from '@/navigation/RootNavigator';
 import { apiFetch, setToken } from '@/api/client';
 import { useAuth } from '@/auth/AuthContext';
 import { colors, fonts } from '@/theme/tokens';
+import { CheckIcon } from '@/components/UiIcons';
 import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import { AppHeader } from '@/components/AppHeader';
 import {
@@ -785,9 +786,10 @@ export function SettingsScreen({ navigation }: Props) {
                         <View style={styles.passwordFoot}>
                           <View style={styles.checklistWrap}>
                             {pwChecks.map((item) => (
-                              <Text key={item.label} style={[styles.checklistItem, item.ok ? styles.checklistOk : styles.checklistOff]}>
-                                {item.ok ? '✓ ' : '· '}{item.label}
-                              </Text>
+                              <View key={item.label} style={styles.checklistRow}>
+                                {item.ok ? <CheckIcon size={12} color={colors.emeraldInk} /> : <View style={styles.checklistDot} />}
+                                <Text style={[styles.checklistItem, item.ok ? styles.checklistOk : styles.checklistOff]}>{item.label}</Text>
+                              </View>
                             ))}
                           </View>
                           <Pressable
@@ -994,6 +996,8 @@ function makeStyles(colors: ThemeColors) {
   passwordToggleText: { color: colors.muted, fontSize: 10, fontFamily: fonts.bold },
   passwordFoot: { flexDirection: 'column', gap: 12 },
   checklistWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },
+  checklistRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  checklistDot: { width: 4, height: 4, borderRadius: 2, backgroundColor: colors.muted2 },
   checklistItem: { fontSize: 11, fontFamily: fonts.medium },
   checklistOk: { color: colors.emeraldInk },
   checklistOff: { color: colors.muted2 },

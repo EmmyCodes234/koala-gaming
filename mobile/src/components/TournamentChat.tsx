@@ -12,6 +12,9 @@ import { useAuth } from '@/auth/AuthContext';
 import { fonts } from '@/theme/tokens';
 import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
+import { BadgeArt } from '@/components/BadgeArt';
+import { ReactionIcon } from '@/components/UiIcons';
+import { CloseIcon, PollIcon, MicIcon, ImageIcon, PlayGlyph, PauseGlyph } from '@/components/UiIcons';
 import { CountryFlag } from '@/components/CountryFlag';
 import { playSound } from '@/lib/sounds';
 import {
@@ -23,10 +26,14 @@ function wrapHandle(text: string): string {
   return text.replace(/(.{8})/g, '$1\u200b');
 }
 
-const EMOTE_EMOJI: Record<string, string> = {
-  'koala-happy': '🙂', 'koala-love': '😍', 'koala-cool': '😎', 'koala-party': '🥳',
+// Koala emote stickers rendered as bespoke koala badge art (no emoji faces).
+const EMOTE_SCENE: Record<string, string> = {
+  'koala-happy': 'first_game',
+  'koala-love': 'first_win',
+  'koala-cool': 'games_1000',
+  'koala-party': 'wins_50',
 };
-const EMOTE_KINDS = new Set(Object.keys(EMOTE_EMOJI));
+const EMOTE_KINDS = new Set(Object.keys(EMOTE_SCENE));
 
 function RichText({
   text, mentions, handleToUserId, colors, styles,
@@ -39,20 +46,20 @@ function RichText({
 }) {
   const parts = text.split(/(@[A-Za-z0-9_]{2,20}|:[a-z0-9-]+:)/g);
   return (
-    <Text style={styles.msgText}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' }}>
       {parts.map((part, i) => {
         if (part.startsWith('@')) {
           const uid = handleToUserId.get(part.slice(1).toLowerCase());
           if (uid && mentions?.includes(uid)) {
             return (
-              <Text key={i} style={styles.mentionChip}>{part}</Text>
+              <Text key={i} style={[styles.msgText, styles.mentionChip]}>{part}</Text>
             );
           }
-          return <Text key={i}>{part}</Text>;
+          return <Text key={i} style={[styles.msgText, { flexShrink: 1 }]}>{part}</Text>;
         }
         if (part.startsWith(':') && part.endsWith(':')) {
           const kind = part.slice(1, -1);
-          if (EMOTE_KINDS.has(kind)) return <Text key={i}>{EMOTE_EMOJI[kind]} </Text>;
+          if (EMOTE_KINDS.has(kind)) return <BadgeArt key={i} badgeId={EMOTE_SCENE[kind]} size={20} />;
           if ((NAIJA_STICKER_IDS as readonly string[]).includes(kind)) {
             return (
               <Image
@@ -65,9 +72,9 @@ function RichText({
           }
         }
         void colors;
-        return <Text key={i}>{part}</Text>;
+        return <Text key={i} style={[styles.msgText, { flexShrink: 1 }]}>{part}</Text>;
       })}
-    </Text>
+    </View>
   );
 }
 
@@ -95,7 +102,7 @@ function VoiceNotePlayer({ fileId, durationSec }: { fileId: string; durationSec:
   return (
     <View style={styles.voiceRow}>
       <Pressable style={styles.voicePlayBtn} onPress={toggle} accessibilityLabel={playing ? 'Pause voice message' : 'Play voice message'}>
-        <Text style={styles.voicePlayText}>{playing ? '⏸' : '▶'}</Text>
+        {playing ? <PauseGlyph size={14} /> : <PlayGlyph size={14} />}
       </Pressable>
       <Text style={styles.voiceTime}>{elapsed}s / {durationSec}s</Text>
       <View style={styles.voiceRates}>
@@ -373,7 +380,7 @@ export function TournamentChat({
       >
         {visible.length === 0 ? (
           <View style={styles.emptyState}>
-            <Text style={styles.emptyEmoji}>🙂</Text>
+            <BadgeArt badgeId="first_game" size={56} />
             <Text style={styles.emptyTitle}>Say hello to the room</Text>
             <Text style={styles.emptySub}>
               Pairings and results still appear in the room feed. Be the first to break the ice below.
@@ -500,7 +507,7 @@ export function TournamentChat({
                               onPress={() => void react(m.id, r.emoji)}
                               style={[styles.reactionChip, active && styles.reactionChipActive]}
                             >
-                              <Text style={styles.reactionEmoji}>{r.emoji}</Text>
+                              <ReactionIcon emoji={r.emoji} size={14} />
                               <Text style={[styles.reactionCount, active && { fontFamily: fonts.extraBold }]}>{r.userIds.length}</Text>
                             </Pressable>
                           );
@@ -512,7 +519,7 @@ export function TournamentChat({
                       <View style={styles.reactPicker}>
                         {CHAT_REACTIONS.map((emoji) => (
                           <Pressable key={emoji} onPress={() => void react(m.id, emoji)} style={styles.reactPickBtn}>
-                            <Text style={styles.reactPickEmoji}>{emoji}</Text>
+                            <ReactionIcon emoji={emoji} size={18} />
                           </Pressable>
                         ))}
                       </View>
@@ -560,7 +567,7 @@ export function TournamentChat({
             </Pressable>
           ) : null}
           <Pressable onPress={() => { setError(null); setFailedSend(null); }} hitSlop={6}>
-            <Text style={styles.errorDismiss}>✕</Text>
+            <CloseIcon size={14} color={colors.muted2} />
           </Pressable>
         </View>
       ) : null}
@@ -571,7 +578,7 @@ export function TournamentChat({
             Replying to <Text style={{ fontFamily: fonts.bold, color: colors.ink2 }}>@{replyTo.handle}</Text>: {replyTo.text}
           </Text>
           <Pressable onPress={() => setReplyTo(null)} hitSlop={6}>
-            <Text style={styles.replyCancel}>✕</Text>
+            <CloseIcon size={14} color={colors.muted2} />
           </Pressable>
         </View>
       ) : null}
@@ -598,7 +605,7 @@ export function TournamentChat({
               />
               {pollOptions.length > 2 ? (
                 <Pressable onPress={() => setPollOptions((cur) => cur.filter((_, j) => j !== i))} hitSlop={6}>
-                  <Text style={styles.pollRemove}>✕</Text>
+                  <CloseIcon size={14} color={colors.muted2} />
                 </Pressable>
               ) : null}
             </View>
@@ -645,7 +652,8 @@ export function TournamentChat({
           />
           {recording ? (
             <Pressable style={styles.recStopBtn} onPress={() => void stopVoiceRecording()}>
-              <Text style={styles.recStopText}>●{recSeconds}s</Text>
+              <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: '#e03e52' }} />
+              <Text style={styles.recStopText}>{recSeconds}s</Text>
             </Pressable>
           ) : (
             <>
@@ -655,7 +663,7 @@ export function TournamentChat({
                 style={[styles.fabBtn, fabOpen && styles.fabBtnOpen]}
                 accessibilityLabel={fabOpen ? 'Close chat options' : 'More chat options'}
               >
-                <Text style={styles.fabBtnText}>{fabOpen ? '✕' : '+'}</Text>
+                {fabOpen ? <CloseIcon size={16} color="#f5f3ee" /> : <Text style={styles.fabBtnText}>+</Text>}
               </Pressable>
               {fabOpen ? (
                 <View style={styles.fabMenu}>
@@ -667,7 +675,7 @@ export function TournamentChat({
                         onPress={() => { setPollOpen((v) => !v); setFabOpen(false); }}
                         accessibilityLabel="Start a poll"
                       >
-                        <Text style={styles.fabCircleText}>📊</Text>
+                        <PollIcon size={20} />
                       </Pressable>
                     </View>
                   ) : null}
@@ -679,7 +687,7 @@ export function TournamentChat({
                       onPress={() => { setFabOpen(false); void startVoiceRecording(); }}
                       accessibilityLabel="Record voice message"
                     >
-                      <Text style={styles.fabCircleText}>🎙</Text>
+                      <MicIcon size={20} />
                     </Pressable>
                   </View>
                   <View style={styles.fabItemRow}>
@@ -689,7 +697,7 @@ export function TournamentChat({
                       onPress={() => setStickerOpen((v) => !v)}
                       accessibilityLabel="Insert sticker"
                     >
-                      <Text style={styles.fabCircleText}>🖼</Text>
+                      <ImageIcon size={20} />
                     </Pressable>
                   </View>
                   {stickerOpen ? (
@@ -831,7 +839,7 @@ function makeStyles(colors: ThemeColors) {
     composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingHorizontal: 12, paddingVertical: 12, borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.surface },
     composerInputWrap: { flex: 1, position: 'relative' },
     composerInput: { minHeight: 44, width: '100%', borderRadius: 999, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.rail, paddingHorizontal: 16, paddingRight: 52, color: colors.ink, fontSize: 13.5, fontFamily: fonts.regular },
-    recStopBtn: { position: 'absolute', right: 4, top: 4, minHeight: 32, paddingHorizontal: 10, borderRadius: 16, backgroundColor: 'rgba(224,62,82,0.12)', alignItems: 'center', justifyContent: 'center' },
+    recStopBtn: { position: 'absolute', right: 4, top: 4, minHeight: 32, paddingHorizontal: 10, borderRadius: 16, backgroundColor: 'rgba(224,62,82,0.12)', alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 },
     recStopText: { color: colors.crimsonInk, fontSize: 11, fontFamily: fonts.extraBold },
     fabBtn: { position: 'absolute', right: 4, top: 4, width: 32, height: 32, borderRadius: 16, backgroundColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
     fabBtnOpen: { backgroundColor: colors.goldInk },
