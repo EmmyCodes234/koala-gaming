@@ -37,6 +37,9 @@ import { WebView } from 'react-native-webview';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { PlayerFlair } from '@/components/PlayerFlair';
 import { BadgeArt } from '@/components/BadgeArt';
+import { GameTile } from '@/components/GameTile';
+import { PostGameCard } from '@/components/PostGameCard';
+import { BOTS } from '@/lib/bots';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Game'>;
 
@@ -72,6 +75,9 @@ type GameState = {
   isBotThinking: boolean; botThinkUntil: number | null;
   board: BoardMap; lastWordKeys: string[]; moves: MoveLogItem[]; playerChat: ChatItem[];
   overtimeMaxSec?: number; incrementSec?: number; readySeats?: [boolean, boolean];
+  p1RatingAfter?: number; p2RatingAfter?: number; p1RatingDelta?: number; p2RatingDelta?: number;
+  vegasScoring?: boolean; boutMeta?: unknown; tournamentMeta?: { slug: string } | null;
+  seriesId?: string; seriesGameNumber?: number; rematchGameId?: string;
   updatedAt: number;
 };
 type LiveEval = { ok: boolean; score?: number; word?: string; isPhony?: boolean; reason?: string; tiles?: number };
@@ -255,7 +261,7 @@ export function GameScreen({ navigation, route }: Props) {
   const dragRef = useRef<{ source: DragSource } | null>(null);
   const geomRef = useRef<{
     grid: { x: number; y: number; w: number } | null;
-    rack: { x: number; y: number; w: number; h: number; startX: number } | null;
+    rack: { x: number; y: number; w: number; h: number; colW: number; gap: number } | null;
   }>({ grid: null, rack: null });
   const gridRef = useRef<any>(null);
   const rackRef = useRef<any>(null);
@@ -269,6 +275,8 @@ export function GameScreen({ navigation, route }: Props) {
   const typeHandledRef = useRef<{ k: string; t: number }>({ k: '', t: 0 });
 
   const doneNavRef = useRef(false);
+  const [newBadges, setNewBadges] = useState<Array<{ badgeId: string; earnedAt: number }>>([]);
+  const badgesClaimedRef = useRef<string>('');
   const timeoutCheckRef = useRef<string>('');
   const movesScrollRef = useRef<any>(null);
   const chatScrollRef = useRef<any>(null);
@@ -322,16 +330,32 @@ export function GameScreen({ navigation, route }: Props) {
     SecureStore.getItemAsync(`koala-notes-${gameId}`).then((v) => { if (v) setNotes(v); }).catch(() => null);
   }, [gameId]);
 
-  // Finished -> Result screen (or straight to Analyzer when the
-  // autoOpenAnalyzer preference is on; never for Vegas/bout games — web parity).
+  // Finished games stay in the room and show the web PostGameCard below the
+  // rack (web parity). autoOpenAnalyzer still jumps straight to analysis, but
+  // never for Vegas/bout games.
   useEffect(() => {
     if (!game || game.status !== 'done' || doneNavRef.current) return;
+    if (!(prefs.autoOpenAnalyzer && !game.vegasScoring && !game.boutMeta)) return;
     doneNavRef.current = true;
-    const g = game as unknown as { vegasScoring?: boolean; boutMeta?: unknown };
-    const dest = prefs.autoOpenAnalyzer && !g.vegasScoring && !g.boutMeta ? 'Analyzer' : 'Result';
-    const t = setTimeout(() => navigation.replace(dest as 'Result', { gameId }), 700);
+    const t = setTimeout(() => navigation.replace('Analyzer', { gameId }), 700);
     return () => clearTimeout(t);
-  }, [game?.status, gameId, navigation, prefs.autoOpenAnalyzer]);
+  }, [game?.status, game?.vegasScoring, game?.boutMeta, gameId, navigation, prefs.autoOpenAnalyzer]);
+
+  // Award/sync stat badges for this finished game (web PlayerRoomClient parity)
+  // and feed the post-game "New in your case" strip.
+  useEffect(() => {
+    if (!game || game.status !== 'done' || mySeat === null) return;
+    const key = `${game.id}:${mySeat}`;
+    if (badgesClaimedRef.current === key) return;
+    badgesClaimedRef.current = key;
+    setNewBadges([]);
+    void apiFetch<{ badges?: Array<{ badgeId: string; earnedAt: number }> }>('/api/badges/game-end', {
+      method: 'POST',
+      body: JSON.stringify({ gameId: game.id }),
+    })
+      .then((d) => { if (Array.isArray(d.badges)) setNewBadges(d.badges); })
+      .catch(() => { /* optional moment; profile sync catches up */ });
+  }, [game?.id, game?.status, mySeat]);
 
   // Bot thinking pulse dot
   useEffect(() => {
@@ -567,13 +591,20 @@ export function GameScreen({ navigation, route }: Props) {
   );
   displayedLenRef.current = displayedRack.length;
 
-  const boardW = Math.min(winW - 24, 540);
+  // Web mobile room: main padding p-4 (16px each side), max board 540.
+  const boardW = Math.min(winW - 32, 540);
+  const isSm = winW >= 640;
   // Web mobile behaviour: one page scroll (board, rack, actions, bag and
   // tabs all scroll together), so the board is sized by width only.
-  const widthCell = Math.max(14, Math.floor((boardW - 12 - 13) / 15));
+  const widthCell = Math.max(14, Math.floor((boardW - 12 - 12 - 2) / 15));
   const cellPx = widthCell;
-  // Row budget: 36 + 36 side buttons, 2x8 row gaps, 6x4 tile gaps.
-  const rackTileSize = Math.min(44, Math.max(28, Math.floor((boardW - 36 - 36 - 16 - 24) / 7)));
+  // Woogles rack row: Recall + 7-column CSS grid + Shuffle. Side buttons are
+  // h-9/w-9 (36) on mobile and h-10/w-10 (40) from sm; grid gap 4 (sm 6).
+  const rackSide = isSm ? 40 : 36;
+  const rackGap = isSm ? 6 : 4;
+  const rackGridW = Math.max(0, boardW - rackSide * 2 - 16);
+  const rackColW = rackGridW > 0 ? (rackGridW - rackGap * 6) / 7 : 0;
+  const rackTileSize = Math.min(44, Math.max(16, Math.floor(rackColW || 28)));
   const draftedByKey = useMemo(() => {
     const m = new Map<string, DraftedTile>();
     for (const d of drafted) m.set(`${d.r},${d.c}`, d);
@@ -697,8 +728,7 @@ export function GameScreen({ navigation, route }: Props) {
 
   const handleRackPress = useCallback(
     (tile: RackTile) => {
-      if (!canDraft) return;
-      if (aimCell) {
+      if (canDraft && aimCell) {
         placeRackTileAt(tile, aimCell.r, aimCell.c, undefined, true, aimCell.dir);
         return;
       }
@@ -713,11 +743,10 @@ export function GameScreen({ navigation, route }: Props) {
       geomRef.current.grid = { x, y, w };
     });
     rackRef.current?.measureInWindow?.((x: number, y: number, w: number, h: number) => {
-      const n = Math.max(1, displayedLenRef.current);
-      const total = n * (rackTileSize + 4) - 4;
-      geomRef.current.rack = { x, y, w, h, startX: x + Math.max(0, (w - total) / 2) };
+      const colW = Math.max(1, (w - rackGap * 6) / 7);
+      geomRef.current.rack = { x, y, w, h, colW, gap: rackGap };
     });
-  }, [rackTileSize]);
+  }, [rackTileSize, rackGap]);
 
   const cellFromPoint = useCallback((x: number, y: number): { r: number; c: number } | null => {
     const g = geomRef.current.grid;
@@ -732,14 +761,14 @@ export function GameScreen({ navigation, route }: Props) {
   const rackIdxFromPoint = useCallback(
     (x: number, y: number): number | null => {
       const rk = geomRef.current.rack;
-      if (!rk) return null;
+      if (!rk || rk.w <= 0) return null;
       if (y < rk.y - 8 || y > rk.y + rk.h + 8) return null;
       const n = Math.max(1, displayedLenRef.current);
-      const idx = Math.floor((x - rk.startX) / (rackTileSize + 4));
-      if (idx < -0 || x < rk.startX - 6 || x > rk.startX + n * (rackTileSize + 4)) return null;
-      return Math.min(n - 1, Math.max(0, idx));
+      const idx = Math.floor((x - rk.x) / (rk.colW + rk.gap));
+      if (idx < 0 || idx >= n) return null;
+      return idx;
     },
-    [rackTileSize],
+    [],
   );
 
   const dragHoverFor = useCallback(
@@ -1069,6 +1098,82 @@ export function GameScreen({ navigation, route }: Props) {
     }
   }, [submitting, postAction]);
 
+  const handleExitGame = useCallback(() => {
+    if (!game) return;
+    if (game.tournamentMeta?.slug) {
+      (navigation as any).navigate('TournamentDetail', { slug: game.tournamentMeta.slug });
+      return;
+    }
+    if (game.boutMeta) {
+      navigation.goBack();
+      return;
+    }
+    const parent = (navigation as any).getParent?.();
+    if (parent?.navigate) parent.navigate('Play', { screen: 'PlayHub' });
+    else navigation.navigate('PlayHub' as any);
+  }, [game, navigation]);
+
+  const handleRematch = useCallback(async () => {
+    if (!game) return;
+    if (game.boutMeta) { navigation.goBack(); return; }
+    try {
+      const data = await apiFetch<{ gameId?: string; error?: string }>('/api/games', {
+        method: 'POST',
+        body: JSON.stringify({ rematchFromGameId: game.id }),
+      });
+      if (data.gameId) navigation.replace('Game', { gameId: data.gameId });
+      else if (data.error) setNotice(data.error);
+    } catch (e: any) {
+      if (e?.data?.gameId) navigation.replace('Game', { gameId: e.data.gameId });
+      else setNotice(e?.message || 'Could not create rematch.');
+    }
+  }, [game, navigation]);
+
+  const nextLadderBot = useMemo(() => {
+    if (!game || game.mode !== 'bot' || game.status !== 'done' || game.winnerIndex !== mySeat) return null;
+    const opp = mySeat === 0 ? game.playerTwo : game.playerOne;
+    const botId = opp.botId;
+    if (!botId) return null;
+    // Santa belongs to his own event, not the practice ladder.
+    const ladder = BOTS.filter((b) => b.id !== 'santa');
+    const idx = ladder.findIndex((b) => b.id === botId);
+    if (idx === -1 || idx + 1 >= ladder.length) return null;
+    return ladder[idx + 1];
+  }, [game, mySeat]);
+
+  const handleChallengeNextBot = useCallback(async () => {
+    if (!game || !nextLadderBot) return;
+    try {
+      const data = await apiFetch<{ gameId?: string; error?: string }>('/api/games', {
+        method: 'POST',
+        body: JSON.stringify({
+          mode: 'bot',
+          botId: nextLadderBot.id,
+          dictionary: game.dictionary,
+          minutesPerSide: game.minutesPerSide,
+          incrementSec: game.incrementSec ?? 0,
+          maxOvertimeMin: Math.max(1, Math.round((game.overtimeMaxSec ?? OVERTIME_MAX_SEC) / 60)),
+          challengeRule: game.challengeRule,
+        }),
+      });
+      if (data.gameId) navigation.replace('Game', { gameId: data.gameId });
+      else if (data.error) setNotice(data.error);
+    } catch (e: any) {
+      if (e?.data?.gameId) navigation.replace('Game', { gameId: e.data.gameId });
+      else setNotice(e?.message || 'Could not start next bot match.');
+    }
+  }, [game, nextLadderBot, navigation]);
+
+  const isSantaSeries = Boolean(game?.seriesId && String(game.seriesId).startsWith('santa'));
+  const rematchAvailable = Boolean(game && !game.tournamentMeta && !game.boutMeta && !isSantaSeries);
+  const rematchLabel = game?.boutMeta
+    ? 'Continue bout →'
+    : isSantaSeries
+      ? 'Next game →'
+      : game && game.mode !== 'bot' && game.rematchGameId
+        ? 'Accept Rematch →'
+        : 'Rematch';
+
   const sendChat = useCallback(async () => {
     const text = chatText.trim();
     if (!text || !game || submitting) return;
@@ -1207,36 +1312,53 @@ export function GameScreen({ navigation, route }: Props) {
     );
   };
 
-  const renderRackTile = (tile: RackTile | null, idx: number) => {
+  const renderRackSlot = (idx: number) => {
+    const hasSlot = idx < displayedRack.length;
+    const tile = hasSlot ? displayedRack[idx] : undefined;
+    if (!hasSlot) {
+      return <View key={`slot-${idx}`} style={styles.rackSlot} />;
+    }
     if (!tile) {
-      return <View key={`hole-${idx}`} style={[styles.rackHole, { width: rackTileSize, height: rackTileSize }]} />;
+      return (
+        <View key={`slot-${idx}`} style={styles.rackSlot}>
+          <View style={[styles.rackHole, { width: rackTileSize, height: rackTileSize }]} />
+        </View>
+      );
     }
     const selected = tile.id === selectedRackId;
     const isDragging = drag?.source.kind === 'rack' && drag.source.tile.id === tile.id;
     const isDropTarget = Boolean(drag && drag.source.kind === 'rack' && drag.source.tile.id !== tile.id && drag.overRackIdx === idx);
     const dragCb = makeDragCallbacks({ kind: 'rack', tile, idx });
     return (
-      <Draggable
-        key={tile.id}
-        disabled={!canDraft}
-        style={{ width: rackTileSize, height: rackTileSize }}
-        onDragStart={dragCb.onDragStart}
-        onDragMove={dragCb.onDragMove}
-        onDragEnd={dragCb.onDragEnd}
-      >
-        <Pressable
-          onPress={() => handleRackPress(tile)}
-          style={[
-            styles.rackTile,
-            { flex: 1, backgroundColor: tileMeta.bg, borderColor: tileMeta.border, borderBottomColor: tileMeta.border },
-            isDragging ? styles.rackTileDragging : selected ? styles.rackTileSelected : isDropTarget ? styles.rackTileDropTarget : null,
-          ]}
-          accessibilityLabel={`Tile ${tile.letter === '?' ? 'blank' : tile.letter}`}
+      <View key={`slot-${idx}`} style={styles.rackSlot}>
+        <Draggable
+          disabled={!canDraft}
+          style={{ width: rackTileSize, height: rackTileSize }}
+          onDragStart={dragCb.onDragStart}
+          onDragMove={dragCb.onDragMove}
+          onDragEnd={dragCb.onDragEnd}
         >
-          <Text style={[styles.rackLetter, { color: tileMeta.text }]}>{tile.letter === '?' ? '' : tile.letter}</Text>
-          {tile.letter !== '?' ? <Text style={[styles.rackPoints, { color: tileMeta.text }]}>{tile.points}</Text> : null}
-        </Pressable>
-      </Draggable>
+          <Pressable
+            onPress={() => handleRackPress(tile)}
+            style={[
+              styles.rackTilePress,
+              isDragging ? styles.rackTileDragging : selected ? styles.rackTileSelected : isDropTarget ? styles.rackTileDropTarget : null,
+            ]}
+            accessibilityLabel={`Tile ${tile.letter === '?' ? 'blank' : tile.letter}`}
+          >
+            <GameTile
+              tileStyle={prefs.tileStyle}
+              size={rackTileSize}
+              letter={tile.letter}
+              points={tile.points}
+              radius={10}
+              letterSize={isSm ? 16 : 14}
+              pointsSize={isSm ? 8 : 7}
+              ring={isDragging || selected || isDropTarget}
+            />
+          </Pressable>
+        </Draggable>
+      </View>
     );
   };
 
@@ -1385,7 +1507,7 @@ export function GameScreen({ navigation, route }: Props) {
           <View style={[styles.boardFrame, { backgroundColor: theme.frameBg }]}>
             {prefs.showBoardCoords ? (
               <View style={styles.coordRow}>
-                <View style={{ width: 13 }} />
+                <View style={{ width: 14 }} />
                 {displayCols.map((c) => (
                   <Text key={c} style={[styles.coordLabel, { width: cellPx }]}>{c}</Text>
                 ))}
@@ -1482,20 +1604,28 @@ export function GameScreen({ navigation, route }: Props) {
             </View>
           ) : null}
 
-          {/* Rack row: Recall | tiles | Shuffle (web) */}
+          {/* Woogles Rack Row: Recall + 7-slot grid + Shuffle (web) */}
           <View style={styles.rackRow}>
-            <Pressable style={styles.rackSideBtn} onPress={handleRecall} accessibilityLabel="Recall all drafted tiles">
+            <Pressable
+              style={({ pressed }) => [styles.rackSideBtn, { width: rackSide, height: rackSide }, pressed && styles.rackSideBtnPressed]}
+              onPress={handleRecall}
+              accessibilityLabel="Recall all drafted tiles"
+            >
               <ArrowIcon size={16} direction="down" />
             </Pressable>
-            <View style={styles.rackTiles} ref={rackRef}>
-              {displayedRack.map((tile, idx) => renderRackTile(tile, idx))}
+            <View style={[styles.rackTiles, { gap: rackGap }]} ref={rackRef}>
+              {Array.from({ length: 7 }, (_, idx) => renderRackSlot(idx))}
             </View>
-            <Pressable style={styles.rackSideBtn} onPress={handleShuffle} accessibilityLabel="Shuffle rack">
+            <Pressable
+              style={({ pressed }) => [styles.rackSideBtn, { width: rackSide, height: rackSide }, pressed && styles.rackSideBtnPressed]}
+              onPress={handleShuffle}
+              accessibilityLabel="Shuffle rack"
+            >
               <ShuffleIcon size={16} />
             </Pressable>
           </View>
           {canDraft && drafted.length > 0 ? (
-            <Text style={styles.rackHint}>Tap a placed tile to take it back.</Text>
+            <Text style={styles.rackHint}>Tap or drag a placed tile to take it back.</Text>
           ) : null}
           {prefs.showLiveWordCheck && liveEval && drafted.length > 0 ? (
             <Text style={[styles.evalLine, liveEval.ok ? styles.evalOk : styles.evalBad]} numberOfLines={2}>
@@ -1505,6 +1635,23 @@ export function GameScreen({ navigation, route }: Props) {
             </Text>
           ) : null}
 
+          {game.status === 'done' ? (
+            <PostGameCard
+              game={game}
+              viewerSeat={mySeat ?? 'spectator'}
+              newBadges={newBadges}
+              canAnalyze={!game.vegasScoring && !game.boutMeta}
+              exitLabel={game.boutMeta ? 'Back to bout' : 'Exit'}
+              onExit={handleExitGame}
+              onStartAnalyze={() => navigation.navigate('Analyzer', { gameId: game.id })}
+              onRematch={rematchAvailable ? handleRematch : undefined}
+              rematchLabel={rematchLabel}
+              extraLabel={nextLadderBot ? `Next: ${nextLadderBot.name} →` : undefined}
+              onExtra={nextLadderBot ? handleChallengeNextBot : undefined}
+              onOpenProfile={() => navigation.navigate('Profile')}
+            />
+          ) : (
+          <>
           {/* Typing pad (web keyboard controller, touch equivalent) */}
           {typeMode ? (
             <View style={styles.typePad}>
@@ -1589,6 +1736,8 @@ export function GameScreen({ navigation, route }: Props) {
               </Pressable>
             </View>
           </View>
+          </>
+          )}
 
           </View>
         </View>
@@ -2004,7 +2153,7 @@ function makeStyles(colors: ThemeColors) {
   return StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   pageScroll: { flex: 1 },
-  pageContent: { paddingHorizontal: 12, paddingBottom: 28 },
+  pageContent: { paddingHorizontal: 16, paddingBottom: 28 },
   fixedSection: {},
   deckWrap: {},
   column: { width: '100%', maxWidth: 540, alignSelf: 'center' },
@@ -2060,8 +2209,8 @@ function makeStyles(colors: ThemeColors) {
   },
   coordRow: { flexDirection: 'row', marginBottom: 2 },
   coordLabel: { textAlign: 'center', fontSize: 8, fontFamily: fonts.bold, color: 'rgba(255,255,255,0.45)' },
-  boardBodyRow: { flexDirection: 'row' },
-  rowCoordCol: { width: 13, justifyContent: 'flex-start' },
+  boardBodyRow: { flexDirection: 'row', gap: 2 },
+  rowCoordCol: { width: 12, justifyContent: 'flex-start' },
   rowCoord: { textAlign: 'right', fontSize: 7.5, fontFamily: fonts.bold, color: 'rgba(255,255,255,0.45)', paddingRight: 2 },
   grid: {
     flex: 1, backgroundColor: boardTheme.gridBg, borderRadius: 8, overflow: 'hidden',
@@ -2132,32 +2281,19 @@ function makeStyles(colors: ThemeColors) {
   },
   premoveText: { color: colors.skyInk, fontSize: 11, fontFamily: fonts.bold, textAlign: 'center', lineHeight: 15 },
 
-  rackRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },
+  rackRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 10 },
   rackSideBtn: {
-    width: 36, height: 36, borderRadius: 10, backgroundColor: colors.surface3,
+    borderRadius: 10, backgroundColor: colors.surface3, flexShrink: 0,
     borderBottomWidth: 3, borderBottomColor: colors.surface4, alignItems: 'center', justifyContent: 'center',
   },
-  rackTiles: { flex: 1, flexDirection: 'row', justifyContent: 'center', gap: 4 },
-  rackHole: { borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.07)' },
-  rackTile: {
-    borderRadius: 10, backgroundColor: tileColors.ivoryBg, borderWidth: 1, borderColor: tileColors.ivoryBorder,
-    borderBottomWidth: 2, borderBottomColor: tileColors.ivoryEdge,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  rackTileSelected: {
-    borderWidth: 2, borderColor: colors.gold, borderBottomColor: colors.goldEdge,
-    transform: [{ translateY: -6 }],
-  },
-  rackTileDragging: {
-    borderWidth: 2, borderColor: colors.gold, borderBottomColor: colors.goldEdge,
-    opacity: 0.9, transform: [{ scale: 1.05 }],
-  },
-  rackTileDropTarget: {
-    borderWidth: 2, borderColor: colors.gold, borderBottomColor: colors.goldEdge,
-    transform: [{ translateY: -4 }],
-  },
-  rackLetter: { color: tileColors.ivoryText, fontSize: 16, fontFamily: fonts.extraBold, lineHeight: 18 },
-  rackPoints: { position: 'absolute', right: 3, bottom: 2, fontSize: 7, fontFamily: fonts.bold, color: tileColors.ivoryText, opacity: 0.65 },
+  rackSideBtnPressed: { transform: [{ translateY: 2 }], borderBottomWidth: 1 },
+  rackTiles: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center' },
+  rackSlot: { flex: 1, alignItems: 'center' },
+  rackHole: { borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.042)' },
+  rackTilePress: { width: '100%', height: '100%' },
+  rackTileSelected: { transform: [{ translateY: -6 }] },
+  rackTileDragging: { opacity: 0.9, transform: [{ scale: 1.05 }] },
+  rackTileDropTarget: { transform: [{ translateY: -4 }] },
   rackHint: { marginTop: 4, textAlign: 'center', color: colors.muted2, fontSize: 11, fontFamily: fonts.medium },
   evalLine: { marginTop: 4, textAlign: 'center', fontSize: 12, fontFamily: fonts.bold },
   evalOk: { color: colors.emeraldInk },

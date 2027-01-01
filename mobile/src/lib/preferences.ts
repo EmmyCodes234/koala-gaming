@@ -76,11 +76,11 @@ export const BOARD_THEMES: Record<BoardTheme, {
   },
 };
 
-// Solid approximations of web .koala-tile-* gradients for preview chips.
-export const TILE_STYLE_META: Record<TileStyle, { label: string; bg: string; border: string; text: string }> = {
-  ivory: { label: 'Classic Ivory', bg: '#F3E9D2', border: '#CFC1A4', text: '#1A1815' },
-  maple: { label: 'Warm Maple', bg: '#E1B86D', border: '#B58742', text: '#2B1B0A' },
-  onyx: { label: 'Graphite Onyx', bg: '#1C1A17', border: '#48443D', text: '#F7F4EC' },
+// Web .koala-tile-* palette (gradient top/bottom + edge + inset highlight).
+export const TILE_STYLE_META: Record<TileStyle, { label: string; bg: string; border: string; text: string; top: string; edge: string; inset: string }> = {
+  ivory: { label: 'Classic Ivory', bg: '#F5EBD4', border: '#D5C7AA', text: '#181715', top: '#FFFDF8', edge: '#C8BCA4', inset: 'rgba(255,255,255,0.92)' },
+  maple: { label: 'Warm Maple', bg: '#E1B86D', border: '#B58742', text: '#2B1B0A', top: '#F7DFAD', edge: '#9B6F2F', inset: 'rgba(255,255,255,0.55)' },
+  onyx: { label: 'Graphite Onyx', bg: '#1C1A17', border: '#48443D', text: '#F7F4EC', top: '#32302C', edge: '#0E0D0B', inset: 'rgba(255,255,255,0.14)' },
 };
 
 const VALID_APPEARANCE = new Set(['dark', 'light', 'system']);

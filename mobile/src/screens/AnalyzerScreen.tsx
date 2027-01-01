@@ -16,6 +16,7 @@ import { API_BASE, apiFetch } from '@/api/client';
 import { colors, fonts, boardTheme, tileColors } from '@/theme/tokens';
 import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import { StarIcon } from '@/components/UiIcons';
+import { GameTile } from '@/components/GameTile';
 import { BOARD_THEMES, TILE_STYLE_META, DEFAULT_PREFERENCES, mergePreferences, type KoalaPreferences } from '@/lib/preferences';
 import { formatClock } from '@/lib/clock';
 
@@ -445,10 +446,16 @@ export function AnalyzerScreen({ navigation, route }: Props) {
           <Text style={styles.rackLineLabel} numberOfLines={1}>{activeName}&rsquo;s rack</Text>
           <View style={styles.rackRow}>
             {replay?.rackTiles.map((t) => (
-              <View key={t.id} style={[styles.miniTile, { backgroundColor: tileMeta.bg, borderColor: tileMeta.border, borderBottomColor: tileMeta.border }]}>
-                <Text style={[styles.miniTileLetter, { color: tileMeta.text }]}>{t.letter === '?' ? '' : t.letter}</Text>
-                {t.letter !== '?' ? <Text style={[styles.miniTilePoints, { color: tileMeta.text }]}>{t.points}</Text> : null}
-              </View>
+              <GameTile
+                key={t.id}
+                tileStyle={prefs.tileStyle}
+                size={32}
+                letter={t.letter}
+                points={t.points}
+                radius={8}
+                letterSize={14}
+                pointsSize={7}
+              />
             ))}
           </View>
         </View>

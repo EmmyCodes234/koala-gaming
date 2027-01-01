@@ -131,3 +131,36 @@ export function formatRelativeTime(timestampMs: number, nowMs = Date.now()): str
   const years = Math.floor(days / 365);
   return `${years} ${years === 1 ? 'year' : 'years'} ago`;
 }
+
+export function buildPostGameShareText(opts: {
+  gameId: string;
+  p1Name: string;
+  p2Name: string;
+  p1Score: number;
+  p2Score: number;
+  winnerIndex?: 0 | 1 | 'draw';
+  dictionary: string;
+  minutesPerSide: number;
+  overtimeMaxSec?: number;
+  bestWord?: { word: string; points: number } | null;
+  origin?: string;
+}): string {
+  const origin = opts.origin ?? 'https://koalas.lol';
+  const url = `${origin}/watch/${encodeURIComponent(opts.gameId)}?analyze=1`;
+  const format = formatCompactFormatTag({
+    dictionary: opts.dictionary,
+    minutesPerSide: opts.minutesPerSide,
+    overtimeMaxSec: opts.overtimeMaxSec,
+  });
+  const outcome =
+    opts.winnerIndex === 'draw'
+      ? `Drew ${opts.p1Score}-${opts.p2Score}: ${opts.p1Name} vs ${opts.p2Name}`
+      : opts.winnerIndex === 1
+        ? `${opts.p2Name} beat ${opts.p1Name} (${opts.p2Score}-${opts.p1Score})`
+        : `${opts.p1Name} beat ${opts.p2Name} (${opts.p1Score}-${opts.p2Score})`;
+  const bestPart =
+    opts.bestWord && opts.bestWord.points > 0
+      ? ` | Best word: ${opts.bestWord.word} (+${opts.bestWord.points})`
+      : '';
+  return `🐨 ${outcome} on Koala (${format})${bestPart}\nAnalyze move by move → ${url}`;
+}

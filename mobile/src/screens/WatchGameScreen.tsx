@@ -11,11 +11,11 @@ import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import { StarIcon } from '@/components/UiIcons';
 import { BOARD_THEMES, TILE_STYLE_META, DEFAULT_PREFERENCES, mergePreferences, type KoalaPreferences } from '@/lib/preferences';
 import { formatClock } from '@/lib/clock';
-import { exportGameToGcg, type GcgExportGame } from '@/lib/gcg';
-import { saveAndShareTextFile } from '@/lib/shareFile';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { PlayerFlair } from '@/components/PlayerFlair';
 import { BadgeArt } from '@/components/BadgeArt';
+import { GameTile } from '@/components/GameTile';
+import { PostGameCard } from '@/components/PostGameCard';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'WatchGame'>;
 
@@ -23,7 +23,7 @@ type BoardTile = { letter: string; points: number; isBlank?: boolean; locked?: b
 type BoardMap = Record<string, BoardTile>;
 type RackTile = { id: string; letter: string; points: number };
 type Seat = {
-  name: string; handle: string; avatarUrl: string; rating: number; score: number; clockSec: number;
+  userId?: string; name: string; handle: string; avatarUrl: string; rating: number; score: number; clockSec: number;
   rack: RackTile[]; rackCount: number; botId?: string | null; highestBadgeId?: string; isFoundingPlayer?: boolean;
 };
 type MoveLogItem = {
@@ -35,10 +35,14 @@ type MoveLogItem = {
 type ChatItem = { id: string; sender: string; handle: string; avatarUrl: string; text: string; time: string; highestBadgeId?: string; isFoundingPlayer?: boolean };
 type GameState = {
   id: string; mode: string; dictionary: string; minutesPerSide: number; status: string;
+  challengeRule: string; rated: boolean;
   turnIndex: 0 | 1; turnCount: number; endReason?: string; winnerIndex?: 0 | 1 | 'draw';
   playerOne: Seat; playerTwo: Seat; bagCount: number; unseenCount: number; unseenLetters?: string[];
   board: BoardMap; lastWordKeys: string[]; moves: MoveLogItem[]; crowdComments: ChatItem[];
-  viewerCount: number; isBotThinking?: boolean; overtimeMaxSec?: number;
+  viewerCount: number; isBotThinking?: boolean; overtimeMaxSec?: number; incrementSec?: number;
+  p1RatingAfter?: number; p2RatingAfter?: number; p1RatingDelta?: number; p2RatingDelta?: number;
+  vegasScoring?: boolean; boutMeta?: unknown; tournamentMeta?: { slug: string } | null;
+  rematchGameId?: string;
 };
 
 const BONUS_MAP: Record<string, 'TW' | 'DW' | 'TL' | 'DL' | 'STAR'> = {};
@@ -172,9 +176,9 @@ export function WatchGameScreen({ navigation, route }: Props) {
     else if (tab === 'crowd') chatScrollRef.current?.scrollToEnd?.({ animated: false });
   }, [tab, game?.id]);
 
-  const boardW = Math.min(winW - 24, 540);
+  const boardW = Math.min(winW - 32, 540);
   // Web mobile behaviour: the whole page scrolls, so size by width only.
-  const widthCell = Math.max(12, Math.floor((boardW - 12 - 13) / 15));
+  const widthCell = Math.max(12, Math.floor((boardW - 12 - 12 - 2) / 15));
   const cellPx = widthCell;
   const lastSet = useMemo(() => new Set(game?.lastWordKeys ?? []), [game?.lastWordKeys]);
   const cols = Array.from({ length: 15 }, (_, i) => String.fromCharCode(65 + i));
@@ -278,6 +282,12 @@ export function WatchGameScreen({ navigation, route }: Props) {
     return { groups, vowels, blanks, consonants, count: unseen.length || game.unseenCount || game.bagCount };
   })();
 
+  const handleExitWatch = () => {
+    const parent = (navigation as any).getParent?.();
+    if (parent?.navigate) parent.navigate('Watch', { screen: 'WatchList' });
+    else navigation.popToTop();
+  };
+
   return (
     <ScrollView
       style={styles.container}
@@ -326,37 +336,10 @@ export function WatchGameScreen({ navigation, route }: Props) {
           })}
         </View>
 
-        {game.status === 'done' ? (
-          <>
-            <Text style={styles.doneLine}>{game.endReason || 'Game finished.'}</Text>
-            {!(game as unknown as { vegasScoring?: boolean; boutMeta?: unknown }).vegasScoring
-              && !(game as unknown as { vegasScoring?: boolean; boutMeta?: unknown }).boutMeta ? (
-              <Pressable
-                style={({ pressed }) => [styles.analyzeBtn, pressed && { opacity: 0.75 }]}
-                onPress={() => navigation.navigate('Analyzer', { gameId: game.id })}
-              >
-                <Text style={styles.analyzeBtnText}>Analyze game →</Text>
-              </Pressable>
-            ) : null}
-            <Pressable
-              style={({ pressed }) => [styles.exportGcgBtn, pressed && { opacity: 0.75 }]}
-              onPress={() => {
-                void saveAndShareTextFile(
-                  `koala-${game.id}.gcg`,
-                  exportGameToGcg(game as unknown as GcgExportGame),
-                  'text/plain',
-                ).catch(() => {});
-              }}
-            >
-              <Text style={styles.exportGcgBtnText}>Export .gcg</Text>
-            </Pressable>
-          </>
-        ) : null}
-
         <View style={[styles.boardFrame, { backgroundColor: theme.frameBg }]}>
           {prefs.showBoardCoords ? (
             <View style={styles.coordRow}>
-              <View style={{ width: 13 }} />
+              <View style={{ width: 14 }} />
               {cols.map((c) => (
                 <Text key={c} style={[styles.coordLabel, { width: cellPx }]}>{c}</Text>
               ))}
@@ -380,36 +363,80 @@ export function WatchGameScreen({ navigation, route }: Props) {
           </View>
         </View>
 
-        {game.status !== 'done' ? (
-          <View style={styles.rackToggleRow}>
-            <Pressable onPress={() => void toggleShowRacks()} hitSlop={6}>
-              <Text style={styles.rackToggleText}>{prefs.showArenaRacks ? 'Hide racks' : 'Show racks'}</Text>
-            </Pressable>
+        {!(game.boutMeta || game.vegasScoring) ? (
+          <View style={styles.rackSection}>
+            {game.status !== 'done' ? (
+              <View style={styles.rackHeaderRow}>
+                <Text style={styles.rackHeaderLabel}>Player racks</Text>
+                <Pressable onPress={() => void toggleShowRacks()} hitSlop={6}>
+                  <Text style={styles.rackToggleText}>{prefs.showArenaRacks ? 'Hide racks' : 'Show racks'}</Text>
+                </Pressable>
+              </View>
+            ) : null}
+            {game.status === 'done' || prefs.showArenaRacks ? (
+              seats.map(({ seat, player: pl }) => {
+                const isActive = game.status === 'live' && game.turnIndex === seat;
+                return (
+                  <View key={seat} style={styles.rackLine}>
+                    <Pressable
+                      style={styles.rackLabelWrap}
+                      onPress={pl.botId ? undefined : () => navigation.navigate('PublicProfile', { handle: pl.handle })}
+                      disabled={!!pl.botId}
+                    >
+                      <PlayerAvatar src={resolveAvatar(pl.avatarUrl)} name={pl.name} size={18} />
+                      <Text numberOfLines={1} style={[styles.rackLabel, isActive && styles.rackLabelActive]}>{pl.name}</Text>
+                    </Pressable>
+                    <View style={[styles.rackRow, !isActive && styles.rackRowDim]}>
+                      {(pl.rack ?? []).length === 0 ? (
+                        <Text style={styles.rackEmpty}>–</Text>
+                      ) : (
+                        (pl.rack ?? []).map((t) => (
+                          <GameTile
+                            key={t.id}
+                            tileStyle={prefs.tileStyle}
+                            size={32}
+                            letter={t.letter}
+                            points={t.points}
+                            blankGlyph="?"
+                            radius={7}
+                            letterSize={13}
+                            pointsSize={7}
+                          />
+                        ))
+                      )}
+                    </View>
+                  </View>
+                );
+              })
+            ) : (
+              <Text style={styles.rackEmpty}>Racks hidden</Text>
+            )}
           </View>
         ) : null}
-        {seats.map(({ player: pl }) => {
-          const canShowRacks = game.status === 'done' || prefs.showArenaRacks;
-          return (
-            <View key={pl.handle} style={styles.rackLine}>
-              <Text style={styles.rackLabel} numberOfLines={1} onPress={pl.botId ? undefined : () => navigation.navigate('PublicProfile', { handle: pl.handle })}>{pl.name}</Text>
-              <View style={styles.rackRow}>
-                {canShowRacks ? (
-                  <>
-                    {(pl.rack ?? []).map((t) => (
-                      <View key={t.id} style={[styles.miniTile, { backgroundColor: tileMeta.bg, borderColor: tileMeta.border, borderBottomColor: tileMeta.border }]}>
-                        <Text style={[styles.miniTileLetter, { color: tileMeta.text }]}>{t.letter === '?' ? '' : t.letter}</Text>
-                        {t.letter !== '?' ? <Text style={[styles.miniTilePoints, { color: tileMeta.text }]}>{t.points}</Text> : null}
-                      </View>
-                    ))}
-                    {(pl.rack ?? []).length === 0 ? <Text style={styles.rackEmpty}>—</Text> : null}
-                  </>
-                ) : (
-                  <Text style={styles.rackEmpty}>{pl.rackCount ?? pl.rack?.length ?? 0} tiles hidden</Text>
-                )}
-              </View>
+
+        {game.status === 'done' && game.rematchGameId ? (
+          <Pressable
+            style={styles.rematchBanner}
+            onPress={() => navigation.replace('WatchGame', { gameId: game.rematchGameId! })}
+          >
+            <View style={styles.rematchBannerLeft}>
+              <View style={styles.rematchDot} />
+              <Text style={styles.rematchBannerTitle}>Rematch started</Text>
             </View>
-          );
-        })}
+            <Text style={styles.rematchBannerLink}>Follow the next game →</Text>
+          </Pressable>
+        ) : null}
+
+        {game.status === 'done' ? (
+          <PostGameCard
+            game={game}
+            viewerSeat="spectator"
+            canAnalyze={!game.boutMeta && !game.vegasScoring}
+            exitLabel="Exit"
+            onExit={handleExitWatch}
+            onStartAnalyze={() => navigation.navigate('Analyzer', { gameId: game.id })}
+          />
+        ) : null}
 
         <View style={styles.tabsBar}>
           <Pressable
@@ -562,7 +589,7 @@ export function WatchGameScreen({ navigation, route }: Props) {
 function makeStyles(colors: ThemeColors) {
   return StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  scrollContent: { paddingHorizontal: 12, paddingBottom: 16 },
+  scrollContent: { paddingHorizontal: 16, paddingBottom: 16 },
   column: { width: '100%', maxWidth: 540, alignSelf: 'center' },
   center: { flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', gap: 12 },
   muted: { color: colors.muted, fontSize: 14, fontFamily: fonts.regular },
@@ -613,8 +640,7 @@ function makeStyles(colors: ThemeColors) {
     alignItems: 'center', justifyContent: 'center', marginBottom: 10,
   },
   exportGcgBtnText: { color: colors.ink2, fontSize: 12, fontFamily: fonts.extraBold },
-  rackToggleRow: { flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 2 },
-  rackToggleText: { color: colors.muted, fontSize: 11, fontFamily: fonts.bold },
+  rackToggleText: { color: colors.skyInk, fontSize: 11, fontFamily: fonts.bold },
 
   boardFrame: {
     backgroundColor: boardTheme.frameBg, borderRadius: 12, borderWidth: 1, borderColor: colors.line,
@@ -622,8 +648,8 @@ function makeStyles(colors: ThemeColors) {
   },
   coordRow: { flexDirection: 'row', marginBottom: 2 },
   coordLabel: { textAlign: 'center', fontSize: 8, fontFamily: fonts.bold, color: 'rgba(255,255,255,0.45)' },
-  boardBodyRow: { flexDirection: 'row' },
-  rowCoordCol: { width: 13 },
+  boardBodyRow: { flexDirection: 'row', gap: 2 },
+  rowCoordCol: { width: 12 },
   rowCoord: { textAlign: 'right', fontSize: 7.5, fontFamily: fonts.bold, color: 'rgba(255,255,255,0.45)', paddingRight: 2 },
   grid: {
     backgroundColor: boardTheme.gridBg, borderRadius: 8, overflow: 'hidden',
@@ -644,17 +670,25 @@ function makeStyles(colors: ThemeColors) {
   bonusLabel: { fontSize: 6.5, fontFamily: fonts.extraBold, letterSpacing: -0.3 },
   bonusIcon: { fontFamily: fonts.extraBold },
 
-  rackLine: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
-  rackLabel: { width: 92, color: colors.muted, fontSize: 10, fontFamily: fonts.bold },
-  rackRow: { flex: 1, flexDirection: 'row', gap: 3, flexWrap: 'wrap' },
-  rackEmpty: { color: colors.faint, fontSize: 12, fontFamily: fonts.bold },
-  miniTile: {
-    width: 26, height: 26, borderRadius: 7, backgroundColor: tileColors.ivoryBg,
-    borderWidth: 1, borderColor: tileColors.ivoryBorder, borderBottomWidth: 2, borderBottomColor: tileColors.ivoryEdge,
-    alignItems: 'center', justifyContent: 'center',
+  rackSection: { marginTop: 8, width: '100%', maxWidth: 540, alignSelf: 'center', alignItems: 'center', gap: 6 },
+  rackHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  rackHeaderLabel: { color: colors.muted, fontSize: 11, fontFamily: fonts.medium },
+  rackLine: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'center' },
+  rackLabelWrap: { width: 128, flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  rackLabel: { flex: 1, minWidth: 0, color: colors.muted, fontSize: 11, fontFamily: fonts.medium },
+  rackLabelActive: { color: colors.ink, fontFamily: fonts.bold },
+  rackRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  rackRowDim: { opacity: 0.7 },
+  rackEmpty: { color: colors.muted2, fontSize: 11, fontFamily: fonts.medium },
+  rematchBanner: {
+    marginTop: 8, width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8,
+    borderRadius: 12, borderWidth: 1, borderColor: 'rgba(34,153,104,0.4)', backgroundColor: 'rgba(34,153,104,0.15)',
+    paddingHorizontal: 14, paddingVertical: 10,
   },
-  miniTileLetter: { color: tileColors.ivoryText, fontSize: 12, fontFamily: fonts.extraBold },
-  miniTilePoints: { position: 'absolute', right: 2, bottom: 1, fontSize: 5.5, fontFamily: fonts.bold, color: tileColors.ivoryText, opacity: 0.65 },
+  rematchBannerLeft: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  rematchDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.emerald },
+  rematchBannerTitle: { color: colors.ink, fontSize: 12, fontFamily: fonts.bold },
+  rematchBannerLink: { color: colors.emeraldInk, fontSize: 12, fontFamily: fonts.bold },
 
   tabsBar: { flexDirection: 'row', gap: 4, borderRadius: 10, backgroundColor: colors.rail, padding: 4, marginTop: 10 },
   tabBtn: { flex: 1, flexDirection: 'row', borderRadius: 8, paddingVertical: 7, alignItems: 'center', justifyContent: 'center', gap: 4 },
