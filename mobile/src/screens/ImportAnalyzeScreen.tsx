@@ -13,7 +13,8 @@ import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import { AppHeader } from '@/components/AppHeader';
 import { MiniBoard } from '@/components/MiniBoard';
 import { XIcon } from '@/components/TileIcons';
-import { parseGcgToGame, buildBoardAtPly, type ParsedGcgGame } from '@/lib/gcg';
+import { parseGcgToGame, buildBoardAtPly, exportGameToGcg, type ParsedGcgGame } from '@/lib/gcg';
+import { saveAndShareTextFile } from '@/lib/shareFile';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ImportAnalyze'>;
 
@@ -238,6 +239,26 @@ export function ImportAnalyzeScreen({ navigation }: Props) {
                       </Pressable>
                     );
                   })}
+                  <Pressable
+                    style={styles.dictPill}
+                    onPress={() => {
+                      void saveAndShareTextFile(
+                        'koala-study.gcg',
+                        exportGameToGcg({
+                          id: 'study',
+                          dictionary: effectiveDict,
+                          minutesPerSide: 10,
+                          playerOne: parsed.playerOne,
+                          playerTwo: parsed.playerTwo,
+                          moves: parsed.moves,
+                          endReason: parsed.endReason,
+                        }),
+                        'text/plain',
+                      ).catch(() => {});
+                    }}
+                  >
+                    <Text style={styles.dictPillTextMuted}>Export .gcg</Text>
+                  </Pressable>
                 </View>
 
                 <View style={styles.boardCenter}>

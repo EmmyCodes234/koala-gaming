@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, StyleSheet, Pressable, ScrollView, TextInput, ActivityIndicator,
 } from 'react-native';
+import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Clipboard from 'expo-clipboard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -57,6 +58,9 @@ export function TournamentQrScreen({ navigation, route }: Props) {
   const [p2Score, setP2Score] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [permission, requestPermission] = useCameraPermissions();
+  const scannedRef = useRef(false);
 
   const load = useCallback(async (forSlug: string, forToken: string) => {
     setLoading(true);
@@ -90,6 +94,36 @@ export function TournamentQrScreen({ navigation, route }: Props) {
     const forSlug = parsed.slug || slug.trim();
     if (!forSlug) {
       setError('That link is missing the tournament. Paste the full scorecard link.');
+      return;
+    }
+    await load(forSlug, parsed.token);
+  }
+
+  async function openScanner() {
+    setError(null);
+    if (!permission?.granted) {
+      const res = await requestPermission();
+      if (!res.granted) {
+        setError('Camera access is off. Allow it in Settings, or paste your scorecard link instead.');
+        return;
+      }
+    }
+    scannedRef.current = false;
+    setScannerOpen(true);
+  }
+
+  async function onBarcodeScanned({ data }: { data: string }) {
+    if (scannedRef.current) return;
+    scannedRef.current = true;
+    setScannerOpen(false);
+    const parsed = parseTokenFromInput(data);
+    if (!parsed) {
+      setError('That QR code is not a Koala scorecard.');
+      return;
+    }
+    const forSlug = parsed.slug || slug.trim() || initialSlug;
+    if (!forSlug) {
+      setError('That QR code is missing the tournament. Scan your own scorecard, or paste the full link.');
       return;
     }
     await load(forSlug, parsed.token);
@@ -161,6 +195,20 @@ export function TournamentQrScreen({ navigation, route }: Props) {
               <Text style={styles.panelSub}>
                 This link doesn&rsquo;t match a player in this event. Ask a director for a fresh scorecard.
               </Text>
+              {scannerOpen && permission?.granted ? (
+                <View style={{ gap: 10, marginTop: 14 }}>
+                  <CameraView
+                    style={styles.scanner}
+                    facing="back"
+                    barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+                    onBarcodeScanned={onBarcodeScanned}
+                  />
+                  <Text style={styles.scannerHint}>Point the camera at your scorecard QR code.</Text>
+                  <Pressable style={styles.outlineBtn} onPress={() => setScannerOpen(false)}>
+                    <Text style={styles.outlineBtnText}>Close scanner</Text>
+                  </Pressable>
+                </View>
+              ) : null}
               <View style={{ gap: 10, marginTop: 14 }}>
                 <TextInput
                   value={pasteText}
@@ -173,8 +221,11 @@ export function TournamentQrScreen({ navigation, route }: Props) {
                   accessibilityLabel="Scorecard link"
                 />
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                  <Pressable style={styles.amberBtn} onPress={() => void openFromPaste()}>
-                    <Text style={styles.amberBtnText}>Open scorecard</Text>
+                  <Pressable style={styles.amberBtn} onPress={() => void openScanner()}>
+                    <Text style={styles.amberBtnText}>Scan QR code</Text>
+                  </Pressable>
+                  <Pressable style={styles.outlineBtn} onPress={() => void openFromPaste()}>
+                    <Text style={styles.outlineBtnText}>Open scorecard</Text>
                   </Pressable>
                   <Pressable style={styles.outlineBtn} onPress={() => void pasteFromClipboard()}>
                     <Text style={styles.outlineBtnText}>Paste from clipboard</Text>
@@ -306,6 +357,8 @@ function makeStyles(colors: ThemeColors) {
     amberBtnText: { color: '#201806', fontSize: 14, fontFamily: fonts.extraBold },
     outlineBtn: { minHeight: 44, paddingHorizontal: 16, borderRadius: 10, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-start' },
     outlineBtnText: { color: colors.ink, fontSize: 13, fontFamily: fonts.bold },
+    scanner: { width: '100%', height: 320, borderRadius: 14, overflow: 'hidden', backgroundColor: '#000000' },
+    scannerHint: { color: colors.muted, fontSize: 12.5, fontFamily: fonts.regular, textAlign: 'center' },
     formNote: { color: colors.muted, fontSize: 11.5, fontFamily: fonts.regular, marginTop: 8, textAlign: 'center' },
   });
 }

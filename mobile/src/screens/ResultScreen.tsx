@@ -7,6 +7,8 @@ import { apiFetch } from '@/api/client';
 import { useAuth } from '@/auth/AuthContext';
 import { colors, fonts } from '@/theme/tokens';
 import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
+import { exportGameToGcg, type GcgExportGame } from '@/lib/gcg';
+import { saveAndShareTextFile } from '@/lib/shareFile';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Result'>;
 
@@ -119,6 +121,16 @@ export function ResultScreen({ navigation, route }: Props) {
             <Text style={styles.ctaText}>ANALYZE GAME</Text>
           </Pressable>
         ) : null}
+
+        <Pressable
+          style={styles.secondaryCta}
+          onPress={() => {
+            const g = game as unknown as GcgExportGame;
+            void saveAndShareTextFile(`koala-${gameId}.gcg`, exportGameToGcg(g), 'text/plain').catch(() => {});
+          }}
+        >
+          <Text style={styles.secondaryCtaText}>EXPORT .GCG</Text>
+        </Pressable>
 
         {botId ? (
           <Pressable style={styles.secondaryCta} onPress={() => navigation.replace('GameSetup', { botId })}>

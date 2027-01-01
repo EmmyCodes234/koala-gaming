@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { apiFetch, AuthResponse, ApiUser, clearToken, setToken, getToken } from '@/api/client';
+import { registerPushNotifications, unregisterPushNotifications } from '@/lib/pushNotifications';
 
 type AuthState = {
   user: ApiUser | null;
@@ -35,6 +36,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     })();
   }, []);
 
+  // Register the device push token once signed in (no-ops in Expo Go).
+  useEffect(() => {
+    if (!user?.id) return;
+    void registerPushNotifications();
+  }, [user?.id]);
+
   async function signIn(handle: string, password: string) {
     const data = await apiFetch<AuthResponse>('/api/auth/login', {
       method: 'POST',
@@ -62,6 +69,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   async function signOut() {
+    await unregisterPushNotifications();
     try { await apiFetch('/api/auth/logout', { method: 'POST', body: '{}' }); } catch {}
     await clearToken();
     setUser(null);

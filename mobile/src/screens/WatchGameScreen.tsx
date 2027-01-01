@@ -10,6 +10,8 @@ import { colors, fonts, boardTheme, tileColors } from '@/theme/tokens';
 import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import { BOARD_THEMES, TILE_STYLE_META, DEFAULT_PREFERENCES, mergePreferences, type KoalaPreferences } from '@/lib/preferences';
 import { formatClock } from '@/lib/clock';
+import { exportGameToGcg, type GcgExportGame } from '@/lib/gcg';
+import { saveAndShareTextFile } from '@/lib/shareFile';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'WatchGame'>;
@@ -330,6 +332,18 @@ export function WatchGameScreen({ navigation, route }: Props) {
                 <Text style={styles.analyzeBtnText}>Analyze game →</Text>
               </Pressable>
             ) : null}
+            <Pressable
+              style={({ pressed }) => [styles.exportGcgBtn, pressed && { opacity: 0.75 }]}
+              onPress={() => {
+                void saveAndShareTextFile(
+                  `koala-${game.id}.gcg`,
+                  exportGameToGcg(game as unknown as GcgExportGame),
+                  'text/plain',
+                ).catch(() => {});
+              }}
+            >
+              <Text style={styles.exportGcgBtnText}>Export .gcg</Text>
+            </Pressable>
           </>
         ) : null}
 
@@ -586,6 +600,12 @@ function makeStyles(colors: ThemeColors) {
     alignItems: 'center', justifyContent: 'center', marginBottom: 10,
   },
   analyzeBtnText: { color: '#201806', fontSize: 12, fontFamily: fonts.extraBold },
+  exportGcgBtn: {
+    alignSelf: 'center', minHeight: 38, borderRadius: 10, backgroundColor: colors.surface,
+    borderWidth: 1, borderColor: colors.lineStrong, paddingHorizontal: 16,
+    alignItems: 'center', justifyContent: 'center', marginBottom: 10,
+  },
+  exportGcgBtnText: { color: colors.ink2, fontSize: 12, fontFamily: fonts.extraBold },
   rackToggleRow: { flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 2 },
   rackToggleText: { color: colors.muted, fontSize: 11, fontFamily: fonts.bold },
 
