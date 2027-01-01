@@ -13,6 +13,7 @@ import {
   getVegasScorecardSize, drawVegasScorecard,
   type VegasScorecardModel,
 } from '@/lib/vegasScorecard';
+import { saveAndShareBase64File } from '@/lib/shareFile';
 
 /** Insert zero-width spaces so long handles wrap instead of truncating. */
 export function wrapHandle(text: string): string {
@@ -248,7 +249,19 @@ function VegasScorecardExportModal({ model, onClose }: { model: VegasScorecardMo
               </View>
             )}
           </ScrollView>
-          <View style={{ paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: 1, borderTopColor: '#e3dccb', flexDirection: 'row', justifyContent: 'flex-end' }}>
+          <View style={{ paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: 1, borderTopColor: '#e3dccb', flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+            <Pressable
+              disabled={!dataUrl}
+              onPress={() => {
+                if (!dataUrl) return;
+                const base64 = dataUrl.includes(',') ? dataUrl.split(',').pop() ?? dataUrl : dataUrl;
+                const slugPart = model.boutUrlPath.split('/').pop() ?? 'game';
+                void saveAndShareBase64File(`koala-vegas-scorecard-${slugPart}.png`, base64, 'image/png').catch(() => {});
+              }}
+              style={{ minHeight: 38, paddingHorizontal: 16, borderRadius: 10, backgroundColor: '#262421', borderWidth: 1, borderColor: '#e3dccb', alignItems: 'center', justifyContent: 'center', opacity: dataUrl ? 1 : 0.5 }}
+            >
+              <Text style={{ color: '#f5f3ee', fontSize: 12.5, fontFamily: fonts.extraBold }}>Save / Share</Text>
+            </Pressable>
             <Pressable onPress={onClose} style={{ minHeight: 38, paddingHorizontal: 16, borderRadius: 10, backgroundColor: '#f5b800', borderBottomWidth: 3, borderBottomColor: '#b88600', alignItems: 'center', justifyContent: 'center' }}>
               <Text style={{ color: '#201806', fontSize: 12.5, fontFamily: fonts.extraBold }}>Done</Text>
             </Pressable>

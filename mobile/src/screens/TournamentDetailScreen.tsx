@@ -3,7 +3,7 @@ import {
   View, Text, StyleSheet, Pressable, ScrollView, ActivityIndicator, Alert, Image, RefreshControl,
   KeyboardAvoidingView, Platform,
 } from 'react-native';
-import * as Clipboard from 'expo-clipboard';
+import { sharePlainText } from '@/lib/shareFile';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -678,7 +678,8 @@ export function TournamentDetailScreen({ navigation, route }: Props) {
   }
 
   async function copyLink() {
-    await Clipboard.setStringAsync(`${API_BASE}/tournaments/${encodeURIComponent(slug)}`);
+    const url = `${API_BASE}/tournaments/${encodeURIComponent(slug)}`;
+    await sharePlainText(url, 'Koala tournament', url);
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 1600);
   }
@@ -687,7 +688,8 @@ export function TournamentDetailScreen({ navigation, route }: Props) {
     const line = row
       ? `${trn.name} — finished ${formatStandingRank(row.rank, row.tied)} (${row.entry.wins}W–${row.entry.losses}L, ${formatSpread(row.entry.spread)}) on Koala`
       : `${trn.name} final results on Koala`;
-    await Clipboard.setStringAsync(`${line}\n${API_BASE}/tournaments/${encodeURIComponent(trn.slug)}`);
+    const url = `${API_BASE}/tournaments/${encodeURIComponent(trn.slug)}`;
+    await sharePlainText(`${line}\n${url}`, trn.name, url);
     setCopiedShare(true);
     setTimeout(() => setCopiedShare(false), 2000);
   }
@@ -899,7 +901,7 @@ export function TournamentDetailScreen({ navigation, route }: Props) {
                   </Pressable>
                 ) : null}
                 <Pressable onPress={() => void copyLink()} hitSlop={8} style={styles.copyBtn}>
-                  <Text style={styles.copyBtnText}>{copiedLink ? 'Copied!' : 'Share'}</Text>
+                  <Text style={styles.copyBtnText}>{copiedLink ? 'Shared!' : 'Share'}</Text>
                 </Pressable>
               </View>
             </View>
@@ -958,7 +960,7 @@ export function TournamentDetailScreen({ navigation, route }: Props) {
                 {isChampionState ? (
                   <>
                     <Pressable style={[styles.amberBtnInline, styles.flexBtn]} onPress={() => void shareCeremony(myStanding ?? room.champion, t)}>
-                      <Text style={styles.amberBtnInlineText}>{copiedShare ? 'Copied!' : 'Share your result'}</Text>
+                      <Text style={styles.amberBtnInlineText}>{copiedShare ? 'Shared!' : 'Share your result'}</Text>
                     </Pressable>
                     <Pressable style={[styles.reportBtnMobile, styles.flexBtn]} onPress={() => navigation.navigate('TournamentReport', { slug })}>
                       <Text style={styles.reportBtnMobileText}>View report</Text>
@@ -1482,7 +1484,7 @@ export function TournamentDetailScreen({ navigation, route }: Props) {
                 <View style={styles.aboutRow}>
                   <Text style={styles.aboutRowLabel}>Share</Text>
                   <Pressable onPress={() => void copyLink()} hitSlop={6}>
-                    <Text style={styles.aboutRowLink}>{copiedLink ? 'Copied!' : 'Copy room link'}</Text>
+                    <Text style={styles.aboutRowLink}>{copiedLink ? 'Shared!' : 'Share room link'}</Text>
                   </Pressable>
                 </View>
               </View>

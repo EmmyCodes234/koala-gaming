@@ -4,6 +4,13 @@ import {
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import QRCode from 'react-native-qrcode-svg';
+// Internal matrix helpers of react-native-qrcode-svg (same ones the on-screen
+// QRCode component uses) so print HTML can embed identical QR images.
+// @ts-ignore - no public types for internal helpers
+import genMatrix from 'react-native-qrcode-svg/src/genMatrix';
+// @ts-ignore - no public types for internal helpers
+import transformMatrixIntoPath from 'react-native-qrcode-svg/src/transformMatrixIntoPath';
+import { printHtml, saveAndShareHtmlPdf } from '@/lib/shareFile';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/RootNavigator';
@@ -57,6 +64,47 @@ export function TournamentScorecardsScreen({ navigation, route }: Props) {
     setTimeout(() => setCopied(false), 2000);
   }
 
+  function escHtml(s: string): string {
+    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function qrSvgDataUrl(value: string): string | null {
+    try {
+      const size = 256;
+      const { cellSize, path } = transformMatrixIntoPath(genMatrix(value, 'M'), size);
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><rect width="${size}" height="${size}" fill="#ffffff"/><path d="${path}" stroke="#111111" stroke-width="${cellSize}"/></svg>`;
+      return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    } catch {
+      return null;
+    }
+  }
+
+  function buildPrintHtml(): string {
+    const cardsHtml = cards.map((c) => {
+      const qr = qrSvgDataUrl(c.url);
+      return `<div class="card"><div class="handle">@${escHtml(c.handle)}</div><div class="div">${escHtml(c.divisionName)}</div><div class="eye">Scan after your game</div>${qr ? `<img src="${qr}" width="180" height="180" alt="QR scorecard"/>` : ''}<div class="url">${escHtml(c.url)}</div></div>`;
+    }).join('');
+    return `<!doctype html><html><head><meta charset="utf-8"/><style>body{font-family:-apple-system,'Segoe UI',sans-serif;margin:24px;color:#231f1a}.grid{display:flex;flex-wrap:wrap;gap:16px}.card{width:260px;border:1px solid #d8d2c2;border-radius:12px;padding:16px;text-align:center;break-inside:avoid}.handle{font-size:18px;font-weight:800}.div{color:#6f675a;font-size:13px;margin-top:2px}.eye{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8a8072;margin:10px 0 6px}.url{font-size:10px;color:#6f675a;word-break:break-all;margin-top:8px}</style></head><body><div class="grid">${cardsHtml}</div></body></html>`;
+  }
+
+  async function printCards() {
+    if (cards.length === 0) return;
+    try {
+      await printHtml(buildPrintHtml(), 'Koala scorecards');
+    } catch (e: any) {
+      setError(e?.message || 'Could not open the print sheet.');
+    }
+  }
+
+  async function savePdf() {
+    if (cards.length === 0) return;
+    try {
+      await saveAndShareHtmlPdf(buildPrintHtml(), `${slug}-scorecards.pdf`);
+    } catch (e: any) {
+      setError(e?.message || 'Could not create the PDF.');
+    }
+  }
+
   return (
     <View style={[styles.container, { paddingTop: insets.top + 6 }]}>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
@@ -74,13 +122,29 @@ export function TournamentScorecardsScreen({ navigation, route }: Props) {
                 re-pairings or division moves.
               </Text>
             </View>
-            <Pressable
-              style={[styles.amberBtn, (loading || cards.length === 0) && styles.btnBusy]}
-              disabled={loading || cards.length === 0}
-              onPress={() => void copyAll()}
-            >
-              <Text style={styles.amberBtnText}>{copied ? 'Copied!' : 'Copy all links'}</Text>
-            </Pressable>
+            <View style={styles.headBtns}>
+              <Pressable
+                style={[styles.amberBtn, (loading || cards.length === 0) && styles.btnBusy]}
+                disabled={loading || cards.length === 0}
+                onPress={() => void printCards()}
+              >
+                <Text style={styles.amberBtnText}>Print cards</Text>
+              </Pressable>
+              <Pressable
+                style={[styles.outlineBtn, (loading || cards.length === 0) && styles.btnBusy]}
+                disabled={loading || cards.length === 0}
+                onPress={() => void savePdf()}
+              >
+                <Text style={styles.outlineBtnText}>Save PDF</Text>
+              </Pressable>
+              <Pressable
+                style={[styles.outlineBtn, (loading || cards.length === 0) && styles.btnBusy]}
+                disabled={loading || cards.length === 0}
+                onPress={() => void copyAll()}
+              >
+                <Text style={styles.outlineBtnText}>{copied ? 'Copied!' : 'Copy all links'}</Text>
+              </Pressable>
+            </View>
           </View>
 
           {error ? (
@@ -149,6 +213,12 @@ function makeStyles(colors: ThemeColors) {
       borderBottomWidth: 4, borderBottomColor: colors.goldEdge, alignItems: 'center', justifyContent: 'center',
     },
     amberBtnText: { color: '#201806', fontSize: 13, fontFamily: fonts.extraBold },
+    headBtns: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    outlineBtn: {
+      minHeight: 44, paddingHorizontal: 16, borderRadius: 10, backgroundColor: colors.surface,
+      borderWidth: 1, borderColor: colors.lineStrong, alignItems: 'center', justifyContent: 'center',
+    },
+    outlineBtnText: { color: colors.ink2, fontSize: 12.5, fontFamily: fonts.bold },
     errorBox: {
       flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12, borderRadius: 10, borderWidth: 1,
       borderColor: 'rgba(224,62,82,0.3)', backgroundColor: 'rgba(224,62,82,0.1)', paddingHorizontal: 12, paddingVertical: 10,

@@ -6,7 +6,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/RootNavigator';
-import * as Clipboard from 'expo-clipboard';
+import { sharePlainText } from '@/lib/shareFile';
 import { apiFetch, API_BASE } from '@/api/client';
 import { useAuth } from '@/auth/AuthContext';
 import { colors, fonts } from '@/theme/tokens';
@@ -330,7 +330,7 @@ export function PlayScreen({ navigation, route }: Props) {
       setSeekSheetOpen(false);
       if (data.gameId) {
         const path = `/game/${data.gameId}?join=1${data.inviteToken ? `&invite=${encodeURIComponent(data.inviteToken)}` : ''}`;
-        try { await Clipboard.setStringAsync(`${API_BASE}${path}`); } catch { /* ignore clipboard denial */ }
+        try { await sharePlainText(`${API_BASE}${path}`, 'Koala game invite', `${API_BASE}${path}`); } catch { /* share dismissed */ }
         navigation.navigate('Game', { gameId: data.gameId });
       }
     } catch (e: any) {

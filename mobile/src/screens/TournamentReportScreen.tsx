@@ -3,6 +3,7 @@ import {
   View, Text, StyleSheet, Pressable, ScrollView, TextInput, ActivityIndicator,
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
+import { saveAndShareTextFile } from '@/lib/shareFile';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/RootNavigator';
@@ -85,7 +86,7 @@ export function TournamentReportScreen({ navigation, route }: Props) {
   }, [loadRoom]);
 
   // Mark the export on the server BEFORE handing over the file contents,
-  // so the revision bookkeeping is recorded even if copying fails.
+  // so the revision bookkeeping is recorded even if saving/sharing fails.
   const markExportedAndRefetch = async (format: string): Promise<ExportResponse | null> => {
     try {
       await apiFetch(`/api/tournaments/${encodeURIComponent(slug)}/export`, {
@@ -104,8 +105,8 @@ export function TournamentReportScreen({ navigation, route }: Props) {
     }
   };
 
-  async function copyContent(label: string, content: string) {
-    await Clipboard.setStringAsync(content);
+  async function saveContent(label: string, filename: string, content: string, mimeType = 'text/plain') {
+    await saveAndShareTextFile(filename, content, mimeType);
     setCopiedLabel(label);
     setTimeout(() => setCopiedLabel((cur) => (cur === label ? null : cur)), 2000);
   }
@@ -117,12 +118,14 @@ export function TournamentReportScreen({ navigation, route }: Props) {
     try {
       const bundle = await markExportedAndRefetch(format);
       if (!bundle) return;
+      const baseName = room.tournament.slug;
       if (format === 'tsh') {
-        await copyContent('tsh', (bundle.tshFiles?.length ?? 0) > 1 ? (bundle.tshArchive ?? bundle.tsh) : bundle.tsh);
+        const multi = (bundle.tshFiles?.length ?? 0) > 1;
+        await saveContent('tsh', multi ? `${baseName}.tsh` : `${baseName}.t`, multi ? (bundle.tshArchive ?? bundle.tsh) : bundle.tsh);
       } else if (format === 'tou') {
-        await copyContent('tou', bundle.tou);
+        await saveContent('tou', `${baseName}.tou`, bundle.tou);
       } else if (format === 'csv') {
-        await copyContent('csv', bundle.csv);
+        await saveContent('csv', `${baseName}-standings.csv`, bundle.csv, 'text/csv');
       } else {
         const lines = room.standings
           .map((r) => `${formatStandingRank(r.rank, r.tied)}. @${r.entry.handle} ${r.entry.wins}-${r.entry.losses} ${formatSpread(r.entry.spread)}`)
@@ -147,7 +150,7 @@ export function TournamentReportScreen({ navigation, route }: Props) {
       const bundle = await markExportedAndRefetch('tsh');
       if (!bundle) return;
       const freshFile = bundle.tshFiles?.find((f) => f.divisionId === file.divisionId) ?? file;
-      await copyContent(freshFile.filename, freshFile.content);
+      await saveContent(freshFile.filename, freshFile.filename, freshFile.content);
       await loadRoom();
     } catch {
       setError('Could not generate export.');
@@ -247,7 +250,7 @@ export function TournamentReportScreen({ navigation, route }: Props) {
                   : ''}
               </Text>
               <Text style={styles.panelNote}>
-                On mobile, file exports copy the file contents to your clipboard — paste into a file with the same name.
+                Files download with the same names as web — save them via the share sheet, or copy the club summary below.
               </Text>
               {exportData.preflight.changedSinceLastExport ? (
                 <Text style={styles.changedWarn}>Results changed since your last export. Send again?</Text>
@@ -291,16 +294,16 @@ export function TournamentReportScreen({ navigation, route }: Props) {
                 <Pressable style={[styles.destBtn, busy && styles.btnBusy]} disabled={busy} onPress={() => void sendDestination('tsh')}>
                   <Text style={styles.destBtnText}>
                     {(exportData.tshFiles?.length ?? 0) > 1
-                      ? `Copy TSH archive (${exportData.tshFiles!.length} divisions)`
-                      : 'Copy TSH file'}
-                    {copiedLabel === 'tsh' ? ' — copied!' : ''}
+                      ? `Download TSH archive (${exportData.tshFiles!.length} divisions)`
+                      : 'Download TSH file'}
+                    {copiedLabel === 'tsh' ? ' — saved!' : ''}
                   </Text>
                 </Pressable>
                 <Pressable style={[styles.destBtn, busy && styles.btnBusy]} disabled={busy} onPress={() => void sendDestination('tou')}>
-                  <Text style={styles.destBtnText}>Copy TOU file{copiedLabel === 'tou' ? ' — copied!' : ''}</Text>
+                  <Text style={styles.destBtnText}>Download TOU file{copiedLabel === 'tou' ? ' — saved!' : ''}</Text>
                 </Pressable>
                 <Pressable style={[styles.destBtn, busy && styles.btnBusy]} disabled={busy} onPress={() => void sendDestination('csv')}>
-                  <Text style={styles.destBtnText}>Copy CSV{copiedLabel === 'csv' ? ' — copied!' : ''}</Text>
+                  <Text style={styles.destBtnText}>Download CSV{copiedLabel === 'csv' ? ' — saved!' : ''}</Text>
                 </Pressable>
                 <Pressable style={[styles.destBtn, busy && styles.btnBusy]} disabled={busy} onPress={() => void sendDestination('summary')}>
                   <Text style={styles.destBtnText}>{copiedSummary ? 'Summary copied!' : 'Copy club summary'}</Text>
@@ -319,7 +322,7 @@ export function TournamentReportScreen({ navigation, route }: Props) {
                         onPress={() => void sendTshDivision(file)}
                       >
                         <Text style={styles.divFileText}>
-                          {file.divisionName} · {file.filename}{copiedLabel === file.filename ? ' — copied!' : ''}
+                          {file.divisionName} · {file.filename}{copiedLabel === file.filename ? ' — saved!' : ''}
                         </Text>
                       </Pressable>
                     ))}

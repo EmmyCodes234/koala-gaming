@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View, Text, StyleSheet, Pressable, ScrollView, TextInput, ActivityIndicator, KeyboardAvoidingView, Platform,
 } from 'react-native';
-import * as Clipboard from 'expo-clipboard';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -14,6 +13,7 @@ import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import { AppHeader } from '@/components/AppHeader';
 import { TrophyTileIcon, ArrowRightIcon, XIcon } from '@/components/TileIcons';
 import { playSound } from '@/lib/sounds';
+import { saveAndShareTextFile } from '@/lib/shareFile';
 import {
   DIVISION_DEFAULT_NAME, formatEventStateWord, formatTournamentSummaryLine, intentLabel,
   prizePoolForPlayers,
@@ -129,7 +129,11 @@ export function TournamentsScreen({ navigation, route }: Props) {
   async function exportMyData() {
     try {
       const res = await apiFetch<string>('/api/tournaments/my-data');
-      await Clipboard.setStringAsync(typeof res === 'string' ? res : JSON.stringify(res));
+      await saveAndShareTextFile(
+        'koala-tournament-data.json',
+        typeof res === 'string' ? res : JSON.stringify(res, null, 2),
+        'application/json',
+      );
       setExportCopied(true);
       setTimeout(() => setExportCopied(false), 2000);
     } catch { /* ignore */ }
@@ -375,7 +379,7 @@ export function TournamentsScreen({ navigation, route }: Props) {
                   Download your entries, pairings, and game slips in one JSON file.
                 </Text>
                 <Pressable style={styles.recordsBtn} onPress={() => void exportMyData()}>
-                  <Text style={styles.recordsBtnText}>{exportCopied ? 'Copied!' : 'Export my tournament data'}</Text>
+                  <Text style={styles.recordsBtnText}>{exportCopied ? 'Saved!' : 'Export my tournament data'}</Text>
                 </Pressable>
               </View>
             ) : null}
