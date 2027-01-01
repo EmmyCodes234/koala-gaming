@@ -547,6 +547,8 @@ export function PlayScreen({ navigation, route }: Props) {
     const parent = (navigation as any).getParent?.();
     parent?.navigate?.(tab);
   };
+  // next-up falls back to a just-finalised event for 24h; never call that "next".
+  const nextUpConcluded = !!nextUp && (nextUp.eyebrow === 'Final standings' || nextUp.urgency <= 20);
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
@@ -699,7 +701,9 @@ export function PlayScreen({ navigation, route }: Props) {
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={styles.featureSeatTitle}>Tournaments</Text>
                   <Text numberOfLines={1} style={styles.featureSeatSub}>
-                    {nextUp?.tournamentName ? `Next up · ${nextUp.tournamentName}` : 'Club nights, Swiss events & live rooms'}
+                    {nextUp?.tournamentName
+                      ? `${nextUpConcluded ? (nextUp.eyebrow ?? 'Final standings') : 'Next up'} · ${nextUp.tournamentName}`
+                      : 'Club nights, Swiss events & live rooms'}
                   </Text>
                 </View>
                 <ArrowRightIcon size={14} color={colors.muted2} />
@@ -772,7 +776,7 @@ export function PlayScreen({ navigation, route }: Props) {
             <TournamentSpotlightCard
               item={nextUp}
               onPress={openNextUp}
-              sectionTitle="Your next event"
+              sectionTitle={nextUpConcluded ? 'Just wrapped up' : 'Your next event'}
               sectionRightLabel="All events"
               onSectionRight={() => navigation.navigate('Tournaments')}
               style={{ marginTop: 4, marginBottom: 0 }}
