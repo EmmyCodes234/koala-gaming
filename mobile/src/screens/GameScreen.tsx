@@ -319,13 +319,16 @@ export function GameScreen({ navigation, route }: Props) {
     SecureStore.getItemAsync(`koala-notes-${gameId}`).then((v) => { if (v) setNotes(v); }).catch(() => null);
   }, [gameId]);
 
-  // Finished -> Result screen
+  // Finished -> Result screen (or straight to Analyzer when the
+  // autoOpenAnalyzer preference is on; never for Vegas/bout games — web parity).
   useEffect(() => {
     if (!game || game.status !== 'done' || doneNavRef.current) return;
     doneNavRef.current = true;
-    const t = setTimeout(() => navigation.replace('Result', { gameId }), 700);
+    const g = game as unknown as { vegasScoring?: boolean; boutMeta?: unknown };
+    const dest = prefs.autoOpenAnalyzer && !g.vegasScoring && !g.boutMeta ? 'Analyzer' : 'Result';
+    const t = setTimeout(() => navigation.replace(dest as 'Result', { gameId }), 700);
     return () => clearTimeout(t);
-  }, [game?.status, gameId, navigation]);
+  }, [game?.status, gameId, navigation, prefs.autoOpenAnalyzer]);
 
   // Bot thinking pulse dot
   useEffect(() => {

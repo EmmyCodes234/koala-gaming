@@ -74,7 +74,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const response = NextResponse.json({ ok: true, user: res.user });
+    const response = NextResponse.json({ ok: true, user: res.user, token: res.token });
     return attachSessionCookie(response, res.token, isHttpsRequest(req));
   } catch {
     return NextResponse.json({ error: "Invalid reset request." }, { status: 400 });

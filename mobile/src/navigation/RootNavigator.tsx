@@ -10,6 +10,7 @@ import { SplashScreen } from '@/screens/SplashScreen';
 import { OnboardingScreen } from '@/screens/OnboardingScreen';
 import { LoginScreen } from '@/screens/LoginScreen';
 import { SignupScreen } from '@/screens/SignupScreen';
+import { ForgotPasswordScreen, ResetPasswordScreen } from '@/screens/PasswordResetScreens';
 import { PlayScreen } from '@/screens/PlayScreen';
 import { WatchScreen } from '@/screens/WatchScreen';
 import { WatchGameScreen } from '@/screens/WatchGameScreen';
@@ -25,6 +26,7 @@ import { TournamentScorecardsScreen } from '@/screens/TournamentScorecardsScreen
 import { DirectorProfileScreen } from '@/screens/DirectorProfileScreen';
 import { TournamentQrScreen } from '@/screens/TournamentQrScreen';
 import { ProfileScreen } from '@/screens/ProfileScreen';
+import { PublicProfileScreen } from '@/screens/PublicProfileScreen';
 import { SettingsScreen } from '@/screens/SettingsScreen';
 import { RanksScreen } from '@/screens/RanksScreen';
 import { GameSetupScreen } from '@/screens/GameSetupScreen';
@@ -41,8 +43,10 @@ export type RootStackParamList = {
   Onboarding: undefined;
   Login: undefined;
   Signup: undefined;
+  ForgotPassword: undefined;
+  ResetPassword: { code?: string } | undefined;
   Main: undefined;
-  PlayHub: undefined;
+  PlayHub: { challenge?: string } | undefined;
   WatchList: undefined;
   WatchGame: { gameId: string };
   BotSelect: undefined;
@@ -66,6 +70,7 @@ export type RootStackParamList = {
   DirectorProfile: { handle: string };
   TournamentQr: { slug?: string; token?: string } | undefined;
   Profile: undefined;
+  PublicProfile: { handle: string };
   Settings: undefined;
   Ranks: undefined;
   Arena: undefined;
@@ -138,6 +143,7 @@ function accountScreens(StackNav: any) {
   return (
     <>
       <StackNav.Screen name="Profile" component={ProfileScreen} options={{ animation: 'slide_from_right' }} />
+      <StackNav.Screen name="PublicProfile" component={PublicProfileScreen} options={{ animation: 'slide_from_right' }} />
       <StackNav.Screen name="Settings" component={SettingsScreen} options={{ animation: 'slide_from_right' }} />
       <StackNav.Screen name="Ranks" component={RanksScreen} options={{ animation: 'slide_from_right' }} />
     </>
@@ -281,6 +287,66 @@ function MainTabs() {
   );
 }
 
+// Web parity deep links: koala://… and https://koalas.lol/… URLs (game and
+// watch invites, tournament rooms + QR score entry, public profiles, ranks,
+// password-reset emails) open the matching in-app screen.
+const linking: any = {
+  prefixes: ['koala://', 'https://koalas.lol', 'https://www.koalas.lol'],
+  config: {
+    screens: {
+      Login: 'login',
+      Signup: 'signup',
+      ForgotPassword: 'forgot-password',
+      ResetPassword: 'reset-password',
+      Main: {
+        screens: {
+          Play: {
+            screens: {
+              PlayHub: 'play',
+              Game: 'game/:gameId',
+              Tournaments: 'tournaments',
+              TournamentDetail: 'tournaments/:slug',
+              TournamentTable: {
+                path: 'tournaments/:slug/table/:tableNumber',
+                parse: { tableNumber: (s: string) => parseInt(s, 10) },
+              },
+              TournamentSettings: 'tournaments/:slug/settings',
+              TournamentReport: 'tournaments/:slug/report',
+              TournamentScorecards: 'tournaments/:slug/scorecards',
+              TournamentQr: 'tournaments/:slug/qr',
+              PublicProfile: 'u/:handle',
+              DirectorProfile: 'directors/:handle',
+              Ranks: 'ranks',
+              Arena: 'arena',
+              ImportAnalyze: 'analyze',
+              Profile: 'profile',
+              Settings: 'settings',
+            },
+          },
+          Watch: {
+            screens: {
+              WatchList: 'watch',
+              WatchGame: 'watch/:gameId',
+            },
+          },
+          Bots: {
+            screens: {
+              BotSelect: 'bots',
+            },
+          },
+          Clubs: {
+            screens: {
+              ClubsList: 'clubs',
+              CreateClub: 'clubs/new',
+              ClubDetail: 'clubs/:slug',
+            },
+          },
+        },
+      },
+    },
+  },
+};
+
 export function RootNavigator() {
   const colors = useKoalaColors();
   const theme = useMemo(() => ({
@@ -296,12 +362,14 @@ export function RootNavigator() {
   }), [colors]);
   void navTheme;
   return (
-    <NavigationContainer theme={theme}>
+    <NavigationContainer theme={theme} linking={linking}>
       <Stack.Navigator initialRouteName="Splash" screenOptions={screenOptions}>
         <Stack.Screen name="Splash" component={SplashScreen} />
         <Stack.Screen name="Onboarding" component={OnboardingScreen} />
         <Stack.Screen name="Login" component={LoginScreen} options={{ animation: 'slide_from_bottom' }} />
         <Stack.Screen name="Signup" component={SignupScreen} options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="Main" component={MainTabs} options={{ animation: 'fade', gestureEnabled: false }} />
       </Stack.Navigator>
     </NavigationContainer>

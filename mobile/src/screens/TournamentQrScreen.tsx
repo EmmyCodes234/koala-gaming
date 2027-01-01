@@ -46,7 +46,7 @@ export function TournamentQrScreen({ navigation, route }: Props) {
   const colors = useKoalaColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const initialSlug = route.params?.slug ?? '';
-  const initialToken = route.params?.token ?? '';
+  const initialToken = route.params?.token ?? (route.params as { t?: string } | undefined)?.t ?? '';
   const [slug, setSlug] = useState(initialSlug);
   const [token, setToken] = useState(initialToken);
   const [pasteText, setPasteText] = useState('');

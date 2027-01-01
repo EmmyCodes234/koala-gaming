@@ -70,6 +70,10 @@ export function LoginScreen({ navigation }: Props) {
           {busy ? <ActivityIndicator color="#1a2a16" /> : <Text style={styles.ctaText}>SIGN IN</Text>}
         </Pressable>
 
+        <Pressable onPress={() => navigation.navigate('ForgotPassword')} style={{ marginTop: 14 }}>
+          <Text style={styles.link}>Forgot your password? <Text style={styles.linkGold}>Reset it</Text></Text>
+        </Pressable>
+
         <Pressable onPress={() => navigation.navigate('Signup')} style={{ marginTop: 18 }}>
           <Text style={styles.link}>New here? <Text style={styles.linkGold}>Create an account</Text></Text>
         </Pressable>

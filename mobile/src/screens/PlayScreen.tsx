@@ -132,7 +132,7 @@ function SantaStrip({ navigation }: { navigation: any }) {
   );
 }
 
-export function PlayScreen({ navigation }: Props) {
+export function PlayScreen({ navigation, route }: Props) {
   const insets = useSafeAreaInsets();
   const colors = useKoalaColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -255,6 +255,16 @@ export function PlayScreen({ navigation }: Props) {
     setSeekTargetHandle(targetHandle);
     setSeekSheetOpen(true);
   }
+
+  // Web parity: /play?challenge=@handle (public-profile Challenge button).
+  useEffect(() => {
+    const challenge = (route.params as { challenge?: string } | undefined)?.challenge;
+    if (!challenge) return;
+    openSeekSetup('direct', challenge.replace(/^@/, ''));
+    navigation.setParams({ challenge: undefined });
+    // openSeekSetup is stable enough for this one-shot deep link.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [route.params?.challenge]);
 
   async function quickStart() {
     setBusy(true); setActionError(null);

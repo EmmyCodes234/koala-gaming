@@ -101,6 +101,7 @@ export function WatchGameScreen({ navigation, route }: Props) {
   const chatScrollRef = useRef<any>(null);
   const prevMovesLenRef = useRef(-1);
   const prevCrowdLenRef = useRef(-1);
+  const autoAnalyzerRef = useRef<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -118,6 +119,28 @@ export function WatchGameScreen({ navigation, route }: Props) {
     const t = setInterval(() => { void load(); }, 2500);
     return () => clearInterval(t);
   }, [load]);
+
+  // Web parity: auto-open Analyzer on finished matches when the preference
+  // is on (never for Vegas/bout games).
+  useEffect(() => {
+    if (!game || game.status !== 'done' || !prefs.autoOpenAnalyzer) return;
+    const g = game as unknown as { vegasScoring?: boolean; boutMeta?: unknown };
+    if (g.vegasScoring || g.boutMeta) return;
+    if (autoAnalyzerRef.current === game.id) return;
+    autoAnalyzerRef.current = game.id;
+    navigation.replace('Analyzer', { gameId: game.id });
+  }, [game?.id, game?.status, prefs.autoOpenAnalyzer, navigation]);
+
+  async function toggleShowRacks() {
+    const next = !prefs.showArenaRacks;
+    setPrefs((prev) => mergePreferences(prev, { showArenaRacks: next }));
+    try {
+      await apiFetch('/api/auth/me', {
+        method: 'PATCH',
+        body: JSON.stringify({ preferences: { showArenaRacks: next } }),
+      });
+    } catch { /* keep local toggle */ }
+  }
 
   // Web parity: auto-scroll only on genuinely new entries; flag unread
   // crowd chat when it arrives while another tab is open.
@@ -294,7 +317,18 @@ export function WatchGameScreen({ navigation, route }: Props) {
         </View>
 
         {game.status === 'done' ? (
-          <Text style={styles.doneLine}>{game.endReason || 'Game finished.'}</Text>
+          <>
+            <Text style={styles.doneLine}>{game.endReason || 'Game finished.'}</Text>
+            {!(game as unknown as { vegasScoring?: boolean; boutMeta?: unknown }).vegasScoring
+              && !(game as unknown as { vegasScoring?: boolean; boutMeta?: unknown }).boutMeta ? (
+              <Pressable
+                style={({ pressed }) => [styles.analyzeBtn, pressed && { opacity: 0.75 }]}
+                onPress={() => navigation.navigate('Analyzer', { gameId: game.id })}
+              >
+                <Text style={styles.analyzeBtnText}>Analyze game →</Text>
+              </Pressable>
+            ) : null}
+          </>
         ) : null}
 
         <View style={[styles.boardFrame, { backgroundColor: theme.frameBg }]}>
@@ -324,20 +358,36 @@ export function WatchGameScreen({ navigation, route }: Props) {
           </View>
         </View>
 
-        {seats.map(({ player: pl }) => (
-          <View key={pl.handle} style={styles.rackLine}>
-            <Text style={styles.rackLabel} numberOfLines={1}>{pl.name}</Text>
-            <View style={styles.rackRow}>
-              {(pl.rack ?? []).map((t) => (
-                <View key={t.id} style={[styles.miniTile, { backgroundColor: tileMeta.bg, borderColor: tileMeta.border, borderBottomColor: tileMeta.border }]}>
-                  <Text style={[styles.miniTileLetter, { color: tileMeta.text }]}>{t.letter === '?' ? '' : t.letter}</Text>
-                  {t.letter !== '?' ? <Text style={[styles.miniTilePoints, { color: tileMeta.text }]}>{t.points}</Text> : null}
-                </View>
-              ))}
-              {(pl.rack ?? []).length === 0 ? <Text style={styles.rackEmpty}>—</Text> : null}
-            </View>
+        {game.status !== 'done' ? (
+          <View style={styles.rackToggleRow}>
+            <Pressable onPress={() => void toggleShowRacks()} hitSlop={6}>
+              <Text style={styles.rackToggleText}>{prefs.showArenaRacks ? 'Hide racks' : 'Show racks'}</Text>
+            </Pressable>
           </View>
-        ))}
+        ) : null}
+        {seats.map(({ player: pl }) => {
+          const canShowRacks = game.status === 'done' || prefs.showArenaRacks;
+          return (
+            <View key={pl.handle} style={styles.rackLine}>
+              <Text style={styles.rackLabel} numberOfLines={1}>{pl.name}</Text>
+              <View style={styles.rackRow}>
+                {canShowRacks ? (
+                  <>
+                    {(pl.rack ?? []).map((t) => (
+                      <View key={t.id} style={[styles.miniTile, { backgroundColor: tileMeta.bg, borderColor: tileMeta.border, borderBottomColor: tileMeta.border }]}>
+                        <Text style={[styles.miniTileLetter, { color: tileMeta.text }]}>{t.letter === '?' ? '' : t.letter}</Text>
+                        {t.letter !== '?' ? <Text style={[styles.miniTilePoints, { color: tileMeta.text }]}>{t.points}</Text> : null}
+                      </View>
+                    ))}
+                    {(pl.rack ?? []).length === 0 ? <Text style={styles.rackEmpty}>—</Text> : null}
+                  </>
+                ) : (
+                  <Text style={styles.rackEmpty}>{pl.rackCount ?? pl.rack?.length ?? 0} tiles hidden</Text>
+                )}
+              </View>
+            </View>
+          );
+        })}
 
         <View style={styles.tabsBar}>
           <Pressable
@@ -526,6 +576,14 @@ function makeStyles(colors: ThemeColors) {
   hudClock: { flex: 1, height: 28, borderRadius: 7, backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
   hudClockText: { color: colors.ink2, fontSize: 12, fontFamily: fonts.bold },
   doneLine: { color: colors.goldInk, fontSize: 12, fontFamily: fonts.bold, textAlign: 'center', marginBottom: 8 },
+  analyzeBtn: {
+    alignSelf: 'center', minHeight: 38, borderRadius: 10, backgroundColor: colors.gold,
+    borderBottomWidth: 3, borderBottomColor: colors.goldEdge, paddingHorizontal: 16,
+    alignItems: 'center', justifyContent: 'center', marginBottom: 10,
+  },
+  analyzeBtnText: { color: '#201806', fontSize: 12, fontFamily: fonts.extraBold },
+  rackToggleRow: { flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 2 },
+  rackToggleText: { color: colors.muted, fontSize: 11, fontFamily: fonts.bold },
 
   boardFrame: {
     backgroundColor: boardTheme.frameBg, borderRadius: 12, borderWidth: 1, borderColor: colors.line,

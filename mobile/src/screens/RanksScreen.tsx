@@ -161,6 +161,7 @@ function makeStyles(colors: ThemeColors) {
     rowRank: { width: 24, flexShrink: 0, textAlign: 'right', fontSize: 11, fontFamily: fonts.extraBold, fontVariant: ['tabular-nums'], color: colors.faint },
     rowMiddle: { flex: 1, minWidth: 0 },
     rowLink: { flexDirection: 'row', alignItems: 'center', minWidth: 0, gap: 6, color: colors.ink, fontSize: 13, fontFamily: fonts.bold },
+    rowHandle: { color: colors.ink, fontSize: 13, fontFamily: fonts.bold, flexShrink: 1 },
     rowFullName: { color: colors.muted2, fontSize: 11.5 },
     rowRating: { flexShrink: 0, fontSize: 15, fontFamily: fonts.extraBold, fontVariant: ['tabular-nums'], color: colors.goldInk },
     youBadge: { borderRadius: 5, backgroundColor: 'rgba(34,153,104,0.18)', paddingHorizontal: 4, paddingVertical: 1, fontSize: 8, fontFamily: fonts.extraBold, color: colors.emeraldInk, textTransform: 'uppercase' },
@@ -263,7 +264,7 @@ export function RanksScreen({ navigation }: Props) {
                 {podium.length > 0 && (
                   <View style={styles.podiumGrid}>
                     {podium.map((player) => (
-                      <PodiumCard key={player.id} player={player} isYou={player.id === user?.id} />
+                      <PodiumCard key={player.id} player={player} isYou={player.id === user?.id} onOpenProfile={(h) => navigation.navigate('PublicProfile', { handle: h })} />
                     ))}
                   </View>
                 )}
@@ -278,7 +279,7 @@ export function RanksScreen({ navigation }: Props) {
                     </Text>
                   </View>
                   {rest.map((player, index) => (
-                    <RankRow key={player.id} player={player} isYou={player.id === user?.id} divided={index > 0} />
+                    <RankRow key={player.id} player={player} isYou={player.id === user?.id} divided={index > 0} onOpenProfile={(h) => navigation.navigate('PublicProfile', { handle: h })} />
                   ))}
                 </View>
               </>
@@ -290,7 +291,7 @@ export function RanksScreen({ navigation }: Props) {
   );
 }
 
-function PodiumCard({ player, isYou }: { player: RankedPlayer; isYou: boolean }) {
+function PodiumCard({ player, isYou, onOpenProfile }: { player: RankedPlayer; isYou: boolean; onOpenProfile: (handle: string) => void }) {
   const colors = useKoalaColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const medal =
@@ -308,7 +309,9 @@ function PodiumCard({ player, isYou }: { player: RankedPlayer; isYou: boolean })
           statusDot={player.online ? 'online' : null}
         />
       </View>
-      <Text style={styles.podiumHandle}>@{player.handle}</Text>
+      <Pressable onPress={() => onOpenProfile(player.handle)} hitSlop={6}>
+        <Text style={styles.podiumHandle}>@{player.handle}</Text>
+      </Pressable>
       <View style={styles.podiumNameRow}>
         <CountryFlag code={player.countryCode} size={11} />
         <Text style={styles.podiumName}>{player.fullName}</Text>
@@ -319,7 +322,7 @@ function PodiumCard({ player, isYou }: { player: RankedPlayer; isYou: boolean })
   );
 }
 
-function RankRow({ player, isYou, divided }: { player: RankedPlayer; isYou: boolean; divided: boolean }) {
+function RankRow({ player, isYou, divided, onOpenProfile }: { player: RankedPlayer; isYou: boolean; divided: boolean; onOpenProfile: (handle: string) => void }) {
   const colors = useKoalaColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
@@ -333,7 +336,9 @@ function RankRow({ player, isYou, divided }: { player: RankedPlayer; isYou: bool
       />
       <View style={styles.rowMiddle}>
         <View style={styles.rowLink}>
-          <Text>{`@${player.handle}`}</Text>
+          <Pressable onPress={() => onOpenProfile(player.handle)} hitSlop={6}>
+            <Text style={styles.rowHandle}>{`@${player.handle}`}</Text>
+          </Pressable>
           <CountryFlag code={player.countryCode} size={12} />
           {isYou && <Text style={styles.youBadge}>You</Text>}
         </View>

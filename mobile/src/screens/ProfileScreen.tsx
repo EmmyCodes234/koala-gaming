@@ -118,7 +118,7 @@ function MedalToken({ badgeId, size, dim = false }: { badgeId: string; size: num
   );
 }
 
-function FoundingToken({ size = 22 }: { size?: number }) {
+export function FoundingToken({ size = 22 }: { size?: number }) {
   const colors = useKoalaColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
@@ -776,7 +776,7 @@ export function ProfileScreen({ navigation }: Props) {
   );
 }
 
-function TrophyCaseMobile({ achievements }: { achievements: UserAchievement[] }) {
+export function TrophyCaseMobile({ achievements }: { achievements: UserAchievement[] }) {
   const colors = useKoalaColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const clean = achievements.filter((a) => BADGES[a.badgeId]?.kind === 'trophy');
@@ -824,7 +824,7 @@ function TrophyCaseMobile({ achievements }: { achievements: UserAchievement[] })
   );
 }
 
-function BadgesPanelMobile({ achievements, signals }: { achievements: UserAchievement[]; signals: ReturnType<typeof achievementSignals> }) {
+export function BadgesPanelMobile({ achievements, signals }: { achievements: UserAchievement[]; signals: ReturnType<typeof achievementSignals> }) {
   const colors = useKoalaColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [family, setFamily] = useState<string>('all');
