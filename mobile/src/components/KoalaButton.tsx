@@ -38,7 +38,8 @@ export function KoalaButton({
     );
   }
   const edge = variant === 'primary' ? colors.goldEdge : '#1B1915';
-  const gradient = variant === 'primary' ? (['#FFD83D', '#F5B800'] as const) : (['#3A372F', '#2E2B26'] as const);
+  // Calmer, slightly desaturated gradient with a soft premium lift.
+  const gradient = variant === 'primary' ? (['#F4C84C', '#E1AB18'] as const) : (['#38352F', '#2C2A25'] as const);
   return (
     <Pressable
       onPress={onPress}

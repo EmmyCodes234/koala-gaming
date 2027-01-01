@@ -162,16 +162,11 @@ export function BotSelectScreen({ navigation }: Props) {
         accessibilityState={{ selected }}
         accessibilityLabel={`${bot.name}, ${bot.rating}, ${bot.tag}${rec?.defeated ? ', defeated' : ''}`}
       >
-        <LinearGradient
-          colors={[colors.surface2, colors.surface] as unknown as [string, string]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.botCardInner}
-        >
+        <View style={styles.botCardInner}>
           <View style={styles.botCardTop}>
             <View style={[styles.botAvatarStage, {
-              backgroundColor: hexToRgba(bot.color, 0.16),
-              borderColor: hexToRgba(bot.color, 0.36),
+              backgroundColor: hexToRgba(bot.color, 0.10),
+              borderColor: hexToRgba(bot.color, 0.28),
             }]}>
               <PlayerAvatar src={bot.avatarUrl} name={bot.name} size={52} statusDot="online" />
             </View>
@@ -188,8 +183,8 @@ export function BotSelectScreen({ navigation }: Props) {
           <View style={styles.botMetaRow}>
             <Text style={styles.botRating}>{bot.rating}</Text>
             <View style={[styles.botTagPill, {
-              backgroundColor: hexToRgba(bot.color, 0.16),
-              borderColor: hexToRgba(bot.color, 0.38),
+              backgroundColor: hexToRgba(bot.color, 0.10),
+              borderColor: hexToRgba(bot.color, 0.26),
             }]}>
               <Text style={styles.botTagText}>{bot.tag}</Text>
             </View>
@@ -215,7 +210,7 @@ export function BotSelectScreen({ navigation }: Props) {
             )}
             {busy ? <ActivityIndicator size="small" color={colors.ink2} /> : null}
           </View>
-        </LinearGradient>
+        </View>
       </Pressable>
     );
   };
@@ -250,7 +245,7 @@ export function BotSelectScreen({ navigation }: Props) {
           {/* Selected bot spotlight: art + speech bubble + identity */}
           <View style={styles.heroCard}>
             <LinearGradient
-              colors={[hexToRgba(selectedBot.color, 0.22), colors.surface] as unknown as [string, string]}
+              colors={[colors.surface2, colors.surface] as unknown as [string, string]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={styles.heroGradient}
@@ -265,15 +260,17 @@ export function BotSelectScreen({ navigation }: Props) {
 
               <View style={styles.heroMainRow}>
                 <View style={[styles.heroAvatarRing, {
-                  borderColor: hexToRgba(selectedBot.color, 0.55),
-                  backgroundColor: hexToRgba(selectedBot.color, 0.14),
+                  borderColor: hexToRgba(selectedBot.color, 0.36),
+                  backgroundColor: hexToRgba(selectedBot.color, 0.08),
                 }]}>
                   <PlayerAvatar src={selectedBot.avatarUrl} name={selectedBot.name} size={82} statusDot="online" />
                 </View>
                 <View style={styles.heroBubble}>
-                  <Text style={styles.heroBubbleText}>
-                    Hi, I&apos;m {selectedBot.name}! {selectedBot.tag} {selectedBot.rating} — let&apos;s play.
-                  </Text>
+                  <Text style={styles.heroBubbleText}>{selectedBot.greeting}</Text>
+                  <View style={styles.heroBubbleFoot}>
+                    <Text style={styles.heroBubbleSig}>— {selectedBot.name}</Text>
+                    <Text style={styles.heroBubbleHandle}>@{selectedBot.handle}</Text>
+                  </View>
                 </View>
               </View>
 
@@ -281,8 +278,8 @@ export function BotSelectScreen({ navigation }: Props) {
                 <Text numberOfLines={1} style={styles.heroName}>{selectedBot.name}</Text>
                 <CountryFlag code={selectedBot.countryCode} size={16} />
                 <View style={[styles.heroTagPill, {
-                  backgroundColor: hexToRgba(selectedBot.color, 0.18),
-                  borderColor: hexToRgba(selectedBot.color, 0.42),
+                  backgroundColor: hexToRgba(selectedBot.color, 0.11),
+                  borderColor: hexToRgba(selectedBot.color, 0.28),
                 }]}>
                   <Text style={styles.heroTagText}>{selectedBot.tag}</Text>
                 </View>
@@ -493,7 +490,7 @@ function makeStyles(colors: ThemeColors) {
 
     heroCard: {
       borderRadius: 20, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface, overflow: 'hidden',
-      shadowColor: '#000000', shadowOpacity: 0.28, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 5,
+      shadowColor: '#000000', shadowOpacity: 0.2, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 4,
       marginBottom: 14,
     },
     heroGradient: { padding: 16 },
@@ -509,11 +506,18 @@ function makeStyles(colors: ThemeColors) {
     heroMainRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14 },
     heroAvatarRing: { padding: 4, borderRadius: 22, borderWidth: 1.5, flexShrink: 0 },
     heroBubble: {
-      flex: 1, minWidth: 0, backgroundColor: '#ffffff', borderRadius: 16, borderTopLeftRadius: 5,
-      paddingHorizontal: 14, paddingVertical: 11,
-      shadowColor: '#000000', shadowOpacity: 0.16, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 3,
+      flex: 1, minWidth: 0, backgroundColor: '#fbf9f4', borderRadius: 16, borderTopLeftRadius: 5,
+      borderWidth: 1, borderColor: 'rgba(35,31,26,0.08)',
+      paddingHorizontal: 13, paddingVertical: 10,
+      shadowColor: '#000000', shadowOpacity: 0.12, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 2,
     },
-    heroBubbleText: { color: '#231f1a', fontSize: 13.5, fontFamily: fonts.bold, lineHeight: 19 },
+    heroBubbleText: { color: '#231f1a', fontSize: 12.5, fontFamily: fonts.bold, lineHeight: 17.5 },
+    heroBubbleFoot: {
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6,
+      marginTop: 7, paddingTop: 6, borderTopWidth: 1, borderTopColor: 'rgba(35,31,26,0.08)',
+    },
+    heroBubbleSig: { color: '#5a5348', fontSize: 10.5, fontFamily: fonts.bold, flexShrink: 1 },
+    heroBubbleHandle: { color: '#8a8072', fontSize: 10, fontFamily: fonts.medium },
     heroNameRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14 },
     heroName: { color: colors.ink, fontSize: 21, fontFamily: fonts.extraBold, letterSpacing: -0.4, flexShrink: 1 },
     heroTagPill: { borderRadius: 999, borderWidth: 1, paddingHorizontal: 8, paddingVertical: 2 },
@@ -557,7 +561,7 @@ function makeStyles(colors: ThemeColors) {
     botCard: {
       width: '48.3%', borderRadius: 16, borderWidth: 1, borderColor: colors.lineStrong,
       backgroundColor: colors.surface, overflow: 'hidden',
-      shadowColor: '#000000', shadowOpacity: 0.18, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 3,
+      shadowColor: '#000000', shadowOpacity: 0.14, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 3,
     },
     botCardSelected: { borderColor: colors.gold },
     botCardPressed: { transform: [{ translateY: 1 }], opacity: 0.96 },
