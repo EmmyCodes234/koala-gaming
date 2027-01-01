@@ -413,6 +413,76 @@ function PropScene({ prop, goldId }: { prop: Prop; goldId: string }) {
   }
 }
 
+// RN port of web FlairIcons FoundingFlair (founding-player identity token).
+function FoundingFlairArt({ size }: { size: number }) {
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const fieldId = `ff-${uid}`;
+  const furId = `ffur-${uid}`;
+  const goldId = `fgold-${uid}`;
+  const leaves: Array<{ x: number; y: number; r: number; fill: string }> = [
+    { x: 19, y: 33, r: -52, fill: '#2FA876' },
+    { x: 27, y: 24, r: -28, fill: '#229968' },
+    { x: 38, y: 18, r: -6, fill: '#37B97E' },
+    { x: 50, y: 16, r: 16, fill: '#229968' },
+    { x: 61, y: 19, r: 38, fill: '#2FA876' },
+    { x: 70, y: 25, r: 58, fill: '#37B97E' },
+    { x: 77, y: 34, r: 78, fill: '#229968' },
+  ];
+  return (
+    <Svg width={size} height={size} viewBox="0 0 96 96">
+      <Defs>
+        <LinearGradient id={fieldId} x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#1E5A44" />
+          <Stop offset="1" stopColor="#0E3B2C" />
+        </LinearGradient>
+        <LinearGradient id={furId} x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#8B96A8" />
+          <Stop offset="1" stopColor="#6E7889" />
+        </LinearGradient>
+        <LinearGradient id={goldId} x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#FFD83D" />
+          <Stop offset="1" stopColor="#F5B800" />
+        </LinearGradient>
+      </Defs>
+      <Circle cx="48" cy="48" r="45" fill={`url(#${fieldId})`} stroke="#33363F" strokeWidth="3.5" />
+      <Circle cx="48" cy="48" r="39.5" fill="none" stroke="#F5B800" strokeOpacity="0.5" strokeWidth="1.6" />
+      <Path d="M15 38 Q48 9 81 38" fill="none" stroke="#175C40" strokeWidth="3" strokeLinecap="round" />
+      {leaves.map((leaf, i) => (
+        <Ellipse
+          key={i}
+          cx={leaf.x}
+          cy={leaf.y}
+          rx="7"
+          ry="3"
+          fill={leaf.fill}
+          stroke="#33363F"
+          strokeWidth="1.6"
+          transform={`rotate(${leaf.r} ${leaf.x} ${leaf.y})`}
+        />
+      ))}
+      <Circle cx="16" cy="40" r="2" fill="#F5B800" />
+      <Circle cx="80" cy="40" r="2" fill="#F5B800" />
+      <Circle cx="26" cy="47" r="13" fill={`url(#${furId})`} stroke="#33363F" strokeWidth="3.2" />
+      <Circle cx="70" cy="47" r="13" fill={`url(#${furId})`} stroke="#33363F" strokeWidth="3.2" />
+      <Ellipse cx="26" cy="47" rx="6.5" ry="6.5" fill="#EFE6CF" stroke="#33363F" strokeWidth="2" />
+      <Ellipse cx="70" cy="47" rx="6.5" ry="6.5" fill="#EFE6CF" stroke="#33363F" strokeWidth="2" />
+      <Ellipse cx="48" cy="52" rx="23.5" ry="22.5" fill={`url(#${furId})`} stroke="#33363F" strokeWidth="3.4" />
+      <Ellipse cx="48" cy="63" rx="11.5" ry="8.6" fill="#F1E7D0" />
+      <Ellipse cx="48" cy="56" rx="6.2" ry="8.2" fill="#33363F" />
+      <Ellipse cx="45.8" cy="52.4" rx="1.7" ry="2.6" fill="#FFFFFF" opacity="0.45" transform="rotate(-14 45.8 52.4)" />
+      <Path d="M41.5 66.8 Q48 71.4 54.5 66.8" fill="none" stroke="#33363F" strokeWidth="2.6" strokeLinecap="round" />
+      <Circle cx="38.5" cy="51" r="2.8" fill="#232733" />
+      <Circle cx="57.5" cy="51" r="2.8" fill="#232733" />
+      <Circle cx="39.4" cy="50" r="0.95" fill="#FFFFFF" />
+      <Circle cx="58.4" cy="50" r="0.95" fill="#FFFFFF" />
+      <Rect x="43" y="63" width="10" height="15" rx="2.5" fill="#F8EAC5" stroke="#33363F" strokeWidth="2.4" />
+      <Path d="M24 74 L72 74 L68.5 85 Q68 87.2 65.5 87.2 L30.5 87.2 Q28 87.2 27.5 85 Z" fill={`url(#${goldId})`} stroke="#33363F" strokeWidth="3" strokeLinejoin="round" />
+      <Ellipse cx="28" cy="77.5" rx="5.2" ry="3.6" fill={`url(#${furId})`} stroke="#33363F" strokeWidth="2.4" transform="rotate(-18 28 77.5)" />
+      <Ellipse cx="68" cy="77.5" rx="5.2" ry="3.6" fill={`url(#${furId})`} stroke="#33363F" strokeWidth="2.4" transform="rotate(18 68 77.5)" />
+    </Svg>
+  );
+}
+
 export function BadgeArt({ badgeId, size = 40 }: { badgeId: string; size?: number }) {
   const artSrc = BADGE_ART[badgeId];
   if (artSrc) {
@@ -431,6 +501,7 @@ export function BadgeArt({ badgeId, size = 40 }: { badgeId: string; size?: numbe
   const fieldId = `bf-${uid}`;
   const furId = `bfur-${uid}`;
   const goldId = `bgold-${uid}`;
+  if (badgeId === 'founding_player') return <FoundingFlairArt size={size} />;
   if (!badge || !scene) return null;
   const ring = RING[badge.rarity] ?? '#F5B800';
 

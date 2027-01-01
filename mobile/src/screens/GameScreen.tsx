@@ -34,6 +34,7 @@ import { BOARD_THEMES, TILE_STYLE_META, DEFAULT_PREFERENCES, mergePreferences, t
 import { playSound } from '@/lib/sounds';
 import { WebView } from 'react-native-webview';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
+import { PlayerFlair } from '@/components/PlayerFlair';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Game'>;
 
@@ -52,11 +53,11 @@ type MoveLogItem = {
   tilesPlaced?: TilePlacement[]; wordsFormed?: string[]; challenged?: boolean;
   challengeResult?: 'upheld' | 'denied'; time: string;
 };
-type ChatItem = { id: string; sender: string; handle: string; avatarUrl: string; text: string; time: string };
+type ChatItem = { id: string; sender: string; handle: string; avatarUrl: string; text: string; time: string; highestBadgeId?: string; isFoundingPlayer?: boolean };
 type Seat = {
   userId?: string; botId?: string | null; name: string; handle: string; avatarUrl: string;
   countryCode: string; rating: number; score: number; clockSec: number;
-  rack: RackTile[]; rackCount: number;
+  rack: RackTile[]; rackCount: number; highestBadgeId?: string; isFoundingPlayer?: boolean;
 };
 type GameState = {
   id: string; mode: string; dictionary: string; minutesPerSide: number; challengeRule: string;
@@ -1334,13 +1335,16 @@ export function GameScreen({ navigation, route }: Props) {
                         )}
                       </Pressable>
                       <View style={{ minWidth: 0, flexShrink: 1 }}>
-                        <Text
-                          numberOfLines={1}
-                          style={styles.hudName}
-                          onPress={isSelf ? undefined : () => navigation.navigate('PublicProfile', { handle: pl.handle })}
-                        >
-                          {pl.name}
-                        </Text>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                          <Text
+                            numberOfLines={1}
+                            style={[styles.hudName, { flexShrink: 1 }]}
+                            onPress={isSelf ? undefined : () => navigation.navigate('PublicProfile', { handle: pl.handle })}
+                          >
+                            {pl.name}
+                          </Text>
+                          <PlayerFlair isFoundingPlayer={pl.isFoundingPlayer} highestBadgeId={pl.highestBadgeId} badgeSize={15} foundingSize={17} />
+                        </View>
                         <View style={styles.hudSubRow}>
                           {isTurn && !isSelf && game.isBotThinking ? (
                             <>
@@ -1716,6 +1720,7 @@ export function GameScreen({ navigation, route }: Props) {
                             {!grouped ? (
                               <View style={styles.chatHead}>
                                 <Text numberOfLines={1} style={[styles.chatSender, mine && { color: colors.goldInk }]}>{c.sender}</Text>
+                                <PlayerFlair isFoundingPlayer={c.isFoundingPlayer} highestBadgeId={c.highestBadgeId} badgeSize={14} foundingSize={14} />
                                 <Text style={styles.chatTime}>{c.time}</Text>
                               </View>
                             ) : null}

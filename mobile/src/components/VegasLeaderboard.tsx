@@ -7,6 +7,7 @@ import { apiFetch } from '@/api/client';
 import { fonts } from '@/theme/tokens';
 import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
+import { PlayerFlair } from '@/components/PlayerFlair';
 import { CountryFlag } from '@/components/CountryFlag';
 import {
   buildVegasScorecardModel, downloadVegasScorecard, setVegasScorecardExportListener,
@@ -375,6 +376,7 @@ export function VegasLeaderboard({
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <Text numberOfLines={2} style={styles.playerHandle}>{wrapHandle(`@${p.handle}`)}</Text>
                     {p.countryCode ? <CountryFlag code={p.countryCode} size={10} /> : null}
+                    <PlayerFlair isFoundingPlayer={p.isFoundingPlayer} highestBadgeId={p.highestBadgeId} badgeSize={15} foundingSize={15} />
                   </View>
                 </View>
                 <Text style={[styles.bigCell, { width: 84, textAlign: 'center' }]}>{p.biggiesWon}–{p.biggiesConceded}</Text>

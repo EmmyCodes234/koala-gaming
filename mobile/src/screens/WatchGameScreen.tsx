@@ -13,6 +13,7 @@ import { formatClock } from '@/lib/clock';
 import { exportGameToGcg, type GcgExportGame } from '@/lib/gcg';
 import { saveAndShareTextFile } from '@/lib/shareFile';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
+import { PlayerFlair } from '@/components/PlayerFlair';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'WatchGame'>;
 
@@ -21,7 +22,7 @@ type BoardMap = Record<string, BoardTile>;
 type RackTile = { id: string; letter: string; points: number };
 type Seat = {
   name: string; handle: string; avatarUrl: string; rating: number; score: number; clockSec: number;
-  rack: RackTile[]; rackCount: number; botId?: string | null;
+  rack: RackTile[]; rackCount: number; botId?: string | null; highestBadgeId?: string; isFoundingPlayer?: boolean;
 };
 type MoveLogItem = {
   turn: number; playerIndex: 0 | 1; playerName: string; avatarUrl: string; coord: string;
@@ -29,7 +30,7 @@ type MoveLogItem = {
   kind: string; tilesPlaced?: Array<{ r: number; c: number; letter: string; isBlank?: boolean }>;
   challenged?: boolean; challengeResult?: string;
 };
-type ChatItem = { id: string; sender: string; handle: string; avatarUrl: string; text: string; time: string };
+type ChatItem = { id: string; sender: string; handle: string; avatarUrl: string; text: string; time: string; highestBadgeId?: string; isFoundingPlayer?: boolean };
 type GameState = {
   id: string; mode: string; dictionary: string; minutesPerSide: number; status: string;
   turnIndex: 0 | 1; turnCount: number; endReason?: string; winnerIndex?: 0 | 1 | 'draw';
@@ -307,7 +308,10 @@ export function WatchGameScreen({ navigation, route }: Props) {
                     {avatar ? <Image source={{ uri: avatar }} style={styles.hudAvatar} /> : <View style={[styles.hudAvatar, styles.hudAvatarFallback]}><Text style={styles.hudAvatarText}>{pl.name.slice(0, 1)}</Text></View>}
                   </Pressable>
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text numberOfLines={1} style={styles.hudName} onPress={pl.botId ? undefined : () => navigation.navigate('PublicProfile', { handle: pl.handle })}>{pl.name}</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                      <Text numberOfLines={1} style={[styles.hudName, { flexShrink: 1 }]} onPress={pl.botId ? undefined : () => navigation.navigate('PublicProfile', { handle: pl.handle })}>{pl.name}</Text>
+                      <PlayerFlair isFoundingPlayer={pl.isFoundingPlayer} highestBadgeId={pl.highestBadgeId} badgeSize={15} foundingSize={17} />
+                    </View>
                     <Text style={styles.hudSub}>{label} · {pl.rating}{isTurn && pl.botId ? ' · thinking…' : ''}</Text>
                   </View>
                 </View>
@@ -498,6 +502,7 @@ export function WatchGameScreen({ navigation, route }: Props) {
                           {!grouped ? (
                             <View style={styles.chatHead}>
                               <Text numberOfLines={1} style={styles.chatSender} onPress={() => navigation.navigate('PublicProfile', { handle: c.handle })}>{c.sender}</Text>
+                              <PlayerFlair isFoundingPlayer={c.isFoundingPlayer} highestBadgeId={c.highestBadgeId} badgeSize={15} foundingSize={15} />
                               <Text style={styles.chatTime}>{c.time}</Text>
                             </View>
                           ) : null}

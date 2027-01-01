@@ -14,7 +14,7 @@ import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import { AppHeader } from '@/components/AppHeader';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { CountryFlag } from '@/components/CountryFlag';
-import { BadgeArt } from '@/components/BadgeArt';
+import { PlayerFlair } from '@/components/PlayerFlair';
 import { TrophyTileIcon, ClockTileIcon, XIcon } from '@/components/TileIcons';
 import { SeekSheet, type SeekAudience, type VegasTermsInput } from '@/components/SeekSheet';
 import {
@@ -43,7 +43,7 @@ type ChatMsg = {
 type Player = {
   id: string; handle: string; fullName: string; avatarUrl: string; countryCode: string;
   ratings?: { cswRapid?: number }; online?: boolean; isFoundingPlayer?: boolean; highestBadgeId?: string;
-  achievements?: Array<{ badgeId: string }>;
+  achievements?: Array<{ badgeId: string; earnedAt: number; detail?: string }>;
 };
 type NextUpItem = {
   eyebrow?: string; line: string; href: string; ctaLabel: string; urgency: number; moreCount: number;
@@ -53,19 +53,18 @@ function fmtNaira(kobo: number): string {
   return `₦${new Intl.NumberFormat('en-NG', { maximumFractionDigits: 0 }).format(kobo / 100)}`;
 }
 
-// Tiny flair token standing in for web BadgeMedal/FoundingBadge at 15-17px.
-function Flair({ player, size = 16 }: { player: { isFoundingPlayer?: boolean; highestBadgeId?: string }; size?: number }) {
-  if (player.isFoundingPlayer) {
-    return (
-      <View style={{ width: size + 1, height: size + 1, borderRadius: (size + 1) / 2, backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-        <Text style={{ color: '#181715', fontSize: 9, fontFamily: fonts.extraBold, lineHeight: 10 }}>★</Text>
-      </View>
-    );
-  }
-  if (player.highestBadgeId) {
-    return <BadgeArt badgeId={player.highestBadgeId} size={size} />;
-  }
-  return null;
+// Web parity flair row: founding token + highest trophy (+ patron on roster).
+function Flair({ player, size = 16, showPatron = false }: { player: { isFoundingPlayer?: boolean; highestBadgeId?: string; achievements?: Array<{ badgeId: string; earnedAt: number; detail?: string }> }; size?: number; showPatron?: boolean }) {
+  return (
+    <PlayerFlair
+      isFoundingPlayer={player.isFoundingPlayer}
+      highestBadgeId={player.highestBadgeId}
+      achievements={player.achievements}
+      badgeSize={size}
+      foundingSize={size + 1}
+      showPatron={showPatron}
+    />
+  );
 }
 
 // Seasonal strip (web SantaCard): only through the Dec 1–25 event window.
@@ -445,7 +444,7 @@ export function PlayScreen({ navigation, route }: Props) {
                 <Text numberOfLines={1} style={styles.rosterHandle}>{isSelf ? 'You' : `@${p.handle}`}</Text>
               </Pressable>
               {!isSelf ? <CountryFlag code={p.countryCode} size={13} /> : null}
-              <Flair player={p} size={16} />
+              <Flair player={p} size={16} showPatron />
             </View>
             <Text numberOfLines={1} style={styles.rosterMeta}>
               {isSelf ? `@${p.handle}` : p.fullName} · {p.ratings?.cswRapid ?? DEFAULT_RATING}

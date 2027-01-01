@@ -9,6 +9,8 @@ import { colors, fonts } from '@/theme/tokens';
 import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import { exportGameToGcg, type GcgExportGame } from '@/lib/gcg';
 import { saveAndShareTextFile } from '@/lib/shareFile';
+import { BadgeArt } from '@/components/BadgeArt';
+import { BADGES, type UserAchievement } from '@/lib/badgeCatalog';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Result'>;
 
@@ -40,6 +42,7 @@ export function ResultScreen({ navigation, route }: Props) {
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [game, setGame] = useState<GameState | null>(null);
   const [loading, setLoading] = useState(true);
+  const [newBadges, setNewBadges] = useState<UserAchievement[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -53,6 +56,24 @@ export function ResultScreen({ navigation, route }: Props) {
     })();
     return () => { cancelled = true; };
   }, [gameId]);
+
+  // Award stat badges for this finished game (web PostGameCard parity) and
+  // showcase the newly earned ones. Session-only: harmless if it fails.
+  const badgeSyncRef = React.useRef<string | null>(null);
+  useEffect(() => {
+    if (!game || game.status !== 'done' || !user?.id) return;
+    if (game.playerOne.userId !== user.id && game.playerTwo.userId !== user.id) return;
+    if (badgeSyncRef.current === gameId) return;
+    badgeSyncRef.current = gameId;
+    let cancelled = false;
+    void apiFetch<{ badges?: UserAchievement[] }>('/api/badges/game-end', {
+      method: 'POST',
+      body: JSON.stringify({ gameId }),
+    })
+      .then((d) => { if (!cancelled && d.badges) setNewBadges(d.badges); })
+      .catch(() => { /* profile backfill covers missed awards */ });
+    return () => { cancelled = true; };
+  }, [game?.status, game?.id, gameId, user?.id]);
 
   if (loading || !game) {
     return (
@@ -79,6 +100,14 @@ export function ResultScreen({ navigation, route }: Props) {
 
   const openAnalyzer = (ply?: number) =>
     navigation.navigate('Analyzer', { gameId, ...(ply !== undefined ? { ply } : {}) });
+
+  const badgeEntries = newBadges
+    .map((entry) => ({ entry, badge: BADGES[entry.badgeId] }))
+    .filter((item) => Boolean(item.badge))
+    .sort((a, b) => (b.badge?.priority ?? 0) - (a.badge?.priority ?? 0));
+  const badgeShowcase = badgeEntries.slice(0, 2);
+  const badgeOverflow = badgeEntries.length - badgeShowcase.length;
+  const showBadges = mySeat !== null && badgeShowcase.length > 0;
 
   return (
     <ScrollView
@@ -115,6 +144,26 @@ export function ResultScreen({ navigation, route }: Props) {
             <Text style={[styles.score, game.winnerIndex === 1 && styles.scoreWin]}>{game.playerTwo.score}</Text>
           </View>
         </View>
+
+        {showBadges ? (
+          <View style={styles.badgeBox}>
+            <View style={styles.badgeHead}>
+              <Text style={styles.badgeHeadLabel}>New in your case</Text>
+              <Pressable onPress={() => navigation.navigate('Profile')} hitSlop={6}>
+                <Text style={styles.badgeHeadLink}>Open your case →</Text>
+              </Pressable>
+            </View>
+            <View style={styles.badgeChips}>
+              {badgeShowcase.map(({ entry, badge }) => (
+                <View key={`${entry.badgeId}-${entry.earnedAt}`} style={styles.badgeChip}>
+                  <BadgeArt badgeId={badge!.id} size={24} />
+                  <Text style={styles.badgeChipText}>{badge!.name}</Text>
+                </View>
+              ))}
+              {badgeOverflow > 0 ? <Text style={styles.badgeOverflow}>+{badgeOverflow} more</Text> : null}
+            </View>
+          </View>
+        ) : null}
 
         {canAnalyze ? (
           <Pressable style={styles.cta} onPress={() => openAnalyzer(startPly)}>
@@ -178,6 +227,18 @@ function makeStyles(colors: ThemeColors) {
     borderBottomWidth: 3, borderBottomColor: colors.surface4, paddingVertical: 13, alignItems: 'center',
   },
   secondaryCtaText: { color: colors.ink, fontSize: 13, fontFamily: fonts.extraBold, letterSpacing: 0.4 },
+  badgeBox: { marginTop: 14, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 10 },
+  badgeHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  badgeHeadLabel: { color: colors.muted, fontSize: 11, fontFamily: fonts.bold },
+  badgeHeadLink: { color: colors.ink3, fontSize: 11.5, fontFamily: fonts.bold },
+  badgeChips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 6 },
+  badgeChip: {
+    flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999,
+    borderWidth: 1, borderColor: colors.line, backgroundColor: colors.rail,
+    paddingVertical: 2, paddingLeft: 2, paddingRight: 10,
+  },
+  badgeChipText: { color: colors.ink, fontSize: 11, fontFamily: fonts.bold },
+  badgeOverflow: { color: colors.muted, fontSize: 11, fontFamily: fonts.bold },
 
   turningText: { flex: 1, color: colors.ink3, fontSize: 11, fontFamily: fonts.regular, lineHeight: 16 },
   turningStrong: { color: colors.ink, fontFamily: fonts.bold },

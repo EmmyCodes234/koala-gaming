@@ -15,6 +15,7 @@ import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { CountryFlag } from '@/components/CountryFlag';
 import { BadgeArt } from '@/components/BadgeArt';
+import { PlayerFlair } from '@/components/PlayerFlair';
 import { TrophyTileIcon } from '@/components/TileIcons';
 import { DirectorPanel } from '@/components/DirectorPanel';
 import { TournamentChat } from '@/components/TournamentChat';
@@ -1359,6 +1360,7 @@ export function TournamentDetailScreen({ navigation, route }: Props) {
                                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                                     <Text numberOfLines={2} style={styles.playerHandle} onPress={e.userId && !e.userId.startsWith('walkin_') ? () => navigation.navigate('PublicProfile', { handle: e.handle }) : undefined}>{wrapHandle(`@${e.handle}`)}</Text>
                                     {e.countryCode ? <CountryFlag code={e.countryCode} size={10} /> : null}
+                                    <PlayerFlair isFoundingPlayer={e.isFoundingPlayer} highestBadgeId={e.highestBadgeId} badgeSize={15} foundingSize={15} />
                                   </View>
                                   <Text style={styles.playerRating}>
                                     {e.currentRating !== undefined && e.currentRating !== e.rating
