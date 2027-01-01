@@ -21,6 +21,7 @@ import {
 } from '@/lib/vegasScorecard';
 import { buildBoardGifHtml, shareBoardGifBase64 } from '@/lib/boardGif';
 import { BoardGifRunner } from '@/components/BoardGifRunner';
+import { AnalyzerStepper } from '@/components/AnalyzerStepper';
 
 export type PostGameCardGame = {
   id: string;
@@ -285,6 +286,14 @@ export function PostGameCard({
   extraLabel,
   onExtra,
   onOpenProfile,
+  analyzing = false,
+  curPly = 0,
+  totalMoves = 0,
+  onStepFirst,
+  onStepPrev,
+  onStepNext,
+  onStepLast,
+  onExitAnalyze,
 }: {
   game: PostGameCardGame;
   viewerSeat: 0 | 1 | 'spectator';
@@ -298,6 +307,14 @@ export function PostGameCard({
   extraLabel?: string;
   onExtra?: () => void;
   onOpenProfile?: () => void;
+  analyzing?: boolean;
+  curPly?: number;
+  totalMoves?: number;
+  onStepFirst?: () => void;
+  onStepPrev?: () => void;
+  onStepNext?: () => void;
+  onStepLast?: () => void;
+  onExitAnalyze?: () => void;
 }) {
   const colors = useKoalaColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -424,6 +441,21 @@ export function PostGameCard({
     setGifProgress(0);
     Alert.alert('Export GIF', 'Could not build that GIF. Please try again.');
   };
+
+  if (analyzing) {
+    return (
+      <AnalyzerStepper
+        variant="card"
+        curPly={curPly}
+        totalMoves={totalMoves}
+        onFirst={() => onStepFirst?.()}
+        onPrev={() => onStepPrev?.()}
+        onNext={() => onStepNext?.()}
+        onLast={() => onStepLast?.()}
+        onDone={() => onExitAnalyze?.()}
+      />
+    );
+  }
 
   const exitTournament = (game as unknown as { tournamentMeta?: { slug: string } | null }).tournamentMeta;
 

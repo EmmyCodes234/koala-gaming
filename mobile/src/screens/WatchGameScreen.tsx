@@ -16,6 +16,11 @@ import { PlayerFlair } from '@/components/PlayerFlair';
 import { BadgeArt } from '@/components/BadgeArt';
 import { GameTile } from '@/components/GameTile';
 import { PostGameCard } from '@/components/PostGameCard';
+import { AnalyzerCard } from '@/components/AnalyzerCard';
+import { AnalyzerStepper } from '@/components/AnalyzerStepper';
+import { useInlineAnalyzer } from '@/hooks/useInlineAnalyzer';
+import { buildWatchReplay, type AnalysisTilePlacement } from '@/lib/analyzer';
+import { LETTER_SCORES } from '@/lib/gcg';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'WatchGame'>;
 
@@ -28,9 +33,11 @@ type Seat = {
 };
 type MoveLogItem = {
   turn: number; playerIndex: 0 | 1; playerName: string; avatarUrl: string; coord: string;
-  hookedWord: string; rackStr: string; points: number; totalScore: number; clockSecAfter: number;
+  hookedWord: string; word?: string; rackStr: string; points: number; totalScore: number; clockSecAfter: number;
   kind: string; tilesPlaced?: Array<{ r: number; c: number; letter: string; isBlank?: boolean }>;
   challenged?: boolean; challengeResult?: string;
+  p1ScoreAfter?: number; p2ScoreAfter?: number; p1RackAfter?: string; p2RackAfter?: string;
+  bagLettersAfter?: string[];
 };
 type ChatItem = { id: string; sender: string; handle: string; avatarUrl: string; text: string; time: string; highestBadgeId?: string; isFoundingPlayer?: boolean };
 type GameState = {
@@ -42,7 +49,7 @@ type GameState = {
   viewerCount: number; isBotThinking?: boolean; overtimeMaxSec?: number; incrementSec?: number;
   p1RatingAfter?: number; p2RatingAfter?: number; p1RatingDelta?: number; p2RatingDelta?: number;
   vegasScoring?: boolean; boutMeta?: unknown; tournamentMeta?: { slug: string } | null;
-  rematchGameId?: string;
+  rematchGameId?: string; initialP1Rack?: string; initialP2Rack?: string;
 };
 
 const BONUS_MAP: Record<string, 'TW' | 'DW' | 'TL' | 'DL' | 'STAR'> = {};
@@ -111,6 +118,16 @@ export function WatchGameScreen({ navigation, route }: Props) {
   const prevMovesLenRef = useRef(-1);
   const prevCrowdLenRef = useRef(-1);
   const autoAnalyzerRef = useRef<string | null>(null);
+  const analyzer = useInlineAnalyzer({
+    gameId,
+    totalMoves: game?.moves.length ?? 0,
+    canAnalyze: Boolean(game && !game.vegasScoring && !game.boutMeta),
+    watchMode: true,
+  });
+  const watchReplay = useMemo(() => {
+    if (!game) return null;
+    return buildWatchReplay(game, analyzer.analyzing ? analyzer.viewPly : null, game.lastWordKeys);
+  }, [game, analyzer.analyzing, analyzer.viewPly]);
 
   const load = useCallback(async () => {
     try {
@@ -129,20 +146,16 @@ export function WatchGameScreen({ navigation, route }: Props) {
     return () => clearInterval(t);
   }, [load]);
 
-  // Web parity: auto-open Analyzer on finished matches when the preference
-  // is on (never for Vegas/bout games).
+  // Web parity: auto-open the inline Analyzer on finished matches when the
+  // preference is on (never for Vegas/bout games).
   useEffect(() => {
     if (!game || game.status !== 'done' || !prefs.autoOpenAnalyzer) return;
-    const g = game as unknown as { vegasScoring?: boolean; boutMeta?: unknown };
-    if (g.vegasScoring || g.boutMeta) return;
+    if (game.vegasScoring || game.boutMeta) return;
     if (autoAnalyzerRef.current === game.id) return;
     autoAnalyzerRef.current = game.id;
-    navigation.navigate('Analyzer', {
-      gameId: game.id,
-      watch: true,
-      ply: game.moves.length > 0 ? game.moves.length - 1 : 0,
-    });
-  }, [game?.id, game?.status, game?.moves.length, prefs.autoOpenAnalyzer, navigation]);
+    analyzer.start(game.moves.length > 0 ? game.moves.length - 1 : 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [game?.id, game?.status, game?.moves.length, prefs.autoOpenAnalyzer]);
 
   async function toggleShowRacks() {
     const next = !prefs.showArenaRacks;
@@ -184,8 +197,17 @@ export function WatchGameScreen({ navigation, route }: Props) {
   // Web mobile behaviour: the whole page scrolls, so size by width only.
   const widthCell = Math.max(12, Math.floor((boardW - 12 - 12 - 2) / 15));
   const cellPx = widthCell;
-  const lastSet = useMemo(() => new Set(game?.lastWordKeys ?? []), [game?.lastWordKeys]);
+  const lastSet = useMemo(
+    () => new Set(watchReplay?.lastWordKeys ?? game?.lastWordKeys ?? []),
+    [watchReplay, game?.lastWordKeys],
+  );
   const cols = Array.from({ length: 15 }, (_, i) => String.fromCharCode(65 + i));
+  const activeBoard = watchReplay?.board ?? game?.board ?? {};
+  const analyzerGhostByKey = new Map<string, AnalysisTilePlacement>();
+  if (analyzer.analyzing && analyzer.pinnedIdx !== null) {
+    const cand = analyzer.candidates[analyzer.pinnedIdx];
+    if (cand) for (const tp of cand.tilesPlaced) analyzerGhostByKey.set(`${tp.r},${tp.c}`, tp);
+  }
 
   async function sendChat() {
     const text = chatText.trim();
@@ -207,9 +229,24 @@ export function WatchGameScreen({ navigation, route }: Props) {
 
   const renderCell = (r: number, c: number) => {
     const key = `${r},${c}`;
-    const tile = game?.board?.[key];
+    const committed = activeBoard[key];
+    const ghost = analyzer.analyzing ? analyzerGhostByKey.get(key) : undefined;
+    const tile = committed ?? (ghost ? {
+      letter: ghost.letter,
+      points: ghost.isBlank ? 0 : (LETTER_SCORES[ghost.letter.toUpperCase()] ?? 0),
+      isBlank: ghost.isBlank,
+      locked: false,
+    } : undefined);
+    const ghostOnly = !committed && Boolean(ghost);
+    const sharedBest = Boolean(ghost && committed && ghost.letter.toUpperCase() === committed.letter.toUpperCase());
+    const conflict = Boolean(ghost && committed && ghost.letter.toUpperCase() !== committed.letter.toUpperCase());
     const bonus = BONUS_MAP[key];
-    const isLast = lastSet.has(key);
+    const isLast = !ghostOnly && lastSet.has(key);
+    const tileColorsNow = ghostOnly
+      ? { bg: tileColors.draftBg, border: tileColors.draftBorder, edge: tileColors.draftEdge, text: tileColors.draftText }
+      : isLast && prefs.highlightLastMove
+        ? { bg: tileColors.goldBg, border: tileColors.goldBorder, edge: tileColors.goldEdge, text: tileColors.goldText }
+        : { bg: tileMeta.bg, border: tileMeta.border, edge: tileMeta.border, text: tileMeta.text };
     return (
       <View
         key={key}
@@ -224,16 +261,22 @@ export function WatchGameScreen({ navigation, route }: Props) {
               styles.boardTile,
               tile.isBlank ? styles.tileRound : styles.tileSquare,
               {
-                backgroundColor: isLast && prefs.highlightLastMove ? tileColors.goldBg : tileMeta.bg,
-                borderColor: isLast && prefs.highlightLastMove ? tileColors.goldBorder : tileMeta.border,
-                borderBottomColor: isLast && prefs.highlightLastMove ? tileColors.goldEdge : tileMeta.border,
+                backgroundColor: tileColorsNow.bg,
+                borderColor: tileColorsNow.border,
+                borderBottomColor: tileColorsNow.edge,
               },
             ]}
           >
-            <Text style={{ fontFamily: fonts.extraBold, fontSize: Math.max(9, cellPx * 0.44), color: isLast && prefs.highlightLastMove ? tileColors.goldText : tileMeta.text, lineHeight: Math.max(10, cellPx * 0.46) }}>
+            <Text style={{ fontFamily: fonts.extraBold, fontSize: Math.max(9, cellPx * 0.44), color: tileColorsNow.text, lineHeight: Math.max(10, cellPx * 0.46) }}>
               {tile.letter}
             </Text>
-            {!tile.isBlank ? <Text style={[styles.tilePoints, { color: isLast && prefs.highlightLastMove ? tileColors.goldText : tileMeta.text }]}>{tile.points}</Text> : null}
+            {!tile.isBlank ? <Text style={[styles.tilePoints, { color: tileColorsNow.text }]}>{tile.points}</Text> : null}
+            {sharedBest ? <View style={styles.sharedRing} pointerEvents="none" /> : null}
+            {conflict && ghost ? (
+              <View style={styles.conflictBadge} pointerEvents="none">
+                <Text style={styles.conflictBadgeText}>{ghost.letter}</Text>
+              </View>
+            ) : null}
           </View>
         ) : bonus === 'STAR' ? (
           <StarIcon size={cellPx * 0.52} color="#5C1B1B" />
@@ -266,7 +309,13 @@ export function WatchGameScreen({ navigation, route }: Props) {
     { seat: 1 as const, player: game.playerTwo, label: '2nd' },
   ];
 
-  const unseen = game.unseenLetters ?? [];
+  const unseen = watchReplay?.bagLetters ?? game.unseenLetters ?? [];
+  // Rack geometry: fixed label column + 7-tile row sized to always fit the
+  // phone width, with both rows sharing the same centered ruler width.
+  const rackLabelW = Math.min(128, Math.max(96, Math.floor(boardW * 0.30)));
+  const rackGap = 4;
+  const rackTileSize = Math.min(32, Math.max(18, Math.floor((boardW - rackLabelW - 8 - rackGap * 6) / 7)));
+  const rackRulerW = rackLabelW + 8 + rackTileSize * 7 + rackGap * 6;
   const bagDisplay = (() => {
     const sorted = [...unseen].sort((a, b) => {
       if (a === '?' && b !== '?') return -1;
@@ -291,6 +340,8 @@ export function WatchGameScreen({ navigation, route }: Props) {
     if (parent?.navigate) parent.navigate('Watch', { screen: 'WatchList' });
     else navigation.popToTop();
   };
+  const playedAnalyzerMove = game.moves[analyzer.curPly] ?? game.moves[analyzer.curPly - 1] ?? null;
+  const startInlineAnalyze = () => analyzer.start(game.moves.length);
 
   return (
     <ScrollView
@@ -315,7 +366,9 @@ export function WatchGameScreen({ navigation, route }: Props) {
 
         <View style={styles.hudGrid}>
           {seats.map(({ seat, player: pl, label }) => {
-            const isTurn = game.status === 'live' && game.turnIndex === seat;
+            const activeSeat = watchReplay?.activeSeat ?? game.turnIndex;
+            const isTurn = game.status === 'live' && activeSeat === seat;
+            const shownScore = watchReplay ? (seat === 0 ? watchReplay.p1Score : watchReplay.p2Score) : pl.score;
             const avatar = resolveAvatar(pl.avatarUrl);
             return (
               <View key={seat} style={[styles.hudCard, isTurn ? styles.hudActive : styles.hudIdle]}>
@@ -332,7 +385,7 @@ export function WatchGameScreen({ navigation, route }: Props) {
                   </View>
                 </View>
                 <View style={styles.hudScoreRow}>
-                  <View style={styles.hudScore}><Text style={styles.hudScoreText}>{pl.score}</Text></View>
+                  <View style={styles.hudScore}><Text style={styles.hudScoreText}>{shownScore}</Text></View>
                   <View style={styles.hudClock}><Text style={styles.hudClockText}>{formatClock(pl.clockSec, game.overtimeMaxSec)}</Text></View>
                 </View>
               </View>
@@ -379,32 +432,33 @@ export function WatchGameScreen({ navigation, route }: Props) {
             ) : null}
             {game.status === 'done' || prefs.showArenaRacks ? (
               seats.map(({ seat, player: pl }) => {
-                const isActive = game.status === 'live' && game.turnIndex === seat;
+                const isActive = game.status === 'live' && !watchReplay?.isHistorical && watchReplay?.activeSeat === seat;
+                const rack = watchReplay ? (seat === 0 ? watchReplay.p1Rack : watchReplay.p2Rack) : pl.rack;
                 return (
-                  <View key={seat} style={styles.rackLine}>
+                  <View key={seat} style={[styles.rackLine, { width: rackRulerW }]}>
                     <Pressable
-                      style={styles.rackLabelWrap}
+                      style={[styles.rackLabelWrap, { width: rackLabelW }]}
                       onPress={pl.botId ? undefined : () => navigation.navigate('PublicProfile', { handle: pl.handle })}
                       disabled={!!pl.botId}
                     >
                       <PlayerAvatar src={resolveAvatar(pl.avatarUrl)} name={pl.name} size={18} />
                       <Text numberOfLines={1} style={[styles.rackLabel, isActive && styles.rackLabelActive]}>{pl.name}</Text>
                     </Pressable>
-                    <View style={[styles.rackRow, !isActive && styles.rackRowDim]}>
-                      {(pl.rack ?? []).length === 0 ? (
+                    <View style={[styles.rackRow, { gap: rackGap, minHeight: rackTileSize }, !isActive && styles.rackRowDim]}>
+                      {(rack ?? []).length === 0 ? (
                         <Text style={styles.rackEmpty}>–</Text>
                       ) : (
-                        (pl.rack ?? []).map((t) => (
+                        (rack ?? []).map((t) => (
                           <GameTile
                             key={t.id}
                             tileStyle={prefs.tileStyle}
-                            size={32}
+                            size={rackTileSize}
                             letter={t.letter}
                             points={t.points}
                             blankGlyph="?"
                             radius={7}
-                            letterSize={13}
-                            pointsSize={7}
+                            letterSize={Math.min(13, Math.max(11, Math.round(rackTileSize * 0.42)))}
+                            pointsSize={rackTileSize >= 26 ? 7 : 6}
                           />
                         ))
                       )}
@@ -438,26 +492,65 @@ export function WatchGameScreen({ navigation, route }: Props) {
             canAnalyze={!game.boutMeta && !game.vegasScoring}
             exitLabel="Exit"
             onExit={handleExitWatch}
-            onStartAnalyze={() => navigation.navigate('Analyzer', { gameId: game.id, watch: true, ply: game.moves.length })}
+            onStartAnalyze={startInlineAnalyze}
+            analyzing={analyzer.analyzing}
+            curPly={analyzer.curPly}
+            totalMoves={game.moves.length}
+            onStepFirst={analyzer.stepFirst}
+            onStepPrev={analyzer.stepPrev}
+            onStepNext={analyzer.stepNext}
+            onStepLast={analyzer.stepLast}
+            onExitAnalyze={analyzer.exit}
           />
         ) : null}
 
         {game.status !== 'done' ? (
-          <View style={styles.watchActionRow}>
-            {!(game.boutMeta || game.vegasScoring) ? (
+          analyzer.analyzing ? (
+            <AnalyzerStepper
+              variant="row"
+              curPly={analyzer.curPly}
+              totalMoves={game.moves.length}
+              onFirst={analyzer.stepFirst}
+              onPrev={analyzer.stepPrev}
+              onNext={analyzer.stepNext}
+              onLast={analyzer.stepLast}
+              onDone={analyzer.exit}
+              atLiveTail={analyzer.viewPly === null}
+            />
+          ) : (
+            <View style={styles.watchActionRow}>
+              {!(game.boutMeta || game.vegasScoring) ? (
+                <Pressable
+                  style={({ pressed }) => [styles.watchAnalyzeBtn, pressed && styles.watchActionPressed]}
+                  onPress={startInlineAnalyze}
+                >
+                  <Text style={styles.watchAnalyzeText}>Analyze</Text>
+                </Pressable>
+              ) : null}
               <Pressable
-                style={({ pressed }) => [styles.watchAnalyzeBtn, pressed && styles.watchActionPressed]}
-                onPress={() => navigation.navigate('Analyzer', { gameId: game.id, watch: true, ply: game.moves.length })}
+                style={({ pressed }) => [styles.watchExitBtn, pressed && styles.watchActionPressed]}
+                onPress={handleExitWatch}
               >
-                <Text style={styles.watchAnalyzeText}>Analyze</Text>
+                <Text style={styles.watchExitText}>Exit</Text>
               </Pressable>
-            ) : null}
-            <Pressable
-              style={({ pressed }) => [styles.watchExitBtn, pressed && styles.watchActionPressed]}
-              onPress={handleExitWatch}
-            >
-              <Text style={styles.watchExitText}>Exit</Text>
-            </Pressable>
+            </View>
+          )
+        ) : null}
+
+        {analyzer.analyzing ? (
+          <View style={styles.analyzerWrap}>
+            <AnalyzerCard
+              candidates={analyzer.candidates}
+              loading={analyzer.loading}
+              error={analyzer.error}
+              pinnedIdx={analyzer.pinnedIdx}
+              playedMove={playedAnalyzerMove}
+              deepMode={analyzer.deepMode}
+              simIterations={analyzer.meta.simIterations}
+              endgameSolved={analyzer.meta.endgameSolved}
+              onToggleDeep={() => analyzer.setDeepMode((v) => !v)}
+              onSelect={(idx) => analyzer.setPinnedIdx((prev) => (prev === idx ? null : idx))}
+            />
           </View>
         ) : null}
 
@@ -484,7 +577,9 @@ export function WatchGameScreen({ navigation, route }: Props) {
           {tab === 'moves' ? (
             <View>
               <View style={styles.movesHeader}>
-                <Text style={styles.movesTitle}>Turn {game.turnCount}</Text>
+                <Text style={styles.movesTitle}>
+                  {analyzer.analyzing ? `Turn ${analyzer.curPly} of ${game.moves.length}` : `Turn ${game.turnCount}`}
+                </Text>
                 <Pressable onPress={() => setDetailedLog((v) => !v)}>
                   <Text style={styles.movesToggle}>{detailedLog ? 'Hide details' : 'Show details'}</Text>
                 </Pressable>
@@ -697,10 +792,10 @@ function makeStyles(colors: ThemeColors) {
   rackHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   rackHeaderLabel: { color: colors.muted, fontSize: 11, fontFamily: fonts.medium },
   rackLine: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'center' },
-  rackLabelWrap: { width: 128, flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  rackLabelWrap: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
   rackLabel: { flex: 1, minWidth: 0, color: colors.muted, fontSize: 11, fontFamily: fonts.medium },
   rackLabelActive: { color: colors.ink, fontFamily: fonts.bold },
-  rackRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  rackRow: { flexDirection: 'row', alignItems: 'center' },
   rackRowDim: { opacity: 0.7 },
   rackEmpty: { color: colors.muted2, fontSize: 11, fontFamily: fonts.medium },
   rematchBanner: {
@@ -726,6 +821,16 @@ function makeStyles(colors: ThemeColors) {
   },
   watchExitText: { color: colors.skyInk, fontSize: 12, fontFamily: fonts.bold },
   watchActionPressed: { backgroundColor: 'rgba(59,120,168,0.1)' },
+  analyzerWrap: { marginTop: 10 },
+  sharedRing: {
+    position: 'absolute', left: 1, right: 1, top: 1, bottom: 1,
+    borderWidth: 2, borderColor: colors.emerald, borderRadius: 3,
+  },
+  conflictBadge: {
+    position: 'absolute', right: 0, top: 0, minWidth: 14, height: 14, borderRadius: 7,
+    backgroundColor: colors.emerald, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2,
+  },
+  conflictBadgeText: { color: '#ffffff', fontSize: 6.5, fontFamily: fonts.extraBold },
 
   tabsBar: { flexDirection: 'row', gap: 4, borderRadius: 10, backgroundColor: colors.rail, padding: 4, marginTop: 10 },
   tabBtn: { flex: 1, flexDirection: 'row', borderRadius: 8, paddingVertical: 7, alignItems: 'center', justifyContent: 'center', gap: 4 },

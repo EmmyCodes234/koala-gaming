@@ -39,7 +39,11 @@ import { PlayerFlair } from '@/components/PlayerFlair';
 import { BadgeArt } from '@/components/BadgeArt';
 import { GameTile } from '@/components/GameTile';
 import { PostGameCard } from '@/components/PostGameCard';
+import { AnalyzerCard } from '@/components/AnalyzerCard';
 import { BOTS } from '@/lib/bots';
+import { LETTER_SCORES } from '@/lib/gcg';
+import { buildGameRoomReplay, type AnalysisTilePlacement } from '@/lib/analyzer';
+import { useInlineAnalyzer } from '@/hooks/useInlineAnalyzer';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Game'>;
 
@@ -274,7 +278,7 @@ export function GameScreen({ navigation, route }: Props) {
   const hiddenInputRef = useRef<any>(null);
   const typeHandledRef = useRef<{ k: string; t: number }>({ k: '', t: 0 });
 
-  const doneNavRef = useRef(false);
+  const doneNavRef = useRef<string>('');
   const [newBadges, setNewBadges] = useState<Array<{ badgeId: string; earnedAt: number }>>([]);
   const badgesClaimedRef = useRef<string>('');
   const timeoutCheckRef = useRef<string>('');
@@ -291,6 +295,12 @@ export function GameScreen({ navigation, route }: Props) {
   const serverMyRackRef = useRef<RackTile[]>([]);
 
   const mySeat: 0 | 1 | null = game && game.viewerSeat !== 'spectator' ? game.viewerSeat : null;
+  const analyzer = useInlineAnalyzer({
+    gameId,
+    totalMoves: game?.moves.length ?? 0,
+    canAnalyze: Boolean(game && !game.vegasScoring && !game.boutMeta),
+    watchMode: false,
+  });
   const serverMyRack: RackTile[] = useMemo(() => {
     if (!game || mySeat === null) return [];
     return mySeat === 1 ? game.playerTwo.rack : game.playerOne.rack;
@@ -331,15 +341,18 @@ export function GameScreen({ navigation, route }: Props) {
   }, [gameId]);
 
   // Finished games stay in the room and show the web PostGameCard below the
-  // rack (web parity). autoOpenAnalyzer still jumps straight to analysis, but
-  // never for Vegas/bout games.
+  // rack. autoOpenAnalyzer enters the inline web-style analyzer in the same
+  // room (never for Vegas/bout games).
   useEffect(() => {
-    if (!game || game.status !== 'done' || doneNavRef.current) return;
-    if (!(prefs.autoOpenAnalyzer && !game.vegasScoring && !game.boutMeta)) return;
-    doneNavRef.current = true;
-    const t = setTimeout(() => navigation.replace('Analyzer', { gameId }), 700);
-    return () => clearTimeout(t);
-  }, [game?.status, game?.vegasScoring, game?.boutMeta, gameId, navigation, prefs.autoOpenAnalyzer]);
+    if (!game || game.status !== 'done' || !prefs.autoOpenAnalyzer) return;
+    if (game.vegasScoring || game.boutMeta) return;
+    if (doneNavRef.current === game.id) return;
+    doneNavRef.current = game.id;
+    const total = game.moves.length;
+    const myRack = mySeat === 0 ? game.playerOne.rack : mySeat === 1 ? game.playerTwo.rack : [];
+    analyzer.start(total > 0 && myRack.length === 0 ? total - 1 : total);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [game?.id, game?.status, game?.vegasScoring, game?.boutMeta, prefs.autoOpenAnalyzer, mySeat]);
 
   // Award/sync stat badges for this finished game (web PlayerRoomClient parity)
   // and feed the post-game "New in your case" strip.
@@ -585,9 +598,16 @@ export function GameScreen({ navigation, route }: Props) {
     !lastMove.challenged && lastMove.playerIndex !== mySeat,
   );
 
+  const replay = useMemo(() => {
+    if (!game || !analyzer.analyzing || analyzer.viewPly === null) return null;
+    // Web parity: at the live/final ply the room shows its current state.
+    if (analyzer.viewPly >= game.moves.length) return null;
+    return buildGameRoomReplay(game, analyzer.viewPly);
+  }, [game, analyzer.analyzing, analyzer.viewPly]);
+
   const displayedRack = useMemo(
-    () => buildRackSlots(localRack ?? serverMyRack, drafted),
-    [localRack, serverMyRack, drafted],
+    () => (replay ? replay.rackTiles : buildRackSlots(localRack ?? serverMyRack, drafted)),
+    [replay, localRack, serverMyRack, drafted],
   );
   displayedLenRef.current = displayedRack.length;
 
@@ -610,10 +630,13 @@ export function GameScreen({ navigation, route }: Props) {
     for (const d of drafted) m.set(`${d.r},${d.c}`, d);
     return m;
   }, [drafted]);
-  const lastSet = useMemo(() => new Set(game?.lastWordKeys ?? []), [game?.lastWordKeys]);
+  const lastSet = useMemo(
+    () => new Set(replay ? replay.lastWordKeys : game?.lastWordKeys ?? []),
+    [replay, game?.lastWordKeys],
+  );
 
   const bagDisplay = useMemo(() => {
-    const source = game?.unseenLetters ?? [];
+    const source = replay ? replay.bagLetters : game?.unseenLetters ?? [];
     let vowels = 0, consonants = 0, blanks = 0;
     for (const ch of source) {
       if (ch === '?') blanks++;
@@ -621,7 +644,7 @@ export function GameScreen({ navigation, route }: Props) {
       else consonants++;
     }
     return { count: source.length, groups: groupAlphabetical(source), vowels, consonants, blanks };
-  }, [game?.unseenLetters]);
+  }, [replay, game?.unseenLetters]);
 
   const isCellOccupied = useCallback(
     (r: number, c: number) => Boolean(game?.board?.[`${r},${c}`]) || draftedByKey.has(`${r},${c}`),
@@ -1222,6 +1245,12 @@ export function GameScreen({ navigation, route }: Props) {
     );
   }
 
+  const startInlineAnalyze = () => {
+    const total = game.moves.length;
+    const myRack = mySeat === 0 ? game.playerOne.rack : mySeat === 1 ? game.playerTwo.rack : [];
+    analyzer.start(total > 0 && myRack.length === 0 ? total - 1 : total);
+  };
+  const playedAnalyzerMove = game.moves[analyzer.curPly] ?? game.moves[analyzer.curPly - 1] ?? null;
   const seats: Array<{ seat: 0 | 1; player: Seat; isSelf: boolean; turnLabel: string }> = [
     { seat: 0, player: game.playerOne, isSelf: mySeat === 0, turnLabel: '1st' },
     { seat: 1, player: game.playerTwo, isSelf: mySeat === 1, turnLabel: '2nd' },
@@ -1231,16 +1260,30 @@ export function GameScreen({ navigation, route }: Props) {
   const playMoves = game.moves.filter((m) => m.kind === 'play').length;
   const cols = Array.from({ length: 15 }, (_, i) => String.fromCharCode(65 + i));
   const displayCols = boardFlipped ? [...cols].reverse() : cols;
+  const activeBoard = replay ? replay.board : game.board;
+  const analyzerGhostByKey = new Map<string, AnalysisTilePlacement>();
+  if (analyzer.analyzing && analyzer.pinnedIdx !== null) {
+    const cand = analyzer.candidates[analyzer.pinnedIdx];
+    if (cand) for (const tp of cand.tilesPlaced) analyzerGhostByKey.set(`${tp.r},${tp.c}`, tp);
+  }
 
   const renderCell = (displayR: number, displayC: number) => {
     const r = boardFlipped ? 14 - displayR : displayR;
     const c = boardFlipped ? 14 - displayC : displayC;
     const key = `${r},${c}`;
-    const committed = game.board[key];
-    const draft = draftedByKey.get(key);
+    const committed = activeBoard[key];
+    const ghost = analyzer.analyzing ? analyzerGhostByKey.get(key) : undefined;
+    const draft = analyzer.analyzing ? undefined : draftedByKey.get(key);
     const bonus = BONUS_MAP[key];
-    const showTile = draft ?? committed;
-    const isDraft = Boolean(draft);
+    const isGhostOnly = !committed && !draft && Boolean(ghost);
+    const showTile = draft ?? committed ?? (ghost ? {
+      letter: ghost.letter,
+      points: ghost.isBlank ? 0 : (LETTER_SCORES[ghost.letter.toUpperCase()] ?? 0),
+      isBlank: ghost.isBlank,
+    } : undefined);
+    const isDraft = Boolean(draft) || isGhostOnly;
+    const sharedBest = Boolean(ghost && committed && ghost.letter.toUpperCase() === committed.letter.toUpperCase());
+    const conflict = Boolean(ghost && committed && ghost.letter.toUpperCase() !== committed.letter.toUpperCase());
     const isLast = !isDraft && lastSet.has(key);
     const isAim = Boolean(canDraft && aimCell && aimCell.r === r && aimCell.c === c && !committed && !draft);
 
@@ -1268,6 +1311,12 @@ export function GameScreen({ navigation, route }: Props) {
         </Text>
         {!showTile.isBlank && !blindfold ? (
           <Text style={[styles.tilePoints, { color: tileFg }]}>{showTile.points}</Text>
+        ) : null}
+        {sharedBest ? <View style={styles.sharedRing} pointerEvents="none" /> : null}
+        {conflict && ghost ? (
+          <View style={styles.conflictBadge} pointerEvents="none">
+            <Text style={styles.conflictBadgeText}>{ghost.letter}</Text>
+          </View>
         ) : null}
       </View>
     ) : null;
@@ -1443,7 +1492,9 @@ export function GameScreen({ navigation, route }: Props) {
               const isTurn = game.status === 'live' && game.turnIndex === seat;
               const activeBorder = isSelf ? styles.hudActiveSelf : styles.hudActiveOpp;
               const scoreTone = isSelf ? styles.hudScoreSelf : styles.hudScoreOpp;
-              const spread = pl.score - (seat === 0 ? game.playerTwo.score : game.playerOne.score);
+              const shownScore = replay ? (seat === 0 ? replay.p1Score : replay.p2Score) : pl.score;
+              const oppScore = replay ? (seat === 0 ? replay.p2Score : replay.p1Score) : (seat === 0 ? game.playerTwo.score : game.playerOne.score);
+              const spread = shownScore - oppScore;
               const spreadText = spread === 0 ? 'Level' : spread > 0 ? `Spread +${spread}` : `Spread −${Math.abs(spread)}`;
               const spreadOpen = spreadSeat === seat;
               const avatar = resolveAvatar(pl.avatarUrl);
@@ -1487,7 +1538,7 @@ export function GameScreen({ navigation, route }: Props) {
                       style={[styles.hudScore, scoreTone, game.status === 'done' && styles.hudScoreWide]}
                       onPress={() => setSpreadSeat((s) => (s === seat ? null : seat))}
                     >
-                      <Text style={[styles.hudScoreText, scoreTone]}>{spreadOpen ? spreadText : pl.score}</Text>
+                      <Text style={[styles.hudScoreText, scoreTone]}>{spreadOpen ? spreadText : shownScore}</Text>
                     </Pressable>
                     {game.status !== 'done' ? (
                       <ClockPill
@@ -1607,7 +1658,12 @@ export function GameScreen({ navigation, route }: Props) {
           {/* Woogles Rack Row: Recall + 7-slot grid + Shuffle (web) */}
           <View style={styles.rackRow}>
             <Pressable
-              style={({ pressed }) => [styles.rackSideBtn, { width: rackSide, height: rackSide }, pressed && styles.rackSideBtnPressed]}
+              disabled={analyzer.analyzing}
+              style={({ pressed }) => [
+                styles.rackSideBtn, { width: rackSide, height: rackSide },
+                analyzer.analyzing && { opacity: 0.4 },
+                pressed && styles.rackSideBtnPressed,
+              ]}
               onPress={handleRecall}
               accessibilityLabel="Recall all drafted tiles"
             >
@@ -1617,7 +1673,12 @@ export function GameScreen({ navigation, route }: Props) {
               {Array.from({ length: 7 }, (_, idx) => renderRackSlot(idx))}
             </View>
             <Pressable
-              style={({ pressed }) => [styles.rackSideBtn, { width: rackSide, height: rackSide }, pressed && styles.rackSideBtnPressed]}
+              disabled={analyzer.analyzing}
+              style={({ pressed }) => [
+                styles.rackSideBtn, { width: rackSide, height: rackSide },
+                analyzer.analyzing && { opacity: 0.4 },
+                pressed && styles.rackSideBtnPressed,
+              ]}
               onPress={handleShuffle}
               accessibilityLabel="Shuffle rack"
             >
@@ -1643,12 +1704,20 @@ export function GameScreen({ navigation, route }: Props) {
               canAnalyze={!game.vegasScoring && !game.boutMeta}
               exitLabel={game.boutMeta ? 'Back to bout' : 'Exit'}
               onExit={handleExitGame}
-              onStartAnalyze={() => navigation.navigate('Analyzer', { gameId: game.id })}
+              onStartAnalyze={startInlineAnalyze}
               onRematch={rematchAvailable ? handleRematch : undefined}
               rematchLabel={rematchLabel}
               extraLabel={nextLadderBot ? `Next: ${nextLadderBot.name} →` : undefined}
               onExtra={nextLadderBot ? handleChallengeNextBot : undefined}
               onOpenProfile={() => navigation.navigate('Profile')}
+              analyzing={analyzer.analyzing}
+              curPly={analyzer.curPly}
+              totalMoves={game.moves.length}
+              onStepFirst={analyzer.stepFirst}
+              onStepPrev={analyzer.stepPrev}
+              onStepNext={analyzer.stepNext}
+              onStepLast={analyzer.stepLast}
+              onExitAnalyze={analyzer.exit}
             />
           ) : (
           <>
@@ -1809,6 +1878,23 @@ export function GameScreen({ navigation, route }: Props) {
             <Text style={styles.backCardText}>Back to lobby</Text>
           </Pressable>
 
+          {analyzer.analyzing ? (
+            <View style={styles.analyzerDeckWrap}>
+              <AnalyzerCard
+                candidates={analyzer.candidates}
+                loading={analyzer.loading}
+                error={analyzer.error}
+                pinnedIdx={analyzer.pinnedIdx}
+                playedMove={playedAnalyzerMove}
+                deepMode={analyzer.deepMode}
+                simIterations={analyzer.meta.simIterations}
+                endgameSolved={analyzer.meta.endgameSolved}
+                onToggleDeep={() => analyzer.setDeepMode((v) => !v)}
+                onSelect={(idx) => analyzer.setPinnedIdx((prev) => (prev === idx ? null : idx))}
+              />
+            </View>
+          ) : null}
+
           <View style={styles.deckCard}>
             <View style={styles.tabsBar}>
               {([['moves', 'Moves'], ['chat', `Chat (${game.playerChat.length})`], ['notes', 'Notes']] as const).map(([id, label]) => (
@@ -1829,7 +1915,9 @@ export function GameScreen({ navigation, route }: Props) {
             {mobileTab === 'moves' ? (
               <View style={{ marginTop: 12 }}>
                 <View style={styles.movesHeader}>
-                  <Text style={styles.movesTitle}>Turn {game.turnCount}</Text>
+                  <Text style={styles.movesTitle}>
+                    {analyzer.analyzing ? `Turn ${analyzer.curPly} of ${game.moves.length}` : `Turn ${game.turnCount}`}
+                  </Text>
                   <Pressable onPress={() => setDetailedLog((v) => !v)}>
                     <Text style={styles.movesToggle}>{detailedLog ? 'Detailed' : 'Compact'}</Text>
                   </Pressable>
@@ -2324,6 +2412,16 @@ function makeStyles(colors: ThemeColors) {
   infoLine: { color: colors.ink, fontSize: 12.5, fontFamily: fonts.bold },
   infoSub: { color: colors.muted, fontSize: 11, fontFamily: fonts.regular, marginTop: 2 },
 
+  analyzerDeckWrap: { marginTop: 12 },
+  sharedRing: {
+    position: 'absolute', left: 1, right: 1, top: 1, bottom: 1,
+    borderWidth: 2, borderColor: colors.emerald, borderRadius: 3,
+  },
+  conflictBadge: {
+    position: 'absolute', right: 0, top: 0, minWidth: 14, height: 14, borderRadius: 7,
+    backgroundColor: colors.emerald, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2,
+  },
+  conflictBadgeText: { color: '#ffffff', fontSize: 6.5, fontFamily: fonts.extraBold },
   deckCard: {
     marginTop: 10, borderRadius: 14, borderWidth: 1, borderColor: colors.line,
     backgroundColor: colors.surface, padding: 14,
