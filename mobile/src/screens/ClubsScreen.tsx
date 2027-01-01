@@ -1,6 +1,6 @@
 import React, { useCallback, useState, useMemo } from 'react';
 import {
-  View, Text, StyleSheet, Pressable, ScrollView, TextInput, Image, ActivityIndicator, KeyboardAvoidingView, Platform,
+  View, Text, StyleSheet, Pressable, ScrollView, TextInput, KeyboardAvoidingView, Platform,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,10 +8,13 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/RootNavigator';
 import { API_BASE, apiFetch, getCachedApi } from '@/api/client';
 import { useAuth } from '@/auth/AuthContext';
-import { colors, fonts } from '@/theme/tokens';
+import { fonts } from '@/theme/tokens';
 import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import { AppHeader } from '@/components/AppHeader';
-import { CheckIcon } from '@/components/UiIcons';
+import { KoalaButton } from '@/components/KoalaButton';
+import { ClubhouseArt, SearchGlyph } from '@/components/ClubGlyphs';
+import { ArrowRightIcon, ClockTileIcon, XIcon } from '@/components/TileIcons';
+import { LockIcon } from '@/components/UiIcons';
 import { Image as ExpoImage } from 'expo-image';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ClubsList'>;
@@ -53,7 +56,7 @@ export function resolveClubLogo(club: Club): string | undefined {
 function Crest({ club, size = 48 }: { club: Club; size?: number }) {
   const a = ACCENTS[club.accent] ?? ACCENTS.gold;
   const logo = resolveClubLogo(club);
-  const radius = size >= 64 ? 22 : 16;
+  const radius = size >= 64 ? 20 : 15;
   const [failed, setFailed] = useState(false);
   React.useEffect(() => { setFailed(false); }, [logo]);
   if (logo && !failed) {
@@ -96,6 +99,7 @@ export function ClubsScreen({ navigation }: Props) {
   const [clubs, setClubs] = useState<Club[]>(() => bootAll?.clubs ?? []);
   const [myClubs, setMyClubs] = useState<Club[]>(() => bootMine?.clubs ?? []);
   const [loading, setLoading] = useState(() => !bootAll);
+  const [query, setQuery] = useState('');
 
   const load = useCallback(async () => {
     const [all, mine] = await Promise.all([
@@ -111,6 +115,16 @@ export function ClubsScreen({ navigation }: Props) {
     useCallback(() => { void load(); }, [load]),
   );
 
+  const filteredClubs = useMemo(() => {
+    const term = query.trim().toLowerCase();
+    if (!term) return clubs;
+    return clubs.filter((c) =>
+      [c.name, c.city, c.ownerHandle, c.motto, c.description, c.meetingRhythm, c.defaults.dictionary]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(term)),
+    );
+  }, [clubs, query]);
+
   const clubCard = (club: Club, mine: boolean) => {
     const a = ACCENTS[club.accent] ?? ACCENTS.gold;
     return (
@@ -120,92 +134,199 @@ export function ClubsScreen({ navigation }: Props) {
         onPress={() => navigation.navigate('ClubDetail', { slug: club.slug })}
       >
         <View style={styles.clubCardTop}>
-          <Crest club={club} />
+          <Crest club={club} size={52} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <View style={styles.clubNameRow}>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text numberOfLines={1} style={styles.clubName}>{club.name}</Text>
-                <Text numberOfLines={1} style={styles.clubOwner}>
-                  @{club.ownerHandle}{club.city ? ` · ${club.city}` : ''}
-                </Text>
-              </View>
+              <Text numberOfLines={1} style={styles.clubName}>{club.name}</Text>
               {mine ? (
-                <View style={[styles.mineBadge, { backgroundColor: a.badgeBg }]}>
-                  <Text style={[styles.mineBadgeText, { color: a.badgeText }]}>
+                <View style={[styles.statusPill, { backgroundColor: a.badgeBg }]}>
+                  <View style={[styles.statusDot, { backgroundColor: a.badgeText }]} />
+                  <Text style={[styles.statusPillText, { color: a.badgeText }]}>
                     {club.myStatus === 'pending' ? 'Pending' : 'Joined'}
                   </Text>
                 </View>
               ) : null}
             </View>
+            <Text numberOfLines={1} style={styles.clubOwner}>
+              @{club.ownerHandle}{club.city ? ` · ${club.city}` : ''}
+            </Text>
           </View>
         </View>
+
         {club.motto ? (
-          <Text numberOfLines={1} style={[styles.clubMotto, { marginTop: 12 }]}>“{club.motto}”</Text>
+          <View style={styles.mottoNote}>
+            <Text style={styles.mottoMark}>“</Text>
+            <Text numberOfLines={2} style={styles.mottoText}>{club.motto}</Text>
+          </View>
         ) : null}
+
         {club.description ? (
-          <Text numberOfLines={2} style={[styles.clubDesc, { marginTop: club.motto ? 6 : 12 }]}>{club.description}</Text>
+          <Text numberOfLines={2} style={styles.clubDesc}>{club.description}</Text>
         ) : !club.motto ? (
-          <Text style={[styles.clubDescFallback, { marginTop: 12 }]}>A club room for games that matter.</Text>
+          <Text style={styles.clubDescFallback}>A club room for games that matter.</Text>
         ) : null}
-        <View style={styles.clubChips}>
-          <View style={styles.clubChip}><Text style={styles.clubChipText}>{club.memberCount} member{club.memberCount === 1 ? '' : 's'}</Text></View>
-          <View style={styles.clubChip}><Text style={styles.clubChipText}>{club.defaults.dictionary}</Text></View>
-          <View style={styles.clubChip}><Text style={styles.clubChipText}>{club.defaults.minutesPerSide}+{club.defaults.overtimeMinutes}</Text></View>
-          {club.meetingRhythm ? (
-            <View style={styles.clubChip}><Text style={styles.clubChipText}>{club.meetingRhythm}</Text></View>
-          ) : null}
-          {club.defaults.vegasScoring ? (
-            <View style={[styles.clubChip, { backgroundColor: a.badgeBg }]}>
-              <Text style={[styles.clubChipText, { color: a.badgeText }]}>Vegas</Text>
-            </View>
-          ) : null}
+
+        {(club.meetingRhythm || club.joinMode === 'approval' || club.defaults.vegasScoring) ? (
+          <View style={styles.tagRow}>
+            {club.meetingRhythm ? (
+              <View style={styles.tag}>
+                <ClockTileIcon size={12} color={colors.muted2} />
+                <Text style={styles.tagText}>{club.meetingRhythm}</Text>
+              </View>
+            ) : null}
+            {club.joinMode === 'approval' ? (
+              <View style={styles.tag}>
+                <LockIcon size={11} color={colors.muted2} />
+                <Text style={styles.tagText}>Approval to join</Text>
+              </View>
+            ) : null}
+            {club.defaults.vegasScoring ? (
+              <View style={[styles.vegasTag, { backgroundColor: a.badgeBg }]}>
+                <Text style={[styles.vegasTagText, { color: a.badgeText }]}>Vegas</Text>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+
+        <View style={styles.statBar}>
+          <View style={styles.statCell}>
+            <Text style={styles.statValue}>{club.memberCount}</Text>
+            <Text style={styles.statLabel}>member{club.memberCount === 1 ? '' : 's'}</Text>
+          </View>
+          <View style={styles.statDivider} />
+          <View style={styles.statCell}>
+            <Text style={styles.statValue}>{club.defaults.dictionary}</Text>
+            <Text style={styles.statLabel}>word list</Text>
+          </View>
+          <View style={styles.statDivider} />
+          <View style={styles.statCell}>
+            <Text style={styles.statValue}>
+              {club.defaults.minutesPerSide}<Text style={styles.statValueUnit}> +{club.defaults.overtimeMinutes}</Text>
+            </Text>
+            <Text style={styles.statLabel}>minutes</Text>
+          </View>
         </View>
       </Pressable>
     );
   };
+
+  const skeletonCard = (key: number) => (
+    <View key={key} style={styles.clubCard}>
+      <View style={styles.clubCardTop}>
+        <View style={styles.skeletonCrest} />
+        <View style={{ flex: 1, gap: 8, paddingTop: 4 }}>
+          <View style={[styles.skeletonBar, { width: '56%' }]} />
+          <View style={[styles.skeletonBar, { width: '36%' }]} />
+        </View>
+      </View>
+      <View style={styles.skeletonNote} />
+      <View style={[styles.skeletonBar, { width: '86%', marginTop: 12 }]} />
+      <View style={styles.statBar}>
+        <View style={styles.statCell}><View style={[styles.skeletonBar, { width: 36 }]} /></View>
+        <View style={styles.statDivider} />
+        <View style={styles.statCell}><View style={[styles.skeletonBar, { width: 44 }]} /></View>
+        <View style={styles.statDivider} />
+        <View style={styles.statCell}><View style={[styles.skeletonBar, { width: 40 }]} /></View>
+      </View>
+    </View>
+  );
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <AppHeader navigation={navigation} />
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <View style={styles.column}>
-          <View style={styles.headerBlock}>
+
+          {/* Masthead */}
+          <View style={styles.masthead}>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={styles.eyebrow}>Community</Text>
+              <View style={styles.kickerRow}>
+                <View style={styles.kickerDot} />
+                <Text style={styles.kicker}>The clubhouse</Text>
+              </View>
               <Text style={styles.pageTitle}>Clubs</Text>
               <Text style={styles.pageSub}>
-                A home for your Scrabble people. Meet in one room, play by your house rules, and make it yours.
+                A home for your Scrabble people — house rules, club nights, and a table that&apos;s yours.
               </Text>
             </View>
-            <Pressable
-              style={({ pressed }) => [styles.createClubBtn, pressed && styles.btnPressed2]}
+            <KoalaButton
+              label="New club"
+              compact
               onPress={() => navigation.navigate('CreateClub')}
-            >
-              <Text style={styles.createClubBtnText}>Create a club</Text>
-            </Pressable>
+              style={styles.newClubBtn}
+            />
           </View>
 
           {user && myClubs.length > 0 ? (
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Your clubs</Text>
-              <View style={styles.cardsStack}>
+              <View style={styles.sectionHead}>
+                <Text style={styles.sectionTitle}>Your clubs</Text>
+                <View style={styles.countPill}><Text style={styles.countText}>{myClubs.length}</Text></View>
+              </View>
+              <View style={styles.stack}>
                 {myClubs.map((c) => clubCard(c, true))}
               </View>
             </View>
           ) : null}
 
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Public clubs</Text>
+            <View style={styles.sectionHead}>
+              <Text style={styles.sectionTitle}>{user && myClubs.length > 0 ? 'Discover clubs' : 'Public clubs'}</Text>
+              {!loading && clubs.length > 0 ? (
+                <View style={styles.countPill}><Text style={styles.countText}>{clubs.length}</Text></View>
+              ) : null}
+            </View>
+
+            {!loading && clubs.length > 0 ? (
+              <View style={styles.searchBox}>
+                <SearchGlyph size={15} color={colors.muted} />
+                <TextInput
+                  value={query}
+                  onChangeText={setQuery}
+                  placeholder="Search clubs, cities, word lists"
+                  placeholderTextColor={colors.muted2}
+                  style={styles.searchInput}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  accessibilityLabel="Search clubs"
+                />
+                {query ? (
+                  <Pressable onPress={() => setQuery('')} hitSlop={8} accessibilityLabel="Clear search">
+                    <XIcon size={12} color={colors.muted} />
+                  </Pressable>
+                ) : null}
+              </View>
+            ) : null}
+
             {loading ? (
-              <View style={styles.loadingPanel}><Text style={styles.loadingText}>Loading clubs…</Text></View>
+              <View style={styles.stack}>{[0, 1, 2].map(skeletonCard)}</View>
             ) : clubs.length === 0 ? (
-              <View style={styles.emptyPanel}>
+              <View style={styles.emptyCard}>
+                <ClubhouseArt width={176} height={127} />
                 <Text style={styles.emptyTitle}>No clubs yet</Text>
-                <Text style={styles.emptySub}>Be the first to start one for your club night or friend group.</Text>
+                <Text style={styles.emptySub}>
+                  Start one for your club night or friend group. A name, a motto and a few house rules is all it takes.
+                </Text>
+                <View style={styles.emptyCta}>
+                  <KoalaButton
+                    label="Create the first club"
+                    variant="secondary"
+                    compact
+                    onPress={() => navigation.navigate('CreateClub')}
+                  />
+                </View>
+              </View>
+            ) : filteredClubs.length === 0 ? (
+              <View style={styles.emptyCard}>
+                <Text style={styles.emptyTitle}>No clubs match “{query.trim()}”</Text>
+                <Text style={styles.emptySub}>Try a club name, a city, or a word list like CSW24.</Text>
+                <Pressable onPress={() => setQuery('')} hitSlop={8} style={styles.emptyLinkWrap}>
+                  <Text style={styles.emptyLink}>Clear search</Text>
+                </Pressable>
               </View>
             ) : (
-              <View style={styles.cardsStack}>
-                {clubs.map((c) => clubCard(c, myClubs.some((m) => m.id === c.id)))}
+              <View style={styles.stack}>
+                {filteredClubs.map((c) => clubCard(c, myClubs.some((m) => m.id === c.id)))}
               </View>
             )}
           </View>
@@ -221,6 +342,13 @@ const ACCENT_OPTIONS = [
   { id: 'sky', label: 'Sky' },
   { id: 'crimson', label: 'Crimson' },
   { id: 'slate', label: 'Slate' },
+] as const;
+
+const CHALLENGE_CHOICES = [
+  { value: 'double', label: 'Double' },
+  { value: 'five', label: '5-point' },
+  { value: 'single', label: 'Single' },
+  { value: 'void', label: 'Void' },
 ] as const;
 
 export function CreateClubScreen({ navigation }: CreateProps) {
@@ -300,141 +428,245 @@ export function CreateClubScreen({ navigation }: CreateProps) {
     </View>
   );
 
-  const optionRow = (label: string, value: string, options: Array<{ value: string; label: string }>, onPick: (v: string) => void) => (
-    <View>
-      <Text style={styles.fieldLabel}>{label}</Text>
-      <View style={styles.optionList}>
-        {options.map((o) => {
-          const active = value === o.value;
-          return (
-            <Pressable
-              key={o.value}
-              onPress={() => onPick(o.value)}
-              style={[styles.optionRow, active && styles.optionRowActive]}
-              accessibilityState={active ? { selected: true } : {}}
-            >
-              <Text style={[styles.optionRowText, active ? styles.optionRowTextActive : styles.optionRowTextMuted]}>{o.label}</Text>
-            </Pressable>
-          );
-        })}
+  const choiceTile = (title: string, hint: string, active: boolean, onPress: () => void) => (
+    <Pressable
+      style={[styles.choiceTile, active && styles.choiceTileActive]}
+      onPress={onPress}
+      accessibilityRole="radio"
+      accessibilityState={active ? { selected: true } : {}}
+    >
+      <View style={styles.choiceTileTop}>
+        <Text style={[styles.choiceTileTitle, active && styles.choiceTileTitleActive]}>{title}</Text>
+        <View style={[styles.choiceRadio, active && styles.choiceRadioOn]}>
+          {active ? <View style={styles.choiceRadioDot} /> : null}
+        </View>
       </View>
-    </View>
-  );
-
-  const checkboxRow = (label: string, checked: boolean, onToggle: () => void) => (
-    <Pressable style={styles.checkboxRow} onPress={onToggle} accessibilityRole="checkbox" accessibilityState={{ checked }}>
-      <View style={[styles.checkbox, checked && styles.checkboxOn]}>
-        {checked ? <CheckIcon size={14} color="#181715" /> : null}
-      </View>
-      <Text style={styles.checkboxLabel}>{label}</Text>
+      <Text style={styles.choiceTileHint}>{hint}</Text>
     </Pressable>
   );
+
+  const toggleRow = (label: string, hint: string, checked: boolean, onToggle: () => void) => (
+    <Pressable style={styles.toggleRow} onPress={onToggle} accessibilityRole="switch" accessibilityState={{ checked }}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={styles.toggleLabel}>{label}</Text>
+        <Text style={styles.toggleHint}>{hint}</Text>
+      </View>
+      <View style={[styles.switchTrack, checked && styles.switchTrackOn]}>
+        <View style={[styles.switchKnob, checked && styles.switchKnobOn]} />
+      </View>
+    </Pressable>
+  );
+
+  const accentMeta = ACCENTS[accent] ?? ACCENTS.gold;
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-          <View style={styles.columnNarrow}>
-            <Pressable onPress={() => navigation.goBack()} hitSlop={8} style={styles.backRow}>
-              <Text style={styles.backLink}>← Clubs</Text>
+          <View style={styles.column}>
+
+            <Pressable onPress={() => navigation.goBack()} hitSlop={8} style={styles.backPill}>
+              <View style={{ transform: [{ rotate: '180deg' }] }}>
+                <ArrowRightIcon size={12} color={colors.ink2} />
+              </View>
+              <Text style={styles.backPillText}>Clubs</Text>
             </Pressable>
-            <Text style={styles.eyebrow}>Clubs</Text>
+
+            <View style={styles.kickerRow}>
+              <View style={styles.kickerDot} />
+              <Text style={styles.kicker}>Start a clubhouse</Text>
+            </View>
             <Text style={styles.pageTitle}>Create a club</Text>
             <Text style={styles.pageSub}>
               A permanent room for your club night, team, or friend group. Give it a name your members will be proud of.
             </Text>
 
+            {/* Live preview */}
+            <Text style={styles.previewLabel}>Live preview</Text>
+            <View style={[styles.previewCard, { borderColor: accentMeta.ring }]}>
+              <View style={styles.clubCardTop}>
+                <View style={[styles.previewCrest, { backgroundColor: accentMeta.soft, borderColor: accentMeta.ring }]}>
+                  <Text style={[styles.previewCrestText, { color: accentMeta.text }]}>
+                    {clubInitials(name.trim() || 'Your club')}
+                  </Text>
+                </View>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text numberOfLines={1} style={styles.clubName}>{name.trim() || 'Your club name'}</Text>
+                  <Text numberOfLines={1} style={styles.clubOwner}>
+                    @{user?.handle ?? 'you'}{city.trim() ? ` · ${city.trim()}` : ''}
+                  </Text>
+                </View>
+              </View>
+              <View style={styles.mottoNote}>
+                <Text style={styles.mottoMark}>“</Text>
+                <Text numberOfLines={2} style={[styles.mottoText, !motto.trim() && styles.mottoPlaceholder]}>
+                  {motto.trim() || 'Play sharp. Play fair.'}
+                </Text>
+              </View>
+              {meetingRhythm.trim() ? (
+                <View style={styles.tagRow}>
+                  <View style={styles.tag}>
+                    <ClockTileIcon size={12} color={colors.muted2} />
+                    <Text style={styles.tagText}>{meetingRhythm.trim()}</Text>
+                  </View>
+                </View>
+              ) : null}
+              <View style={styles.statBar}>
+                <View style={styles.statCell}>
+                  <Text style={styles.statValue}>1</Text>
+                  <Text style={styles.statLabel}>member</Text>
+                </View>
+                <View style={styles.statDivider} />
+                <View style={styles.statCell}>
+                  <Text style={styles.statValue}>{dictionary}</Text>
+                  <Text style={styles.statLabel}>word list</Text>
+                </View>
+                <View style={styles.statDivider} />
+                <View style={styles.statCell}>
+                  <Text style={styles.statValue}>
+                    {minutesPerSide || '0'}<Text style={styles.statValueUnit}> +{overtimeMinutes || '0'}</Text>
+                  </Text>
+                  <Text style={styles.statLabel}>minutes</Text>
+                </View>
+              </View>
+            </View>
+
+            {/* The basics */}
             <View style={styles.formCard}>
+              <Text style={styles.formSectionTitle}>The basics</Text>
               {field('Club name', name, setName, { placeholder: 'Lagos Scrabble Club', maxLength: 60 })}
               {field('Motto (optional)', motto, setMotto, { placeholder: 'Play sharp. Play fair.', maxLength: 80 })}
               {field('Description', description, setDescription, { placeholder: 'Who the club is for, when you meet, and how you play.', maxLength: 500, multiline: true })}
               {field('Meeting rhythm (optional)', meetingRhythm, setMeetingRhythm, { placeholder: 'Tuesdays 7pm', maxLength: 60 })}
               {field('City (optional)', city, setCity, { placeholder: 'Lagos', maxLength: 60 })}
+            </View>
+
+            {/* Identity */}
+            <View style={styles.formCard}>
+              <Text style={styles.formSectionTitle}>Identity</Text>
 
               <View>
                 <Text style={styles.fieldLabel}>Club colour</Text>
                 <View style={styles.accentRow}>
-                  {ACCENT_OPTIONS.map((a) => {
-                    const active = accent === a.id;
+                  {ACCENT_OPTIONS.map((opt) => {
+                    const meta = ACCENTS[opt.id];
+                    const active = accent === opt.id;
                     return (
                       <Pressable
-                        key={a.id}
-                        onPress={() => setAccent(a.id)}
-                        style={[styles.accentChip, active ? styles.accentChipActive : styles.accentChipIdle]}
+                        key={opt.id}
+                        onPress={() => setAccent(opt.id)}
+                        style={[styles.accentChip, active && { borderColor: meta.swatch, backgroundColor: meta.badgeBg }]}
+                        accessibilityState={active ? { selected: true } : {}}
                       >
-                        <View style={[styles.accentDot, { backgroundColor: ACCENTS[a.id].swatch }]} />
-                        <Text style={[styles.accentChipText, active ? styles.accentChipTextActive : styles.accentChipTextMuted]}>{a.label}</Text>
+                        <View style={[styles.accentDot, { backgroundColor: meta.swatch }]} />
+                        <Text style={[styles.accentChipText, active && styles.accentChipTextActive]}>{opt.label}</Text>
                       </Pressable>
                     );
                   })}
                 </View>
               </View>
 
-              {optionRow('Join mode', joinMode, [
-                { value: 'open', label: 'Open — anyone can join' },
-                { value: 'approval', label: 'Approval — director accepts requests' },
-              ], (v) => setJoinMode(v as 'open' | 'approval'))}
-
-              {optionRow('Visibility', visibility, [
-                { value: 'public', label: 'Public — visible in club list' },
-                { value: 'private', label: 'Private — link only' },
-              ], (v) => setVisibility(v as 'public' | 'private'))}
-
-              {optionRow('Dictionary', dictionary, [
-                { value: 'CSW24', label: 'CSW24' },
-                { value: 'NWL23', label: 'NWL23' },
-              ], (v) => setDictionary(v as 'CSW24' | 'NWL23'))}
-
-              <View style={styles.rulesBox}>
-                <Text style={styles.rulesBoxTitle}>Default table rules</Text>
-                <View style={styles.rulesRow}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.fieldLabel}>Minutes</Text>
-                    <TextInput
-                      value={minutesPerSide}
-                      onChangeText={(v) => setMinutesPerSide(v.replace(/[^0-9]/g, ''))}
-                      keyboardType="number-pad"
-                      style={styles.input}
-                      accessibilityLabel="Minutes per side"
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.fieldLabel}>Overtime (min)</Text>
-                    <TextInput
-                      value={overtimeMinutes}
-                      onChangeText={(v) => setOvertimeMinutes(v.replace(/[^0-9]/g, ''))}
-                      keyboardType="number-pad"
-                      style={styles.input}
-                      accessibilityLabel="Overtime minutes"
-                    />
-                  </View>
-                </View>
-                {optionRow('Challenge', challengeRule, [
-                  { value: 'double', label: 'Double' },
-                  { value: 'five', label: '5-point' },
-                  { value: 'single', label: 'Single' },
-                  { value: 'void', label: 'Void' },
-                ], setChallengeRule)}
-                <View style={styles.checkboxPair}>
-                  {checkboxRow('Rated', rated, () => setRated((v) => !v))}
-                  {checkboxRow('Vegas scoring', vegasScoring, () => setVegasScoring((v) => !v))}
+              <View>
+                <Text style={styles.fieldLabel}>Who can join</Text>
+                <View style={styles.choiceRow}>
+                  {choiceTile('Open', 'Anyone can walk in', joinMode === 'open', () => setJoinMode('open'))}
+                  {choiceTile('Approval', 'Directors approve', joinMode === 'approval', () => setJoinMode('approval'))}
                 </View>
               </View>
 
-              {error ? (
-                <View style={styles.errorBox}><Text style={styles.errorBoxText}>{error}</Text></View>
-              ) : null}
-
-              <View style={styles.submitRow}>
-                <Pressable
-                  style={({ pressed }) => [styles.submitBtn, (busy || pressed) && styles.btnBusy]}
-                  onPress={() => void submit()}
-                  disabled={busy}
-                >
-                  <Text style={styles.submitBtnText}>{busy ? 'Creating…' : 'Create club'}</Text>
-                </Pressable>
-                <Text style={styles.submitNote}>You’ll be the club owner. You can add a crest after creating it.</Text>
+              <View>
+                <Text style={styles.fieldLabel}>Visibility</Text>
+                <View style={styles.choiceRow}>
+                  {choiceTile('Public', 'Listed for everyone', visibility === 'public', () => setVisibility('public'))}
+                  {choiceTile('Private', 'Invite link only', visibility === 'private', () => setVisibility('private'))}
+                </View>
               </View>
+
+              <View>
+                <Text style={styles.fieldLabel}>Word list</Text>
+                <View style={styles.segTrack}>
+                  {(['CSW24', 'NWL23'] as const).map((d) => {
+                    const active = dictionary === d;
+                    return (
+                      <Pressable
+                        key={d}
+                        style={[styles.segCell, active && styles.segCellActive]}
+                        onPress={() => setDictionary(d)}
+                        accessibilityState={active ? { selected: true } : {}}
+                      >
+                        <Text style={[styles.segText, active && styles.segTextActive]}>{d}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+            </View>
+
+            {/* House rules */}
+            <View style={styles.formCard}>
+              <Text style={styles.formSectionTitle}>House rules</Text>
+              <View style={styles.rulesRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.fieldLabel}>Minutes per side</Text>
+                  <TextInput
+                    value={minutesPerSide}
+                    onChangeText={(v) => setMinutesPerSide(v.replace(/[^0-9]/g, ''))}
+                    keyboardType="number-pad"
+                    style={styles.input}
+                    accessibilityLabel="Minutes per side"
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.fieldLabel}>Overtime (min)</Text>
+                  <TextInput
+                    value={overtimeMinutes}
+                    onChangeText={(v) => setOvertimeMinutes(v.replace(/[^0-9]/g, ''))}
+                    keyboardType="number-pad"
+                    style={styles.input}
+                    accessibilityLabel="Overtime minutes"
+                  />
+                </View>
+              </View>
+
+              <View>
+                <Text style={styles.fieldLabel}>Challenge rule</Text>
+                <View style={styles.chipWrap}>
+                  {CHALLENGE_CHOICES.map((c) => {
+                    const active = challengeRule === c.value;
+                    return (
+                      <Pressable
+                        key={c.value}
+                        style={[styles.ruleChip, active && styles.ruleChipActive]}
+                        onPress={() => setChallengeRule(c.value)}
+                        accessibilityState={active ? { selected: true } : {}}
+                      >
+                        <Text style={[styles.ruleChipText, active && styles.ruleChipTextActive]}>{c.label}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+
+              <View style={styles.toggleList}>
+                {toggleRow('Rated games', 'Club results count toward ratings', rated, () => setRated((v) => !v))}
+                {toggleRow('Vegas scoring', 'Allow staked Vegas tables in the club', vegasScoring, () => setVegasScoring((v) => !v))}
+              </View>
+            </View>
+
+            {error ? (
+              <View style={styles.errorBox}><Text style={styles.errorBoxText}>{error}</Text></View>
+            ) : null}
+
+            <View style={styles.submitBlock}>
+              <KoalaButton
+                label={busy ? 'Creating…' : 'Create club'}
+                onPress={() => void submit()}
+                loading={busy}
+                disabled={busy}
+              />
+              <Text style={styles.submitNote}>
+                You&apos;ll be the club owner. You can add a crest after creating it.
+              </Text>
             </View>
           </View>
         </ScrollView>
@@ -446,94 +678,197 @@ export function CreateClubScreen({ navigation }: CreateProps) {
 function makeStyles(colors: ThemeColors) {
   return StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  scrollContent: { paddingHorizontal: 20, paddingTop: 24, paddingBottom: 40 },
+  scrollContent: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 44 },
   column: { width: '100%', maxWidth: 640, alignSelf: 'center' },
-  columnNarrow: { width: '100%', maxWidth: 640, alignSelf: 'center' },
-  btnPressed2: { transform: [{ translateY: 2 }], borderBottomWidth: 2 },
-  btnBusy: { opacity: 0.6 },
 
-  eyebrow: { color: colors.muted2, fontSize: 11, fontFamily: fonts.extraBold, letterSpacing: 1.8, textTransform: 'uppercase' },
-  pageTitle: { color: colors.ink, fontSize: 34, fontFamily: fonts.extraBold, letterSpacing: -1, lineHeight: 36, marginTop: 8 },
-  pageSub: { color: colors.muted, fontSize: 14, fontFamily: fonts.regular, lineHeight: 21, marginTop: 12, maxWidth: 620 },
-  headerBlock: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16 },
-  createClubBtn: {
-    minHeight: 42, borderRadius: 12, backgroundColor: colors.surface3, paddingHorizontal: 16,
-    borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.08)', borderBottomWidth: 3, borderBottomColor: colors.surface4,
-    alignItems: 'center', justifyContent: 'center',
+  // ---- Masthead ----
+  masthead: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 18 },
+  kickerRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
+  kickerDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.gold },
+  kicker: { color: colors.ink3, fontSize: 13, fontFamily: fonts.bold, letterSpacing: 0.1 },
+  pageTitle: { color: colors.ink, fontSize: 30, fontFamily: fonts.extraBold, letterSpacing: -0.7, lineHeight: 35 },
+  pageSub: { color: colors.muted, fontSize: 13, fontFamily: fonts.regular, lineHeight: 19, marginTop: 6, maxWidth: 310 },
+  newClubBtn: { width: 110, marginTop: 2 },
+
+  // ---- Sections ----
+  section: { marginBottom: 26 },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10, paddingHorizontal: 2 },
+  sectionTitle: { color: colors.ink, fontSize: 18, fontFamily: fonts.bold, letterSpacing: -0.3 },
+  countPill: { borderRadius: 999, backgroundColor: colors.wash, paddingHorizontal: 8, paddingVertical: 2 },
+  countText: { color: colors.muted2, fontSize: 11, fontFamily: fonts.bold, fontVariant: ['tabular-nums'] },
+  stack: { gap: 12 },
+
+  // ---- Search ----
+  searchBox: {
+    flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44,
+    borderRadius: 12, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface,
+    paddingHorizontal: 12, marginBottom: 12,
   },
-  createClubBtnText: { color: colors.ink, fontSize: 13, fontFamily: fonts.bold },
+  searchInput: { flex: 1, color: colors.ink, fontSize: 13, fontFamily: fonts.regular, paddingVertical: 8 },
 
-  section: { marginTop: 32 },
-  sectionTitle: { color: colors.muted2, fontSize: 13, fontFamily: fonts.extraBold, letterSpacing: 0.9, textTransform: 'uppercase' },
-  cardsStack: { gap: 12, marginTop: 12 },
-  loadingPanel: { marginTop: 12, borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, padding: 24 },
-  loadingText: { color: colors.muted, fontSize: 13, fontFamily: fonts.regular },
-  emptyPanel: { marginTop: 12, borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, padding: 32, alignItems: 'center' },
-  emptyTitle: { color: colors.ink, fontSize: 16, fontFamily: fonts.bold },
-  emptySub: { color: colors.muted, fontSize: 13, fontFamily: fonts.regular, lineHeight: 19, marginTop: 8, textAlign: 'center' },
-
-  clubCard: { borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, padding: 16 },
-  clubCardPressed: { borderColor: colors.lineStrong, backgroundColor: colors.surface2 },
-  clubCardTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  clubNameRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  clubName: { color: colors.ink, fontSize: 17, fontFamily: fonts.extraBold, letterSpacing: -0.2 },
+  // ---- Club card ----
+  clubCard: {
+    borderRadius: 18, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface, padding: 16,
+    shadowColor: '#000000', shadowOpacity: 0.14, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 3,
+  },
+  clubCardPressed: { transform: [{ translateY: 1 }], opacity: 0.96 },
+  clubCardTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  clubNameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  clubName: { color: colors.ink, fontSize: 17, fontFamily: fonts.extraBold, letterSpacing: -0.25, flexShrink: 1 },
   clubOwner: { color: colors.muted, fontSize: 12, fontFamily: fonts.medium, marginTop: 2 },
-  mineBadge: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 4, flexShrink: 0 },
-  mineBadgeText: { fontSize: 10, fontFamily: fonts.extraBold, letterSpacing: 0.8, textTransform: 'uppercase' },
-  clubMotto: { color: colors.ink2, fontSize: 12.5, fontFamily: fonts.medium, fontStyle: 'italic' },
-  clubDesc: { color: colors.muted, fontSize: 13, fontFamily: fonts.regular, lineHeight: 19 },
-  clubDescFallback: { color: colors.muted2, fontSize: 13, fontFamily: fonts.regular },
-  clubChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 16 },
-  clubChip: { borderRadius: 999, backgroundColor: colors.rail, paddingHorizontal: 8, paddingVertical: 4 },
-  clubChipText: { color: colors.muted2, fontSize: 11, fontFamily: fonts.bold },
+  statusPill: {
+    flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999,
+    paddingHorizontal: 8, paddingVertical: 3, flexShrink: 0,
+  },
+  statusDot: { width: 5, height: 5, borderRadius: 2.5 },
+  statusPillText: { fontSize: 10.5, fontFamily: fonts.extraBold, letterSpacing: 0.2 },
 
-  backRow: { alignSelf: 'flex-start', marginBottom: 10, minHeight: 32, justifyContent: 'center' },
-  backLink: { color: colors.muted, fontSize: 12, fontFamily: fonts.bold },
-  formCard: { marginTop: 24, gap: 16, borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, padding: 20 },
-  fieldLabel: { color: colors.muted, fontSize: 12, fontFamily: fonts.bold, marginBottom: 6 },
+  // Cream motto note (shared with Create preview)
+  mottoNote: {
+    flexDirection: 'row', alignItems: 'flex-start', gap: 2, marginTop: 12,
+    backgroundColor: '#fbf9f4', borderRadius: 12, borderTopLeftRadius: 5,
+    borderWidth: 1, borderColor: 'rgba(35,31,26,0.10)',
+    paddingHorizontal: 11, paddingVertical: 8,
+    shadowColor: '#000000', shadowOpacity: 0.10, shadowRadius: 5, shadowOffset: { width: 0, height: 2 }, elevation: 1,
+  },
+  mottoMark: {
+    color: '#b88600', fontSize: 19, fontFamily: fonts.extraBold, lineHeight: 19, marginTop: 1, marginRight: 3,
+  },
+  mottoText: { flex: 1, color: '#3a332a', fontSize: 12.5, fontFamily: fonts.bold, fontStyle: 'italic', lineHeight: 17.5 },
+  mottoPlaceholder: { color: '#8a8072' },
+
+  clubDesc: { color: colors.muted, fontSize: 12.5, fontFamily: fonts.regular, lineHeight: 18.5, marginTop: 10 },
+  clubDescFallback: { color: colors.muted2, fontSize: 12.5, fontFamily: fonts.regular, marginTop: 10 },
+
+  tagRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, marginTop: 10 },
+  tag: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  tagText: { color: colors.muted2, fontSize: 11.5, fontFamily: fonts.medium },
+  vegasTag: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
+  vegasTagText: { fontSize: 10, fontFamily: fonts.extraBold, letterSpacing: 0.4 },
+
+  // Stat strip (shared with Create preview)
+  statBar: {
+    flexDirection: 'row', alignItems: 'stretch', marginTop: 14,
+    borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.rail,
+    paddingVertical: 9,
+  },
+  statCell: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  statDivider: { width: 1, backgroundColor: colors.line, marginVertical: 2 },
+  statValue: { color: colors.ink, fontSize: 14.5, fontFamily: fonts.extraBold, fontVariant: ['tabular-nums'], letterSpacing: -0.2 },
+  statValueUnit: { color: colors.muted, fontSize: 11, fontFamily: fonts.bold },
+  statLabel: { color: colors.muted2, fontSize: 10.5, fontFamily: fonts.medium, marginTop: 1 },
+
+  // ---- Empty states ----
+  emptyCard: {
+    alignItems: 'center', borderRadius: 18, borderWidth: 1, borderColor: colors.lineStrong,
+    backgroundColor: colors.surface, paddingHorizontal: 24, paddingVertical: 28,
+    shadowColor: '#000000', shadowOpacity: 0.14, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 3,
+  },
+  emptyTitle: { color: colors.ink, fontSize: 17, fontFamily: fonts.extraBold, letterSpacing: -0.2, marginTop: 14, textAlign: 'center' },
+  emptySub: { color: colors.muted, fontSize: 12.5, fontFamily: fonts.regular, lineHeight: 19, marginTop: 6, textAlign: 'center', maxWidth: 300 },
+  emptyCta: { marginTop: 16, width: 220 },
+  emptyLinkWrap: { marginTop: 12, paddingHorizontal: 12, paddingVertical: 4 },
+  emptyLink: { color: colors.goldInk, fontSize: 12.5, fontFamily: fonts.bold },
+
+  // ---- Skeletons ----
+  skeletonCrest: { width: 52, height: 52, borderRadius: 15, backgroundColor: colors.surface3 },
+  skeletonBar: { height: 10, borderRadius: 5, backgroundColor: colors.surface3 },
+  skeletonNote: { height: 34, borderRadius: 12, backgroundColor: colors.surface2, marginTop: 12 },
+
+  // ---- Create club ----
+  backPill: {
+    alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 5,
+    minHeight: 34, borderRadius: 999, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface,
+    paddingHorizontal: 11, marginBottom: 14,
+  },
+  backPillText: { color: colors.ink2, fontSize: 12, fontFamily: fonts.bold },
+
+  previewLabel: { color: colors.muted2, fontSize: 11.5, fontFamily: fonts.extraBold, letterSpacing: 0.3, marginTop: 18, marginBottom: 8, paddingHorizontal: 2 },
+  previewCard: {
+    borderRadius: 18, borderWidth: 1, backgroundColor: colors.surface, padding: 16,
+    shadowColor: '#000000', shadowOpacity: 0.14, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 3,
+  },
+  previewCrest: { width: 52, height: 52, borderRadius: 15, borderWidth: 1, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  previewCrestText: { fontSize: 18, fontFamily: fonts.extraBold, letterSpacing: -0.3 },
+
+  formCard: {
+    marginTop: 16, gap: 16, borderRadius: 18, borderWidth: 1, borderColor: colors.lineStrong,
+    backgroundColor: colors.surface, padding: 16,
+    shadowColor: '#000000', shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 2,
+  },
+  formSectionTitle: { color: colors.ink, fontSize: 15, fontFamily: fonts.extraBold, letterSpacing: -0.2 },
+  fieldLabel: { color: colors.ink2, fontSize: 12, fontFamily: fonts.bold, marginBottom: 6 },
   input: {
-    width: '100%', borderRadius: 10, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.app,
-    paddingHorizontal: 12, paddingVertical: 10, color: colors.ink, fontSize: 13, fontFamily: fonts.regular,
+    width: '100%', borderRadius: 12, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.rail,
+    paddingHorizontal: 12, paddingVertical: 11, color: colors.ink, fontSize: 13, fontFamily: fonts.regular,
   },
-  inputMulti: { minHeight: 104 },
+  inputMulti: { minHeight: 100 },
+
   accentRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  accentChip: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 999, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 8 },
-  accentChipActive: { borderColor: colors.lineStrong, backgroundColor: colors.rail },
-  accentChipIdle: { borderColor: colors.line, backgroundColor: colors.surface },
-  accentDot: { width: 14, height: 14, borderRadius: 7 },
-  accentChipText: { fontSize: 12, fontFamily: fonts.bold },
-  accentChipTextActive: { color: colors.ink },
-  accentChipTextMuted: { color: colors.muted },
-  optionList: { gap: 8 },
-  optionRow: { borderRadius: 10, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.rail, paddingHorizontal: 12, paddingVertical: 11 },
-  optionRowActive: { borderColor: colors.gold, backgroundColor: colors.surface3 },
-  optionRowText: { fontSize: 13, fontFamily: fonts.bold },
-  optionRowTextActive: { color: colors.ink },
-  optionRowTextMuted: { color: colors.muted },
-  rulesBox: { borderRadius: 14, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.rail, padding: 16, gap: 16 },
-  rulesBoxTitle: { color: colors.muted2, fontSize: 12, fontFamily: fonts.extraBold, letterSpacing: 0.9, textTransform: 'uppercase' },
-  rulesRow: { flexDirection: 'row', gap: 16 },
-  checkboxPair: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },
-  checkboxRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 32 },
-  checkbox: {
-    width: 20, height: 20, borderRadius: 5, borderWidth: 1, borderColor: colors.lineStrong,
-    backgroundColor: colors.rail, alignItems: 'center', justifyContent: 'center',
+  accentChip: {
+    flexDirection: 'row', alignItems: 'center', gap: 7, borderRadius: 999, borderWidth: 1,
+    borderColor: colors.lineStrong, backgroundColor: colors.rail, paddingHorizontal: 12, paddingVertical: 8,
   },
-  checkboxOn: { backgroundColor: colors.gold, borderColor: colors.gold },
-  checkboxTick: { color: '#181715', fontSize: 12, fontFamily: fonts.extraBold, lineHeight: 14 },
-  checkboxLabel: { color: colors.ink, fontSize: 13, fontFamily: fonts.medium },
+  accentDot: { width: 13, height: 13, borderRadius: 6.5 },
+  accentChipText: { color: colors.muted, fontSize: 12, fontFamily: fonts.bold },
+  accentChipTextActive: { color: colors.ink },
+
+  choiceRow: { flexDirection: 'row', gap: 10 },
+  choiceTile: {
+    flex: 1, borderRadius: 14, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.rail, padding: 12,
+  },
+  choiceTileActive: { borderColor: colors.gold, backgroundColor: 'rgba(245,184,0,0.06)' },
+  choiceTileTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
+  choiceTileTitle: { color: colors.ink2, fontSize: 13, fontFamily: fonts.extraBold, flexShrink: 1 },
+  choiceTileTitleActive: { color: colors.ink },
+  choiceTileHint: { color: colors.muted, fontSize: 11, fontFamily: fonts.regular, lineHeight: 15, marginTop: 4 },
+  choiceRadio: {
+    width: 18, height: 18, borderRadius: 9, borderWidth: 1.5, borderColor: colors.lineStrong,
+    alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface,
+  },
+  choiceRadioOn: { borderColor: colors.gold, backgroundColor: colors.gold },
+  choiceRadioDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#181715' },
+
+  segTrack: { flexDirection: 'row', gap: 2, borderRadius: 12, backgroundColor: colors.rail, padding: 4 },
+  segCell: { flex: 1, minHeight: 40, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  segCellActive: { backgroundColor: colors.surface4 },
+  segText: { color: colors.muted2, fontSize: 12.5, fontFamily: fonts.bold },
+  segTextActive: { color: colors.ink },
+
+  rulesRow: { flexDirection: 'row', gap: 12 },
+  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  ruleChip: {
+    minHeight: 38, borderRadius: 999, borderWidth: 1, borderColor: colors.lineStrong,
+    backgroundColor: colors.rail, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center',
+  },
+  ruleChipActive: { borderColor: colors.gold, backgroundColor: 'rgba(245,184,0,0.10)' },
+  ruleChipText: { color: colors.muted, fontSize: 12, fontFamily: fonts.bold },
+  ruleChipTextActive: { color: colors.ink },
+
+  toggleList: { gap: 10 },
+  toggleRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 14, borderWidth: 1,
+    borderColor: colors.line, backgroundColor: colors.rail, paddingHorizontal: 12, paddingVertical: 11,
+  },
+  toggleLabel: { color: colors.ink, fontSize: 13, fontFamily: fonts.bold },
+  toggleHint: { color: colors.muted, fontSize: 11, fontFamily: fonts.regular, lineHeight: 15, marginTop: 2 },
+  switchTrack: {
+    width: 42, height: 26, borderRadius: 13, backgroundColor: colors.surface3, borderWidth: 1,
+    borderColor: colors.lineStrong, padding: 2, justifyContent: 'center',
+  },
+  switchTrackOn: { backgroundColor: colors.gold, borderColor: colors.goldEdge },
+  switchKnob: {
+    width: 20, height: 20, borderRadius: 10, backgroundColor: colors.muted,
+    shadowColor: '#000000', shadowOpacity: 0.25, shadowRadius: 2, shadowOffset: { width: 0, height: 1 },
+  },
+  switchKnobOn: { backgroundColor: '#181715', transform: [{ translateX: 16 }] },
+
   errorBox: {
-    borderRadius: 10, borderWidth: 1, borderColor: 'rgba(224,62,82,0.3)',
-    backgroundColor: 'rgba(224,62,82,0.1)', paddingHorizontal: 12, paddingVertical: 8,
+    marginTop: 16, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(224,62,82,0.3)',
+    backgroundColor: 'rgba(224,62,82,0.1)', paddingHorizontal: 12, paddingVertical: 10,
   },
   errorBoxText: { color: colors.crimsonInk, fontSize: 13, fontFamily: fonts.regular, lineHeight: 19 },
-  submitRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 },
-  submitBtn: {
-    minHeight: 42, borderRadius: 12, backgroundColor: colors.gold, paddingHorizontal: 20,
-    borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.45)', borderBottomWidth: 4, borderBottomColor: colors.goldEdge,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  submitBtnText: { color: '#181715', fontSize: 13, fontFamily: fonts.extraBold },
-  submitNote: { color: colors.muted, fontSize: 12, fontFamily: fonts.regular, flex: 1, minWidth: 180 },
+  submitBlock: { marginTop: 18, gap: 10 },
+  submitNote: { color: colors.muted, fontSize: 12, fontFamily: fonts.regular, lineHeight: 17, textAlign: 'center' },
   });
 }

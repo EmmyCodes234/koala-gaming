@@ -14,6 +14,7 @@ export function KoalaButton({
   variant = 'primary',
   disabled = false,
   loading = false,
+  compact = false,
   style,
 }: {
   label: string;
@@ -21,6 +22,7 @@ export function KoalaButton({
   variant?: Variant;
   disabled?: boolean;
   loading?: boolean;
+  compact?: boolean;
   style?: ViewStyle;
 }) {
   const colors = useKoalaColors();
@@ -46,6 +48,7 @@ export function KoalaButton({
       disabled={disabled || loading}
       style={({ pressed }) => [
         styles.outer,
+        compact && styles.outerCompact,
         { backgroundColor: edge },
         (disabled || loading) && styles.disabled,
         pressed && styles.pressed,
@@ -56,12 +59,15 @@ export function KoalaButton({
         colors={[...gradient]}
         start={{ x: 0, y: 0 }}
         end={{ x: 0, y: 1 }}
-        style={styles.face}
+        style={[styles.face, compact && styles.faceCompact]}
       >
         {loading ? (
           <ActivityIndicator color={variant === 'primary' ? '#201806' : colors.ink} />
         ) : (
-          <Text style={[styles.label, variant === 'secondary' && styles.labelSecondary]} numberOfLines={1}>
+          <Text
+            style={[styles.label, compact && styles.labelCompact, variant === 'secondary' && styles.labelSecondary]}
+            numberOfLines={1}
+          >
             {label}
           </Text>
         )}
@@ -90,9 +96,12 @@ function makeStyles(colors: ThemeColors) {
       justifyContent: 'center',
       paddingHorizontal: 20,
     },
+    outerCompact: { minHeight: 42, borderRadius: 12, shadowOpacity: 0.26, shadowRadius: 5, shadowOffset: { width: 0, height: 2 } },
+    faceCompact: { minHeight: 38, marginBottom: 3, borderRadius: 12, paddingHorizontal: 14 },
     pressed: { transform: [{ translateY: 2 }] },
     disabled: { opacity: 0.55 },
     label: { color: '#201806', fontSize: 16, fontFamily: fonts.extraBold, letterSpacing: 0.4, textAlign: 'center' },
+    labelCompact: { fontSize: 12.5, letterSpacing: 0.2 },
     labelSecondary: { color: colors.ink },
     ghost: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
     pressedGhost: { opacity: 0.7 },
