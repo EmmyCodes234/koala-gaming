@@ -137,8 +137,12 @@ export function WatchGameScreen({ navigation, route }: Props) {
     if (g.vegasScoring || g.boutMeta) return;
     if (autoAnalyzerRef.current === game.id) return;
     autoAnalyzerRef.current = game.id;
-    navigation.replace('Analyzer', { gameId: game.id });
-  }, [game?.id, game?.status, prefs.autoOpenAnalyzer, navigation]);
+    navigation.navigate('Analyzer', {
+      gameId: game.id,
+      watch: true,
+      ply: game.moves.length > 0 ? game.moves.length - 1 : 0,
+    });
+  }, [game?.id, game?.status, game?.moves.length, prefs.autoOpenAnalyzer, navigation]);
 
   async function toggleShowRacks() {
     const next = !prefs.showArenaRacks;
@@ -434,8 +438,27 @@ export function WatchGameScreen({ navigation, route }: Props) {
             canAnalyze={!game.boutMeta && !game.vegasScoring}
             exitLabel="Exit"
             onExit={handleExitWatch}
-            onStartAnalyze={() => navigation.navigate('Analyzer', { gameId: game.id })}
+            onStartAnalyze={() => navigation.navigate('Analyzer', { gameId: game.id, watch: true, ply: game.moves.length })}
           />
+        ) : null}
+
+        {game.status !== 'done' ? (
+          <View style={styles.watchActionRow}>
+            {!(game.boutMeta || game.vegasScoring) ? (
+              <Pressable
+                style={({ pressed }) => [styles.watchAnalyzeBtn, pressed && styles.watchActionPressed]}
+                onPress={() => navigation.navigate('Analyzer', { gameId: game.id, watch: true, ply: game.moves.length })}
+              >
+                <Text style={styles.watchAnalyzeText}>Analyze</Text>
+              </Pressable>
+            ) : null}
+            <Pressable
+              style={({ pressed }) => [styles.watchExitBtn, pressed && styles.watchActionPressed]}
+              onPress={handleExitWatch}
+            >
+              <Text style={styles.watchExitText}>Exit</Text>
+            </Pressable>
+          </View>
         ) : null}
 
         <View style={styles.tabsBar}>
@@ -689,6 +712,20 @@ function makeStyles(colors: ThemeColors) {
   rematchDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.emerald },
   rematchBannerTitle: { color: colors.ink, fontSize: 12, fontFamily: fonts.bold },
   rematchBannerLink: { color: colors.emeraldInk, fontSize: 12, fontFamily: fonts.bold },
+  watchActionRow: { marginTop: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
+  watchAnalyzeBtn: {
+    minHeight: 34, borderRadius: 10, borderWidth: 1, borderColor: 'rgba(135,179,209,0.4)',
+    backgroundColor: colors.surface, paddingHorizontal: 20, paddingVertical: 6,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  watchAnalyzeText: { color: colors.skyInk, fontSize: 12, fontFamily: fonts.extraBold },
+  watchExitBtn: {
+    minHeight: 34, borderRadius: 10, borderWidth: 1, borderColor: 'rgba(135,179,209,0.4)',
+    backgroundColor: colors.surface, paddingHorizontal: 20, paddingVertical: 6,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  watchExitText: { color: colors.skyInk, fontSize: 12, fontFamily: fonts.bold },
+  watchActionPressed: { backgroundColor: 'rgba(59,120,168,0.1)' },
 
   tabsBar: { flexDirection: 'row', gap: 4, borderRadius: 10, backgroundColor: colors.rail, padding: 4, marginTop: 10 },
   tabBtn: { flex: 1, flexDirection: 'row', borderRadius: 8, paddingVertical: 7, alignItems: 'center', justifyContent: 'center', gap: 4 },

@@ -55,7 +55,7 @@ export type RootStackParamList = {
   GameSetup: { botId: string };
   Game: { gameId: string };
   Result: { gameId: string };
-  Analyzer: { gameId: string; ply?: number };
+  Analyzer: { gameId: string; ply?: number; watch?: boolean };
   ClubsList: undefined;
   CreateClub: undefined;
   ClubDetail: { slug: string };

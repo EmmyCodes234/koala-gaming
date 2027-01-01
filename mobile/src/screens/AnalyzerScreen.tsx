@@ -128,6 +128,7 @@ export function AnalyzerScreen({ navigation, route }: Props) {
   }, []);
 
   const { gameId } = route.params;
+  const watchMode = Boolean(route.params.watch);
   const insets = useSafeAreaInsets();
   const colors = useKoalaColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -139,6 +140,7 @@ export function AnalyzerScreen({ navigation, route }: Props) {
   const [ply, setPly] = useState<number | null>(null);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [analysisLoading, setAnalysisLoading] = useState(false);
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [deepMode, setDeepMode] = useState(false);
   const [pinnedIdx, setPinnedIdx] = useState<number | null>(null);
   const [analysisMeta, setAnalysisMeta] = useState<{ simIterations?: number; endgameSolved?: boolean }>({});
@@ -156,7 +158,9 @@ export function AnalyzerScreen({ navigation, route }: Props) {
     let cancelled = false;
     (async () => {
       try {
-        const data = await apiFetch<{ game: GameState }>(`/api/games/${encodeURIComponent(gameId)}`);
+        const data = await apiFetch<{ game: GameState }>(
+          `/api/games/${encodeURIComponent(gameId)}${watchMode ? '?view=watch' : ''}`,
+        );
         if (cancelled) return;
         setGame(data.game);
         const total = data.game.moves.length;
@@ -183,16 +187,18 @@ export function AnalyzerScreen({ navigation, route }: Props) {
     const cached = analysisCacheRef.current.get(key);
     if (cached) {
       setCandidates(cached.analysis.candidates);
+      setAnalysisError(null);
       setAnalysisMeta({ simIterations: cached.analysis.simIterations, endgameSolved: cached.analysis.endgameSolved });
       setAnalysisLoading(false);
       return;
     }
     const seq = ++analysisSeqRef.current;
     setPinnedIdx(null);
+    setAnalysisError(null);
     setAnalysisLoading(true);
     apiFetch<{ analysis: AnalysisResult }>(`/api/games/${encodeURIComponent(gameId)}/analyze`, {
       method: 'POST',
-      body: JSON.stringify({ view: 'play', ply, deep: deepMode }),
+      body: JSON.stringify({ view: watchMode ? 'watch' : 'play', ply, deep: deepMode }),
     })
       .then((data) => {
         if (analysisSeqRef.current !== seq || !data.analysis) return;
@@ -204,13 +210,16 @@ export function AnalyzerScreen({ navigation, route }: Props) {
         setCandidates(data.analysis.candidates ?? []);
         setAnalysisMeta({ simIterations: data.analysis.simIterations, endgameSolved: data.analysis.endgameSolved });
       })
-      .catch(() => {
-        if (analysisSeqRef.current === seq) setCandidates([]);
+      .catch((e: any) => {
+        if (analysisSeqRef.current === seq) {
+          setCandidates([]);
+          setAnalysisError(e?.message || 'Could not analyze this position.');
+        }
       })
       .finally(() => {
         if (analysisSeqRef.current === seq) setAnalysisLoading(false);
       });
-  }, [game, ply, deepMode, gameId, canAnalyze]);
+  }, [game, ply, deepMode, gameId, canAnalyze, watchMode]);
 
   useEffect(() => {
     if (tab !== 'moves' || ply === null || totalMoves === 0) return;
@@ -512,7 +521,11 @@ export function AnalyzerScreen({ navigation, route }: Props) {
                   {analysisLoading && entries.length === 0 ? (
                     <View style={styles.analyzerEmptyWrap}><Text style={styles.analyzerEmpty}>Finding best plays…</Text></View>
                   ) : entries.length === 0 ? (
-                    <View style={styles.analyzerEmptyWrap}><Text style={styles.analyzerEmpty}>No legal moves on this turn.</Text></View>
+                    <View style={styles.analyzerEmptyWrap}>
+                      <Text style={styles.analyzerEmpty}>
+                        {analysisError || 'No legal moves on this turn.'}
+                      </Text>
+                    </View>
                   ) : (
                     entries.map(({ cand, origIdx: idx }) => {
                       const active = pinnedIdx === idx;
