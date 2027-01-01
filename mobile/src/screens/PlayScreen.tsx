@@ -556,33 +556,40 @@ export function PlayScreen({ navigation, route }: Props) {
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View style={styles.column}>
 
-          {/* Masthead — Koala editorial header with your rating tile */}
+          {/* Masthead — greeting-first header with your rating as a tactile ivory tile */}
           <View style={styles.masthead}>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={styles.pageTitle}>Play</Text>
-              <Text style={styles.pageSub}>
-                {user
-                  ? `${timeGreeting}, ${firstName || user.handle}. Pick a game and set your pace.`
-                  : 'Welcome to Koala. Pick a game and start.'}
-              </Text>
               {user ? (
-                <Text numberOfLines={1} style={styles.metaLine}>
-                  @{user.handle} · {loaded ? `${gamesPlayed} game${gamesPlayed === 1 ? '' : 's'} played` : 'loading…'}
-                </Text>
-              ) : null}
+                <>
+                  <View style={styles.greetRow}>
+                    <View style={styles.greetDot} />
+                    <Text style={styles.greetKicker}>{timeGreeting}</Text>
+                  </View>
+                  <Text numberOfLines={1} style={styles.greetName}>{firstName || user.handle}</Text>
+                  <Text numberOfLines={1} style={styles.metaLine}>
+                    <Text style={styles.metaHandle}>@{user.handle}</Text>
+                    {loaded ? `  ·  ${gamesPlayed} game${gamesPlayed === 1 ? '' : 's'} played` : ''}
+                  </Text>
+                </>
+              ) : (
+                <>
+                  <Text style={styles.greetName}>Welcome to Koala</Text>
+                  <Text style={styles.guestSub}>Sign in to keep your games and rating.</Text>
+                </>
+              )}
             </View>
             {user ? (
               <Pressable
-                style={({ pressed }) => [styles.ratingTile, pressed && styles.pressedSoft]}
+                style={({ pressed }) => [styles.ratingTile, pressed && styles.ratingTilePressed]}
                 onPress={() => navigation.navigate('Profile')}
-                accessibilityLabel={`Rapid rating ${myRating}`}
+                accessibilityLabel={`Rapid rating ${myRating}. Open profile`}
               >
+                <Text style={styles.ratingTileLabel}>RAPID</Text>
                 <Text style={styles.ratingTileNum}>{myRating}</Text>
-                <Text style={styles.ratingTileLabel}>Rapid</Text>
               </Pressable>
             ) : (
-              <Pressable style={({ pressed }) => [styles.signUpTile, pressed && styles.pressedSoft]} onPress={() => goAuth('Signup')}>
-                <Text style={styles.signUpTileText}>Sign up</Text>
+              <Pressable style={({ pressed }) => [styles.signInBtn, pressed && styles.pressedSoft]} onPress={() => goAuth('Login')}>
+                <Text style={styles.signInBtnText}>Sign in</Text>
               </Pressable>
             )}
           </View>
@@ -1306,22 +1313,30 @@ function makeStyles(colors: ThemeColors) {
   pressedSoft: { opacity: 0.8 },
 
   // ---- Masthead ----
-  masthead: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 16 },
-  pageTitle: { color: colors.ink, fontSize: 30, fontFamily: fonts.extraBold, letterSpacing: -0.7, lineHeight: 34 },
-  pageSub: { color: colors.muted, fontSize: 13, fontFamily: fonts.regular, lineHeight: 19, marginTop: 6, maxWidth: 300 },
-  metaLine: { color: colors.muted2, fontSize: 11.5, fontFamily: fonts.medium, marginTop: 6, fontVariant: ['tabular-nums'] },
+  masthead: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 14, marginBottom: 18 },
+  greetRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 3 },
+  greetDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.gold },
+  greetKicker: { color: colors.ink3, fontSize: 13, fontFamily: fonts.bold, letterSpacing: 0.1 },
+  greetName: { color: colors.ink, fontSize: 28, fontFamily: fonts.extraBold, letterSpacing: -0.6, lineHeight: 33 },
+  guestSub: { color: colors.muted, fontSize: 13, fontFamily: fonts.regular, lineHeight: 19, marginTop: 6, maxWidth: 250 },
+  metaLine: { color: colors.muted, fontSize: 12, fontFamily: fonts.regular, marginTop: 6, fontVariant: ['tabular-nums'] },
+  metaHandle: { color: colors.ink2, fontFamily: fonts.medium },
   ratingTile: {
-    minWidth: 66, borderRadius: 14, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface,
-    paddingHorizontal: 12, paddingVertical: 8, alignItems: 'center',
-    shadowColor: '#000000', shadowOpacity: 0.14, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 3,
+    width: 84, minHeight: 76, borderRadius: 16, flexShrink: 0,
+    alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8, paddingVertical: 10,
+    backgroundColor: '#F5EBD4', borderWidth: 1, borderColor: '#D9CDB4',
+    borderBottomWidth: 4, borderBottomColor: '#BFAF90',
+    shadowColor: '#000000', shadowOpacity: 0.22, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 3,
   },
-  ratingTileNum: { color: colors.ink, fontSize: 17, fontFamily: fonts.extraBold, fontVariant: ['tabular-nums'] },
-  ratingTileLabel: { color: colors.muted, fontSize: 10.5, fontFamily: fonts.bold, marginTop: 1 },
-  signUpTile: {
-    minHeight: 40, borderRadius: 12, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface,
-    paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center',
+  ratingTilePressed: { transform: [{ translateY: 1 }], opacity: 0.94 },
+  ratingTileLabel: { color: '#7A6A4F', fontSize: 9.5, fontFamily: fonts.extraBold, letterSpacing: 1.2 },
+  ratingTileNum: { color: '#1E1A13', fontSize: 23, fontFamily: fonts.extraBold, letterSpacing: -0.4, fontVariant: ['tabular-nums'], marginTop: 3 },
+  signInBtn: {
+    minHeight: 40, borderRadius: 12, backgroundColor: colors.surface3, paddingHorizontal: 16,
+    alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+    borderBottomWidth: 3, borderBottomColor: colors.surface4,
   },
-  signUpTileText: { color: colors.goldInk, fontSize: 12.5, fontFamily: fonts.extraBold },
+  signInBtnText: { color: colors.ink, fontSize: 12.5, fontFamily: fonts.bold },
 
   // ---- Banners ----
   errorBanner: {
