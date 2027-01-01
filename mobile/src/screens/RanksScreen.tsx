@@ -4,7 +4,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/RootNavigator';
-import { apiFetch } from '@/api/client';
+import { apiFetch, getCachedApi } from '@/api/client';
 import { useAuth } from '@/auth/AuthContext';
 import { fonts } from '@/theme/tokens';
 import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
@@ -169,32 +169,51 @@ function makeStyles(colors: ThemeColors) {
   });
 }
 
+function ranksPath(category: CategoryKey): string {
+  const params = new URLSearchParams({ scope: 'club', category });
+  return `/api/ranks?${params.toString()}`;
+}
+
 export function RanksScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
   const colors = useKoalaColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { user } = useAuth();
+  const boot = useMemo(() => getCachedApi<RanksResponse>(ranksPath('cswRapid')), []);
   const [category, setCategory] = useState<CategoryKey>('cswRapid');
-  const [players, setPlayers] = useState<RankedPlayer[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [players, setPlayers] = useState<RankedPlayer[]>(() => boot?.players ?? []);
+  const [loading, setLoading] = useState(() => !boot);
   const [error, setError] = useState<string | null>(null);
 
   // Web: fetch(`/api/ranks?${params}`) with params { scope: 'club', category }.
   const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+    const path = ranksPath(category);
+    const cached = getCachedApi<RanksResponse>(path);
+    const hasCached = Boolean(cached && Array.isArray(cached.players));
+    if (hasCached) {
+      setPlayers(cached!.players);
+      setError(null);
+      setLoading(false);
+    } else {
+      setLoading(true);
+      setError(null);
+    }
     try {
-      const params = new URLSearchParams({ scope: 'club', category });
-      const data = await apiFetch<RanksResponse>(`/api/ranks?${params.toString()}`);
+      const data = await apiFetch<RanksResponse>(path);
       if (!data || !Array.isArray(data.players)) {
-        setError(data?.error ?? 'Could not load the rankings.');
-        setPlayers([]);
+        if (!hasCached) {
+          setError(data?.error ?? 'Could not load the rankings.');
+          setPlayers([]);
+        }
         return;
       }
       setPlayers(data.players);
+      setError(null);
     } catch (e: any) {
-      setError(e?.message || 'Could not reach the clubhouse. Try again.');
-      setPlayers([]);
+      if (!hasCached) {
+        setError(e?.message || 'Could not reach the clubhouse. Try again.');
+        setPlayers([]);
+      }
     } finally {
       setLoading(false);
     }
@@ -203,6 +222,21 @@ export function RanksScreen({ navigation }: Props) {
   useFocusEffect(
     useCallback(() => { void load(); }, [load]),
   );
+
+  const pickCategory = (next: CategoryKey) => {
+    if (next === category) return;
+    const cached = getCachedApi<RanksResponse>(ranksPath(next));
+    if (cached && Array.isArray(cached.players)) {
+      setPlayers(cached.players);
+      setError(null);
+      setLoading(false);
+    } else {
+      setPlayers([]);
+      setError(null);
+      setLoading(true);
+    }
+    setCategory(next);
+  };
 
   const podium = players.slice(0, 3);
   const rest = players.slice(3);
@@ -233,7 +267,7 @@ export function RanksScreen({ navigation }: Props) {
               return (
                 <Pressable
                   key={item.id}
-                  onPress={() => setCategory(item.id)}
+                  onPress={() => pickCategory(item.id)}
                   style={[styles.chip, active && styles.chipOn]}
                 >
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>

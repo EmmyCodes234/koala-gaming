@@ -17,6 +17,7 @@ import { colors, fonts, boardTheme, tileColors } from '@/theme/tokens';
 import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import { StarIcon } from '@/components/UiIcons';
 import { GameTile } from '@/components/GameTile';
+import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { BOARD_THEMES, TILE_STYLE_META, DEFAULT_PREFERENCES, mergePreferences, type KoalaPreferences } from '@/lib/preferences';
 import { formatClock } from '@/lib/clock';
 
@@ -614,18 +615,13 @@ export function AnalyzerScreen({ navigation, route }: Props) {
                     const isOvertime = m.kind === 'overtime';
                     const isNegative = m.points < 0;
                     const isBingo = (m.tilesPlaced?.length ?? 0) === 7;
-                    const avatar = resolveAvatar(m.avatarUrl);
                     return (
                       <Pressable
                         key={`${m.turn}-${m.kind}-${idx}`}
                         onPress={() => setPly(idx + 1)}
                         style={[styles.moveRow, isActive && styles.moveRowActive]}
                       >
-                        {avatar ? (
-                          <Image source={{ uri: avatar }} style={styles.moveAvatar} />
-                        ) : (
-                          <View style={[styles.moveAvatar, styles.moveAvatarFallback]}><Text style={styles.moveAvatarText}>{(m.playerName || '?').slice(0, 1)}</Text></View>
-                        )}
+                        <PlayerAvatar src={m.avatarUrl} name={m.playerName || '?'} size={32} />
                         <View style={styles.moveCoord}>
                           {isOvertime ? (
                             <Text style={[styles.moveCoordTop, { color: colors.crimsonInk }]}>{formatClock(m.clockSecAfter, game.overtimeMaxSec)}</Text>

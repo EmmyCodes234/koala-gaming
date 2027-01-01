@@ -6,7 +6,7 @@ import * as SecureStore from 'expo-secure-store';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/RootNavigator';
-import { apiFetch, setToken } from '@/api/client';
+import { apiFetch, setToken, getCachedApi } from '@/api/client';
 import { useAuth } from '@/auth/AuthContext';
 import { colors, fonts } from '@/theme/tokens';
 import { CheckIcon } from '@/components/UiIcons';
@@ -149,9 +149,11 @@ export function SettingsScreen({ navigation }: Props) {
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { setAppearance } = useKoalaAppearance();
   const { user, signOut } = useAuth();
-  const [prefs, setPrefs] = useState<KoalaPreferences>({ ...DEFAULT_PREFERENCES });
-  const [prefsLoaded, setPrefsLoaded] = useState(false);
-  const [email, setEmail] = useState<string | undefined>(user?.email);
+  const bootMe = useMemo(() => getCachedApi<any>('/api/auth/me?lite=1&players=0'), []);
+  const [prefs, setPrefs] = useState<KoalaPreferences>(() =>
+    bootMe?.user?.preferences ? mergePreferences(bootMe.user.preferences) : { ...DEFAULT_PREFERENCES });
+  const [prefsLoaded, setPrefsLoaded] = useState(() => Boolean(bootMe?.user));
+  const [email, setEmail] = useState<string | undefined>(() => bootMe?.user?.email ?? user?.email);
   const [activeTab, setActiveTab] = useState<SettingsTab>('all');
   const [saveFeedback, setSaveFeedback] = useState<{ text: string; ok: boolean } | null>(null);
 

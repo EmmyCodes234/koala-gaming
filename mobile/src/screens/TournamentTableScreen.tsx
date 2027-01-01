@@ -6,7 +6,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/RootNavigator';
-import { apiFetch } from '@/api/client';
+import { apiFetch, getCachedApi } from '@/api/client';
 import { useAuth } from '@/auth/AuthContext';
 import { fonts } from '@/theme/tokens';
 import { CloseIcon } from '@/components/UiIcons';
@@ -96,8 +96,12 @@ export function TournamentTableScreen({ navigation, route }: Props) {
   const colors = useKoalaColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { user } = useAuth();
-  const [snap, setSnap] = useState<WaitingRoomSnapshot | null>(null);
-  const [loading, setLoading] = useState(true);
+  const bootSnap = useMemo(
+    () => getCachedApi<WaitingRoomSnapshot>(`/api/tournaments/${encodeURIComponent(slug)}/tables/${tableNumber}`, { maxAgeMs: 60_000 }),
+    [slug, tableNumber],
+  );
+  const [snap, setSnap] = useState<WaitingRoomSnapshot | null>(() => bootSnap);
+  const [loading, setLoading] = useState(() => !bootSnap);
   const [refreshing, setRefreshing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

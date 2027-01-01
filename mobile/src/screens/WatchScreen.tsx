@@ -4,7 +4,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/RootNavigator';
-import { apiFetch } from '@/api/client';
+import { apiFetch, getCachedApi } from '@/api/client';
 import { colors, fonts } from '@/theme/tokens';
 import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import { AppHeader } from '@/components/AppHeader';
@@ -32,8 +32,9 @@ export function WatchScreen({ navigation }: Props) {
   const colors = useKoalaColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { width } = useWindowDimensions();
-  const [games, setGames] = useState<WatchCard[]>([]);
-  const [loading, setLoading] = useState(true);
+  const boot = useMemo(() => getCachedApi<{ liveWatchGames: WatchCard[] }>('/api/games'), []);
+  const [games, setGames] = useState<WatchCard[]>(() => boot?.liveWatchGames ?? []);
+  const [loading, setLoading] = useState(() => !boot || (boot.liveWatchGames?.length ?? 0) === 0);
   const [filter, setFilter] = useState<Filter>('all');
 
   const contentWidth = Math.min(width - 40, 640);

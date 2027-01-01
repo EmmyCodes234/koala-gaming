@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/RootNavigator';
 import { sharePlainText } from '@/lib/shareFile';
-import { apiFetch, API_BASE } from '@/api/client';
+import { apiFetch, API_BASE, getCachedApi } from '@/api/client';
 import { useAuth } from '@/auth/AuthContext';
 import { colors, fonts } from '@/theme/tokens';
 import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
@@ -140,6 +140,14 @@ export function PlayScreen({ navigation, route }: Props) {
   const colors = useKoalaColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { user } = useAuth();
+  // Instant first paint from the hydrated cache; network revalidates silently.
+  const boot = useMemo(() => ({
+    games: getCachedApi<any>('/api/games'),
+    seeks: getCachedApi<any>('/api/seeks'),
+    chat: getCachedApi<any>('/api/chat/lobby'),
+    me: getCachedApi<any>('/api/auth/me?players=1'),
+    nextUp: getCachedApi<any>('/api/tournaments/next-up'),
+  }), []);
 
   const [dictionary, setDictionary] = useState<'CSW24' | 'NWL23'>('CSW24');
   const [minutes, setMinutes] = useState<number>(10);
@@ -154,19 +162,20 @@ export function PlayScreen({ navigation, route }: Props) {
   const [actionError, setActionError] = useState<string | null>(null);
   const [seekNotice, setSeekNotice] = useState<string | null>(null);
 
-  const [liveCount, setLiveCount] = useState(0);
-  const [myGames, setMyGames] = useState<ActiveGame[]>([]);
-  const [seeks, setSeeks] = useState<Seek[]>([]);
-  const [matchedGameId, setMatchedGameId] = useState<string | null>(null);
-  const [chat, setChat] = useState<ChatMsg[]>([]);
+  const [liveCount, setLiveCount] = useState(() => boot.games?.liveWatchGames?.length ?? 0);
+  const [myGames, setMyGames] = useState<ActiveGame[]>(() => boot.games?.userActiveGames ?? []);
+  const [seeks, setSeeks] = useState<Seek[]>(() => boot.seeks?.seeks ?? []);
+  const [matchedGameId, setMatchedGameId] = useState<string | null>(() => boot.seeks?.matchedGameId ?? null);
+  const [chat, setChat] = useState<ChatMsg[]>(() => boot.chat?.messages ?? []);
   const [chatText, setChatText] = useState('');
   const [socialTab, setSocialTab] = useState<'players' | 'chat'>('chat');
   const [playerSearch, setPlayerSearch] = useState('');
   const [searchingPlayers, setSearchingPlayers] = useState(false);
   const [extraPlayers, setExtraPlayers] = useState<Player[]>([]);
-  const [players, setPlayers] = useState<Player[]>([]);
-  const [gamesPlayed, setGamesPlayed] = useState(0);
-  const [nextUp, setNextUp] = useState<NextUpItem | null>(null);
+  const [players, setPlayers] = useState<Player[]>(() => (boot.me?.onlinePlayers ?? []) as Player[]);
+  const [gamesPlayed, setGamesPlayed] = useState(() => boot.me?.stats?.gamesPlayed ?? 0);
+  const [nextUp, setNextUp] = useState<NextUpItem | null>(() => boot.nextUp?.nextUp ?? null);
+  const [loaded, setLoaded] = useState(() => Boolean(boot.games && boot.seeks && boot.chat && boot.me));
 
   const [seekSheetOpen, setSeekSheetOpen] = useState(false);
   const [fairPlayAgreed, setFairPlayAgreed] = useState(false);
@@ -210,38 +219,42 @@ export function PlayScreen({ navigation, route }: Props) {
   }), [dictionary, minutes, challengeRule, rated]);
 
   const loadAll = useCallback(async () => {
-    const [gamesRes, seeksRes, chatRes, meRes, nextUpRes] = await Promise.allSettled([
-      apiFetch<any>('/api/games'),
-      apiFetch<any>('/api/seeks'),
-      apiFetch<any>('/api/chat/lobby'),
-      apiFetch<any>('/api/auth/me?players=1'),
-      apiFetch<any>('/api/tournaments/next-up'),
-    ]);
-    if (gamesRes.status === 'fulfilled') {
-      setLiveCount((gamesRes.value.liveWatchGames ?? []).length);
-      setMyGames(gamesRes.value.userActiveGames ?? []);
-    }
-    if (seeksRes.status === 'fulfilled') {
-      setSeeks(seeksRes.value.seeks ?? []);
-      setMatchedGameId(seeksRes.value.matchedGameId ?? null);
-    }
-    if (chatRes.status === 'fulfilled') {
-      setChat(chatRes.value.messages ?? []);
-      setTimeout(() => chatScrollRef.current?.scrollToEnd?.({ animated: false }), 60);
-    }
-    if (meRes.status === 'fulfilled') {
-      setPlayers((meRes.value.onlinePlayers ?? []) as Player[]);
-      setGamesPlayed(meRes.value.stats?.gamesPlayed ?? 0);
-      if (!prefsAppliedRef.current && meRes.value.user?.preferences) {
-        prefsAppliedRef.current = true;
-        const p = meRes.value.user.preferences;
-        if (p.defaultDictionary) setDictionary(p.defaultDictionary);
-        if (p.defaultMinutes) setMinutes(p.defaultMinutes);
-        if (p.defaultChallengeRule) setChallengeRule(p.defaultChallengeRule);
-        if (typeof p.defaultRated === 'boolean') setRated(p.defaultRated);
+    try {
+      const [gamesRes, seeksRes, chatRes, meRes, nextUpRes] = await Promise.allSettled([
+        apiFetch<any>('/api/games'),
+        apiFetch<any>('/api/seeks'),
+        apiFetch<any>('/api/chat/lobby'),
+        apiFetch<any>('/api/auth/me?players=1'),
+        apiFetch<any>('/api/tournaments/next-up'),
+      ]);
+      if (gamesRes.status === 'fulfilled') {
+        setLiveCount((gamesRes.value.liveWatchGames ?? []).length);
+        setMyGames(gamesRes.value.userActiveGames ?? []);
       }
+      if (seeksRes.status === 'fulfilled') {
+        setSeeks(seeksRes.value.seeks ?? []);
+        setMatchedGameId(seeksRes.value.matchedGameId ?? null);
+      }
+      if (chatRes.status === 'fulfilled') {
+        setChat(chatRes.value.messages ?? []);
+        setTimeout(() => chatScrollRef.current?.scrollToEnd?.({ animated: false }), 60);
+      }
+      if (meRes.status === 'fulfilled') {
+        setPlayers((meRes.value.onlinePlayers ?? []) as Player[]);
+        setGamesPlayed(meRes.value.stats?.gamesPlayed ?? 0);
+        if (!prefsAppliedRef.current && meRes.value.user?.preferences) {
+          prefsAppliedRef.current = true;
+          const p = meRes.value.user.preferences;
+          if (p.defaultDictionary) setDictionary(p.defaultDictionary);
+          if (p.defaultMinutes) setMinutes(p.defaultMinutes);
+          if (p.defaultChallengeRule) setChallengeRule(p.defaultChallengeRule);
+          if (typeof p.defaultRated === 'boolean') setRated(p.defaultRated);
+        }
+      }
+      if (nextUpRes.status === 'fulfilled') setNextUp(nextUpRes.value.nextUp ?? null);
+    } finally {
+      setLoaded(true);
     }
-    if (nextUpRes.status === 'fulfilled') setNextUp(nextUpRes.value.nextUp ?? null);
   }, []);
 
   useFocusEffect(
@@ -512,6 +525,20 @@ export function PlayScreen({ navigation, route }: Props) {
     );
   };
 
+  const skeletonRows = (count: number) => (
+    <View style={styles.skeletonPad}>
+      {Array.from({ length: count }, (_, i) => (
+        <View key={i} style={styles.skeletonRow}>
+          <View style={styles.skeletonAvatar} />
+          <View style={{ flex: 1, gap: 7 }}>
+            <View style={styles.skeletonBarWide} />
+            <View style={styles.skeletonBarShort} />
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <AppHeader navigation={navigation} />
@@ -555,7 +582,7 @@ export function PlayScreen({ navigation, route }: Props) {
                   <ClockTileIcon size={13} color={colors.muted} />
                   <Text style={styles.ratingPillMain}>{myRating} Rapid</Text>
                   <Text style={styles.ratingPillDot}>·</Text>
-                  <Text style={styles.ratingPillGames}>{gamesPlayed} Games</Text>
+                  <Text style={styles.ratingPillGames}>{loaded ? `${gamesPlayed} Games` : '··· Games'}</Text>
                 </Pressable>
               ) : null}
             </View>
@@ -661,7 +688,7 @@ export function PlayScreen({ navigation, route }: Props) {
                   <Text style={styles.panelTitle}>Play online</Text>
                 </View>
                 <Pressable onPress={() => (navigation as any).getParent?.()?.navigate('Watch')} hitSlop={8}>
-                  <Text style={styles.liveLink}>{liveCount} live to watch</Text>
+                  <Text style={styles.liveLink}>{loaded ? `${liveCount} live to watch` : '··· live to watch'}</Text>
                 </Pressable>
               </View>
               <Text style={styles.panelSub}>Paired with an open table when one fits, otherwise a calibrated Koala.</Text>
@@ -738,6 +765,8 @@ export function PlayScreen({ navigation, route }: Props) {
                   <Text style={styles.signInLink}>Sign in</Text>
                 </Pressable>
               </View>
+            ) : !loaded && myGames.length === 0 ? (
+              skeletonRows(2)
             ) : myGames.length === 0 ? (
               <View style={styles.emptyPad}>
                 <Text style={styles.emptyText}>No active games yet — your next board is one Start away.</Text>
@@ -775,7 +804,9 @@ export function PlayScreen({ navigation, route }: Props) {
                 <Text style={styles.panelHeaderCount}>{orderedSeeks.length}</Text>
               </View>
             </View>
-            {orderedSeeks.length === 0 ? (
+            {!loaded && orderedSeeks.length === 0 ? (
+              skeletonRows(3)
+            ) : orderedSeeks.length === 0 ? (
               <View style={styles.emptyPadLg}>
                 <BadgeArt badgeId="first_game" size={52} />
                 <Text style={styles.emptyTextLg}>No open tables right now.</Text>
@@ -877,7 +908,9 @@ export function PlayScreen({ navigation, route }: Props) {
                   accessibilityLabel="Search players"
                 />
                 <View style={styles.rosterList}>
-                  {roster.length === 0 && extras.length === 0 ? (
+                  {!loaded && roster.length === 0 && extras.length === 0 ? (
+                    skeletonRows(3)
+                  ) : roster.length === 0 && extras.length === 0 ? (
                     <Text style={styles.rosterEmpty}>
                       {searchingPlayers ? 'Searching…' : playerSearch ? 'No players match that search.' : 'Nobody else is online right now.'}
                     </Text>
@@ -905,7 +938,9 @@ export function PlayScreen({ navigation, route }: Props) {
                   nestedScrollEnabled
                   keyboardShouldPersistTaps="handled"
                 >
-                  {chat.length === 0 ? (
+                  {!loaded && chat.length === 0 ? (
+                    skeletonRows(3)
+                  ) : chat.length === 0 ? (
                     <View style={styles.chatEmptyBox}>
                       <BadgeArt badgeId="first_win" size={44} />
                       <Text style={styles.chatEmptyText}>Clubroom chat is quiet — say hello to start a conversation.</Text>
@@ -1306,6 +1341,11 @@ function makeStyles(colors: ThemeColors) {
   signedOutRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 20, paddingVertical: 16 },
   signedOutText: { flex: 1, color: colors.muted, fontSize: 12.5, fontFamily: fonts.regular, lineHeight: 18 },
   signInLink: { color: colors.goldInk, fontSize: 11.5, fontFamily: fonts.bold },
+  skeletonPad: { paddingHorizontal: 16, paddingVertical: 10, gap: 14 },
+  skeletonRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  skeletonAvatar: { width: 34, height: 34, borderRadius: 10, backgroundColor: colors.surface3 },
+  skeletonBarWide: { width: '58%', height: 12, borderRadius: 6, backgroundColor: colors.surface3 },
+  skeletonBarShort: { width: '36%', height: 10, borderRadius: 6, backgroundColor: colors.rail },
   emptyPad: { paddingHorizontal: 20, paddingVertical: 16 },
   emptyText: { color: colors.muted, fontSize: 12.5, fontFamily: fonts.regular, lineHeight: 18 },
   emptyPadLg: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 40 },

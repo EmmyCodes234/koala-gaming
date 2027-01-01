@@ -28,8 +28,20 @@
       "expo-font",
       "expo-audio",
       "expo-sharing",
-      ["expo-camera", { "cameraPermission": "Allow Koala to scan tournament QR codes." }],
-      ["expo-notifications", { "icon": "./assets/icon.png", "color": "#f5b800" }]
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Koala to scan tournament QR codes."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/icon.png",
+          "color": "#f5b800"
+        }
+      ],
+      "expo-image"
     ]
   }
 }

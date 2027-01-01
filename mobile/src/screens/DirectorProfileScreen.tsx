@@ -5,7 +5,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/RootNavigator';
-import { apiFetch } from '@/api/client';
+import { apiFetch, getCachedApi } from '@/api/client';
 import { fonts } from '@/theme/tokens';
 import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
@@ -39,8 +39,12 @@ export function DirectorProfileScreen({ navigation, route }: Props) {
   const insets = useSafeAreaInsets();
   const colors = useKoalaColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const [record, setRecord] = useState<DirectorPublicRecord | null>(null);
-  const [loading, setLoading] = useState(true);
+  const boot = useMemo(
+    () => getCachedApi<{ record?: DirectorPublicRecord }>(`/api/directors/${encodeURIComponent(handle)}`),
+    [handle],
+  );
+  const [record, setRecord] = useState<DirectorPublicRecord | null>(() => boot?.record ?? null);
+  const [loading, setLoading] = useState(() => !boot?.record);
 
   const load = useCallback(async () => {
     try {

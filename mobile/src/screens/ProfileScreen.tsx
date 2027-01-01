@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, StyleSheet, Pressable, ScrollView, TextInput, ActivityIndicator, Alert, Modal, FlatList, KeyboardAvoidingView, Platform,
 } from 'react-native';
@@ -6,7 +6,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/RootNavigator';
-import { apiFetch, ApiUser } from '@/api/client';
+import { apiFetch, ApiUser, getCachedApi } from '@/api/client';
 import { useAuth } from '@/auth/AuthContext';
 import { colors, fonts } from '@/theme/tokens';
 import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
@@ -134,11 +134,14 @@ export function ProfileScreen({ navigation }: Props) {
   const colors = useKoalaColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { user: authUser, signOut, refresh } = useAuth();
-  const [me, setMe] = useState<MeResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [history, setHistory] = useState<HistoryItem[]>([]);
-  const [historyLoading, setHistoryLoading] = useState(true);
-  const [achievements, setAchievements] = useState<UserAchievement[]>([]);
+  const bootMe = useMemo(() => getCachedApi<MeResponse>('/api/auth/me?players=0'), []);
+  const bootHistory = useMemo(() => getCachedApi<{ games?: HistoryItem[] }>('/api/profile/history'), []);
+  const historyLoadedRef = useRef(Boolean(bootHistory));
+  const [me, setMe] = useState<MeResponse | null>(() => bootMe);
+  const [loading, setLoading] = useState(() => !bootMe);
+  const [history, setHistory] = useState<HistoryItem[]>(() => bootHistory?.games ?? []);
+  const [historyLoading, setHistoryLoading] = useState(() => !bootHistory);
+  const [achievements, setAchievements] = useState<UserAchievement[]>(() => bootMe?.user?.achievements ?? []);
 
   const [editing, setEditing] = useState(false);
   const [fullName, setFullName] = useState('');
@@ -167,12 +170,16 @@ export function ProfileScreen({ navigation }: Props) {
   }, []);
 
   const loadHistory = useCallback(async () => {
-    setHistoryLoading(true);
+    if (!historyLoadedRef.current) setHistoryLoading(true);
     try {
       const data = await apiFetch<{ games?: HistoryItem[] }>('/api/profile/history');
+      historyLoadedRef.current = true;
       setHistory(data.games ?? []);
     } catch {
-      setHistory([]);
+      if (!historyLoadedRef.current) {
+        historyLoadedRef.current = true;
+        setHistory([]);
+      }
     } finally {
       setHistoryLoading(false);
     }

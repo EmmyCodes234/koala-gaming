@@ -6,6 +6,7 @@ import { getBot } from '@/lib/bots';
 import { apiFetch } from '@/api/client';
 import { colors, fonts } from '@/theme/tokens';
 import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
+import { PlayerAvatar } from '@/components/PlayerAvatar';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'GameSetup'>;
 
@@ -59,7 +60,7 @@ export function GameSetupScreen({ navigation, route }: Props) {
       <Pressable onPress={() => navigation.goBack()} style={{ marginBottom: 10 }}><Text style={styles.back}>← Back</Text></Pressable>
 
       <View style={styles.hero}>
-        <Image source={{ uri: bot.avatarUrl }} style={styles.avatar} />
+        <PlayerAvatar src={bot.avatarUrl} name={bot.name} size={72} />
         <View style={{ flex: 1 }}>
           <Text style={styles.vs}>VS</Text>
           <Text style={styles.name}>{bot.name}</Text>

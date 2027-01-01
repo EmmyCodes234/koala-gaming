@@ -1,12 +1,21 @@
-import React, { useEffect, useState, useMemo } from 'react';
-import { View, Text, StyleSheet, Image, Pressable } from 'react-native';
-import { API_BASE } from '@/api/client';
-import { colors, fonts } from '@/theme/tokens';
+import React, { useEffect, useMemo, useState } from 'react';
+import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { Image } from 'expo-image';
+import { fonts } from '@/theme/tokens';
 import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
+import { defaultAvatarUrl, resolveAvatarUrl, resolveImageUrl } from '@/lib/imageCache';
 
-// Ported from web src/components/PlayerAvatar.tsx:
-// radius = size>=52 ? 14 : size>=34 ? 10 : 8; bg surface-4; ring line-strong;
-// default avatar = dicebear thumbs seeded by name; status dot bottom-right.
+// Web-parity avatar: radius = size>=52 ? 14 : size>=34 ? 10 : 8; ring line-strong;
+// seeded dicebear fallback. Initials render underneath immediately so there is
+// never a blank box; expo-image memory+disk cache makes repeat loads instant.
+const FALLBACK_TINTS = ['#2f3a35', '#2f3845', '#3b2f3c', '#3b3528', '#30344a'];
+
+function tintFor(name: string): string {
+  let h = 0;
+  for (let i = 0; i < name.length; i++) h = ((h * 31) + name.charCodeAt(i)) | 0;
+  return FALLBACK_TINTS[Math.abs(h) % FALLBACK_TINTS.length];
+}
+
 export function PlayerAvatar({
   src,
   name,
@@ -22,34 +31,60 @@ export function PlayerAvatar({
 }) {
   const colors = useKoalaColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => { setFailed(false); }, [src]);
+  const [primaryFailed, setPrimaryFailed] = useState(false);
+  const [fallbackFailed, setFallbackFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+
+  const hasCustom = Boolean(resolveImageUrl(src));
+  const primary = resolveAvatarUrl(src, name);
+  const fallback = defaultAvatarUrl(name);
+  useEffect(() => {
+    setPrimaryFailed(false);
+    setFallbackFailed(false);
+    setLoaded(false);
+  }, [primary, fallback]);
+
+  const usingFallback = primaryFailed && hasCustom;
+  const uri = usingFallback ? fallback : primary;
+  const hideImage = loaded === false && ((usingFallback && fallbackFailed) || (!usingFallback && primaryFailed && !hasCustom));
 
   const radius = size >= 52 ? 14 : size >= 34 ? 10 : 8;
-  // RN Image can't render SVG: dicebear avatars (web default + server-seeded) must load as PNG.
-  const toPng = (u: string) => (u.includes('dicebear.com') ? u.replace('/svg?', '/png?').replace('/svg&', '/png&').replace(/\/svg$/, '/png') : u);
-  const resolved = src
-    ? toPng(src.startsWith('/') ? `${API_BASE}${src}` : src)
-    : `https://api.dicebear.com/9.x/thumbs/png?seed=${encodeURIComponent(name.trim() || 'koala')}&backgroundColor=f5b800,229968,3b78a8,e03e52`;
+  const initials = (name || '?').trim().slice(0, 2).toUpperCase() || '?';
+  const initialSize = Math.max(9, Math.min(24, Math.round(size * 0.34)));
 
   const inner = (
     <View style={{ width: size, height: size }}>
       <View
         style={[
           styles.box,
-          { width: size, height: size, borderRadius: radius, backgroundColor: colors.surface4 },
+          {
+            width: size,
+            height: size,
+            borderRadius: radius,
+            backgroundColor: tintFor(name || '?'),
+          },
         ]}
       >
-        {!failed ? (
+        <View style={styles.fallbackLayer} pointerEvents="none">
+          <Text style={[styles.initials, { fontSize: initialSize, lineHeight: initialSize + 2 }]}>
+            {initials}
+          </Text>
+        </View>
+        {!hideImage ? (
           <Image
-            source={{ uri: resolved }}
+            source={{ uri }}
             style={{ width: size, height: size, borderRadius: radius }}
-            resizeMode="cover"
-            onError={() => setFailed(true)}
+            contentFit="cover"
+            cachePolicy="memory-disk"
+            transition={120}
+            recyclingKey={uri}
+            onLoad={() => setLoaded(true)}
+            onError={() => {
+              if (usingFallback) setFallbackFailed(true);
+              else setPrimaryFailed(true);
+            }}
           />
-        ) : (
-          <Text style={styles.initials}>{name.slice(0, 2).toUpperCase()}</Text>
-        )}
+        ) : null}
       </View>
       {statusDot ? (
         <View
@@ -74,23 +109,28 @@ export function PlayerAvatar({
 
 function makeStyles(colors: ThemeColors) {
   return StyleSheet.create({
-  box: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: colors.lineStrong,
-    overflow: 'hidden',
-  },
-  initials: { color: colors.ink, fontSize: 11, fontFamily: fonts.extraBold },
-  dot: {
-    position: 'absolute',
-    right: -2,
-    bottom: -2,
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    borderWidth: 2,
-    borderColor: colors.surface,
-  },
+    box: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1,
+      borderColor: colors.lineStrong,
+      overflow: 'hidden',
+    },
+    fallbackLayer: {
+      position: 'absolute', left: 0, right: 0, top: 0, bottom: 0,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    initials: { color: colors.ink, fontFamily: fonts.extraBold },
+    dot: {
+      position: 'absolute',
+      right: -2,
+      bottom: -2,
+      width: 10,
+      height: 10,
+      borderRadius: 5,
+      borderWidth: 2,
+      borderColor: colors.surface,
+    },
   });
 }

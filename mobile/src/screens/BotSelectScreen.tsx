@@ -4,7 +4,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/RootNavigator';
-import { apiFetch } from '@/api/client';
+import { apiFetch, getCachedApi } from '@/api/client';
 import { useAuth } from '@/auth/AuthContext';
 import { BOTS, type Bot } from '@/lib/bots';
 import { colors, fonts } from '@/theme/tokens';
@@ -37,7 +37,11 @@ export function BotSelectScreen({ navigation }: Props) {
 
   const [busyBotId, setBusyBotId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [progress, setProgress] = useState<Record<string, BotProgress>>({});
+  const bootProgress = useMemo(
+    () => getCachedApi<{ progress?: Record<string, BotProgress> }>('/api/bots/progress'),
+    [],
+  );
+  const [progress, setProgress] = useState<Record<string, BotProgress>>(() => bootProgress?.progress ?? {});
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   const loadProgress = useCallback(async () => {

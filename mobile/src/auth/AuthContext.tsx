@@ -1,5 +1,8 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { apiFetch, AuthResponse, ApiUser, clearToken, setToken, getToken } from '@/api/client';
+import { apiFetch, AuthResponse, ApiUser, clearToken, setToken, getToken, getCachedApi, getTokenSync, cacheApiData } from '@/api/client';
+import { hydrateApiCache } from '@/api/cache';
+import { prefetchImages } from '@/lib/imageCache';
+import { warmAppCaches } from '@/lib/prefetchTabs';
 import { registerPushNotifications, unregisterPushNotifications } from '@/lib/pushNotifications';
 
 type AuthState = {
@@ -24,22 +27,54 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const data = await apiFetch<{ user: ApiUser | null }>('/api/auth/me?lite=1&players=0');
       setUser(data.user ?? null);
+      if (data.user?.avatarUrl) prefetchImages([data.user.avatarUrl]);
       if (!data.user) await clearToken();
-    } catch {
-      // keep token on transient errors; clear on explicit 401 handled by caller paths
-      setUser(null);
+    } catch (e: any) {
+      // Explicit 401 signs out; transient/network errors keep the cached user.
+      if (e?.status === 401) {
+        setUser(null);
+        await clearToken();
+      } else if (getTokenSync()) {
+        setUser((prev: ApiUser | null) => prev ?? getCachedApi<{ user: ApiUser | null }>('/api/auth/me?lite=1&players=0', { maxAgeMs: 7 * 24 * 60 * 60_000 })?.user ?? null);
+      }
     }
   }
 
   useEffect(() => {
     (async () => {
-      try { await refresh(); } finally { setLoading(false); }
+      try {
+        await hydrateApiCache();
+        const token = await getToken();
+        if (!token) { setUser(null); return; }
+        // Paint instantly from the last cached session, then revalidate.
+        const cached = getCachedApi<{ user: ApiUser | null }>('/api/auth/me?lite=1&players=0', {
+          maxAgeMs: 7 * 24 * 60 * 60_000,
+        });
+        if (cached?.user) {
+          setUser(cached.user);
+          if (cached.user.avatarUrl) prefetchImages([cached.user.avatarUrl]);
+          setLoading(false);
+          void refresh();
+        } else {
+          await refresh();
+        }
+      } finally {
+        setLoading(false);
+      }
     })();
   }, []);
+
+  // Warm the other tabs once auth is settled so tab switches render instantly.
+  useEffect(() => {
+    if (loading) return;
+    const t = setTimeout(() => warmAppCaches(Boolean(user)), user ? 120 : 900);
+    return () => clearTimeout(t);
+  }, [loading, user?.id]);
 
   // Register the device push token once signed in (no-ops in Expo Go).
   useEffect(() => {
     if (!user?.id) return;
+    if (user.avatarUrl) prefetchImages([user.avatarUrl]);
     void registerPushNotifications();
   }, [user?.id]);
 
@@ -54,6 +89,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     await setToken(data.token);
     setUser(data.user);
+    cacheApiData('/api/auth/me?lite=1&players=0', { user: data.user, stats: null, onlinePlayers: [] });
+    if (data.user?.avatarUrl) prefetchImages([data.user.avatarUrl]);
   }
 
   async function signInGuest() {
@@ -67,6 +104,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     await setToken(data.token);
     setUser(data.user);
+    cacheApiData('/api/auth/me?lite=1&players=0', { user: data.user, stats: null, onlinePlayers: [] });
+    if (data.user?.avatarUrl) prefetchImages([data.user.avatarUrl]);
   }
 
   async function signUp(input: { handle: string; fullName: string; email: string; countryCode: string; password: string; confirmPassword: string }) {
@@ -80,6 +119,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     await setToken(data.token);
     setUser(data.user);
+    cacheApiData('/api/auth/me?lite=1&players=0', { user: data.user, stats: null, onlinePlayers: [] });
+    if (data.user?.avatarUrl) prefetchImages([data.user.avatarUrl]);
   }
 
   async function signOut() {

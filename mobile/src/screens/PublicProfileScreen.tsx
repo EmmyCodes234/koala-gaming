@@ -5,7 +5,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/RootNavigator';
-import { apiFetch, ApiUser } from '@/api/client';
+import { apiFetch, ApiUser, getCachedApi } from '@/api/client';
 import { useAuth } from '@/auth/AuthContext';
 import { fonts } from '@/theme/tokens';
 import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
@@ -103,8 +103,10 @@ export function PublicProfileScreen({ navigation, route }: Props) {
   const colors = useKoalaColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { user: authUser } = useAuth();
-  const [data, setData] = useState<ProfilePayload | null>(null);
-  const [loading, setLoading] = useState(true);
+  const profilePath = `/api/players/${encodeURIComponent(handle)}/profile`;
+  const boot = useMemo(() => getCachedApi<ProfilePayload>(profilePath), [profilePath]);
+  const [data, setData] = useState<ProfilePayload | null>(() => boot);
+  const [loading, setLoading] = useState(() => !boot);
 
   const load = useCallback(async () => {
     try {

@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { Appearance } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { colors as darkColors } from '@/theme/tokens';
-import { apiFetch, getToken } from '@/api/client';
+import { apiFetch, getToken, getCachedApi } from '@/api/client';
 import { mergePreferences, type AppearanceMode } from '@/lib/preferences';
 
 export type ThemeColors = { [K in keyof typeof darkColors]: string };
@@ -81,9 +81,18 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
           setAppearanceState(cached);
         }
       } catch { /* ignore */ }
+      // Warm start: the hydrated API cache already has the account appearance.
       try {
         const token = await getToken();
         if (!token) return;
+        const cachedUser = getCachedApi<{ user?: { preferences?: unknown } }>('/api/auth/me?lite=1&players=0', {
+          maxAgeMs: 7 * 24 * 60 * 60_000,
+        });
+        if (cachedUser?.user?.preferences) {
+          const prefs = mergePreferences(cachedUser.user.preferences);
+          if (active) setAppearanceState(prefs.appearance);
+          return;
+        }
         const data = await apiFetch<any>('/api/auth/me?lite=1&players=0');
         if (!active) return;
         const prefs = mergePreferences(data.user?.preferences);

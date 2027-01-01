@@ -5,7 +5,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/RootNavigator';
-import { API_BASE, apiFetch } from '@/api/client';
+import { API_BASE, apiFetch, getCachedApi } from '@/api/client';
 import { colors, fonts, boardTheme, tileColors } from '@/theme/tokens';
 import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import { StarIcon } from '@/components/UiIcons';
@@ -105,8 +105,12 @@ export function WatchGameScreen({ navigation, route }: Props) {
   const colors = useKoalaColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { width: winW } = useWindowDimensions();
-  const [game, setGame] = useState<GameState | null>(null);
-  const [loading, setLoading] = useState(true);
+  const bootGame = useMemo(
+    () => getCachedApi<{ game: GameState }>(`/api/games/${encodeURIComponent(gameId)}?view=watch`),
+    [gameId],
+  );
+  const [game, setGame] = useState<GameState | null>(() => bootGame?.game ?? null);
+  const [loading, setLoading] = useState(() => !bootGame);
   const [tab, setTab] = useState<'crowd' | 'moves' | 'bag'>('crowd');
   const [detailedLog, setDetailedLog] = useState(true);
   const [unreadCrowd, setUnreadCrowd] = useState(false);
@@ -369,12 +373,11 @@ export function WatchGameScreen({ navigation, route }: Props) {
             const activeSeat = watchReplay?.activeSeat ?? game.turnIndex;
             const isTurn = game.status === 'live' && activeSeat === seat;
             const shownScore = watchReplay ? (seat === 0 ? watchReplay.p1Score : watchReplay.p2Score) : pl.score;
-            const avatar = resolveAvatar(pl.avatarUrl);
             return (
               <View key={seat} style={[styles.hudCard, isTurn ? styles.hudActive : styles.hudIdle]}>
                 <View style={styles.hudIdent}>
                   <Pressable onPress={pl.botId ? undefined : () => navigation.navigate('PublicProfile', { handle: pl.handle })} disabled={!!pl.botId}>
-                    {avatar ? <Image source={{ uri: avatar }} style={styles.hudAvatar} /> : <View style={[styles.hudAvatar, styles.hudAvatarFallback]}><Text style={styles.hudAvatarText}>{pl.name.slice(0, 1)}</Text></View>}
+                    <PlayerAvatar src={pl.avatarUrl} name={pl.name} size={24} />
                   </Pressable>
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
@@ -591,11 +594,10 @@ export function WatchGameScreen({ navigation, route }: Props) {
                 game.moves.map((m, idx) => {
                   const isNegative = m.points < 0;
                   const isBingo = (m.tilesPlaced?.length ?? 0) === 7;
-                  const avatar = resolveAvatar(m.avatarUrl);
                   return (
                     <View key={`${m.turn}-${m.kind}-${idx}`} style={styles.moveRow}>
                       <Pressable onPress={() => { const h = seats[m.playerIndex]?.player.handle; if (h && !seats[m.playerIndex]?.player.botId) navigation.navigate('PublicProfile', { handle: h }); }}>
-                        {avatar ? <Image source={{ uri: avatar }} style={styles.moveAvatar} /> : <View style={[styles.moveAvatar, styles.moveAvatarFallback]}><Text style={styles.moveAvatarText}>{(m.playerName || '?').slice(0, 1)}</Text></View>}
+                        <PlayerAvatar src={m.avatarUrl} name={m.playerName || '?'} size={32} />
                       </Pressable>
                       <View style={styles.moveCoord}>
                         {m.kind === 'overtime' ? (

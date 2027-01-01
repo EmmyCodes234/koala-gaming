@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
@@ -7,6 +7,7 @@ import { AuthProvider } from '@/auth/AuthContext';
 import { RootNavigator } from '@/navigation/RootNavigator';
 import { ThemeProvider, useKoalaAppearance } from '@/theme/ThemeContext';
 import { colors, fonts } from '@/theme/tokens';
+import { hydrateApiCache } from '@/api/cache';
 
 function Shell() {
   const { resolvedMode } = useKoalaAppearance();
@@ -25,8 +26,15 @@ export default function App() {
     [fonts.bold]: require('./assets/fonts/Allo-Bold.ttf'),
     [fonts.extraBold]: require('./assets/fonts/Allo-ExtraBold.ttf'),
   });
+  const [cacheReady, setCacheReady] = useState(false);
 
-  if (!fontsLoaded) {
+  useEffect(() => {
+    let alive = true;
+    void hydrateApiCache().finally(() => { if (alive) setCacheReady(true); });
+    return () => { alive = false; };
+  }, []);
+
+  if (!fontsLoaded || !cacheReady) {
     return <View style={{ flex: 1, backgroundColor: colors.splashBg }} />;
   }
 

@@ -1,5 +1,5 @@
 import React, { useId } from 'react';
-import { Image } from 'react-native';
+import { Image } from 'expo-image';
 import Svg, { Circle, Ellipse, Rect, Path, Line, Text as SvgText, G, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { API_BASE } from '@/api/client';
 import { BADGES } from '@/lib/badgeCatalog';
@@ -490,7 +490,10 @@ export function BadgeArt({ badgeId, size = 40 }: { badgeId: string; size?: numbe
       <Image
         source={{ uri: `${API_BASE}${artSrc}` }}
         style={{ width: size, height: size, borderRadius: size / 2 }}
-        resizeMode="contain"
+        contentFit="contain"
+        cachePolicy="memory-disk"
+        transition={100}
+        recyclingKey={artSrc}
         accessibilityLabel=""
       />
     );

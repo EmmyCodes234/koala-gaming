@@ -17,7 +17,7 @@ import * as SecureStore from 'expo-secure-store';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/RootNavigator';
-import { API_BASE, apiFetch } from '@/api/client';
+import { API_BASE, apiFetch, getCachedApi } from '@/api/client';
 import { colors, fonts, boardTheme, tileColors } from '@/theme/tokens';
 import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import { StarIcon, CheckIcon, BackspaceIcon } from '@/components/UiIcons';
@@ -218,8 +218,12 @@ export function GameScreen({ navigation, route }: Props) {
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { width: winW } = useWindowDimensions();
 
-  const [game, setGame] = useState<GameState | null>(null);
-  const [loading, setLoading] = useState(true);
+  const bootGame = useMemo(
+    () => getCachedApi<{ game: GameState }>(`/api/games/${encodeURIComponent(gameId)}`),
+    [gameId],
+  );
+  const [game, setGame] = useState<GameState | null>(() => bootGame?.game ?? null);
+  const [loading, setLoading] = useState(() => !bootGame);
   const [syncDegraded, setSyncDegraded] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -1417,11 +1421,7 @@ export function GameScreen({ navigation, route }: Props) {
     const isBingo = (m.tilesPlaced?.length ?? 0) === 7;
     return (
       <View key={`${m.turn}-${m.kind}-${idx}`} style={styles.moveRow}>
-        {resolveAvatar(m.avatarUrl) ? (
-          <Image source={{ uri: resolveAvatar(m.avatarUrl) }} style={styles.moveAvatar} />
-        ) : (
-          <View style={[styles.moveAvatar, styles.moveAvatarFallback]}><Text style={styles.moveAvatarText}>{(m.playerName || '?').slice(0, 1)}</Text></View>
-        )}
+        <PlayerAvatar src={m.avatarUrl} name={m.playerName || '?'} size={32} />
         <View style={styles.moveCoord}>
           {isOvertime ? (
             <Text style={[styles.moveCoordTop, { color: colors.crimsonInk }]}>{formatClock(m.clockSecAfter, game.overtimeMaxSec)}</Text>
@@ -1497,17 +1497,12 @@ export function GameScreen({ navigation, route }: Props) {
               const spread = shownScore - oppScore;
               const spreadText = spread === 0 ? 'Level' : spread > 0 ? `Spread +${spread}` : `Spread −${Math.abs(spread)}`;
               const spreadOpen = spreadSeat === seat;
-              const avatar = resolveAvatar(pl.avatarUrl);
               return (
                 <View key={`hud-${seat}`} style={[styles.hudCard, isTurn ? activeBorder : styles.hudIdle]}>
                   <View style={styles.hudTop}>
                     <View style={styles.hudIdent}>
                       <Pressable onPress={isSelf ? undefined : () => navigation.navigate('PublicProfile', { handle: pl.handle })} disabled={isSelf}>
-                        {avatar ? (
-                          <Image source={{ uri: avatar }} style={styles.hudAvatar} />
-                        ) : (
-                          <View style={[styles.hudAvatar, styles.hudAvatarFallback]}><Text style={styles.hudAvatarText}>{(pl.name || '?').slice(0, 1)}</Text></View>
-                        )}
+                        <PlayerAvatar src={pl.avatarUrl} name={pl.name} size={24} />
                       </Pressable>
                       <View style={{ minWidth: 0, flexShrink: 1 }}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>

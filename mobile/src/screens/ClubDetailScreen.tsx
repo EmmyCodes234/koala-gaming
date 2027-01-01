@@ -10,9 +10,10 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/RootNavigator';
-import { API_BASE, apiFetch } from '@/api/client';
+import { API_BASE, apiFetch, getCachedApi } from '@/api/client';
 import { useAuth } from '@/auth/AuthContext';
 import { colors, fonts } from '@/theme/tokens';
+import { Image as ExpoImage } from 'expo-image';
 import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { CheckIcon } from '@/components/UiIcons';
@@ -71,10 +72,24 @@ function fmtWhen(ts: number): string {
 function Crest({ club, size = 76 }: { club: Club; size?: number }) {
   const a = ACCENTS[club.accent] ?? ACCENTS.gold;
   const logo = resolveUrl(club.logoUrl);
-  if (logo) {
+  const [failed, setFailed] = useState(false);
+  React.useEffect(() => { setFailed(false); }, [logo]);
+  if (logo && !failed) {
     return (
-      <View style={{ width: size, height: size, borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: a.ring, backgroundColor: '#262421', flexShrink: 0 }}>
-        <Image source={{ uri: logo }} style={{ width: size, height: size }} resizeMode="cover" accessibilityLabel={`${club.name} logo`} />
+      <View style={{ width: size, height: size, borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: a.ring, backgroundColor: a.soft, alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+        <Text style={{ color: a.text, fontSize: Math.max(18, Math.round(size * 0.34)), fontFamily: fonts.extraBold, letterSpacing: -0.5 }}>
+          {clubInitials(club.name)}
+        </Text>
+        <ExpoImage
+          source={{ uri: logo }}
+          style={{ position: 'absolute', left: 0, top: 0, width: size, height: size }}
+          contentFit="cover"
+          cachePolicy="memory-disk"
+          transition={120}
+          recyclingKey={logo}
+          accessibilityLabel={`${club.name} logo`}
+          onError={() => setFailed(true)}
+        />
       </View>
     );
   }
@@ -96,8 +111,9 @@ export function ClubDetailScreen({ navigation, route }: Props) {
   const colors = useKoalaColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { user } = useAuth();
-  const [room, setRoom] = useState<Room | null>(null);
-  const [loading, setLoading] = useState(true);
+  const bootRoom = useMemo(() => getCachedApi<Room>(`/api/clubs/${encodeURIComponent(slug)}`), [slug]);
+  const [room, setRoom] = useState<Room | null>(() => bootRoom);
+  const [loading, setLoading] = useState(() => !bootRoom);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState('');
