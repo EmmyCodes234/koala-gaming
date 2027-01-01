@@ -12,14 +12,16 @@ import { apiFetch, API_BASE, getCachedApi } from '@/api/client';
 import { useAuth } from '@/auth/AuthContext';
 import { colors, fonts } from '@/theme/tokens';
 import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
+import { LinearGradient } from 'expo-linear-gradient';
 import { AppHeader } from '@/components/AppHeader';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { CountryFlag } from '@/components/CountryFlag';
 import { PlayerFlair } from '@/components/PlayerFlair';
 import { BadgeArt } from '@/components/BadgeArt';
-import { HandshakeArt } from '@/components/UiIcons';
+import { HandshakeArt, ChevronDownIcon } from '@/components/UiIcons';
 import { KoalaButton } from '@/components/KoalaButton';
-import { TrophyTileIcon, ClockTileIcon, XIcon } from '@/components/TileIcons';
+import { TrophyGlyph, FriendsGlyph, TableGlyph, AnalyzeGlyph } from '@/components/PlayGlyphs';
+import { ClockTileIcon, XIcon, EyeTileIcon, KoalaIcon, ArrowRightIcon } from '@/components/TileIcons';
 import { TournamentSpotlightCard } from '@/components/TournamentSpotlightCard';
 import { openTournamentHref } from '@/lib/tournamentLinks';
 import { SeekSheet, type SeekAudience, type VegasTermsInput } from '@/components/SeekSheet';
@@ -181,6 +183,8 @@ export function PlayScreen({ navigation, route }: Props) {
   const [loaded, setLoaded] = useState(() => Boolean(boot.games && boot.seeks && boot.chat && boot.me));
 
   const [seekSheetOpen, setSeekSheetOpen] = useState(false);
+  const [quickSettingsOpen, setQuickSettingsOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [fairPlayAgreed, setFairPlayAgreed] = useState(false);
   const [fairPlayLoaded, setFairPlayLoaded] = useState(false);
   const [fairPlayOpen, setFairPlayOpen] = useState(false);
@@ -530,112 +534,62 @@ export function PlayScreen({ navigation, route }: Props) {
     </View>
   );
 
+  const hour = new Date().getHours();
+  const timeGreeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  const firstName = (user?.fullName || user?.handle || '').trim().split(/\s+/)[0];
+  const isRegisteredPlayer = !!user && !user.isGuest;
+  const timePresets = [
+    { m: 10, speed: 'Rapid' },
+    { m: 5, speed: 'Rapid' },
+    { m: 3, speed: 'Blitz' },
+  ];
+  const goParentTab = (tab: string) => {
+    const parent = (navigation as any).getParent?.();
+    parent?.navigate?.(tab);
+  };
+
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <AppHeader navigation={navigation} />
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View style={styles.column}>
 
-          {/* AccountStrip + links (web LobbyClient top row) */}
-          <View style={styles.accountRow}>
-            {user ? (
-              <View style={styles.accountLeft}>
-                <PlayerAvatar src={user.avatarUrl} name={user.fullName} size={38} statusDot="online" />
-                <View style={styles.accountTexts}>
-                  <View style={styles.accountNameRow}>
-                    <Text numberOfLines={1} style={styles.accountName}>{user.fullName}</Text>
-                    <CountryFlag code={user.countryCode} size={15} />
-                  </View>
-                  <Text style={styles.accountHandle}>@{user.handle}</Text>
-                </View>
-              </View>
-            ) : (
-              <View style={styles.accountLeft}>
-                <Text style={styles.readyText}>Ready for a game?</Text>
-                <Pressable
-                  style={({ pressed }) => [styles.createAcctBtn, pressed && styles.btnPressed2]}
-                  onPress={() => goAuth('Signup')}
-                >
-                  <Text style={styles.createAcctText}>Create account</Text>
-                </Pressable>
-              </View>
-            )}
-            <View style={styles.topLinks}>
-              <Pressable style={styles.topLinkBtn} onPress={() => navigation.navigate('Tournaments')} hitSlop={8}>
-                <TrophyTileIcon size={14} color={colors.goldInk} />
-                <Text style={styles.topLinkText}>Tournaments</Text>
-              </Pressable>
-              <Pressable style={styles.topLinkBtn} onPress={() => navigation.navigate('Ranks')} hitSlop={8}>
-                <Text style={styles.topLinkText}>Ranks</Text>
-              </Pressable>
+          {/* Masthead — Koala editorial header with your rating tile */}
+          <View style={styles.masthead}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={styles.pageTitle}>Play</Text>
+              <Text style={styles.pageSub}>
+                {user
+                  ? `${timeGreeting}, ${firstName || user.handle}. Set your pace and take a seat.`
+                  : 'Welcome to Koala. Pick a seat and start a game.'}
+              </Text>
               {user ? (
-                <Pressable style={styles.ratingPill} onPress={() => navigation.navigate('Profile')} hitSlop={8}>
-                  <ClockTileIcon size={13} color={colors.muted} />
-                  <Text style={styles.ratingPillMain}>{myRating} Rapid</Text>
-                  <Text style={styles.ratingPillDot}>·</Text>
-                  <Text style={styles.ratingPillGames}>{loaded ? `${gamesPlayed} Games` : '··· Games'}</Text>
-                </Pressable>
+                <Text numberOfLines={1} style={styles.metaLine}>
+                  @{user.handle} · {loaded ? `${gamesPlayed} game${gamesPlayed === 1 ? '' : 's'} played` : 'loading…'}
+                </Text>
               ) : null}
             </View>
-          </View>
-
-          {/* Hero (Chess.com home pattern: mascot art + one-line promise) */}
-          <View style={styles.heroCard}>
-            <BadgeArt badgeId="first_win" size={56} />
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={styles.heroTitle}>Play Scrabble. Have fun!</Text>
-              <Text style={styles.heroSub}>Quick matches, friends, bots and tournaments — one tap to a board.</Text>
-            </View>
-          </View>
-
-          {!patronBannerOff ? (
-            <View style={styles.patronBanner}>
-              <Pressable style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minWidth: 0 }} onPress={() => setPatronModalOpen(true)}>
-                <BadgeArt badgeId="patron_sponsor" size={38} />
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text numberOfLines={1} style={styles.patronBannerTitle}>Koala Patron Drive</Text>
-                  <Text numberOfLines={2} style={styles.patronBannerSub}>Supporters keep Koala free and ad-free. See the tiers →</Text>
-                </View>
-              </Pressable>
+            {user ? (
               <Pressable
-                onPress={() => {
-                  setPatronBannerOff(true);
-                  void SecureStore.setItemAsync('koala-patron-banner-dismissed-at', String(Date.now())).catch(() => {});
-                }}
-                hitSlop={8}
-                accessibilityLabel="Dismiss patron banner"
+                style={({ pressed }) => [styles.ratingTile, pressed && styles.pressedSoft]}
+                onPress={() => navigation.navigate('Profile')}
+                accessibilityLabel={`Rapid rating ${myRating}`}
               >
-                <XIcon size={14} color={colors.muted} />
+                <Text style={styles.ratingTileNum}>{myRating}</Text>
+                <Text style={styles.ratingTileLabel}>Rapid</Text>
               </Pressable>
-            </View>
-          ) : null}
+            ) : (
+              <Pressable style={({ pressed }) => [styles.signUpTile, pressed && styles.pressedSoft]} onPress={() => goAuth('Signup')}>
+                <Text style={styles.signUpTileText}>Sign up</Text>
+              </Pressable>
+            )}
+          </View>
 
           {actionError ? (
             <View style={styles.errorBanner}>
               <Text style={styles.errorBannerText}>{actionError}</Text>
               <Pressable onPress={() => setActionError(null)} hitSlop={8} accessibilityLabel="Dismiss error">
-                <XIcon size={13} color={colors.ink} />
-              </Pressable>
-            </View>
-          ) : null}
-
-          {user && nextUp ? (
-            <TournamentSpotlightCard
-              item={nextUp}
-              onPress={openNextUp}
-              sectionTitle="Tournaments"
-              sectionRightLabel="All events"
-              onSectionRight={() => navigation.navigate('Tournaments')}
-            />
-          ) : null}
-
-          <SantaStrip navigation={navigation} />
-
-          {seekNotice ? (
-            <View style={styles.seekNotice}>
-              <Text style={styles.seekNoticeText}>{seekNotice}</Text>
-              <Pressable onPress={() => setSeekNotice(null)} hitSlop={8}>
-                <Text style={styles.seekNoticeDismiss}>Dismiss</Text>
+                <XIcon size={13} color={colors.crimsonInk} />
               </Pressable>
             </View>
           ) : null}
@@ -647,343 +601,575 @@ export function PlayScreen({ navigation, route }: Props) {
                 <Text style={styles.matchedTitle}>Your match is ready</Text>
                 <Text style={styles.matchedSub}>Tap to join your table</Text>
               </View>
-              <Text style={styles.matchedCta}>Join →</Text>
+              <Text style={styles.matchedCta}>Join</Text>
+              <ArrowRightIcon size={14} color={colors.emeraldInk} />
             </Pressable>
           ) : null}
 
-          {/* Quick match */}
-          <View style={styles.panel}>
-            <View style={styles.quickPad}>
-              <View style={styles.quickHead}>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={styles.kicker}>Quick match</Text>
-                  <Text style={styles.panelTitle}>Play online</Text>
+          {seekNotice ? (
+            <View style={styles.seekNotice}>
+              <Text style={styles.seekNoticeText}>{seekNotice}</Text>
+              <Pressable onPress={() => setSeekNotice(null)} hitSlop={8}>
+                <Text style={styles.seekNoticeDismiss}>Dismiss</Text>
+              </Pressable>
+            </View>
+          ) : null}
+
+          {/* The match desk — our signature: pick a time tile off the rack */}
+          <View style={styles.deskCard}>
+            <LinearGradient
+              colors={[colors.surface2, colors.surface] as unknown as [string, string]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.deskInner}
+            >
+              <View style={styles.deskTopRow}>
+                <View style={styles.deskPill}>
+                  <View style={styles.deskPillDot} />
+                  <Text style={styles.deskPillText}>Quick match</Text>
                 </View>
-                <Pressable onPress={() => (navigation as any).getParent?.()?.navigate('Watch')} hitSlop={8}>
-                  <Text style={styles.liveLink}>{loaded ? `${liveCount} live to watch` : '··· live to watch'}</Text>
+                <Pressable style={styles.deskLiveLink} onPress={() => goParentTab('Watch')} hitSlop={8}>
+                  <EyeTileIcon size={13} color={colors.muted} />
+                  <Text style={styles.deskLiveText}>
+                    {loaded ? `${liveCount} live board${liveCount === 1 ? '' : 's'}` : 'Live boards'}
+                  </Text>
                 </Pressable>
               </View>
-              <Text style={styles.panelSub}>Paired with an open table when one fits, otherwise a calibrated Koala.</Text>
 
-              <View style={styles.settingsStack}>
-                <View style={styles.settingRow}>
-                  <Text style={styles.settingLabel}>Dictionary</Text>
-                  <Pressable style={styles.toggleBtn} onPress={toggleDict} accessibilityLabel="Switch dictionary">
-                    <View style={styles.lexBadge}><Text style={styles.lexBadgeText}>{dictionary}</Text></View>
-                  </Pressable>
-                </View>
-                <View style={styles.settingRow}>
-                  <Text style={styles.settingLabel}>Challenge</Text>
-                  <Pressable style={styles.ruleBtn} onPress={toggleRule} accessibilityLabel="Switch challenge rule">
-                    <Text style={styles.ruleBtnText}>{formatChallengeRuleShort(challengeRule)}</Text>
-                  </Pressable>
-                </View>
-              </View>
-
-              <View style={styles.timeRow}>
-                {[{ m: 10, label: '10 min' }, { m: 5, label: '5 min' }, { m: 3, label: '3 min' }].map((item) => {
+              {/* Time rack: tactile tiles, selected tile turns ivory */}
+              <View style={styles.rack}>
+                {timePresets.map((item) => {
                   const active = minutes === item.m;
                   return (
                     <Pressable
                       key={item.m}
-                      style={[styles.timeBtn, active && styles.timeBtnActive]}
+                      style={[styles.rackTile, active && styles.rackTileActive]}
                       onPress={() => setMinutes(item.m)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${item.m} minutes ${item.speed}`}
                       accessibilityState={active ? { selected: true } : {}}
                     >
-                      <Text style={[styles.timeBtnText, active && styles.timeBtnTextActive]}>{item.label}</Text>
+                      <Text style={[styles.rackNum, active && styles.rackNumActive]}>
+                        {item.m}<Text style={[styles.rackUnit, active && styles.rackUnitActive]}> min</Text>
+                      </Text>
+                      <Text style={[styles.rackSpeed, active && styles.rackSpeedActive]}>{item.speed}</Text>
                     </Pressable>
                   );
                 })}
               </View>
 
               <Pressable
-                style={({ pressed }) => [styles.startBtn, busy && styles.btnDisabled, pressed && styles.btnPressed2]}
+                style={({ pressed }) => [styles.deskOptions, pressed && styles.pressedSoft]}
+                onPress={() => setQuickSettingsOpen(true)}
+                accessibilityRole="button"
+                accessibilityLabel={`Match options: ${dictionary}, ${formatChallengeRuleShort(challengeRule)}`}
+              >
+                <ClockTileIcon size={15} color={colors.muted} />
+                <Text numberOfLines={1} style={styles.deskOptionsText}>
+                  {dictionary} · {formatChallengeRuleShort(challengeRule)}{isRegisteredPlayer ? ' · Rated' : ' · Casual'}
+                </Text>
+                <Text style={styles.deskOptionsLink}>Options</Text>
+                <ChevronDownIcon size={13} color={colors.muted2} />
+              </Pressable>
+
+              <KoalaButton
+                label="Start game"
                 onPress={() => void quickStart()}
+                loading={busy}
+                disabled={busy}
+                style={styles.startBtn}
+              />
+            </LinearGradient>
+          </View>
+
+          {/* Choose your seat — feature + tile bento in our card language */}
+          <View style={styles.sectionBlock}>
+            <View style={styles.sectionHead}>
+              <Text style={styles.sectionTitle}>Choose your seat</Text>
+            </View>
+
+            <View style={styles.seatStack}>
+              <Pressable
+                style={({ pressed }) => [styles.featureSeat, pressed && styles.seatPressed]}
+                onPress={() => navigation.navigate('Tournaments')}
+              >
+                <View style={[styles.seatEmblem, { backgroundColor: 'rgba(245,184,0,0.10)', borderColor: 'rgba(245,184,0,0.26)' }]}>
+                  <TrophyGlyph size={24} />
+                </View>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={styles.featureSeatTitle}>Tournaments</Text>
+                  <Text numberOfLines={1} style={styles.featureSeatSub}>
+                    {nextUp?.tournamentName ? `Next up · ${nextUp.tournamentName}` : 'Club nights, Swiss events & live rooms'}
+                  </Text>
+                </View>
+                <ArrowRightIcon size={14} color={colors.muted2} />
+              </Pressable>
+
+              <View style={styles.seatGrid}>
+                <Pressable
+                  style={({ pressed }) => [styles.seatTile, pressed && styles.seatPressed]}
+                  onPress={() => openSeekSetup('direct')}
+                  disabled={busy}
+                >
+                  <View style={[styles.seatEmblem, { backgroundColor: 'rgba(59,120,168,0.14)', borderColor: 'rgba(59,120,168,0.30)' }]}>
+                    <FriendsGlyph size={24} />
+                  </View>
+                  <View style={{ marginTop: 14 }}>
+                    <Text style={styles.seatTileTitle}>Play a Friend</Text>
+                    <Text style={styles.seatTileSub}>Send a direct challenge</Text>
+                  </View>
+                </Pressable>
+
+                <Pressable
+                  style={({ pressed }) => [styles.seatTile, pressed && styles.seatPressed]}
+                  onPress={() => goParentTab('Bots')}
+                  disabled={busy}
+                >
+                  <View style={[styles.seatEmblem, { backgroundColor: 'rgba(34,153,104,0.12)', borderColor: 'rgba(34,153,104,0.30)' }]}>
+                    <KoalaIcon size={23} color={colors.emerald} />
+                  </View>
+                  <View style={{ marginTop: 14 }}>
+                    <Text style={styles.seatTileTitle}>Play Bots</Text>
+                    <Text style={styles.seatTileSub}>Eight Koalas, one ladder</Text>
+                  </View>
+                </Pressable>
+              </View>
+
+              <Pressable
+                style={({ pressed }) => [styles.featureSeat, pressed && styles.seatPressed]}
+                onPress={() => openSeekSetup('anyone')}
                 disabled={busy}
               >
-                {busy ? <ActivityIndicator color="#181715" /> : <Text style={styles.startBtnText}>Start Game</Text>}
+                <View style={[styles.seatEmblem, { backgroundColor: colors.wash, borderColor: colors.lineStrong }]}>
+                  <TableGlyph size={24} />
+                </View>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={styles.featureSeatTitle}>Open a Table</Text>
+                  <Text numberOfLines={1} style={styles.featureSeatSub}>Publish a seek to the clubroom</Text>
+                </View>
+                <ArrowRightIcon size={14} color={colors.muted2} />
               </Pressable>
             </View>
 
-            <View style={styles.secondaryWrap}>
-              <View style={styles.secondaryRow}>
-                <Pressable
-                  style={styles.secondaryBtn}
-                  onPress={() => (navigation as any).getParent?.()?.navigate('Bots')}
-                  disabled={busy}
-                >
-                  <Text style={styles.secondaryBtnText}>Play a koala</Text>
-                </Pressable>
-                <Pressable style={styles.secondaryBtn} onPress={() => openSeekSetup('direct')} disabled={busy}>
-                  <Text style={styles.secondaryBtnText}>Challenge a friend</Text>
-                </Pressable>
-                <Pressable style={styles.secondaryBtn} onPress={() => openSeekSetup('anyone')} disabled={busy}>
-                  <Text style={styles.secondaryBtnText}>Open a table</Text>
-                </Pressable>
-              </View>
+            <View style={styles.quietLinks}>
+              <Pressable style={styles.quietLink} onPress={() => goParentTab('Watch')} hitSlop={6}>
+                <EyeTileIcon size={15} color={colors.muted} />
+                <Text style={styles.quietLinkText}>
+                  {loaded && liveCount > 0 ? `Watch live · ${liveCount}` : 'Watch live'}
+                </Text>
+              </Pressable>
+              <View style={styles.quietDot} />
+              <Pressable style={styles.quietLink} onPress={() => navigation.navigate('ImportAnalyze')} hitSlop={6}>
+                <AnalyzeGlyph size={16} />
+                <Text style={styles.quietLinkText}>Analyze a game</Text>
+              </Pressable>
             </View>
           </View>
 
+          <SantaStrip navigation={navigation} />
+
+          {user && nextUp ? (
+            <TournamentSpotlightCard
+              item={nextUp}
+              onPress={openNextUp}
+              sectionTitle="Your next event"
+              sectionRightLabel="All events"
+              onSectionRight={() => navigation.navigate('Tournaments')}
+              style={{ marginTop: 4, marginBottom: 0 }}
+            />
+          ) : null}
+
           {/* Your games */}
-          <View style={[styles.panel, { marginTop: 16 }]}>
-            <View style={styles.panelHeader}>
-              <Text style={styles.panelHeaderTitle}>Your games</Text>
-              <Text style={styles.panelHeaderCount}>{myGames.length}</Text>
+          <View style={styles.sectionBlock}>
+            <View style={styles.sectionHead}>
+              <Text style={styles.sectionTitle}>Your games</Text>
+              {user && myGames.length > 0 ? (
+                <View style={styles.sectionCountPill}><Text style={styles.sectionCount}>{myGames.length}</Text></View>
+              ) : null}
             </View>
             {!user ? (
-              <View style={styles.signedOutRow}>
-                <Text style={styles.signedOutText}>Sign in to keep your games and ratings.</Text>
-                <Pressable onPress={() => goAuth('Login')} hitSlop={8}>
-                  <Text style={styles.signInLink}>Sign in</Text>
+              <View style={styles.emptyCard}>
+                <Text style={styles.emptyTitle}>Keep your games</Text>
+                <Text style={styles.emptySub}>Sign in to save games in progress and track your rating.</Text>
+                <Pressable onPress={() => goAuth('Login')} hitSlop={8} style={styles.emptyLinkWrap}>
+                  <Text style={styles.emptyLink}>Sign in</Text>
                 </Pressable>
               </View>
             ) : !loaded && myGames.length === 0 ? (
-              skeletonRows(2)
+              <View style={styles.card}>{skeletonRows(2)}</View>
             ) : myGames.length === 0 ? (
-              <View style={styles.emptyPad}>
-                <Text style={styles.emptyText}>No active games yet — your next board is one Start away.</Text>
+              <View style={styles.emptyCard}>
+                <BadgeArt badgeId="first_game" size={54} />
+                <Text style={styles.emptyTitle}>Your games will appear here.</Text>
+                <Text style={styles.emptySub}>Start a game above, or join an open table below.</Text>
               </View>
             ) : (
-              myGames.map((g, i) => (
-                <Pressable
-                  key={g.id}
-                  style={[styles.gameRow, i === myGames.length - 1 && styles.rowLast]}
-                  onPress={() => navigation.navigate('Game', { gameId: g.id })}
-                >
-                  <View style={styles.gameRowLeft}>
-                    <PlayerAvatar src={g.playerTwo.avatarUrl} name={g.playerTwo.name} size={34} />
-                    <View style={{ flex: 1, minWidth: 0 }}>
-                      <View style={styles.gameNameRow}>
-                        <Text numberOfLines={1} style={styles.gameTitle}>vs {g.playerTwo.name}</Text>
-                        <CountryFlag code={g.playerTwo.countryCode} size={12} />
+              <View style={styles.card}>
+                {myGames.map((g, i) => (
+                  <Pressable
+                    key={g.id}
+                    style={({ pressed }) => [styles.listRow, i === myGames.length - 1 && styles.rowLast, pressed && styles.rowPressed]}
+                    onPress={() => navigation.navigate('Game', { gameId: g.id })}
+                  >
+                    <View style={styles.rowLeft}>
+                      <PlayerAvatar src={g.playerTwo.avatarUrl} name={g.playerTwo.name} size={38} />
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <View style={styles.rowTitleRow}>
+                          <Text numberOfLines={1} style={styles.rowTitle}>vs {g.playerTwo.name}</Text>
+                          <CountryFlag code={g.playerTwo.countryCode} size={12} />
+                        </View>
+                        <Text numberOfLines={1} style={styles.rowSub}>
+                          {g.dictionary} · {g.playerOne.score}–{g.playerTwo.score} · {g.minutesPerSide}m
+                        </Text>
                       </View>
-                      <Text style={styles.gameSub}>
-                        {g.dictionary} · {g.playerOne.score}–{g.playerTwo.score} · {g.minutesPerSide}m
-                      </Text>
                     </View>
-                  </View>
-                  <View style={styles.resumeBtn}><Text style={styles.resumeBtnText}>Resume</Text></View>
-                </Pressable>
-              ))
+                    <View style={styles.rowBtn}><Text style={styles.rowBtnText}>Resume</Text></View>
+                  </Pressable>
+                ))}
+              </View>
             )}
           </View>
 
           {/* Open tables */}
-          <View style={[styles.panel, { marginTop: 16 }]}>
-            <View style={styles.panelHeader}>
-              <View style={styles.panelHeaderLeft}>
-                <Text style={styles.panelHeaderTitle}>Open tables</Text>
-                <Text style={styles.panelHeaderCount}>{orderedSeeks.length}</Text>
-              </View>
+          <View style={styles.sectionBlock}>
+            <View style={styles.sectionHead}>
+              <Text style={styles.sectionTitle}>Open tables</Text>
+              <View style={styles.sectionCountPill}><Text style={styles.sectionCount}>{orderedSeeks.length}</Text></View>
             </View>
             {!loaded && orderedSeeks.length === 0 ? (
-              skeletonRows(3)
+              <View style={styles.card}>{skeletonRows(3)}</View>
             ) : orderedSeeks.length === 0 ? (
-              <View style={styles.emptyPadLg}>
-                <BadgeArt badgeId="first_game" size={52} />
-                <Text style={styles.emptyTextLg}>No open tables right now.</Text>
-                <Text style={styles.emptySubText}>Someone will sit down soon — or start a table yourself below.</Text>
+              <View style={styles.emptyCard}>
+                <BadgeArt badgeId="first_game" size={54} />
+                <Text style={styles.emptyTitle}>No open tables right now.</Text>
+                <Text style={styles.emptySub}>Open a table above and it will show up here for the clubroom instantly.</Text>
               </View>
             ) : (
-              orderedSeeks.map((s, i) => {
-                const mine = user?.id === s.creatorUserId;
-                const delta = getEloDelta(myRating, s.rating);
-                return (
-                  <View key={s.id} style={[styles.seekRow, i === orderedSeeks.length - 1 && styles.rowLast]}>
-                    <View style={styles.seekLeft}>
-                      <PlayerAvatar src={s.avatarUrl} name={s.hostName} size={34} onPress={() => navigation.navigate('PublicProfile', { handle: s.hostHandle })} />
-                      <View style={{ flex: 1, minWidth: 0 }}>
-                        <View style={styles.seekNameRow}>
-                          <Pressable onPress={() => navigation.navigate('PublicProfile', { handle: s.hostHandle })} hitSlop={6}>
-                            <Text numberOfLines={1} style={styles.seekHandle}>@{s.hostHandle}</Text>
-                          </Pressable>
-                          <CountryFlag code={s.countryCode} size={12} />
-                          <Text style={styles.seekRating}>· {s.rating}</Text>
-                          {s.vegasScoring ? (
-                            <View style={styles.vegasBadge}><Text style={styles.vegasBadgeText}>VEGAS</Text></View>
-                          ) : null}
+              <View style={styles.card}>
+                {orderedSeeks.map((s, i) => {
+                  const mine = user?.id === s.creatorUserId;
+                  const delta = getEloDelta(myRating, s.rating);
+                  return (
+                    <View key={s.id} style={[styles.listRow, styles.seekRow, i === orderedSeeks.length - 1 && styles.rowLast]}>
+                      <View style={styles.rowLeft}>
+                        <PlayerAvatar src={s.avatarUrl} name={s.hostName} size={38} onPress={() => navigation.navigate('PublicProfile', { handle: s.hostHandle })} />
+                        <View style={{ flex: 1, minWidth: 0 }}>
+                          <View style={styles.rowTitleRow}>
+                            <Pressable onPress={() => navigation.navigate('PublicProfile', { handle: s.hostHandle })} hitSlop={6}>
+                              <Text numberOfLines={1} style={styles.rowTitle}>@{s.hostHandle}</Text>
+                            </Pressable>
+                            <CountryFlag code={s.countryCode} size={12} />
+                            <Text style={styles.seekRating}>· {s.rating}</Text>
+                            {s.vegasScoring ? (
+                              <View style={styles.vegasBadge}><Text style={styles.vegasBadgeText}>VEGAS</Text></View>
+                            ) : null}
+                          </View>
+                          <Text numberOfLines={2} style={styles.seekSub}>
+                            {`${s.dictionary} · ${s.minutesPerSide}${s.incrementSec ? `+${s.incrementSec}` : 'm'} · +${s.overtimeMinutes ?? 5}m OT · ${formatChallengeRuleShort(s.challengeRule)} · ${s.rated ? 'Rated' : 'Casual'}`}
+                            {s.vegasScoring ? (
+                              <Text style={styles.seekVegas}>
+                                {` · Vegas${s.vegasTerms ? ` · Best of ${s.vegasTerms.bestOf} · ${fmtNaira(s.vegasTerms.stakeKobo)} stake` : ''}`}
+                              </Text>
+                            ) : null}
+                            {s.targetUserId && s.creatorUserId !== user?.id
+                              ? ' · Direct to you'
+                              : s.targetHandle
+                                ? ` · Direct → @${s.targetHandle}`
+                                : ''}
+                            {!mine ? ` · +${delta.win}/-${delta.loss}` : ''}
+                          </Text>
                         </View>
-                        <Text style={styles.seekSub}>
-                          {`${s.dictionary} · ${s.minutesPerSide}${s.incrementSec ? `+${s.incrementSec}` : 'm'} · +${s.overtimeMinutes ?? 5}m OT · ${formatChallengeRuleShort(s.challengeRule)} · ${s.rated ? 'Rated' : 'Casual'}`}
-                          {s.vegasScoring ? (
-                            <Text style={styles.seekVegas}>
-                              {` · Vegas${s.vegasTerms ? ` · Best of ${s.vegasTerms.bestOf} · ${fmtNaira(s.vegasTerms.stakeKobo)} stake` : ''}`}
-                            </Text>
-                          ) : null}
-                          {s.targetUserId && s.creatorUserId !== user?.id
-                            ? ' · Direct to you'
-                            : s.targetHandle
-                              ? ` · Direct → @${s.targetHandle}`
-                              : ''}
-                          {!mine ? ` · +${delta.win}/-${delta.loss}` : ''}
-                        </Text>
                       </View>
+                      {mine ? (
+                        <Pressable
+                          style={({ pressed }) => [styles.subtleSmall, pressed && styles.pressedSoft]}
+                          onPress={() => void cancelSeek(s.id)}
+                        >
+                          <Text style={styles.subtleSmallText}>Cancel</Text>
+                        </Pressable>
+                      ) : (
+                        <Pressable
+                          style={({ pressed }) => [styles.rowBtn, pressed && styles.pressedSoft]}
+                          onPress={() => void acceptSeek(s)}
+                          disabled={busy}
+                        >
+                          <Text style={styles.rowBtnText}>Join</Text>
+                        </Pressable>
+                      )}
                     </View>
-                    {mine ? (
-                      <Pressable
-                        style={({ pressed }) => [styles.cancelBtn, pressed && styles.btnPressed1]}
-                        onPress={() => void cancelSeek(s.id)}
-                      >
-                        <Text style={styles.cancelBtnText}>Cancel</Text>
-                      </Pressable>
-                    ) : (
-                      <Pressable
-                        style={({ pressed }) => [styles.joinBtn, pressed && styles.btnPressed1]}
-                        onPress={() => void acceptSeek(s)}
-                        disabled={busy}
-                      >
-                        <Text style={styles.joinBtnText}>Join</Text>
-                      </Pressable>
-                    )}
-                  </View>
-                );
-              })
+                  );
+                })}
+              </View>
             )}
           </View>
 
-          {/* Players / Chat */}
-          <View style={[styles.panel, { marginTop: 16 }]}>
-            <View style={styles.socialTabs}>
-              <Pressable
-                style={styles.socialTabBtn}
-                onPress={() => setSocialTab('players')}
-                accessibilityRole="tab"
-                accessibilityState={socialTab === 'players' ? { selected: true } : {}}
-              >
-                <Text style={[styles.socialTabText, socialTab === 'players' && styles.socialTabTextOn]}>Players</Text>
-                <View style={[styles.socialTabLine, socialTab === 'players' && styles.socialTabLineOn]} />
-              </Pressable>
-              <Pressable
-                style={styles.socialTabBtn}
-                onPress={() => { setSocialTab('chat'); setTimeout(() => chatScrollRef.current?.scrollToEnd?.({ animated: false }), 60); }}
-                accessibilityRole="tab"
-                accessibilityState={socialTab === 'chat' ? { selected: true } : {}}
-              >
-                <Text style={[styles.socialTabText, socialTab === 'chat' && styles.socialTabTextOn]}>Chat</Text>
-                <View style={[styles.socialTabLine, socialTab === 'chat' && styles.socialTabLineOn]} />
-              </Pressable>
-              <View style={styles.onlineWrap}>
-                <Text style={styles.onlineCount}>{onlineCount} online</Text>
+          {/* Clubroom */}
+          <View style={styles.sectionBlock}>
+            <View style={styles.sectionHead}>
+              <Text style={styles.sectionTitle}>Clubroom</Text>
+              <View style={styles.onlinePill}>
+                <View style={styles.onlineDot} />
+                <Text style={styles.onlinePillText}>{onlineCount} online</Text>
               </View>
             </View>
+            <View style={styles.card}>
+              <View style={styles.clubTabs}>
+                <Pressable
+                  style={[styles.clubTab, socialTab === 'players' && styles.clubTabActive]}
+                  onPress={() => setSocialTab('players')}
+                  accessibilityRole="tab"
+                  accessibilityState={socialTab === 'players' ? { selected: true } : {}}
+                >
+                  <Text style={[styles.clubTabText, socialTab === 'players' && styles.clubTabTextActive]}>Players</Text>
+                </Pressable>
+                <Pressable
+                  style={[styles.clubTab, socialTab === 'chat' && styles.clubTabActive]}
+                  onPress={() => { setSocialTab('chat'); setTimeout(() => chatScrollRef.current?.scrollToEnd?.({ animated: false }), 60); }}
+                  accessibilityRole="tab"
+                  accessibilityState={socialTab === 'chat' ? { selected: true } : {}}
+                >
+                  <Text style={[styles.clubTabText, socialTab === 'chat' && styles.clubTabTextActive]}>Chat</Text>
+                </Pressable>
+              </View>
 
-            {socialTab === 'players' ? (
-              <View style={styles.socialBody}>
-                <TextInput
-                  value={playerSearch}
-                  onChangeText={setPlayerSearch}
-                  placeholder="Search players"
-                  placeholderTextColor={colors.muted2}
-                  style={styles.playerSearch}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  accessibilityLabel="Search players"
-                />
-                <View style={styles.rosterList}>
-                  {!loaded && roster.length === 0 && extras.length === 0 ? (
-                    skeletonRows(3)
-                  ) : roster.length === 0 && extras.length === 0 ? (
-                    <Text style={styles.rosterEmpty}>
-                      {searchingPlayers ? 'Searching…' : playerSearch ? 'No players match that search.' : 'Nobody else is online right now.'}
-                    </Text>
+              {socialTab === 'players' ? (
+                <View style={styles.clubBody}>
+                  <TextInput
+                    value={playerSearch}
+                    onChangeText={setPlayerSearch}
+                    placeholder="Search players"
+                    placeholderTextColor={colors.muted2}
+                    style={styles.searchInput}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    accessibilityLabel="Search players"
+                  />
+                  <View style={styles.rosterList}>
+                    {!loaded && roster.length === 0 && extras.length === 0 ? (
+                      skeletonRows(3)
+                    ) : roster.length === 0 && extras.length === 0 ? (
+                      <Text style={styles.rosterEmpty}>
+                        {searchingPlayers ? 'Searching…' : playerSearch ? 'No players match that search.' : 'Nobody else is online right now.'}
+                      </Text>
+                    ) : (
+                      <>
+                        {roster.map(rosterRow)}
+                        {extras.length > 0 ? (
+                          <>
+                            <Text style={styles.allPlayersHead}>All players</Text>
+                            {extras.map(rosterRow)}
+                          </>
+                        ) : null}
+                        {searchingPlayers ? <Text style={styles.rosterSearching}>Searching…</Text> : null}
+                      </>
+                    )}
+                  </View>
+                </View>
+              ) : (
+                <View style={styles.clubBody}>
+                  <ScrollView
+                    ref={chatScrollRef}
+                    style={styles.chatList}
+                    contentContainerStyle={styles.chatListContent}
+                    showsVerticalScrollIndicator={false}
+                    nestedScrollEnabled
+                    keyboardShouldPersistTaps="handled"
+                  >
+                    {!loaded && chat.length === 0 ? (
+                      skeletonRows(3)
+                    ) : chat.length === 0 ? (
+                      <View style={styles.chatEmptyBox}>
+                        <BadgeArt badgeId="first_win" size={44} />
+                        <Text style={styles.chatEmptyText}>Clubroom chat is quiet — say hello to start a conversation.</Text>
+                      </View>
+                    ) : (
+                      chat.map((m, i) => {
+                        const prev = chat[i - 1];
+                        const grouped = Boolean(prev && prev.handle === m.handle);
+                        return (
+                          <View key={m.id} style={[styles.chatMsg, grouped && styles.chatMsgGrouped]}>
+                            {grouped ? (
+                              <View style={{ width: 30 }} />
+                            ) : (
+                              <PlayerAvatar src={m.avatarUrl} name={m.sender} size={30} onPress={() => navigation.navigate('PublicProfile', { handle: m.handle })} />
+                            )}
+                            <View style={{ flex: 1, minWidth: 0 }}>
+                              {!grouped ? (
+                                <View style={styles.chatMetaRow}>
+                                  <Pressable onPress={() => navigation.navigate('PublicProfile', { handle: m.handle })} hitSlop={6}>
+                                    <Text numberOfLines={2} style={styles.chatSender}>@{m.handle}</Text>
+                                  </Pressable>
+                                  <CountryFlag code={m.countryCode} size={12} />
+                                  <Flair player={m} size={15} />
+                                  <Text style={styles.chatTime}>{m.time}</Text>
+                                </View>
+                              ) : null}
+                              <Text style={styles.chatText}>{m.text}</Text>
+                            </View>
+                          </View>
+                        );
+                      })
+                    )}
+                  </ScrollView>
+                  {user ? (
+                    <View style={styles.chatForm}>
+                      <TextInput
+                        value={chatText}
+                        onChangeText={setChatText}
+                        placeholder="Say hello..."
+                        placeholderTextColor={colors.muted2}
+                        style={styles.chatInput}
+                        returnKeyType="send"
+                        maxLength={280}
+                        onSubmitEditing={() => void sendChat()}
+                      />
+                      <Pressable
+                        style={({ pressed }) => [styles.chatSend, (!chatText.trim() || busy) && styles.btnDisabled, pressed && styles.pressedSoft]}
+                        onPress={() => void sendChat()}
+                        disabled={!chatText.trim() || busy}
+                      >
+                        <Text style={styles.chatSendText}>Send</Text>
+                      </Pressable>
+                    </View>
                   ) : (
-                    <>
-                      {roster.map(rosterRow)}
-                      {extras.length > 0 ? (
-                        <>
-                          <Text style={styles.allPlayersHead}>All players</Text>
-                          {extras.map(rosterRow)}
-                        </>
-                      ) : null}
-                      {searchingPlayers ? <Text style={styles.rosterSearching}>Searching…</Text> : null}
-                    </>
+                    <View style={styles.chatSignInBar}>
+                      <Text style={styles.chatSignInText}>Sign in to join clubroom chat</Text>
+                      <View style={styles.chatSignInBtns}>
+                        <Pressable style={styles.subtleSmall} onPress={() => goAuth('Login')}>
+                          <Text style={styles.subtleSmallText}>Sign in</Text>
+                        </Pressable>
+                        <Pressable onPress={() => goAuth('Signup')} hitSlop={8}>
+                          <Text style={styles.emptyLink}>Sign up</Text>
+                        </Pressable>
+                      </View>
+                    </View>
                   )}
                 </View>
-              </View>
-            ) : (
-              <View style={styles.socialBody}>
-                <ScrollView
-                  ref={chatScrollRef}
-                  style={styles.chatList}
-                  contentContainerStyle={styles.chatListContent}
-                  showsVerticalScrollIndicator={false}
-                  nestedScrollEnabled
-                  keyboardShouldPersistTaps="handled"
-                >
-                  {!loaded && chat.length === 0 ? (
-                    skeletonRows(3)
-                  ) : chat.length === 0 ? (
-                    <View style={styles.chatEmptyBox}>
-                      <BadgeArt badgeId="first_win" size={44} />
-                      <Text style={styles.chatEmptyText}>Clubroom chat is quiet — say hello to start a conversation.</Text>
-                    </View>
-                  ) : (
-                    chat.map((m, i) => {
-                      const prev = chat[i - 1];
-                      const grouped = Boolean(prev && prev.handle === m.handle);
-                      return (
-                        <View key={m.id} style={[styles.chatMsg, grouped && styles.chatMsgGrouped, i === chat.length - 1 && styles.rowLast]}>
-                          {grouped ? (
-                            <View style={{ width: 30 }} />
-                          ) : (
-                            <PlayerAvatar src={m.avatarUrl} name={m.sender} size={30} onPress={() => navigation.navigate('PublicProfile', { handle: m.handle })} />
-                          )}
-                          <View style={{ flex: 1, minWidth: 0 }}>
-                            {!grouped ? (
-                              <View style={styles.chatMetaRow}>
-                                <Pressable onPress={() => navigation.navigate('PublicProfile', { handle: m.handle })} hitSlop={6}>
-                                  <Text numberOfLines={2} style={styles.chatSender}>@{m.handle}</Text>
-                                </Pressable>
-                                <CountryFlag code={m.countryCode} size={12} />
-                                <Flair player={m} size={15} />
-                                <Text style={styles.chatTime}>{m.time}</Text>
-                              </View>
-                            ) : null}
-                            <Text style={styles.chatText}>{m.text}</Text>
-                          </View>
-                        </View>
-                      );
-                    })
-                  )}
-                </ScrollView>
-                {user ? (
-                  <View style={styles.chatForm}>
-                    <TextInput
-                      value={chatText}
-                      onChangeText={setChatText}
-                      placeholder="Say hello..."
-                      placeholderTextColor={colors.muted2}
-                      style={styles.chatInput}
-                      returnKeyType="send"
-                      maxLength={280}
-                      onSubmitEditing={() => void sendChat()}
-                    />
-                    <Pressable
-                      style={({ pressed }) => [styles.chatSend, (!chatText.trim() || busy) && styles.btnDisabled, pressed && styles.btnPressed1]}
-                      onPress={() => void sendChat()}
-                      disabled={!chatText.trim() || busy}
-                    >
-                      <Text style={styles.chatSendText}>Send</Text>
-                    </Pressable>
-                  </View>
-                ) : (
-                  <View style={styles.chatSignInBar}>
-                    <Text style={styles.chatSignInText}>Sign in to join clubroom chat</Text>
-                    <View style={styles.chatSignInBtns}>
-                      <Pressable style={styles.chatSignInSlate} onPress={() => goAuth('Login')}>
-                        <Text style={styles.chatSignInSlateText}>Sign in</Text>
-                      </Pressable>
-                      <Pressable style={({ pressed }) => [styles.chatSignInAmber, pressed && styles.btnPressed1]} onPress={() => goAuth('Signup')}>
-                        <Text style={styles.chatSignInAmberText}>Sign up</Text>
-                      </Pressable>
-                    </View>
-                  </View>
-                )}
-              </View>
-            )}
+              )}
+            </View>
           </View>
+
+          {!patronBannerOff ? (
+            <View style={styles.patronStrip}>
+              <Pressable style={({ pressed }) => [styles.patronStripMain, pressed && styles.pressedSoft]} onPress={() => setPatronModalOpen(true)}>
+                <BadgeArt badgeId="patron_sponsor" size={30} />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text numberOfLines={1} style={styles.patronStripTitle}>Koala Patron Drive</Text>
+                  <Text numberOfLines={1} style={styles.patronStripSub}>Supporters keep Koala free and ad-free.</Text>
+                </View>
+                <ArrowRightIcon size={13} color={colors.muted2} />
+              </Pressable>
+              <Pressable
+                onPress={() => {
+                  setPatronBannerOff(true);
+                  void SecureStore.setItemAsync('koala-patron-banner-dismissed-at', String(Date.now())).catch(() => {});
+                }}
+                hitSlop={8}
+                accessibilityLabel="Dismiss patron banner"
+                style={styles.patronStripDismiss}
+              >
+                <XIcon size={13} color={colors.muted2} />
+              </Pressable>
+            </View>
+          ) : null}
+
         </View>
       </ScrollView>
+
+      {/* Quick match settings — mirrors the bots settings sheet */}
+      <Modal
+        visible={quickSettingsOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setQuickSettingsOpen(false)}
+        statusBarTranslucent
+      >
+        <View style={styles.sheetRoot}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setQuickSettingsOpen(false)} accessibilityLabel="Close quick match settings" />
+          <View style={[styles.quickSheet, { paddingBottom: insets.bottom + 16 }]}>
+            <View style={styles.quickSheetHead}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={styles.quickSheetTitle}>Quick match</Text>
+                <Text style={styles.quickSheetSub}>Set the pace and rules before you start.</Text>
+              </View>
+              <Pressable onPress={() => setQuickSettingsOpen(false)} style={styles.sheetDoneBtn}>
+                <Text style={styles.sheetDoneText}>Done</Text>
+              </Pressable>
+            </View>
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.quickSheetBody}>
+              <View>
+                <Text style={styles.quickFieldLabel}>Time control</Text>
+                <View style={styles.quickSegRow}>
+                  {timePresets.map((item) => {
+                    const active = minutes === item.m;
+                    return (
+                      <Pressable
+                        key={item.m}
+                        style={[styles.quickSegCell, active && styles.quickSegCellActive]}
+                        onPress={() => setMinutes(item.m)}
+                        accessibilityState={active ? { selected: true } : {}}
+                      >
+                        <Text style={[styles.quickSegMain, active && styles.quickSegTextActive]}>
+                          {item.m} min
+                        </Text>
+                        <Text style={[styles.quickSegSub, active && styles.quickSegSubActive]}>{item.speed}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+
+              <View>
+                <Text style={styles.quickFieldLabel}>Word list</Text>
+                <View style={styles.quickSegRow}>
+                  {(['CSW24', 'NWL23'] as const).map((d) => {
+                    const active = dictionary === d;
+                    return (
+                      <Pressable
+                        key={d}
+                        style={[styles.quickSegCell, active && styles.quickSegCellActive]}
+                        onPress={() => setDictionary(d)}
+                        accessibilityState={active ? { selected: true } : {}}
+                      >
+                        <Text style={[styles.quickSegMain, active && styles.quickSegTextActive]}>{d}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+
+              <View>
+                <Text style={styles.quickFieldLabel}>Challenge rule</Text>
+                <View style={styles.quickRuleWrap}>
+                  {CHALLENGE_RULES.map((rule) => {
+                    const active = challengeRule === rule;
+                    return (
+                      <Pressable
+                        key={rule}
+                        style={[styles.quickRuleChip, active && styles.quickRuleChipActive]}
+                        onPress={() => setChallengeRule(rule)}
+                        accessibilityState={active ? { selected: true } : {}}
+                      >
+                        <Text style={[styles.quickRuleText, active && styles.quickRuleTextActive]}>
+                          {formatChallengeRuleShort(rule)}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+
+              <View style={styles.quickNoteBox}>
+                <Text style={styles.quickNote}>
+                  {isRegisteredPlayer
+                    ? 'Quick matches are rated. Use Open a Table for casual or Vegas games.'
+                    : 'Guests play casual games. Create an account to make quick matches rated.'}
+                </Text>
+              </View>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
 
       <SeekSheet
         visible={seekSheetOpen}
@@ -1016,10 +1202,10 @@ export function PlayScreen({ navigation, route }: Props) {
       <Modal visible={fairPlayOpen} transparent animationType="fade" onRequestClose={() => setFairPlayOpen(false)}>
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
-            <View style={{ alignItems: 'center' }}><HandshakeArt size={76} /></View>
             <Text style={styles.modalTitle}>Play Fair</Text>
-            <Text style={styles.modalSub}>Follow these rules to keep Scrabble fun…</Text>
-            <View style={{ gap: 12, marginTop: 14 }}>
+            <View style={{ alignItems: 'center', marginTop: 10 }}><HandshakeArt size={76} /></View>
+            <Text style={styles.modalLead}>Follow these rules to keep word play fun…</Text>
+            <View style={{ gap: 12, marginTop: 12 }}>
               {[
                 'Treat others how you want to be treated',
                 'No help from players, apps, or engines in live rated games',
@@ -1036,7 +1222,7 @@ export function PlayScreen({ navigation, route }: Props) {
             </Text>
             <View style={{ marginTop: 18 }}>
               <KoalaButton
-                label="I AGREE"
+                label="I Agree"
                 onPress={() => {
                   setFairPlayAgreed(true);
                   setFairPlayLoaded(true);
@@ -1054,7 +1240,7 @@ export function PlayScreen({ navigation, route }: Props) {
                 setFairPlayOpen(false);
               }}
               hitSlop={8}
-              style={{ marginTop: 12, alignItems: 'center' }}
+              style={{ marginTop: 14, alignItems: 'center' }}
             >
               <Text style={styles.modalGhost}>I Do Not Agree</Text>
             </Pressable>
@@ -1082,14 +1268,14 @@ export function PlayScreen({ navigation, route }: Props) {
             </ScrollView>
             <View style={{ marginTop: 18 }}>
               <KoalaButton
-                label="BECOME A PATRON"
+                label="Become a Patron"
                 onPress={() => {
                   setPatronModalOpen(false);
                   void Linking.openURL(`${API_BASE}/donate`).catch(() => {});
                 }}
               />
             </View>
-            <Pressable onPress={() => setPatronModalOpen(false)} hitSlop={8} style={{ marginTop: 12, alignItems: 'center' }}>
+            <Pressable onPress={() => setPatronModalOpen(false)} hitSlop={8} style={{ marginTop: 14, alignItems: 'center' }}>
               <Text style={styles.modalGhost}>No Thanks</Text>
             </Pressable>
           </View>
@@ -1111,305 +1297,215 @@ const PATRON_TIERS: Array<{ id: string; badgeId: string; animal: string; thresho
 function makeStyles(colors: ThemeColors) {
   return StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  scrollContent: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 40 },
+  scrollContent: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 40 },
   column: { width: '100%', maxWidth: 640, alignSelf: 'center' },
-  heroCard: {
-    flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 12,
-    borderRadius: 18, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface, padding: 16,
-    shadowColor: '#000000', shadowOpacity: 0.35, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 5,
-  },
-  heroTitle: { color: colors.ink, fontSize: 20, fontFamily: fonts.extraBold, letterSpacing: -0.3 },
-  heroSub: { color: colors.muted, fontSize: 12.5, fontFamily: fonts.regular, lineHeight: 18, marginTop: 3 },
-  patronBanner: {
-    flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 16,
-    borderRadius: 14, borderWidth: 1, borderColor: 'rgba(245,184,0,0.4)',
-    backgroundColor: 'rgba(245,184,0,0.08)', paddingHorizontal: 14, paddingVertical: 12,
-  },
-  patronBannerTitle: { color: colors.ink, fontSize: 13.5, fontFamily: fonts.extraBold },
-  patronBannerSub: { color: colors.ink2, fontSize: 12, fontFamily: fonts.regular, marginTop: 2 },
-  stickyCtaWrap: {
-    position: 'absolute', left: 0, right: 0, bottom: 0,
-    paddingHorizontal: 20, paddingTop: 10, paddingBottom: 12,
-    backgroundColor: colors.bg, borderTopWidth: 1, borderTopColor: colors.line,
-    alignItems: 'center',
-  },
-  stickyCta: {
-    width: '100%', maxWidth: 640, minHeight: 56, borderRadius: 14, backgroundColor: colors.gold,
-    borderBottomWidth: 4, borderBottomColor: colors.goldEdge, alignItems: 'center', justifyContent: 'center',
-  },
-  stickyCtaText: { color: '#181715', fontSize: 16, fontFamily: fonts.extraBold, letterSpacing: 0.3 },
-  modalOverlay: {
-    flex: 1, backgroundColor: 'rgba(0,0,0,0.72)', justifyContent: 'center', padding: 24,
-  },
-  modalCard: {
-    width: '100%', maxWidth: 480, alignSelf: 'center', borderRadius: 18, borderWidth: 1,
-    borderColor: colors.lineStrong, backgroundColor: colors.surface, padding: 24,
-  },
-  modalEmoji: { fontSize: 44, textAlign: 'center' },
-  modalTitle: { color: colors.ink, fontSize: 24, fontFamily: fonts.extraBold, textAlign: 'center', marginTop: 8 },
-  modalSub: { color: colors.muted, fontSize: 13.5, fontFamily: fonts.regular, lineHeight: 20, textAlign: 'center', marginTop: 6 },
-  modalFine: { color: colors.muted2, fontSize: 11.5, fontFamily: fonts.regular, lineHeight: 17, textAlign: 'center', marginTop: 14 },
-  modalCta: {
-    marginTop: 18, minHeight: 52, borderRadius: 12, backgroundColor: colors.gold,
-    borderBottomWidth: 4, borderBottomColor: colors.goldEdge, alignItems: 'center', justifyContent: 'center',
-  },
-  modalCtaText: { color: '#181715', fontSize: 15, fontFamily: fonts.extraBold, letterSpacing: 0.5 },
-  modalGhost: { color: colors.muted, fontSize: 13, fontFamily: fonts.bold },
-  ruleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-  ruleNum: {
-    width: 24, height: 24, borderRadius: 12, backgroundColor: colors.surface4,
-    alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: 1,
-  },
-  ruleNumText: { color: colors.ink, fontSize: 12, fontFamily: fonts.extraBold },
-  ruleText: { color: colors.ink2, fontSize: 14, fontFamily: fonts.regular, lineHeight: 20, flexShrink: 1 },
-  patronTierRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
-  patronTierName: { color: colors.ink, fontSize: 13.5, fontFamily: fonts.extraBold },
-  patronTierBlurb: { color: colors.muted, fontSize: 12, fontFamily: fonts.regular, lineHeight: 17, marginTop: 2 },
-  btnDisabled: { opacity: 0.6 },
-  btnPressed2: { transform: [{ translateY: 2 }], borderBottomWidth: 2 },
-  btnPressed1: { transform: [{ translateY: 1 }], borderBottomWidth: 2 },
+  pressedSoft: { opacity: 0.8 },
 
-  // AccountStrip row
-  accountRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 16 },
-  accountLeft: { flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 0, flexShrink: 1 },
-  accountTexts: { minWidth: 0 },
-  accountNameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  accountName: { color: colors.ink, fontSize: 15, fontFamily: fonts.bold, flexShrink: 1 },
-  accountHandle: { color: colors.muted, fontSize: 11, fontFamily: fonts.medium, marginTop: 2 },
-  readyText: { color: colors.ink, fontSize: 14, fontFamily: fonts.bold },
-  createAcctBtn: {
-    minHeight: 38, borderRadius: 10, backgroundColor: colors.surface3,
-    borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.08)', borderBottomWidth: 3, borderBottomColor: colors.surface4,
-    paddingHorizontal: 14, paddingVertical: 6, justifyContent: 'center',
+  // ---- Masthead ----
+  masthead: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 16 },
+  pageTitle: { color: colors.ink, fontSize: 30, fontFamily: fonts.extraBold, letterSpacing: -0.7, lineHeight: 34 },
+  pageSub: { color: colors.muted, fontSize: 13, fontFamily: fonts.regular, lineHeight: 19, marginTop: 6, maxWidth: 300 },
+  metaLine: { color: colors.muted2, fontSize: 11.5, fontFamily: fonts.medium, marginTop: 6, fontVariant: ['tabular-nums'] },
+  ratingTile: {
+    minWidth: 66, borderRadius: 14, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface,
+    paddingHorizontal: 12, paddingVertical: 8, alignItems: 'center',
+    shadowColor: '#000000', shadowOpacity: 0.14, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 3,
   },
-  createAcctText: { color: colors.ink, fontSize: 12, fontFamily: fonts.bold },
-  topLinks: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  topLinkBtn: { minHeight: 38, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 4 },
-  topLinkText: { color: colors.muted, fontSize: 12, fontFamily: fonts.bold },
-  ratingPill: { minHeight: 38, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 4, paddingVertical: 6 },
-  ratingPillMain: { color: colors.ink, fontSize: 11, fontFamily: fonts.bold, fontVariant: ['tabular-nums'] },
-  ratingPillDot: { color: 'rgba(245,243,238,0.3)', fontSize: 11, fontFamily: fonts.bold },
-  ratingPillGames: { color: colors.ink3, fontSize: 11, fontFamily: fonts.bold, fontVariant: ['tabular-nums'] },
+  ratingTileNum: { color: colors.ink, fontSize: 17, fontFamily: fonts.extraBold, fontVariant: ['tabular-nums'] },
+  ratingTileLabel: { color: colors.muted, fontSize: 10.5, fontFamily: fonts.bold, marginTop: 1 },
+  signUpTile: {
+    minHeight: 40, borderRadius: 12, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface,
+    paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center',
+  },
+  signUpTileText: { color: colors.goldInk, fontSize: 12.5, fontFamily: fonts.extraBold },
 
+  // ---- Banners ----
   errorBanner: {
-    flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12,
-    marginBottom: 16, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(224,62,82,0.3)',
-    backgroundColor: 'rgba(224,62,82,0.12)', paddingHorizontal: 16, paddingVertical: 12,
+    flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10,
+    marginBottom: 12, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(224,62,82,0.3)',
+    backgroundColor: 'rgba(224,62,82,0.12)', paddingHorizontal: 14, paddingVertical: 11,
   },
-  errorBannerText: { flex: 1, color: colors.crimsonInk, fontSize: 13, fontFamily: fonts.medium, lineHeight: 19 },
+  errorBannerText: { flex: 1, color: colors.crimsonInk, fontSize: 12.5, fontFamily: fonts.medium, lineHeight: 18 },
+  matchedCard: {
+    flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12,
+    borderRadius: 12, borderWidth: 1, borderColor: 'rgba(34,153,104,0.32)',
+    backgroundColor: 'rgba(34,153,104,0.12)', paddingHorizontal: 14, paddingVertical: 11,
+  },
+  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.emeraldInk },
+  matchedTitle: { color: colors.ink, fontSize: 13.5, fontFamily: fonts.extraBold },
+  matchedSub: { color: colors.ink2, fontSize: 11.5, fontFamily: fonts.regular, marginTop: 1 },
+  matchedCta: { color: colors.emeraldInk, fontSize: 12.5, fontFamily: fonts.extraBold },
+  seekNotice: {
+    flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12,
+    borderRadius: 12, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface,
+    paddingHorizontal: 14, paddingVertical: 11,
+  },
+  seekNoticeText: { flex: 1, color: colors.ink2, fontSize: 12.5, fontFamily: fonts.medium, lineHeight: 18 },
+  seekNoticeDismiss: { color: colors.goldInk, fontSize: 12, fontFamily: fonts.extraBold },
 
-  nextUpSection: { marginBottom: 18 },
-  nextUpSectionHead: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    marginBottom: 10, paddingHorizontal: 2,
+  // ---- Match desk ----
+  deskCard: {
+    borderRadius: 20, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface, overflow: 'hidden',
+    shadowColor: '#000000', shadowOpacity: 0.2, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 4,
+    marginBottom: 22,
   },
-  nextUpSectionTitle: { color: colors.ink, fontSize: 18, fontFamily: fonts.bold, letterSpacing: -0.3 },
-  nextUpAllLink: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  nextUpAllText: { color: colors.muted, fontSize: 12.5, fontFamily: fonts.medium },
-  nextUpCard: {
-    borderRadius: 18, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface,
-    overflow: 'hidden',
-    shadowColor: '#000000', shadowOpacity: 0.3, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 5,
-  },
-  nextUpCardPressed: { transform: [{ translateY: 1 }], opacity: 0.96 },
-  nextUpGradient: { padding: 16, gap: 14 },
-  nextUpTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  nextUpPill: {
-    flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, borderWidth: 1,
+  deskInner: { padding: 16 },
+  deskTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  deskPill: {
+    flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999,
+    borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.wash,
     paddingHorizontal: 9, paddingVertical: 4,
   },
-  nextUpPillLive: { backgroundColor: 'rgba(34,153,104,0.14)', borderColor: 'rgba(34,153,104,0.38)' },
-  nextUpPillWarm: { backgroundColor: 'rgba(245,184,0,0.11)', borderColor: 'rgba(245,184,0,0.34)' },
-  nextUpPillMuted: { backgroundColor: colors.wash, borderColor: colors.line },
-  nextUpPillDot: { width: 6, height: 6, borderRadius: 3 },
-  nextUpPillText: { fontSize: 11, fontFamily: fonts.extraBold, letterSpacing: 0.2 },
-  nextUpMoreTag: { color: colors.muted2, fontSize: 11.5, fontFamily: fonts.medium, fontVariant: ['tabular-nums'] },
-  nextUpMainRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  nextUpEmblem: {
-    width: 56, height: 56, borderRadius: 16, overflow: 'hidden', flexShrink: 0,
-    borderWidth: 1, borderColor: 'rgba(245,198,66,0.22)', backgroundColor: '#12352b',
-    shadowColor: '#000000', shadowOpacity: 0.25, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 3,
-  },
-  nextUpEmblemFill: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  nextUpEmblemHighlight: {
-    position: 'absolute', left: 0, right: 0, top: 0, height: 1,
-    backgroundColor: 'rgba(255,255,255,0.18)',
-  },
-  nextUpTextCol: { flex: 1, minWidth: 0 },
-  nextUpTitle: { color: colors.ink, fontSize: 17, fontFamily: fonts.extraBold, letterSpacing: -0.2, lineHeight: 22 },
-  nextUpDetail: { color: colors.muted, fontSize: 12.5, fontFamily: fonts.medium, lineHeight: 18, marginTop: 4 },
-  nextUpCtaOuter: { borderRadius: 12, backgroundColor: colors.goldEdge, paddingBottom: 4 },
-  nextUpCtaFace: {
-    minHeight: 46, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    paddingHorizontal: 18,
-  },
-  nextUpCtaText: { color: '#181715', fontSize: 14, fontFamily: fonts.extraBold, letterSpacing: 0.2 },
+  deskPillDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.emeraldInk },
+  deskPillText: { color: colors.ink2, fontSize: 11, fontFamily: fonts.extraBold, letterSpacing: 0.2 },
+  deskLiveLink: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 4 },
+  deskLiveText: { color: colors.muted, fontSize: 11, fontFamily: fonts.medium, fontVariant: ['tabular-nums'] },
 
-  seekNotice: {
-    flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12,
-    marginBottom: 16, borderRadius: 10, borderWidth: 1, borderColor: 'rgba(34,153,104,0.4)',
-    backgroundColor: 'rgba(34,153,104,0.15)', paddingHorizontal: 14, paddingVertical: 10,
+  rack: {
+    flexDirection: 'row', gap: 8, marginTop: 14, padding: 6,
+    borderRadius: 16, backgroundColor: colors.rail, borderWidth: 1, borderColor: colors.line,
   },
-  seekNoticeText: { flex: 1, color: colors.emeraldInk, fontSize: 11.5, fontFamily: fonts.medium, lineHeight: 17 },
-  seekNoticeDismiss: { color: colors.emeraldInk, fontSize: 10.5, fontFamily: fonts.bold, opacity: 0.8 },
+  rackTile: {
+    flex: 1, minHeight: 66, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingVertical: 9,
+    backgroundColor: colors.surface3, borderWidth: 1, borderColor: colors.lineStrong,
+    borderBottomWidth: 3, borderBottomColor: 'rgba(0,0,0,0.22)',
+  },
+  rackTileActive: {
+    backgroundColor: '#F5EBD4', borderColor: '#D5C7AA', borderBottomColor: '#C0B195',
+    shadowColor: '#000000', shadowOpacity: 0.22, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 3,
+  },
+  rackNum: { color: colors.ink, fontSize: 20, fontFamily: fonts.extraBold, fontVariant: ['tabular-nums'], lineHeight: 24 },
+  rackNumActive: { color: '#181715' },
+  rackUnit: { color: colors.muted, fontSize: 11, fontFamily: fonts.bold },
+  rackUnitActive: { color: '#6A5B44' },
+  rackSpeed: { color: colors.muted2, fontSize: 10.5, fontFamily: fonts.bold, marginTop: 2 },
+  rackSpeedActive: { color: '#6A5B44' },
 
-  matchedCard: {
-    flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 16, borderRadius: 14,
-    borderWidth: 1, borderColor: 'rgba(245,184,0,0.45)', backgroundColor: 'rgba(245,184,0,0.1)',
-    paddingHorizontal: 14, paddingVertical: 12,
+  deskOptions: {
+    flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10, minHeight: 44,
+    borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.app,
+    paddingHorizontal: 12,
   },
-  liveDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.emerald },
-  matchedTitle: { color: colors.ink, fontSize: 14, fontFamily: fonts.bold },
-  matchedSub: { color: colors.goldInk, fontSize: 12, fontFamily: fonts.medium, marginTop: 2 },
-  matchedCta: { color: colors.goldInk, fontSize: 13, fontFamily: fonts.extraBold },
+  deskOptionsText: { flex: 1, color: colors.ink2, fontSize: 12.5, fontFamily: fonts.medium },
+  deskOptionsLink: { color: colors.goldInk, fontSize: 12, fontFamily: fonts.extraBold },
+  startBtn: { marginTop: 12 },
 
-  panel: {
-    borderRadius: 18, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface, overflow: 'hidden',
-    shadowColor: '#000000', shadowOpacity: 0.3, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 4,
-  },
-  panelHeader: {
+  // ---- Choose your seat ----
+  sectionBlock: { marginBottom: 24 },
+  sectionHead: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8,
-    paddingHorizontal: 20, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: colors.line,
+    marginBottom: 10, paddingHorizontal: 2,
   },
-  panelHeaderLeft: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  panelHeaderTitle: { color: colors.ink, fontSize: 15, fontFamily: fonts.bold },
-  panelHeaderCount: { color: colors.muted2, fontSize: 11.5, fontFamily: fonts.bold, fontVariant: ['tabular-nums'] },
+  sectionTitle: { color: colors.ink, fontSize: 18, fontFamily: fonts.bold, letterSpacing: -0.3 },
+  sectionCountPill: { borderRadius: 999, backgroundColor: colors.wash, paddingHorizontal: 8, paddingVertical: 2 },
+  sectionCount: { color: colors.muted2, fontSize: 11, fontFamily: fonts.bold, fontVariant: ['tabular-nums'] },
 
-  quickPad: { padding: 16 },
-  quickHead: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },
-  kicker: { color: colors.muted2, fontSize: 11, fontFamily: fonts.bold },
-  panelTitle: { color: colors.ink, fontSize: 19, fontFamily: fonts.bold, marginTop: 4, letterSpacing: -0.3 },
-  liveLink: { color: colors.muted, fontSize: 11, fontFamily: fonts.medium, marginTop: 2 },
-  panelSub: { color: colors.muted, fontSize: 12, fontFamily: fonts.regular, lineHeight: 18, marginTop: 8 },
-
-  settingsStack: { gap: 8, marginTop: 16 },
-  settingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  settingLabel: { color: colors.muted, fontSize: 11, fontFamily: fonts.bold },
-  toggleBtn: {
-    minHeight: 34, borderRadius: 8, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.rail,
-    paddingHorizontal: 8, paddingVertical: 4, justifyContent: 'center',
+  seatStack: { gap: 10 },
+  seatGrid: { flexDirection: 'row', gap: 10 },
+  seatPressed: { transform: [{ translateY: 1 }], opacity: 0.96 },
+  seatEmblem: {
+    width: 40, height: 40, borderRadius: 13, borderWidth: 1,
+    alignItems: 'center', justifyContent: 'center', flexShrink: 0,
   },
-  lexBadge: { borderRadius: 5, backgroundColor: colors.wash, paddingHorizontal: 6, paddingVertical: 2 },
-  lexBadgeText: { color: colors.ink3, fontSize: 10.5, fontFamily: fonts.bold, letterSpacing: -0.2 },
-  ruleBtn: {
-    minHeight: 34, borderRadius: 8, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.rail,
-    paddingHorizontal: 10, paddingVertical: 4, justifyContent: 'center',
+  featureSeat: {
+    flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 72,
+    borderRadius: 16, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface,
+    paddingHorizontal: 14, paddingVertical: 12,
+    shadowColor: '#000000', shadowOpacity: 0.14, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 3,
   },
-  ruleBtnText: { color: colors.ink3, fontSize: 11, fontFamily: fonts.bold },
-
-  timeRow: { flexDirection: 'row', gap: 6, marginTop: 20, fontVariant: ['tabular-nums'] },
-  timeBtn: {
-    flex: 1, minHeight: 42, borderRadius: 10, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.rail,
-    alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, paddingVertical: 8,
+  featureSeatTitle: { color: colors.ink, fontSize: 15, fontFamily: fonts.extraBold, letterSpacing: -0.2 },
+  featureSeatSub: { color: colors.muted, fontSize: 11.5, fontFamily: fonts.regular, marginTop: 2, lineHeight: 16 },
+  seatTile: {
+    flex: 1, minHeight: 122, borderRadius: 16, borderWidth: 1, borderColor: colors.lineStrong,
+    backgroundColor: colors.surface, padding: 13,
+    shadowColor: '#000000', shadowOpacity: 0.14, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 3,
   },
-  timeBtnActive: { borderColor: colors.gold, backgroundColor: colors.surface3 },
-  timeBtnText: { color: colors.muted, fontSize: 12, fontFamily: fonts.bold },
-  timeBtnTextActive: { color: colors.ink },
+  seatTileTitle: { color: colors.ink, fontSize: 14.5, fontFamily: fonts.extraBold, letterSpacing: -0.2 },
+  seatTileSub: { color: colors.muted, fontSize: 11, fontFamily: fonts.regular, lineHeight: 15.5, marginTop: 3 },
 
-  startBtn: {
-    marginTop: 10, minHeight: 52, width: '100%', borderRadius: 12, backgroundColor: colors.gold,
-    borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.45)', borderBottomWidth: 4, borderBottomColor: colors.goldEdge,
-    alignItems: 'center', justifyContent: 'center', paddingVertical: 14,
+  quietLinks: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, marginTop: 12 },
+  quietLink: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 6, paddingHorizontal: 4 },
+  quietLinkText: { color: colors.muted, fontSize: 12, fontFamily: fonts.bold },
+  quietDot: { width: 3, height: 3, borderRadius: 1.5, backgroundColor: colors.muted2 },
+
+  // ---- Lists / sections ----
+  card: {
+    borderRadius: 18, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface, overflow: 'hidden',
+    shadowColor: '#000000', shadowOpacity: 0.14, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 3,
   },
-  startBtnText: { color: '#181715', fontSize: 17, fontFamily: fonts.extraBold, letterSpacing: -0.3 },
-
-  secondaryWrap: { paddingHorizontal: 16, paddingBottom: 16 },
-  secondaryRow: {
-    marginTop: 12, flexDirection: 'row', gap: 4, borderRadius: 10, borderWidth: 1, borderColor: colors.line,
-    backgroundColor: colors.rail, padding: 4,
+  emptyCard: {
+    borderRadius: 18, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface,
+    paddingHorizontal: 22, paddingVertical: 26, alignItems: 'center',
   },
-  secondaryBtn: {
-    flex: 1, minHeight: 42, borderRadius: 8, backgroundColor: colors.surface2,
-    paddingHorizontal: 6, paddingVertical: 6, alignItems: 'center', justifyContent: 'center',
+  emptyTitle: { color: colors.ink, fontSize: 15, fontFamily: fonts.extraBold, textAlign: 'center', marginTop: 8, letterSpacing: -0.2 },
+  emptySub: { color: colors.muted, fontSize: 12.5, fontFamily: fonts.regular, lineHeight: 18, marginTop: 4, textAlign: 'center', maxWidth: 300 },
+  emptyLinkWrap: { marginTop: 10, paddingHorizontal: 12, paddingVertical: 4 },
+  emptyLink: { color: colors.goldInk, fontSize: 12.5, fontFamily: fonts.bold },
+
+  listRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+    paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.line,
   },
-  secondaryBtnText: { color: colors.ink3, fontSize: 11, fontFamily: fonts.bold, textAlign: 'center', lineHeight: 14 },
-
-  signedOutRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 20, paddingVertical: 16 },
-  signedOutText: { flex: 1, color: colors.muted, fontSize: 12.5, fontFamily: fonts.regular, lineHeight: 18 },
-  signInLink: { color: colors.goldInk, fontSize: 11.5, fontFamily: fonts.bold },
-  skeletonPad: { paddingHorizontal: 16, paddingVertical: 10, gap: 14 },
-  skeletonRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  skeletonAvatar: { width: 34, height: 34, borderRadius: 10, backgroundColor: colors.surface3 },
-  skeletonBarWide: { width: '58%', height: 12, borderRadius: 6, backgroundColor: colors.surface3 },
-  skeletonBarShort: { width: '36%', height: 10, borderRadius: 6, backgroundColor: colors.rail },
-  emptyPad: { paddingHorizontal: 20, paddingVertical: 16 },
-  emptyText: { color: colors.muted, fontSize: 12.5, fontFamily: fonts.regular, lineHeight: 18 },
-  emptyPadLg: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 40 },
-  emptyTextLg: { color: colors.ink2, fontSize: 14, fontFamily: fonts.bold, lineHeight: 19, textAlign: 'center', maxWidth: 320, marginTop: 12 },
-  emptySubText: { color: colors.muted, fontSize: 12.5, fontFamily: fonts.regular, lineHeight: 18, textAlign: 'center', maxWidth: 320, marginTop: 4 },
-
+  seekRow: { alignItems: 'flex-start' },
   rowLast: { borderBottomWidth: 0 },
-  gameRow: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12,
-    paddingHorizontal: 20, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: colors.line,
+  rowPressed: { backgroundColor: colors.surface2 },
+  rowLeft: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  rowTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  rowTitle: { color: colors.ink, fontSize: 14, fontFamily: fonts.extraBold, letterSpacing: -0.1, flexShrink: 1 },
+  rowSub: { color: colors.muted, fontSize: 11.5, fontFamily: fonts.regular, marginTop: 2, fontVariant: ['tabular-nums'] },
+  rowBtn: {
+    minHeight: 34, borderRadius: 10, backgroundColor: colors.surface3, paddingHorizontal: 14,
+    alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+    borderBottomWidth: 3, borderBottomColor: colors.surface4,
   },
-  gameRowLeft: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  gameNameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  gameTitle: { color: colors.ink, fontSize: 14, fontFamily: fonts.bold, flexShrink: 1 },
-  gameSub: { color: colors.muted, fontSize: 11.5, fontFamily: fonts.regular, marginTop: 4, fontVariant: ['tabular-nums'] },
-  resumeBtn: {
-    minHeight: 34, borderRadius: 9, backgroundColor: colors.surface3,
-    borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.08)', borderBottomWidth: 3, borderBottomColor: colors.surface4,
-    paddingHorizontal: 12, paddingVertical: 6, justifyContent: 'center', flexShrink: 0,
+  rowBtnText: { color: colors.ink, fontSize: 12, fontFamily: fonts.bold },
+  subtleSmall: {
+    minHeight: 34, borderRadius: 10, backgroundColor: colors.surface3, paddingHorizontal: 14,
+    alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+    borderBottomWidth: 3, borderBottomColor: colors.surface4,
   },
-  resumeBtnText: { color: colors.ink, fontSize: 12, fontFamily: fonts.bold },
+  subtleSmallText: { color: colors.ink, fontSize: 12, fontFamily: fonts.bold },
 
-  seekRow: {
-    flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12,
-    paddingHorizontal: 20, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: colors.line,
-  },
-  seekLeft: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-  seekNameRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
-  seekHandle: { color: colors.ink, fontSize: 14, fontFamily: fonts.bold, flexShrink: 1 },
   seekRating: { color: colors.muted2, fontSize: 11.5, fontFamily: fonts.bold, fontVariant: ['tabular-nums'] },
-  vegasBadge: { borderRadius: 999, backgroundColor: colors.gold, paddingHorizontal: 6, paddingVertical: 2 },
-  vegasBadgeText: { color: '#000000', fontSize: 9, fontFamily: fonts.extraBold, letterSpacing: 1 },
-  seekSub: { color: colors.muted, fontSize: 11.5, fontFamily: fonts.regular, lineHeight: 17, marginTop: 4, fontVariant: ['tabular-nums'] },
-  seekVegas: { color: colors.goldInk, fontFamily: fonts.bold },
-  joinBtn: {
-    minHeight: 34, borderRadius: 9, backgroundColor: colors.emerald,
-    borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.25)', borderBottomWidth: 3, borderBottomColor: colors.emeraldEdge,
-    paddingHorizontal: 16, paddingVertical: 6, justifyContent: 'center', flexShrink: 0, marginTop: 2,
+  vegasBadge: {
+    borderRadius: 999, borderWidth: 1, borderColor: 'rgba(245,184,0,0.35)',
+    backgroundColor: 'rgba(245,184,0,0.10)', paddingHorizontal: 6, paddingVertical: 2,
   },
-  joinBtnText: { color: '#FFFFFF', fontSize: 12, fontFamily: fonts.extraBold },
-  cancelBtn: {
-    minHeight: 34, borderRadius: 9, backgroundColor: colors.surface3,
-    borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.08)', borderBottomWidth: 3, borderBottomColor: colors.surface4,
-    paddingHorizontal: 14, paddingVertical: 6, justifyContent: 'center', flexShrink: 0, marginTop: 2,
-  },
-  cancelBtnText: { color: colors.ink, fontSize: 12, fontFamily: fonts.bold },
+  vegasBadgeText: { color: colors.goldInk, fontSize: 9, fontFamily: fonts.extraBold, letterSpacing: 1 },
+  seekSub: { color: colors.muted, fontSize: 11.5, fontFamily: fonts.regular, lineHeight: 16, marginTop: 2 },
+  seekVegas: { color: colors.goldInk },
 
-  socialTabs: { flexDirection: 'row', alignItems: 'stretch', borderBottomWidth: 1, borderBottomColor: colors.line, paddingHorizontal: 12 },
-  socialTabBtn: { flex: 1, minHeight: 38, paddingHorizontal: 8, justifyContent: 'flex-end' },
-  socialTabText: {
-    color: colors.muted, fontSize: 11, fontFamily: fonts.bold, letterSpacing: 0.9,
-    textTransform: 'uppercase', textAlign: 'center', paddingBottom: 10,
+  // ---- Clubroom ----
+  onlinePill: {
+    flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 999,
+    borderWidth: 1, borderColor: 'rgba(34,153,104,0.26)', backgroundColor: 'rgba(34,153,104,0.10)',
+    paddingHorizontal: 9, paddingVertical: 3,
   },
-  socialTabTextOn: { color: colors.ink },
-  socialTabLine: { height: 2, backgroundColor: 'transparent', marginHorizontal: -8 },
-  socialTabLineOn: { backgroundColor: colors.goldInk },
-  onlineWrap: { justifyContent: 'flex-end', paddingBottom: 12, paddingRight: 4 },
-  onlineCount: { color: colors.emeraldInk, fontSize: 11, fontFamily: fonts.bold, fontVariant: ['tabular-nums'] },
-  socialBody: { padding: 14 },
+  onlineDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.emeraldInk },
+  onlinePillText: { color: colors.emeraldInk, fontSize: 10.5, fontFamily: fonts.bold, fontVariant: ['tabular-nums'] },
+  clubTabs: {
+    flexDirection: 'row', gap: 2, marginHorizontal: 10, marginTop: 10, padding: 4,
+    borderRadius: 12, backgroundColor: colors.rail,
+  },
+  clubTab: { flex: 1, minHeight: 36, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  clubTabActive: { backgroundColor: colors.surface4 },
+  clubTabText: { color: colors.muted, fontSize: 12, fontFamily: fonts.bold },
+  clubTabTextActive: { color: colors.ink },
+  clubBody: { padding: 14 },
 
-  playerSearch: {
-    minHeight: 38, width: '100%', borderRadius: 10, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.rail,
-    paddingHorizontal: 12, paddingVertical: 8, color: colors.ink, fontSize: 12, fontFamily: fonts.regular,
+  searchInput: {
+    minHeight: 40, width: '100%', borderRadius: 10, borderWidth: 1, borderColor: colors.line,
+    backgroundColor: colors.rail, paddingHorizontal: 12, paddingVertical: 8,
+    color: colors.ink, fontSize: 12.5, fontFamily: fonts.regular,
   },
   rosterList: { marginTop: 12 },
-  rosterEmpty: { color: colors.muted, fontSize: 12, fontFamily: fonts.regular, textAlign: 'center', paddingHorizontal: 4, paddingVertical: 16 },
-  rosterSearching: { color: colors.muted2, fontSize: 11, fontFamily: fonts.regular, textAlign: 'center', paddingVertical: 8 },
-  allPlayersHead: {
-    color: colors.muted2, fontSize: 10.5, fontFamily: fonts.extraBold, letterSpacing: 0.6,
-    textTransform: 'uppercase', paddingHorizontal: 4, paddingTop: 12, paddingBottom: 4,
-  },
   rosterRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8,
-    paddingHorizontal: 4, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.035)',
+    paddingHorizontal: 4, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.line,
   },
   rosterLeft: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 },
   rosterNameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  rosterHandle: { color: colors.ink, fontSize: 12, fontFamily: fonts.bold, flexShrink: 1 },
+  rosterHandle: { color: colors.ink, fontSize: 12.5, fontFamily: fonts.bold, flexShrink: 1 },
   rosterMeta: { color: colors.muted, fontSize: 11, fontFamily: fonts.regular, marginTop: 2, fontVariant: ['tabular-nums'] },
   youPill: { borderRadius: 999, backgroundColor: 'rgba(34,153,104,0.15)', paddingHorizontal: 8, paddingVertical: 2, flexShrink: 0 },
   youPillText: { color: colors.emeraldInk, fontSize: 11, fontFamily: fonts.bold },
@@ -1417,22 +1513,22 @@ function makeStyles(colors: ThemeColors) {
     borderRadius: 999, borderWidth: 1, borderColor: colors.lineStrong,
     paddingHorizontal: 12, paddingVertical: 4, flexShrink: 0,
   },
-  challengePillText: { color: colors.muted, fontSize: 11, fontFamily: fonts.bold },
-  flairFounding: { backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
-  flairMedal: {
-    backgroundColor: 'rgba(245,184,0,0.18)', borderWidth: 1, borderColor: colors.goldEdge,
-    alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+  challengePillText: { color: colors.ink2, fontSize: 11, fontFamily: fonts.bold },
+  rosterEmpty: { color: colors.muted, fontSize: 12.5, fontFamily: fonts.regular, textAlign: 'center', paddingHorizontal: 4, paddingVertical: 16 },
+  rosterSearching: { color: colors.muted2, fontSize: 11, fontFamily: fonts.regular, textAlign: 'center', paddingVertical: 8 },
+  allPlayersHead: {
+    color: colors.muted2, fontSize: 10.5, fontFamily: fonts.extraBold, letterSpacing: 0.6,
+    textTransform: 'uppercase', paddingHorizontal: 4, paddingTop: 12, paddingBottom: 4,
   },
-  flairStar: { color: '#181715', fontSize: 9, fontFamily: fonts.extraBold, lineHeight: 10 },
 
   chatList: { maxHeight: 240 },
   chatListContent: { paddingBottom: 2 },
-  chatEmptyBox: { borderRadius: 14, backgroundColor: colors.surface2, paddingHorizontal: 16, paddingVertical: 20, alignItems: 'center', gap: 8 },
-  chatEmptyText: { color: colors.muted, fontSize: 12.5, fontFamily: fonts.regular, lineHeight: 19, textAlign: 'center' },
-  chatMsg: {
-    flexDirection: 'row', alignItems: 'flex-start', gap: 10,
-    paddingHorizontal: 2, paddingVertical: 8,
+  chatEmptyBox: {
+    borderRadius: 14, backgroundColor: colors.surface2, paddingHorizontal: 16, paddingVertical: 20,
+    alignItems: 'center', gap: 8,
   },
+  chatEmptyText: { color: colors.muted, fontSize: 12.5, fontFamily: fonts.regular, lineHeight: 19, textAlign: 'center' },
+  chatMsg: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingHorizontal: 2, paddingVertical: 8 },
   chatMsgGrouped: { paddingVertical: 3 },
   chatMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   chatSender: { color: colors.ink, fontSize: 12.5, fontFamily: fonts.bold, flexShrink: 1 },
@@ -1440,45 +1536,45 @@ function makeStyles(colors: ThemeColors) {
   chatText: { color: colors.ink2, fontSize: 13.5, fontFamily: fonts.regular, lineHeight: 19, marginTop: 2 },
   chatForm: { flexDirection: 'row', gap: 8, marginTop: 10, alignItems: 'flex-end' },
   chatInput: {
-    flex: 1, minHeight: 42, borderRadius: 999, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.rail,
-    paddingHorizontal: 16, paddingVertical: 10, color: colors.ink, fontSize: 13, fontFamily: fonts.regular,
+    flex: 1, minHeight: 42, borderRadius: 999, borderWidth: 1, borderColor: colors.lineStrong,
+    backgroundColor: colors.rail, paddingHorizontal: 14, paddingVertical: 10,
+    color: colors.ink, fontSize: 13, fontFamily: fonts.regular,
   },
   chatSend: {
-    minHeight: 42, borderRadius: 999, backgroundColor: colors.gold,
-    borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.45)', borderBottomWidth: 4, borderBottomColor: colors.goldEdge,
-    paddingHorizontal: 18, justifyContent: 'center', alignItems: 'center',
+    minHeight: 42, borderRadius: 12, backgroundColor: colors.surface3,
+    borderBottomWidth: 3, borderBottomColor: colors.surface4,
+    paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center',
   },
-  chatSendText: { color: '#181715', fontSize: 12, fontFamily: fonts.extraBold },
+  chatSendText: { color: colors.ink, fontSize: 12.5, fontFamily: fonts.bold },
   chatSignInBar: {
-    flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8,
-    marginTop: 10, borderRadius: 10, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.rail,
-    paddingHorizontal: 12, paddingVertical: 8,
+    flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between',
+    gap: 8, marginTop: 10, borderRadius: 12, borderWidth: 1, borderColor: colors.line,
+    backgroundColor: colors.rail, paddingHorizontal: 12, paddingVertical: 10,
   },
   chatSignInText: { color: colors.muted, fontSize: 12, fontFamily: fonts.regular },
-  chatSignInBtns: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  chatSignInSlate: {
-    minHeight: 32, borderRadius: 8, backgroundColor: colors.surface3,
-    borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.08)', borderBottomWidth: 3, borderBottomColor: colors.surface4,
-    paddingHorizontal: 10, paddingVertical: 4, justifyContent: 'center',
-  },
-  chatSignInSlateText: { color: colors.ink, fontSize: 11, fontFamily: fonts.bold },
-  chatSignInAmber: {
-    minHeight: 32, borderRadius: 8, backgroundColor: colors.surface3,
-    borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.08)', borderBottomWidth: 3, borderBottomColor: colors.surface4,
-    paddingHorizontal: 10, paddingVertical: 4, justifyContent: 'center',
-  },
-  chatSignInAmberText: { color: colors.ink, fontSize: 11, fontFamily: fonts.bold },
+  chatSignInBtns: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  btnDisabled: { opacity: 0.45 },
 
+  patronStrip: {
+    flexDirection: 'row', alignItems: 'center', marginTop: 20, marginBottom: 4,
+    borderRadius: 16, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface,
+  },
+  patronStripMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 12, paddingVertical: 10, minWidth: 0 },
+  patronStripTitle: { color: colors.ink, fontSize: 12.5, fontFamily: fonts.bold },
+  patronStripSub: { color: colors.muted, fontSize: 11, fontFamily: fonts.regular, marginTop: 1 },
+  patronStripDismiss: { paddingHorizontal: 12, paddingVertical: 12 },
+
+  // ---- Santa strip ----
   santaCard: {
-    marginBottom: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.line,
-    backgroundColor: colors.surface, padding: 16,
+    marginTop: 0, marginBottom: 20, borderRadius: 18, borderWidth: 1, borderColor: colors.lineStrong,
+    backgroundColor: colors.surface, padding: 14,
   },
   santaRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   santaTitleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   santaTitle: { color: colors.ink, fontSize: 14, fontFamily: fonts.bold },
   santaBadge: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
-  santaBadgeLive: { backgroundColor: 'rgba(34,153,104,0.12)' },
-  santaBadgeOpen: { backgroundColor: 'rgba(245,184,0,0.12)' },
+  santaBadgeLive: { backgroundColor: 'rgba(34,153,104,0.15)' },
+  santaBadgeOpen: { backgroundColor: 'rgba(245,184,0,0.14)' },
   santaBadgeMuted: { backgroundColor: colors.wash },
   santaBadgeText: { fontSize: 10, fontFamily: fonts.bold },
   santaBadgeTextLive: { color: colors.emeraldInk },
@@ -1487,9 +1583,81 @@ function makeStyles(colors: ThemeColors) {
   santaCopy: { color: colors.muted, fontSize: 12, fontFamily: fonts.regular, lineHeight: 17, marginTop: 4 },
   santaCta: {
     marginTop: 12, minHeight: 42, width: '100%', borderRadius: 10, backgroundColor: colors.surface3,
-    borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.08)', borderBottomWidth: 3, borderBottomColor: colors.surface4,
-    alignItems: 'center', justifyContent: 'center', paddingVertical: 8,
+    borderBottomWidth: 3, borderBottomColor: colors.surface4, alignItems: 'center', justifyContent: 'center', paddingVertical: 8,
   },
   santaCtaText: { color: colors.ink, fontSize: 12.5, fontFamily: fonts.extraBold },
+
+  // ---- Skeletons ----
+  skeletonPad: { padding: 14 },
+  skeletonRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
+  skeletonAvatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surface3 },
+  skeletonBarWide: { height: 10, width: '60%', borderRadius: 5, backgroundColor: colors.surface3 },
+  skeletonBarShort: { height: 9, width: '38%', borderRadius: 4.5, backgroundColor: colors.surface2 },
+
+  // ---- Quick match sheet (matches bots settings sheet) ----
+  sheetRoot: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.65)' },
+  quickSheet: {
+    backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.lineStrong,
+    borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 20, paddingTop: 18, maxHeight: '88%',
+  },
+  quickSheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 16 },
+  quickSheetTitle: { color: colors.ink, fontSize: 18, fontFamily: fonts.extraBold, letterSpacing: -0.2 },
+  quickSheetSub: { color: colors.muted, fontSize: 11.5, fontFamily: fonts.medium, marginTop: 2 },
+  sheetDoneBtn: {
+    minHeight: 38, paddingHorizontal: 16, borderRadius: 10, backgroundColor: colors.surface3,
+    borderBottomWidth: 3, borderBottomColor: colors.surface4, alignItems: 'center', justifyContent: 'center',
+  },
+  sheetDoneText: { color: colors.ink, fontSize: 12.5, fontFamily: fonts.bold },
+  quickSheetBody: { gap: 16, paddingBottom: 8 },
+  quickFieldLabel: { color: colors.muted, fontSize: 12, fontFamily: fonts.medium, marginBottom: 6 },
+  quickSegRow: { flexDirection: 'row', gap: 2, borderRadius: 10, backgroundColor: colors.rail, padding: 4 },
+  quickSegCell: {
+    flex: 1, minHeight: 44, borderRadius: 8, alignItems: 'center', justifyContent: 'center',
+    paddingHorizontal: 4, paddingVertical: 6,
+  },
+  quickSegCellActive: { backgroundColor: colors.surface4 },
+  quickSegMain: { color: colors.muted2, fontSize: 12.5, fontFamily: fonts.bold, textAlign: 'center' },
+  quickSegSub: { color: colors.muted2, fontSize: 9.5, fontFamily: fonts.medium, marginTop: 1 },
+  quickSegSubActive: { color: colors.muted },
+  quickSegTextActive: { color: colors.ink },
+  quickRuleWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  quickRuleChip: {
+    minHeight: 38, borderRadius: 999, borderWidth: 1, borderColor: colors.lineStrong,
+    paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center',
+  },
+  quickRuleChipActive: { borderColor: colors.gold, backgroundColor: 'rgba(245,184,0,0.10)' },
+  quickRuleText: { color: colors.muted, fontSize: 12, fontFamily: fonts.bold },
+  quickRuleTextActive: { color: colors.ink },
+  quickNoteBox: {
+    borderRadius: 10, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.app,
+    paddingHorizontal: 12, paddingVertical: 8,
+  },
+  quickNote: { color: colors.muted, fontSize: 11, fontFamily: fonts.regular, lineHeight: 16 },
+
+  // ---- Modals ----
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.72)', justifyContent: 'center', padding: 22 },
+  modalCard: {
+    width: '100%', maxWidth: 460, alignSelf: 'center', borderRadius: 20,
+    borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface, padding: 24,
+    shadowColor: '#000000', shadowOpacity: 0.3, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 8,
+  },
+  modalTitle: { color: colors.ink, fontSize: 22, fontFamily: fonts.extraBold, textAlign: 'center', letterSpacing: -0.3 },
+  modalLead: { color: colors.ink, fontSize: 15, fontFamily: fonts.extraBold, textAlign: 'center', lineHeight: 21, marginTop: 14 },
+  modalSub: { color: colors.muted, fontSize: 13, fontFamily: fonts.regular, lineHeight: 19, textAlign: 'center', marginTop: 8 },
+  modalFine: { color: colors.muted2, fontSize: 11.5, fontFamily: fonts.regular, lineHeight: 17, textAlign: 'center', marginTop: 14 },
+  ruleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  ruleNum: {
+    width: 24, height: 24, borderRadius: 12, backgroundColor: colors.washStrong,
+    alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: 1,
+  },
+  ruleNumText: { color: colors.ink, fontSize: 12, fontFamily: fonts.extraBold },
+  ruleText: { color: colors.ink2, fontSize: 13.5, fontFamily: fonts.regular, lineHeight: 19, flexShrink: 1 },
+  modalGhost: { color: colors.muted, fontSize: 13, fontFamily: fonts.bold },
+  patronTierRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+    paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.line,
+  },
+  patronTierName: { color: colors.ink, fontSize: 13, fontFamily: fonts.bold },
+  patronTierBlurb: { color: colors.muted, fontSize: 11.5, fontFamily: fonts.regular, lineHeight: 16, marginTop: 2 },
   });
 }
