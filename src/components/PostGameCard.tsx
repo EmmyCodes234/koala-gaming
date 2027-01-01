@@ -7,6 +7,7 @@ import { buildBoardGif } from "@/lib/boardGif";
 import { downloadGcgFile } from "@/lib/gcg";
 import { buildPostGameShareText, formatRatingDelta } from "@/lib/gameFormat";
 import {
+  computeVegasSettlement,
   downloadVegasScorecard,
   type VegasScorecardModel,
   type VegasScorecardRow,
@@ -205,7 +206,12 @@ export function PostGameCard({
     const loserHandle = scoringHandles[winnerIdx === 0 ? 1 : 0];
     let net: VegasScorecardModel["net"];
     if (terms && vdata.seriesDecided) {
-      const netToWinner = terms.stakeKobo + (winnerIdx === 0 ? scoringDiff : -scoringDiff) * terms.biggieValueKobo;
+      const netToWinner = computeVegasSettlement({
+        stakePerGameKobo: terms.stakeKobo,
+        biggieValueKobo: terms.biggieValueKobo,
+        gamesWon: vdata.gamesWon,
+        biggieTotals: vdata.totals,
+      }).netToWinnerKobo;
       net = {
         kind: "final",
         amountKobo: Math.abs(netToWinner),
@@ -284,7 +290,7 @@ export function PostGameCard({
       categoryRows: vdata.categoryBreakdown.map((c) => ({ label: c.label, own: c.counts[subjectIdx], opp: c.counts[oppIdx] })),
       termsRows: [
         ["Format", terms ? (terms.bestOf === 1 ? "One game" : `Best of ${terms.bestOf} · First to ${terms.gamesRequiredToWin}`) : "Single game"],
-        ["Stake, each player", terms ? fmtNairaAbs(terms.stakeKobo) : "No stake agreed"],
+        ["Stake per game, each player", terms ? fmtNairaAbs(terms.stakeKobo) : "No stake agreed"],
         ["Each Biggie", terms ? fmtNairaAbs(terms.biggieValueKobo) : "Scoring only"],
         ["Clock", `${game.minutesPerSide} min`],
         ["Dictionary", game.dictionary],

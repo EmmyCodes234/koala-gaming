@@ -109,6 +109,50 @@ function fmtNaira(kobo: number): string {
   return `₦${new Intl.NumberFormat("en-NG", { maximumFractionDigits: 0 }).format(Math.abs(kobo) / 100)}`;
 }
 
+export interface VegasSettlement {
+  gamesDiff: number;
+  biggieDiff: number;
+  /** Signed amount owed to player 0 from player 1 (negative reverses direction). */
+  stakeToPlayerZeroKobo: number;
+  biggieToPlayerZeroKobo: number;
+  netToPlayerZeroKobo: number;
+  winnerIdx: 0 | 1 | null;
+  stakeToWinnerKobo: number;
+  biggieToWinnerKobo: number;
+  netToWinnerKobo: number;
+}
+
+/**
+ * Final Vegas settlement. The stake is charged per game: each player stakes
+ * `stakePerGameKobo` on every game, so a game win nets one stake from the
+ * opponent and a loss offsets it. Drawn games net zero stake money.
+ */
+export function computeVegasSettlement(input: {
+  stakePerGameKobo: number;
+  biggieValueKobo: number;
+  gamesWon: readonly [number, number];
+  biggieTotals: readonly [number, number];
+}): VegasSettlement {
+  const gamesDiff = input.gamesWon[0] - input.gamesWon[1];
+  const biggieDiff = input.biggieTotals[0] - input.biggieTotals[1];
+  const stakeToPlayerZeroKobo = gamesDiff * input.stakePerGameKobo;
+  const biggieToPlayerZeroKobo = biggieDiff * input.biggieValueKobo;
+  const netToPlayerZeroKobo = stakeToPlayerZeroKobo + biggieToPlayerZeroKobo;
+  const winnerIdx: 0 | 1 | null = gamesDiff > 0 ? 0 : gamesDiff < 0 ? 1 : null;
+  const sign = winnerIdx === 0 ? 1 : winnerIdx === 1 ? -1 : 0;
+  return {
+    gamesDiff,
+    biggieDiff,
+    stakeToPlayerZeroKobo,
+    biggieToPlayerZeroKobo,
+    netToPlayerZeroKobo,
+    winnerIdx,
+    stakeToWinnerKobo: sign * stakeToPlayerZeroKobo,
+    biggieToWinnerKobo: sign * biggieToPlayerZeroKobo,
+    netToWinnerKobo: sign * netToPlayerZeroKobo,
+  };
+}
+
 const CSS = `*{box-sizing:border-box}body{margin:0;background:#f3efe6;font-family:Allo,system-ui,-apple-system,"Segoe UI",sans-serif;color:#231f1a}
 .wrap{max-width:780px;margin:0 auto;padding:28px 16px 44px}
 .card{background:#fff;border:1px solid #e3dccb;border-radius:14px;overflow:hidden}
@@ -171,15 +215,26 @@ export function buildVegasScorecardHtml(model: VegasScorecardModel, mode: "docum
 
   const biggieToWinnerKobo =
     model.net.kind === "final" ? (model.net.winner === model.subjectHandle ? diff : -diff) * model.biggieValueKobo : 0;
+  const stakeToWinnerKobo =
+    model.net.kind === "final"
+      ? ((model.gamesWonOwn - model.gamesWonOpp) * model.stakeKobo) *
+        (model.net.winner === model.subjectHandle ? 1 : -1)
+      : 0;
+  const stakeDirection =
+    stakeToWinnerKobo > 0
+      ? `from @${esc(model.net.kind === "final" ? model.net.loser : "")} to @${esc(model.net.kind === "final" ? model.net.winner : "")}`
+      : stakeToWinnerKobo < 0
+        ? `from @${esc(model.net.kind === "final" ? model.net.winner : "")} to @${esc(model.net.kind === "final" ? model.net.loser : "")}`
+        : `Level at ${model.gamesWonOwn}-${model.gamesWonOpp}`;
   const moneyRows =
     model.net.kind === "final"
-      ? `<tr><td>Bout stake<span class="sub">from @${esc(model.net.loser)} to @${esc(model.net.winner)}</span></td><td class="num">${fmtNaira(model.stakeKobo)}</td></tr>
+      ? `<tr><td>Game stakes<span class="sub">${model.gamesWonOwn}-${model.gamesWonOpp} at ${fmtNaira(model.stakeKobo)} per game · ${stakeDirection}</span></td><td class="num">${fmtNaira(Math.abs(stakeToWinnerKobo))}</td></tr>
 <tr><td>Biggies advantage<span class="sub">${diff === 0 ? `Level at ${model.totalsOwn}-${model.totalsOpp}` : `${Math.abs(diff)} × ${fmtNaira(model.biggieValueKobo)} · ${biggieToWinnerKobo > 0 ? `from @${esc(model.net.loser)} to @${esc(model.net.winner)}` : `from @${esc(model.net.winner)} to @${esc(model.net.loser)}`}`}</span></td><td class="num">${fmtNaira(Math.abs(biggieToWinnerKobo))}</td></tr>
 `
       : model.stakeKobo === 0 && model.biggieValueKobo === 0
-        ? `<tr><td>Stake, each player</td><td class="num">No stake agreed</td></tr>
+        ? `<tr><td>Stake per game, each player</td><td class="num">No stake agreed</td></tr>
 <tr><td>Biggies so far (all games)</td><td class="num">${model.totalsOwn}-${model.totalsOpp}</td></tr>`
-        : `<tr><td>Stake, each player</td><td class="num">${fmtNaira(model.stakeKobo)}</td></tr>
+        : `<tr><td>Stake per game, each player</td><td class="num">${fmtNaira(model.stakeKobo)}</td></tr>
 <tr><td>Each Biggie</td><td class="num">${fmtNaira(model.biggieValueKobo)}</td></tr>
 <tr><td>Biggies so far (all games)</td><td class="num">${model.totalsOwn}-${model.totalsOpp}</td></tr>`;
 

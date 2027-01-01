@@ -49,6 +49,45 @@ function fmtNaira(kobo: number): string {
   return `₦${new Intl.NumberFormat('en-NG', { maximumFractionDigits: 0 }).format(Math.abs(kobo) / 100)}`;
 }
 
+export interface VegasSettlement {
+  gamesDiff: number;
+  biggieDiff: number;
+  stakeToPlayerZeroKobo: number;
+  biggieToPlayerZeroKobo: number;
+  netToPlayerZeroKobo: number;
+  winnerIdx: 0 | 1 | null;
+  stakeToWinnerKobo: number;
+  biggieToWinnerKobo: number;
+  netToWinnerKobo: number;
+}
+
+/** Final Vegas settlement. The stake is charged per game: game wins and losses offset at one stake per game. */
+export function computeVegasSettlement(input: {
+  stakePerGameKobo: number;
+  biggieValueKobo: number;
+  gamesWon: readonly [number, number];
+  biggieTotals: readonly [number, number];
+}): VegasSettlement {
+  const gamesDiff = input.gamesWon[0] - input.gamesWon[1];
+  const biggieDiff = input.biggieTotals[0] - input.biggieTotals[1];
+  const stakeToPlayerZeroKobo = gamesDiff * input.stakePerGameKobo;
+  const biggieToPlayerZeroKobo = biggieDiff * input.biggieValueKobo;
+  const netToPlayerZeroKobo = stakeToPlayerZeroKobo + biggieToPlayerZeroKobo;
+  const winnerIdx: 0 | 1 | null = gamesDiff > 0 ? 0 : gamesDiff < 0 ? 1 : null;
+  const sign = winnerIdx === 0 ? 1 : winnerIdx === 1 ? -1 : 0;
+  return {
+    gamesDiff,
+    biggieDiff,
+    stakeToPlayerZeroKobo,
+    biggieToPlayerZeroKobo,
+    netToPlayerZeroKobo,
+    winnerIdx,
+    stakeToWinnerKobo: sign * stakeToPlayerZeroKobo,
+    biggieToWinnerKobo: sign * biggieToPlayerZeroKobo,
+    netToWinnerKobo: sign * netToPlayerZeroKobo,
+  };
+}
+
 /** Canvas geometry for the scorecard poster (W=1080, scale=2, HERO_H=216, ROW_H=56). */
 interface VegasScorecardGeometry {
   W: number;

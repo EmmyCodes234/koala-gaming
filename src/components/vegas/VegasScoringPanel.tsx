@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BIGGIE_META } from "@/lib/vegasScorecard";
+import { BIGGIE_META, computeVegasSettlement } from "@/lib/vegasScorecard";
 
 type ScoringAward = { category: string; seriesPlayerIndex: number; resolutionType: string; sourceTurn?: number };
 type ScoringData = {
@@ -78,7 +78,12 @@ export function VegasScoringPanel({ gameId }: { gameId: string }) {
       const winnerIdx = data.gamesWon[0] > data.gamesWon[1] ? 0 : 1;
       const winner = winnerIdx === 0 ? handle0 : handle1;
       const loser = winnerIdx === 0 ? handle1 : handle0;
-      const netToWinner = terms.stakeKobo + (winnerIdx === 0 ? diff : -diff) * terms.biggieValueKobo;
+      const netToWinner = computeVegasSettlement({
+        stakePerGameKobo: terms.stakeKobo,
+        biggieValueKobo: terms.biggieValueKobo,
+        gamesWon: data.gamesWon,
+        biggieTotals: data.totals,
+      }).netToWinnerKobo;
       moneyLine =
         netToWinner === 0
           ? `@${winner} wins the series. Net: nothing moves.`
@@ -153,7 +158,7 @@ export function VegasScoringPanel({ gameId }: { gameId: string }) {
         ) : null}
         {terms ? (
           <div className="flex items-center justify-between gap-3">
-            <dt className="text-muted">Stake each · Biggie</dt>
+            <dt className="text-muted">Stake per game · Biggie</dt>
             <dd className="shrink-0 font-bold tabular-nums text-ink">
               {fmtNaira(terms.stakeKobo)} · {fmtNaira(terms.biggieValueKobo)}
             </dd>

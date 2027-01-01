@@ -892,7 +892,7 @@ export function PlayScreen({ navigation, route }: Props) {
                             {`${s.dictionary} · ${s.minutesPerSide}${s.incrementSec ? `+${s.incrementSec}` : 'm'} · +${s.overtimeMinutes ?? 5}m OT · ${formatChallengeRuleShort(s.challengeRule)} · ${s.rated ? 'Rated' : 'Casual'}`}
                             {s.vegasScoring ? (
                               <Text style={styles.seekVegas}>
-                                {` · Vegas${s.vegasTerms ? ` · Best of ${s.vegasTerms.bestOf} · ${fmtNaira(s.vegasTerms.stakeKobo)} stake` : ''}`}
+                                {` · Vegas${s.vegasTerms ? ` · Best of ${s.vegasTerms.bestOf} · ${fmtNaira(s.vegasTerms.stakeKobo)} per game` : ''}`}
                               </Text>
                             ) : null}
                             {s.targetUserId && s.creatorUserId !== user?.id

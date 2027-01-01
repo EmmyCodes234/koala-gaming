@@ -469,13 +469,13 @@ export function SeekModal({
             />
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <span className="block text-[11.5px] font-semibold text-muted">Stake per player (₦)</span>
+                <span className="block text-[11.5px] font-semibold text-muted">Stake per game, each player (₦)</span>
                 <input
                   inputMode="numeric"
                   value={setup.vegasStakeNaira}
                   onChange={(e) => setup.setVegasStakeNaira(e.target.value.replace(/[^0-9]/g, ""))}
                   className="mt-1.5 w-full rounded-[10px] border border-line bg-surface px-3 py-2.5 text-[13px] text-ink outline-none focus:border-gold"
-                  aria-label="Vegas stake per player in naira"
+                  aria-label="Vegas stake per game per player in naira"
                 />
               </div>
               <div>

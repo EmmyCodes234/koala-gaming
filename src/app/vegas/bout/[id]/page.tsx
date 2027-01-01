@@ -4,6 +4,7 @@ import { getBoutCentre } from "@/server/vegasStore";
 import {
   BIGGIE_META,
   buildVegasScorecardHtml,
+  computeVegasSettlement,
   type VegasScorecardModel,
   type VegasScorecardRow,
 } from "@/lib/vegasScorecard";
@@ -113,9 +114,13 @@ export default async function ArchivedBoutPage({
     return { label: meta.label, own: counts[subjectIdx], opp: counts[oppIdx] };
   });
 
-  const biggieToWinnerKobo =
-    winnerIdx === null ? 0 : (winnerIdx === 0 ? diff : -diff) * bout.biggieValueKobo;
-  const netToWinner = bout.matchStakeKobo + biggieToWinnerKobo;
+  const settlement = computeVegasSettlement({
+    stakePerGameKobo: bout.matchStakeKobo,
+    biggieValueKobo: bout.biggieValueKobo,
+    gamesWon: [bout.playerOneWins, bout.playerTwoWins],
+    biggieTotals: totals,
+  });
+  const netToWinner = settlement.netToWinnerKobo;
   const net: VegasScorecardModel["net"] = completed && winnerHandle
     ? {
         kind: "final",
@@ -175,7 +180,7 @@ export default async function ArchivedBoutPage({
     categoryRows,
     termsRows: [
       ["Format", bout.formatBestOf === 1 ? "One game" : `Best of ${bout.formatBestOf} · First to ${bout.gamesRequiredToWin}`],
-      ["Stake, each player", fmtNaira(bout.matchStakeKobo)],
+      ["Stake per game, each player", fmtNaira(bout.matchStakeKobo)],
       ["Each Biggie", fmtNaira(bout.biggieValueKobo)],
       ["Clock", `${bout.minutesPerSide} min`],
       ["Dictionary", bout.dictionary],

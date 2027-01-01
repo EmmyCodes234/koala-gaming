@@ -308,13 +308,13 @@ export function SeekSheet({
                   />
                   <View style={styles.vegasInputsRow}>
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.fieldLabel}>Stake per player (₦)</Text>
+                      <Text style={styles.fieldLabel}>Stake per game, each player (₦)</Text>
                       <TextInput
                         value={vegasStakeNaira}
                         onChangeText={(v) => onVegasStakeChange(v.replace(/[^0-9]/g, ''))}
                         keyboardType="number-pad"
                         style={styles.moneyInput}
-                        accessibilityLabel="Vegas stake per player in naira"
+                        accessibilityLabel="Vegas stake per game per player in naira"
                       />
                     </View>
                     <View style={{ flex: 1 }}>

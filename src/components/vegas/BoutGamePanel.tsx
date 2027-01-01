@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { computeVegasSettlement } from "@/lib/vegasScorecard";
 
 type PanelAward = { category: string; boutPlayerIndex: number; resolutionType: string; sourceTurn?: number };
 type PanelCentre = {
@@ -96,8 +97,13 @@ export function BoutGamePanel({ boutId, gameNumber }: { boutId: string; gameNumb
     const winnerIs0 = bout.playerOneWins > bout.playerTwoWins;
     const winner = winnerIs0 ? handle0 : handle1;
     const loser = winnerIs0 ? handle1 : handle0;
-    const biggieToWinner = (winnerIs0 ? diff : -diff) * bout.biggieValueKobo;
-    const netToWinner = bout.matchStakeKobo + biggieToWinner;
+    const settlement = computeVegasSettlement({
+      stakePerGameKobo: bout.matchStakeKobo,
+      biggieValueKobo: bout.biggieValueKobo,
+      gamesWon: [bout.playerOneWins, bout.playerTwoWins],
+      biggieTotals: totals,
+    });
+    const netToWinner = settlement.netToWinnerKobo;
     moneyLine =
       netToWinner === 0
         ? `@${winner} wins the bout. Net: nothing moves.`
@@ -182,7 +188,7 @@ export function BoutGamePanel({ boutId, gameNumber }: { boutId: string; gameNumb
           </dd>
         </div>
         <div className="flex items-center justify-between gap-3">
-          <dt className="text-muted">Stake each · Biggie</dt>
+          <dt className="text-muted">Stake per game · Biggie</dt>
           <dd className="shrink-0 font-bold tabular-nums text-ink">
             {fmtNaira(bout.matchStakeKobo)} · {fmtNaira(bout.biggieValueKobo)}
           </dd>

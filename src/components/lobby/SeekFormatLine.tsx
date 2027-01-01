@@ -28,7 +28,7 @@ export function SeekFormatLine({
       {seek.vegasScoring ? (
         <span className="font-bold text-gold-ink">
           {" "}
-          · Vegas{seek.vegasTerms ? ` · Best of ${seek.vegasTerms.bestOf} · ${fmtNaira(seek.vegasTerms.stakeKobo)} stake` : ""}
+          · Vegas{seek.vegasTerms ? ` · Best of ${seek.vegasTerms.bestOf} · ${fmtNaira(seek.vegasTerms.stakeKobo)} per game` : ""}
         </span>
       ) : null}
     </>

@@ -7,6 +7,7 @@ import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { CountryFlag } from "../CountryFlag";
 import { PlayerAvatar } from "../PlayerAvatar";
+import { computeVegasSettlement } from "@/lib/vegasScorecard";
 
 export type CentrePlayer = {
   id: string;
@@ -273,9 +274,15 @@ export function BoutCentre({
   const biggieAdvantageP1Kobo = (totals[0] - totals[1]) * bout.biggieValueKobo;
   const biggieDiff = totals[0] - totals[1];
   const completed = bout.status === "completed";
-  const stakeOutcomeP1Kobo = completed ? (bout.playerOneWins > bout.playerTwoWins ? bout.matchStakeKobo : -bout.matchStakeKobo) : null;
-  const combinedP1Kobo = stakeOutcomeP1Kobo !== null ? stakeOutcomeP1Kobo + biggieAdvantageP1Kobo : null;
-  const winnerBoutPlayer: 0 | 1 | null = completed ? (bout.playerOneWins > bout.playerTwoWins ? 0 : 1) : null;
+  const settlement = computeVegasSettlement({
+    stakePerGameKobo: bout.matchStakeKobo,
+    biggieValueKobo: bout.biggieValueKobo,
+    gamesWon: [bout.playerOneWins, bout.playerTwoWins],
+    biggieTotals: totals,
+  });
+  const stakeOutcomeP1Kobo = completed ? settlement.stakeToPlayerZeroKobo : null;
+  const combinedP1Kobo = completed ? settlement.netToPlayerZeroKobo : null;
+  const winnerBoutPlayer: 0 | 1 | null = completed ? settlement.winnerIdx : null;
 
   const handle0 = players[0]?.handle ?? "Player 1";
   const handle1 = players[1]?.handle ?? "Player 2";
@@ -342,7 +349,7 @@ export function BoutCentre({
           ? "Both players have accepted these terms."
           : "These terms lock once both players accept them."
         : "Both players accepted these terms.";
-  const termsSummary = `${formatLabel} · ${fmtNaira(bout.matchStakeKobo)} each · ${fmtNaira(bout.biggieValueKobo)} per Biggie`;
+  const termsSummary = `${formatLabel} · ${fmtNaira(bout.matchStakeKobo)} per game · ${fmtNaira(bout.biggieValueKobo)} per Biggie`;
   function inspectGame(gameId: string) {
     setSelectedGameId(gameId);
     setOpenBiggie(null);
@@ -748,12 +755,12 @@ export function BoutCentre({
             <dl className="mt-4 space-y-2.5 border-t border-line pt-3.5 text-[13.5px]">
               <div className="flex items-center justify-between gap-3">
                 <dt className="min-w-0 text-muted">
-                  Bout stake
+                  Game stakes
                   <span className="block text-[12px] font-medium text-faint [overflow-wrap:anywhere]">
-                    from @{loserHandle} to @{winnerHandle}
+                    {bout.playerOneWins}-{bout.playerTwoWins} at {fmtNaira(bout.matchStakeKobo)} per game · from @{loserHandle} to @{winnerHandle}
                   </span>
                 </dt>
-                <dd className="shrink-0 font-bold tabular-nums text-ink">{fmtNaira(bout.matchStakeKobo)}</dd>
+                <dd className="shrink-0 font-bold tabular-nums text-ink">{fmtNaira(Math.abs(stakeOutcomeP1Kobo ?? 0))}</dd>
               </div>
               <div className="flex items-center justify-between gap-3">
                 <dt className="min-w-0 text-muted">
@@ -781,7 +788,7 @@ export function BoutCentre({
             </p>
             <dl className="mt-4 space-y-2.5 border-t border-line pt-3.5 text-[13.5px]">
               <div className="flex items-center justify-between gap-3">
-                <dt className="min-w-0 text-muted">Stake, each player</dt>
+                <dt className="min-w-0 text-muted">Stake per game, each player</dt>
                 <dd className="shrink-0 font-bold tabular-nums text-ink">{fmtNaira(bout.matchStakeKobo)}</dd>
               </div>
               <div className="flex items-center justify-between gap-3">
@@ -792,14 +799,14 @@ export function BoutCentre({
           </>
         ) : bout.status === "cancelled" ? (
           <p className="mt-2 text-[14.5px] leading-relaxed text-muted">
-            This bout was cancelled, so no money moves. The agreed stake was {fmtNaira(bout.matchStakeKobo)} each, with{" "}
+            This bout was cancelled, so no money moves. The agreed stake was {fmtNaira(bout.matchStakeKobo)} per game for each player, with{" "}
             {fmtNaira(bout.biggieValueKobo)} per Biggie.
           </p>
         ) : (
           <>
             <dl className="mt-3 space-y-2.5 text-[13.5px]">
               <div className="flex items-center justify-between gap-3">
-                <dt className="min-w-0 text-muted">Stake, each player</dt>
+                <dt className="min-w-0 text-muted">Stake per game, each player</dt>
                 <dd className="shrink-0 font-bold tabular-nums text-ink">{fmtNaira(bout.matchStakeKobo)}</dd>
               </div>
               <div className="flex items-center justify-between gap-3">
@@ -900,7 +907,7 @@ export function BoutCentre({
         <dl className="mt-3 divide-y divide-line border-t border-line text-[13px]">
           {[
             ["Format", bout.formatBestOf === 1 ? "One game" : `Best of ${bout.formatBestOf} · First to ${bout.gamesRequiredToWin}`],
-            ["Stake, each player", fmtNaira(bout.matchStakeKobo)],
+            ["Stake per game, each player", fmtNaira(bout.matchStakeKobo)],
             ["Each Biggie", fmtNaira(bout.biggieValueKobo)],
             ["Clock", `${bout.minutesPerSide} min`],
             ["Dictionary", bout.dictionary],
@@ -932,7 +939,7 @@ export function BoutCentre({
                 <input id="vegas-edit-format" className={`${inputCls} mt-1.5`} inputMode="numeric" value={editFormat} onChange={(e) => setEditFormat(e.target.value)} />
               </div>
               <div>
-                <label className={labelCls} htmlFor="vegas-edit-stake">Stake per player (₦)</label>
+                <label className={labelCls} htmlFor="vegas-edit-stake">Stake per game, each player (₦)</label>
                 <input id="vegas-edit-stake" className={`${inputCls} mt-1.5`} inputMode="numeric" value={editStake} onChange={(e) => setEditStake(e.target.value)} />
               </div>
               <div>

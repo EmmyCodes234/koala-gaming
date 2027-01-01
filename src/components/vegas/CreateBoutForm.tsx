@@ -180,7 +180,7 @@ export function CreateBoutForm() {
         <h2 className={sectionTitleCls}>What is at stake?</h2>
         <div className="mt-3 grid gap-4 sm:grid-cols-2">
           <div>
-            <label className={labelCls} htmlFor="vegas-stake">Stake per player</label>
+            <label className={labelCls} htmlFor="vegas-stake">Stake per game, each player</label>
             <div className="relative mt-1.5">
               <span className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-[15px] font-bold text-faint" aria-hidden="true">
                 ₦
@@ -196,7 +196,7 @@ export function CreateBoutForm() {
               </span>
               <input id="vegas-biggie" className={`${inputCls} pl-8`} inputMode="numeric" value={biggieValue} onChange={(e) => setBiggieValue(e.target.value)} />
             </div>
-            <p className={helpCls}>Paid per Biggie won, on top of the stake.</p>
+            <p className={helpCls}>The winner of each game takes that game's stake. Biggies are paid per Biggie won, on top of the game stakes.</p>
           </div>
         </div>
       </section>

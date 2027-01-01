@@ -60,7 +60,7 @@ test("gameFormat maps brackets, buckets, deltas, and share copy cleanly", async 
     overtimeMaxSec: 300,
     bestWord: { word: "QUARTZY", points: 92 },
   });
-  assert.match(share, /Emmanuel beat Bramble \(412–368\)/);
+  assert.match(share, /Emmanuel beat Bramble \(412-368\)/);
   assert.match(share, /CSW24 · Rapid 10\/5/);
   assert.match(share, /Best word: QUARTZY \(\+92\)/);
   assert.match(share, /https:\/\/koalas\.lol\/watch\/g123\?analyze=1/);
