@@ -5,7 +5,8 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/RootNavigator';
 import { useAuth } from '@/auth/AuthContext';
 import { colors, fonts } from '@/theme/tokens';
-import { KoalaMark } from '@/components/KoalaMark';
+import { BadgeArt } from '@/components/BadgeArt';
+import Svg, { Polygon } from 'react-native-svg';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Splash'>;
 const ONBOARD_KEY = 'koala_seen_onboarding';
@@ -54,8 +55,15 @@ export function SplashScreen({ navigation }: Props) {
 
   return (
     <Pressable style={styles.container} onPress={goNext}>
+      {/* Perspective board floor (Chess.com splash pattern, Koala palette) */}
+      <Svg style={styles.floor} width="100%" height="42%" viewBox="0 0 100 100" preserveAspectRatio="none" pointerEvents="none">
+        <Polygon points="0,100 50,30 100,100" fill="#221F1A" />
+        <Polygon points="0,100 50,30 0,55" fill="#2A2721" />
+        <Polygon points="100,100 50,30 100,55" fill="#201D18" />
+        <Polygon points="0,100 35,68 65,68 100,100" fill="#1B1915" />
+      </Svg>
       <Animated.View style={[styles.badge, { opacity: badgeOpacity, transform: [{ scale: badgeScale }] }]}>
-        <KoalaMark size={72} color="#173d2f" inner="#f7eed6" />
+        <BadgeArt badgeId="first_win" size={168} />
       </Animated.View>
       <View style={styles.wordmarkRow}>
         {'Koala.'.split('').map((ch, i) => (
@@ -78,11 +86,11 @@ export function SplashScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.splashBg, alignItems: 'center', justifyContent: 'center' },
+  container: { flex: 1, backgroundColor: '#171512', alignItems: 'center', justifyContent: 'center' },
+  floor: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   badge: {
-    width: 118, height: 118, borderRadius: 32, backgroundColor: colors.gold,
-    alignItems: 'center', justifyContent: 'center', marginBottom: 24,
-    shadowColor: colors.gold, shadowOpacity: 0.35, shadowRadius: 24, shadowOffset: { width: 0, height: 10 }, elevation: 8,
+    alignItems: 'center', justifyContent: 'center', marginBottom: 18,
+    shadowColor: '#000000', shadowOpacity: 0.5, shadowRadius: 24, shadowOffset: { width: 0, height: 12 }, elevation: 10,
   },
   wordmarkRow: { flexDirection: 'row', alignItems: 'flex-end' },
   wordmark: { fontSize: 48, fontFamily: fonts.extraBold, color: colors.ink, letterSpacing: -1 },

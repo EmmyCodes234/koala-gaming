@@ -7,7 +7,7 @@ export async function POST(req: NextRequest) {
   if (!isSameOriginRequest(req)) {
     return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
   }
-  const existing = await getCurrentUser();
+  const existing = await getCurrentUser(req);
   if (existing) {
     return NextResponse.json({ user: existing });
   }
@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const { user, token } = await createGuestAccount();
-    const res = NextResponse.json({ user });
+    const res = NextResponse.json({ user, token });
     return attachSessionCookie(res, token, isHttpsRequest(req));
   } catch {
     return NextResponse.json({ error: "Could not start guest session." }, { status: 503 });

@@ -9,6 +9,8 @@ import { useAuth } from '@/auth/AuthContext';
 import { fonts } from '@/theme/tokens';
 import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import { KoalaMark } from '@/components/KoalaMark';
+import { KoalaButton } from '@/components/KoalaButton';
+import { BadgeArt } from '@/components/BadgeArt';
 
 type ForgotProps = NativeStackScreenProps<RootStackParamList, 'ForgotPassword'>;
 type ResetProps = NativeStackScreenProps<RootStackParamList, 'ResetPassword'>;
@@ -77,9 +79,9 @@ export function ForgotPasswordScreen({ navigation }: ForgotProps) {
               autoCorrect={false}
               keyboardType="email-address"
             />
-            <Pressable style={[styles.cta, busy && { opacity: 0.7 }]} onPress={onSubmit} disabled={busy}>
-              {busy ? <ActivityIndicator color="#1a2a16" /> : <Text style={styles.ctaText}>SEND RESET LINK</Text>}
-            </Pressable>
+            <View style={{ marginTop: 22 }}>
+              <KoalaButton label="SEND RESET LINK" onPress={onSubmit} loading={busy} />
+            </View>
           </>
         )}
 
@@ -221,9 +223,9 @@ export function ResetPasswordScreen({ navigation, route }: ResetProps) {
               secureTextEntry
             />
 
-            <Pressable style={[styles.cta, busy && { opacity: 0.7 }]} onPress={onSubmit} disabled={busy}>
-              {busy ? <ActivityIndicator color="#1a2a16" /> : <Text style={styles.ctaText}>RESET PASSWORD</Text>}
-            </Pressable>
+            <View style={{ marginTop: 22 }}>
+              <KoalaButton label="RESET PASSWORD" onPress={onSubmit} loading={busy} />
+            </View>
           </>
         )}
 
@@ -250,7 +252,7 @@ function makeStyles(colors: ThemeColors) {
     checkingRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     label: { color: colors.muted, fontSize: 12, fontFamily: fonts.extraBold, letterSpacing: 1.1, marginBottom: 8, marginTop: 10 },
     input: {
-      backgroundColor: colors.rail, color: colors.ink, borderRadius: 10, paddingHorizontal: 16, paddingVertical: 15,
+      backgroundColor: colors.surface2, color: colors.ink, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 16, minHeight: 56,
       fontSize: 16, borderWidth: 1, borderColor: colors.lineStrong,
     },
     cta: { marginTop: 26, backgroundColor: colors.gold, borderRadius: 12, paddingVertical: 13, borderBottomWidth: 4, borderBottomColor: colors.goldEdge, alignItems: 'center' },

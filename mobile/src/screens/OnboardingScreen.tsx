@@ -4,6 +4,7 @@ import * as SecureStore from 'expo-secure-store';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/RootNavigator';
 import { colors, fonts } from '@/theme/tokens';
+import { KoalaButton } from '@/components/KoalaButton';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Onboarding'>;
 const { width } = Dimensions.get('window');
@@ -94,9 +95,7 @@ export function OnboardingScreen({ navigation }: Props) {
             <View key={s.key} style={[styles.dot, i === index && styles.dotActive]} />
           ))}
         </View>
-        <Pressable style={styles.cta} onPress={next}>
-          <Text style={styles.ctaText}>{slides[index].cta}</Text>
-        </Pressable>
+        <KoalaButton label={slides[index].cta} onPress={next} />
         <Pressable onPress={finish} hitSlop={8}>
           <Text style={styles.secondary}>I ALREADY HAVE AN ACCOUNT</Text>
         </Pressable>

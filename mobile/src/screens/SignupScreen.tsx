@@ -1,10 +1,13 @@
 import React, { useState, useMemo } from 'react';
-import { View, Text, StyleSheet, TextInput, Pressable, KeyboardAvoidingView, Platform, ScrollView, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, Pressable, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/RootNavigator';
 import { useAuth } from '@/auth/AuthContext';
-import { colors, fonts } from '@/theme/tokens';
+import { fonts } from '@/theme/tokens';
 import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
+import { BadgeArt } from '@/components/BadgeArt';
+import { AuthField } from '@/components/AuthField';
+import { KoalaButton } from '@/components/KoalaButton';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Signup'>;
 
@@ -41,43 +44,47 @@ export function SignupScreen({ navigation }: Props) {
     }
   }
 
-  const fields: Array<{ key: keyof typeof form; label: string; placeholder: string; secure?: boolean; cap?: 'none' | 'words' | 'characters' }> = [
-    { key: 'handle', label: 'HANDLE', placeholder: 'yourhandle', cap: 'none' },
-    { key: 'fullName', label: 'FULL NAME', placeholder: 'Your name', cap: 'words' },
-    { key: 'email', label: 'EMAIL', placeholder: 'you@example.com', cap: 'none' },
-    { key: 'countryCode', label: 'COUNTRY CODE', placeholder: 'NG', cap: 'characters' },
-    { key: 'password', label: 'PASSWORD', placeholder: 'At least 8 characters', secure: true, cap: 'none' },
-    { key: 'confirmPassword', label: 'CONFIRM PASSWORD', placeholder: 'Repeat password', secure: true, cap: 'none' },
+  const fields: Array<{ key: keyof typeof form; label: string; icon: string; placeholder: string; secure?: boolean; cap?: 'none' | 'words' | 'characters'; keyboardType?: 'email-address' | 'default' }> = [
+    { key: 'handle', label: 'HANDLE', icon: '@', placeholder: 'yourhandle', cap: 'none' },
+    { key: 'fullName', label: 'FULL NAME', icon: '👤', placeholder: 'Your name', cap: 'words' },
+    { key: 'email', label: 'EMAIL', icon: '✉️', placeholder: 'you@example.com', cap: 'none', keyboardType: 'email-address' },
+    { key: 'countryCode', label: 'COUNTRY CODE', icon: '🌍', placeholder: 'NG', cap: 'characters' },
+    { key: 'password', label: 'PASSWORD', icon: '🔒', placeholder: 'At least 8 characters', secure: true, cap: 'none' },
+    { key: 'confirmPassword', label: 'CONFIRM PASSWORD', icon: '🔒', placeholder: 'Repeat password', secure: true, cap: 'none' },
   ];
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-        <Pressable onPress={() => navigation.goBack()} style={{ marginBottom: 10 }}><Text style={styles.back}>← Back</Text></Pressable>
+        <Pressable onPress={() => navigation.goBack()} style={{ marginBottom: 6 }} hitSlop={8}><Text style={styles.back}>← Back</Text></Pressable>
+        <View style={styles.hero}>
+          <BadgeArt badgeId="first_win" size={92} />
+        </View>
         <Text style={styles.title}>Create your Koala</Text>
         <Text style={styles.sub}>One account for your games, stats, and streaks.</Text>
 
         {error ? <View style={styles.errorBox}><Text style={styles.errorText}>{error}</Text></View> : null}
 
         {fields.map(f => (
-          <View key={f.key}>
-            <Text style={styles.label}>{f.label}</Text>
-            <TextInput
-              style={styles.input}
-              value={form[f.key]}
-              onChangeText={set(f.key)}
-              placeholder={f.placeholder}
-              placeholderTextColor={colors.faint}
-              autoCapitalize={f.cap ?? 'none'}
-              autoCorrect={false}
-              secureTextEntry={f.secure}
-            />
-          </View>
+          <AuthField
+            key={f.key}
+            label={f.label}
+            icon={f.icon}
+            value={form[f.key]}
+            onChangeText={set(f.key)}
+            placeholder={f.placeholder}
+            autoCapitalize={f.cap ?? 'none'}
+            autoCorrect={false}
+            secure={f.secure}
+            keyboardType={f.keyboardType}
+            returnKeyType={f.key === 'confirmPassword' ? 'done' : 'next'}
+            onSubmitEditing={f.key === 'confirmPassword' ? onSubmit : undefined}
+          />
         ))}
 
-        <Pressable style={[styles.cta, busy && { opacity: 0.7 }]} onPress={onSubmit} disabled={busy}>
-          {busy ? <ActivityIndicator color="#1a2a16" /> : <Text style={styles.ctaText}>CREATE ACCOUNT</Text>}
-        </Pressable>
+        <View style={{ marginTop: 24 }}>
+          <KoalaButton label="CREATE ACCOUNT" onPress={onSubmit} loading={busy} />
+        </View>
 
         <Pressable onPress={() => navigation.navigate('Login')} style={{ marginTop: 18 }}>
           <Text style={styles.link}>Already have an account? <Text style={styles.linkGold}>Sign in</Text></Text>
@@ -89,20 +96,14 @@ export function SignupScreen({ navigation }: Props) {
 
 function makeStyles(colors: ThemeColors) {
   return StyleSheet.create({
-  container: { flexGrow: 1, paddingHorizontal: 28, paddingTop: 64, paddingBottom: 40 },
-  back: { color: colors.muted, fontSize: 15, fontFamily: fonts.medium },
-  title: { fontSize: 32, fontFamily: fonts.extraBold, color: colors.ink, letterSpacing: -0.5, marginBottom: 8, marginTop: 8 },
-  sub: { fontSize: 16, lineHeight: 24, color: colors.ink2, marginBottom: 18 },
-  label: { color: colors.muted, fontSize: 12, fontFamily: fonts.extraBold, letterSpacing: 1.1, marginBottom: 8, marginTop: 10 },
-  input: {
-    backgroundColor: colors.rail, color: colors.ink, borderRadius: 10, paddingHorizontal: 16, paddingVertical: 14,
-    fontSize: 16, borderWidth: 1, borderColor: colors.lineStrong,
-  },
-  cta: { marginTop: 26, backgroundColor: colors.gold, borderRadius: 12, paddingVertical: 13, borderBottomWidth: 4, borderBottomColor: colors.goldEdge, alignItems: 'center' },
-  ctaText: { color: '#1a2a16', fontSize: 16, fontFamily: fonts.extraBold, letterSpacing: 0.5 },
-  link: { color: colors.ink2, fontSize: 15, textAlign: 'center' },
-  linkGold: { color: colors.goldInk, fontFamily: fonts.bold },
-  errorBox: { backgroundColor: 'rgba(224,62,82,0.12)', borderRadius: 12, padding: 12, marginBottom: 10, borderWidth: 1, borderColor: 'rgba(224,62,82,0.25)' },
-  errorText: { color: '#ff8a98', fontSize: 14, lineHeight: 20 },
+    container: { flexGrow: 1, paddingHorizontal: 28, paddingTop: 48, paddingBottom: 40 },
+    back: { color: colors.muted, fontSize: 15, fontFamily: fonts.medium },
+    hero: { alignItems: 'center', marginTop: 6, marginBottom: 14 },
+    title: { fontSize: 32, fontFamily: fonts.extraBold, color: colors.ink, letterSpacing: -0.5, marginBottom: 8, textAlign: 'center' },
+    sub: { fontSize: 16, lineHeight: 24, color: colors.ink2, marginBottom: 10, textAlign: 'center' },
+    link: { color: colors.ink2, fontSize: 15, textAlign: 'center' },
+    linkGold: { color: colors.goldInk, fontFamily: fonts.bold },
+    errorBox: { backgroundColor: 'rgba(224,62,82,0.12)', borderRadius: 14, padding: 12, marginBottom: 6, borderWidth: 1, borderColor: 'rgba(224,62,82,0.25)' },
+    errorText: { color: '#ff8a98', fontSize: 14, lineHeight: 20 },
   });
 }

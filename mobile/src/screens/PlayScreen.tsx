@@ -17,6 +17,7 @@ import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { CountryFlag } from '@/components/CountryFlag';
 import { PlayerFlair } from '@/components/PlayerFlair';
 import { BadgeArt } from '@/components/BadgeArt';
+import { KoalaButton } from '@/components/KoalaButton';
 import { TrophyTileIcon, ClockTileIcon, XIcon } from '@/components/TileIcons';
 import { SeekSheet, type SeekAudience, type VegasTermsInput } from '@/components/SeekSheet';
 import {
@@ -1006,13 +1007,13 @@ export function PlayScreen({ navigation, route }: Props) {
 
       {/* Sticky primary CTA (Chess.com Home pattern: one big Play above the tab bar) */}
       <View style={styles.stickyCtaWrap}>
-        <Pressable
-          style={({ pressed }) => [styles.stickyCta, (busy || seekSheetOpen) && styles.btnDisabled, pressed && styles.btnPressed2]}
+        <KoalaButton
+          label={`Start game · ${minutes} min`}
           onPress={() => quickStart()}
-          disabled={busy || seekSheetOpen}
-        >
-          {busy ? <ActivityIndicator color="#181715" /> : <Text style={styles.stickyCtaText}>Start game · {minutes} min</Text>}
-        </Pressable>
+          loading={busy}
+          disabled={seekSheetOpen}
+          style={{ width: '100%', maxWidth: 640, alignSelf: 'center' }}
+        />
       </View>
 
       <Modal visible={fairPlayOpen} transparent animationType="fade" onRequestClose={() => setFairPlayOpen(false)}>
@@ -1036,20 +1037,20 @@ export function PlayScreen({ navigation, route }: Props) {
             <Text style={styles.modalFine}>
               Breaking these rules can get an account labelled as a fair-play violator. By agreeing you accept Koala&apos;s Terms of Service.
             </Text>
-            <Pressable
-              style={({ pressed }) => [styles.modalCta, pressed && styles.btnPressed2]}
-              onPress={() => {
-                setFairPlayAgreed(true);
-                setFairPlayLoaded(true);
-                void SecureStore.setItemAsync('koala-fairplay-agreed-v1', '1').catch(() => {});
-                setFairPlayOpen(false);
-                const pending = fairPlayPendingRef.current;
-                fairPlayPendingRef.current = null;
-                pending?.();
-              }}
-            >
-              <Text style={styles.modalCtaText}>I AGREE</Text>
-            </Pressable>
+            <View style={{ marginTop: 18 }}>
+              <KoalaButton
+                label="I AGREE"
+                onPress={() => {
+                  setFairPlayAgreed(true);
+                  setFairPlayLoaded(true);
+                  void SecureStore.setItemAsync('koala-fairplay-agreed-v1', '1').catch(() => {});
+                  setFairPlayOpen(false);
+                  const pending = fairPlayPendingRef.current;
+                  fairPlayPendingRef.current = null;
+                  pending?.();
+                }}
+              />
+            </View>
             <Pressable
               onPress={() => {
                 fairPlayPendingRef.current = null;
@@ -1082,15 +1083,15 @@ export function PlayScreen({ navigation, route }: Props) {
                 </View>
               ))}
             </ScrollView>
-            <Pressable
-              style={({ pressed }) => [styles.modalCta, pressed && styles.btnPressed2]}
-              onPress={() => {
-                setPatronModalOpen(false);
-                void Linking.openURL(`${API_BASE}/donate`).catch(() => {});
-              }}
-            >
-              <Text style={styles.modalCtaText}>BECOME A PATRON</Text>
-            </Pressable>
+            <View style={{ marginTop: 18 }}>
+              <KoalaButton
+                label="BECOME A PATRON"
+                onPress={() => {
+                  setPatronModalOpen(false);
+                  void Linking.openURL(`${API_BASE}/donate`).catch(() => {});
+                }}
+              />
+            </View>
             <Pressable onPress={() => setPatronModalOpen(false)} hitSlop={8} style={{ marginTop: 12, alignItems: 'center' }}>
               <Text style={styles.modalGhost}>No Thanks</Text>
             </Pressable>
@@ -1117,7 +1118,8 @@ function makeStyles(colors: ThemeColors) {
   column: { width: '100%', maxWidth: 640, alignSelf: 'center' },
   heroCard: {
     flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 12,
-    borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, padding: 16,
+    borderRadius: 18, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface, padding: 16,
+    shadowColor: '#000000', shadowOpacity: 0.35, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 5,
   },
   heroTitle: { color: colors.ink, fontSize: 20, fontFamily: fonts.extraBold, letterSpacing: -0.3 },
   heroSub: { color: colors.muted, fontSize: 12.5, fontFamily: fonts.regular, lineHeight: 18, marginTop: 3 },
@@ -1239,7 +1241,10 @@ function makeStyles(colors: ThemeColors) {
   matchedSub: { color: colors.goldInk, fontSize: 12, fontFamily: fonts.medium, marginTop: 2 },
   matchedCta: { color: colors.goldInk, fontSize: 13, fontFamily: fonts.extraBold },
 
-  panel: { borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, overflow: 'hidden' },
+  panel: {
+    borderRadius: 18, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface, overflow: 'hidden',
+    shadowColor: '#000000', shadowOpacity: 0.3, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 4,
+  },
   panelHeader: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8,
     paddingHorizontal: 20, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: colors.line,
