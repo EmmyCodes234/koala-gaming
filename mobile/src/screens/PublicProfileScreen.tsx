@@ -287,14 +287,7 @@ export function PublicProfileScreen({ navigation, route }: Props) {
               <View style={styles.followHead}>
                 <View style={[styles.statusDot, { backgroundColor: activityTone.dot }]} />
                 <Text style={[styles.followStatus, { color: activityTone.text }]}>
-                  {activityInfo.label.toUpperCase()}
-                </Text>
-                <Text style={styles.followSub}>
-                  {activityInfo.tone === 'watching'
-                    ? 'Spectating live'
-                    : followGame.status === 'waiting'
-                      ? 'Table open'
-                      : 'Follow the board live'}
+                  {activityInfo.label}
                 </Text>
               </View>
               <View style={styles.followGame}>
@@ -365,9 +358,6 @@ export function PublicProfileScreen({ navigation, route }: Props) {
               <View style={styles.plainHead}>
                 <View>
                   <Text style={styles.plainTitle}>Trophies</Text>
-                  <Text style={styles.plainSub}>
-                    Tournament placements. Your highest trophy sits beside your name at the board.
-                  </Text>
                 </View>
                 <Text style={styles.plainCount}>{trophyCount} earned</Text>
               </View>

@@ -83,9 +83,9 @@ export function TournamentSpotlightCard({
           style={styles.gradient}
         >
           <View style={styles.topRow}>
-            <View style={[styles.pill, live ? styles.pillLive : warm ? styles.pillWarm : styles.pillMuted]}>
+            <View style={styles.eyebrowRow}>
               <View style={[styles.pillDot, { backgroundColor: live ? colors.emeraldInk : warm ? colors.goldInk : colors.muted }]} />
-              <Text style={[styles.pillText, { color: live ? colors.emeraldInk : warm ? colors.goldInk : colors.ink2 }]}>
+              <Text style={[styles.eyebrowText, { color: live ? colors.emeraldInk : warm ? colors.goldInk : colors.ink2 }]}>
                 {eyebrow}
               </Text>
             </View>
@@ -147,15 +147,9 @@ function makeStyles(colors: ThemeColors) {
     cardPressed: { transform: [{ translateY: 1 }], opacity: 0.96 },
     gradient: { padding: 16, gap: 14 },
     topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-    pill: {
-      flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, borderWidth: 1,
-      paddingHorizontal: 9, paddingVertical: 4,
-    },
-    pillLive: { backgroundColor: 'rgba(34,153,104,0.14)', borderColor: 'rgba(34,153,104,0.38)' },
-    pillWarm: { backgroundColor: 'rgba(245,184,0,0.11)', borderColor: 'rgba(245,184,0,0.34)' },
-    pillMuted: { backgroundColor: colors.wash, borderColor: colors.line },
+    eyebrowRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     pillDot: { width: 6, height: 6, borderRadius: 3 },
-    pillText: { fontSize: 11, fontFamily: fonts.extraBold, letterSpacing: 0.2 },
+    eyebrowText: { fontSize: 11.5, fontFamily: fonts.extraBold, letterSpacing: 0.1 },
     moreTag: { color: colors.muted2, fontSize: 11.5, fontFamily: fonts.medium, fontVariant: ['tabular-nums'] },
     mainRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
     emblem: {

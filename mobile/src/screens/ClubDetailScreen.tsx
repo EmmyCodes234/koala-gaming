@@ -16,9 +16,9 @@ import { colors, fonts } from '@/theme/tokens';
 import { Image as ExpoImage } from 'expo-image';
 import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
-import { CheckIcon, LockIcon } from '@/components/UiIcons';
+import { CheckIcon } from '@/components/UiIcons';
 import { KoalaButton } from '@/components/KoalaButton';
-import { ArrowRightIcon, ClockTileIcon } from '@/components/TileIcons';
+import { ArrowRightIcon } from '@/components/TileIcons';
 import type { Club } from '@/screens/ClubsScreen';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ClubDetail'>;
@@ -43,11 +43,6 @@ type Room = {
 };
 
 const ACCENTS: Record<string, { ring: string; soft: string; text: string; badgeBg: string; badgeText: string; swatch: string; glow: string; glowMid: string; glowRgb: string }> = {
-  gold: { ring: 'rgba(245,184,0,0.3)', soft: 'rgba(245,184,0,0.1)', text: '#f5c642', badgeBg: 'rgba(245,184,0,0.15)', badgeText: '#f5c642', swatch: '#f5b800', glow: 'rgba(245,184,0,0.18)', glowMid: 'rgba(245,184,0,0.05)', glowRgb: '245,184,0' },
-  emerald: { ring: 'rgba(34,153,104,0.3)', soft: 'rgba(34,153,104,0.1)', text: '#4ee2a4', badgeBg: 'rgba(34,153,104,0.15)', badgeText: '#4ee2a4', swatch: '#229968', glow: 'rgba(34,153,104,0.18)', glowMid: 'rgba(34,153,104,0.05)', glowRgb: '34,153,104' },
-  sky: { ring: 'rgba(59,120,168,0.3)', soft: 'rgba(59,120,168,0.1)', text: '#87b3d1', badgeBg: 'rgba(59,120,168,0.15)', badgeText: '#87b3d1', swatch: '#3b78a8', glow: 'rgba(59,120,168,0.18)', glowMid: 'rgba(59,120,168,0.05)', glowRgb: '59,120,168' },
-  crimson: { ring: 'rgba(224,62,82,0.3)', soft: 'rgba(224,62,82,0.1)', text: '#ff8a98', badgeBg: 'rgba(224,62,82,0.15)', badgeText: '#ff8a98', swatch: '#e03e52', glow: 'rgba(224,62,82,0.18)', glowMid: 'rgba(224,62,82,0.05)', glowRgb: '224,62,82' },
-  slate: { ring: 'rgba(255,255,255,0.1)', soft: '#21201d', text: '#f5f3ee', badgeBg: '#21201d', badgeText: '#9e998e', swatch: '#9e998e', glow: 'rgba(245,243,238,0.08)', glowMid: 'rgba(245,243,238,0.02)', glowRgb: '245,243,238' },
 };
 
 function clubInitials(name: string): string {
@@ -522,24 +517,6 @@ export function ClubDetailScreen({ navigation, route }: Props) {
                 end={{ x: 1, y: 1 }}
                 style={styles.heroInner}
               >
-                <View style={styles.heroTopRow}>
-                  <View style={styles.heroKickerRow}>
-                    <View style={[styles.heroKickerDot, { backgroundColor: a.text }]} />
-                    <Text style={[styles.heroKicker, { color: a.text }]}>Club room</Text>
-                  </View>
-                  <View style={styles.heroBadges}>
-                    <View style={styles.visibilityPill}>
-                      <LockIcon size={10} color={colors.muted} />
-                      <Text style={styles.visibilityPillText}>{club.visibility === 'private' ? 'Private' : 'Public'}</Text>
-                    </View>
-                    {isDirector ? (
-                      <View style={[styles.rolePill, { backgroundColor: a.badgeBg }]}>
-                        <Text style={[styles.rolePillText, { color: a.badgeText }]}>Director</Text>
-                      </View>
-                    ) : null}
-                  </View>
-                </View>
-
                 <View style={styles.heroMain}>
                   <Crest club={club} size={78} />
                   <View style={{ flex: 1, minWidth: 0 }}>
@@ -558,46 +535,11 @@ export function ClubDetailScreen({ navigation, route }: Props) {
                 ) : null}
                 {club.description ? <Text style={styles.clubDesc}>{club.description}</Text> : null}
 
-                <View style={styles.statBar}>
-                  <View style={styles.statCell}>
-                    <Text style={styles.statValue}>{memberCount}</Text>
-                    <Text style={styles.statLabel}>member{memberCount === 1 ? '' : 's'}</Text>
-                  </View>
-                  <View style={styles.statDivider} />
-                  <View style={styles.statCell}>
-                    <Text style={styles.statValue}>{club.defaults.dictionary}</Text>
-                    <Text style={styles.statLabel}>word list</Text>
-                  </View>
-                  <View style={styles.statDivider} />
-                  <View style={styles.statCell}>
-                    <Text style={styles.statValue}>
-                      {club.defaults.minutesPerSide}<Text style={styles.statValueUnit}> +{club.defaults.overtimeMinutes}</Text>
-                    </Text>
-                    <Text style={styles.statLabel}>minutes</Text>
-                  </View>
-                </View>
-
-                {(club.meetingRhythm || club.joinMode === 'approval' || club.defaults.vegasScoring) ? (
-                  <View style={styles.tagRow}>
-                    {club.meetingRhythm ? (
-                      <View style={styles.tag}>
-                        <ClockTileIcon size={12} color={colors.muted2} />
-                        <Text style={styles.tagText}>{club.meetingRhythm}</Text>
-                      </View>
-                    ) : null}
-                    {club.joinMode === 'approval' ? (
-                      <View style={styles.tag}>
-                        <LockIcon size={11} color={colors.muted2} />
-                        <Text style={styles.tagText}>Approval to join</Text>
-                      </View>
-                    ) : null}
-                    {club.defaults.vegasScoring ? (
-                      <View style={[styles.vegasTag, { backgroundColor: a.badgeBg }]}>
-                        <Text style={[styles.vegasTagText, { color: a.badgeText }]}>Vegas scoring</Text>
-                      </View>
-                    ) : null}
-                  </View>
-                ) : null}
+                <Text style={styles.heroRules}>
+                  {club.meetingRhythm ? `${club.meetingRhythm} · ` : ''}
+                  {club.defaults.dictionary} · {club.defaults.minutesPerSide}+{club.defaults.overtimeMinutes} min · {challengeLabel(club.defaults.challengeRule)} challenge · {club.defaults.rated ? 'Rated' : 'Casual'}
+                  {club.defaults.vegasScoring ? ' · Vegas' : ''}
+                </Text>
 
                 {/* One gold primary per role, everything else slate */}
                 <View style={styles.heroActions}>
@@ -681,7 +623,6 @@ export function ClubDetailScreen({ navigation, route }: Props) {
                 <View style={styles.panelHeadRow}>
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={styles.panelTitle}>Club settings</Text>
-                    <Text style={styles.panelSub}>Manage your club&apos;s identity, access, and default table rules.</Text>
                   </View>
                   <Pressable onPress={() => setSettingsOpen(false)} style={styles.closePill} hitSlop={6}>
                     <Text style={styles.closePillText}>Done</Text>
@@ -765,38 +706,25 @@ export function ClubDetailScreen({ navigation, route }: Props) {
 
             {isPrivateShell ? (
               <View style={styles.panel}>
-                <View style={styles.privateHead}>
-                  <View style={styles.privateLock}>
-                    <LockIcon size={18} color={colors.goldInk} />
-                  </View>
-                  <Text style={styles.plainTitle}>This club is private</Text>
-                </View>
+                <Text style={styles.plainTitle}>This club is private</Text>
                 <Text style={styles.plainSub}>
                   {isPending
                     ? "Your request is with the directors. You'll get full access once you're approved."
-                    : "Only members can see this club's board, chat, and events. Ask a director for access or request to join."}
+                    : "Only members can see the board, chat, and events. Ask a director or request to join."}
                 </Text>
-                <View style={styles.privateTiles}>
-                  <View style={styles.privateTile}>
-                    <Text style={styles.privateTileLabel}>Members</Text>
-                    <Text style={styles.privateTileValue}>{memberCount}</Text>
-                  </View>
-                  <View style={styles.privateTile}>
-                    <Text style={styles.privateTileLabel}>House rules</Text>
-                    <Text style={styles.privateTileValueSmall}>
-                      {club.defaults.dictionary} · {club.defaults.minutesPerSide}+{club.defaults.overtimeMinutes}
-                    </Text>
-                  </View>
-                  <View style={styles.privateTile}>
-                    <Text style={styles.privateTileLabel}>Directors</Text>
-                    <View style={styles.directorChips}>
-                      {activeMembers.filter((m) => m.role === 'owner' || m.role === 'director').map((m) => (
-                        <View key={m.id} style={styles.directorChip}>
-                          <PlayerAvatar src={m.avatarUrl} name={m.name} size={18} />
-                          <Text style={styles.directorChipText}>@{m.handle}</Text>
-                        </View>
-                      ))}
-                    </View>
+                <View style={styles.privateRow}>
+                  <Text style={styles.privateRowLabel}>Members</Text>
+                  <Text style={styles.privateRowValue}>{memberCount}</Text>
+                </View>
+                <View style={styles.privateRow}>
+                  <Text style={styles.privateRowLabel}>Directors</Text>
+                  <View style={styles.directorChips}>
+                    {activeMembers.filter((m) => m.role === 'owner' || m.role === 'director').map((m) => (
+                      <View key={m.id} style={styles.directorChip}>
+                        <PlayerAvatar src={m.avatarUrl} name={m.name} size={18} />
+                        <Text style={styles.directorChipText}>@{m.handle}</Text>
+                      </View>
+                    ))}
                   </View>
                 </View>
               </View>
@@ -830,13 +758,7 @@ export function ClubDetailScreen({ navigation, route }: Props) {
                   {/* Club events */}
                   <View style={styles.panel} onLayout={(e) => { sectionY.current.events = e.nativeEvent.layout.y; }}>
                     <View style={styles.panelHeadRow}>
-                      <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text style={styles.panelTitle}>Club events</Text>
-                        <Text style={styles.panelSub}>Club nights and tournaments hosted by this club.</Text>
-                      </View>
-                      {tournaments.length > 0 ? (
-                        <View style={styles.countPill}><Text style={styles.countText}>{tournaments.length}</Text></View>
-                      ) : null}
+                      <Text style={styles.panelTitle}>Club events</Text>
                     </View>
                     {tournaments.length === 0 ? (
                       <View style={styles.emptyBox}>
@@ -868,10 +790,7 @@ export function ClubDetailScreen({ navigation, route }: Props) {
                                   {fmtWhen(t.startsAt)}{t.totalRounds ? ` · ${t.totalRounds} rounds` : ''}
                                 </Text>
                               </View>
-                              <View style={[
-                                styles.eventStatusPill,
-                                tone === 'live' ? styles.eventStatusLive : tone === 'warm' ? styles.eventStatusWarm : styles.eventStatusMuted,
-                              ]}>
+                              <View style={styles.eventStatus}>
                                 <View style={[styles.eventStatusDot, { backgroundColor: toneColor }]} />
                                 <Text style={[styles.eventStatusText, { color: toneColor }]}>{statusLabel(t.status)}</Text>
                               </View>
@@ -885,10 +804,7 @@ export function ClubDetailScreen({ navigation, route }: Props) {
                   {/* Club board: paper notes pinned by the directors */}
                   <View style={styles.panel} onLayout={(e) => { sectionY.current.board = e.nativeEvent.layout.y; }}>
                     <View style={styles.panelHeadRow}>
-                      <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text style={styles.panelTitle}>Club board</Text>
-                        <Text style={styles.panelSub}>Announcements and house notes from the directors.</Text>
-                      </View>
+                      <Text style={styles.panelTitle}>Club board</Text>
                       {isDirector && !annComposerOpen ? (
                         <Pressable onPress={() => setAnnComposerOpen(true)} style={styles.composeBtn}>
                           <Text style={styles.composeBtnText}>Write note</Text>
@@ -974,11 +890,7 @@ export function ClubDetailScreen({ navigation, route }: Props) {
                               <View style={styles.annHeadRow}>
                                 <View style={{ flex: 1, minWidth: 0 }}>
                                   <View style={styles.annTitleRow}>
-                                    {ann.pinned ? (
-                                      <View style={styles.paperPinnedPill}>
-                                        <Text style={styles.paperPinnedText}>Pinned</Text>
-                                      </View>
-                                    ) : null}
+                                    {ann.pinned ? <Text style={styles.paperPinnedText}>Pinned</Text> : null}
                                     <Text style={styles.annTitle}>{ann.title}</Text>
                                   </View>
                                   <Text style={styles.annMeta} onPress={() => navigation.navigate('PublicProfile', { handle: ann.authorHandle })}>
@@ -1007,16 +919,7 @@ export function ClubDetailScreen({ navigation, route }: Props) {
                   {/* Club chat */}
                   <View style={styles.panel} onLayout={(e) => { sectionY.current.chat = e.nativeEvent.layout.y; }}>
                     <View style={styles.panelHeadRow}>
-                      <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text style={styles.panelTitle}>Club chat</Text>
-                        <Text style={styles.panelSub}>For check-ins, pairings, and club talk.</Text>
-                      </View>
-                      {isMember ? (
-                        <View style={styles.liveChatPill}>
-                          <View style={styles.liveChatDot} />
-                          <Text style={styles.liveChatText}>Members</Text>
-                        </View>
-                      ) : null}
+                      <Text style={styles.panelTitle}>Club chat</Text>
                     </View>
                     <ScrollView
                       ref={chatScrollRef}
@@ -1071,7 +974,7 @@ export function ClubDetailScreen({ navigation, route }: Props) {
                   <View style={styles.panel} onLayout={(e) => { sectionY.current.members = e.nativeEvent.layout.y; }}>
                     <View style={styles.panelHeadRow}>
                       <Text style={styles.panelTitle}>Members</Text>
-                      <View style={styles.countPill}><Text style={styles.countText}>{memberCount}</Text></View>
+                      <Text style={styles.panelCount}>{memberCount}</Text>
                     </View>
                     {activeMembers.length === 0 ? (
                       <View style={styles.emptyBox}>
@@ -1118,12 +1021,9 @@ export function ClubDetailScreen({ navigation, route }: Props) {
                   {/* House rules as a spec grid */}
                   <View style={styles.panel} onLayout={(e) => { sectionY.current.rules = e.nativeEvent.layout.y; }}>
                     <View style={styles.panelHeadRow}>
-                      <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text style={styles.panelTitle}>House rules</Text>
-                        <Text style={styles.panelSub}>The default settings this club plays with.</Text>
-                      </View>
+                      <Text style={styles.panelTitle}>House rules</Text>
                     </View>
-                    <View style={styles.ruleGrid}>
+                    <View style={{ marginTop: 8 }}>
                       {[
                         { label: 'Dictionary', value: club.defaults.dictionary },
                         { label: 'Clock', value: `${club.defaults.minutesPerSide} min + ${club.defaults.overtimeMinutes} OT` },
@@ -1131,10 +1031,10 @@ export function ClubDetailScreen({ navigation, route }: Props) {
                         { label: 'Rated', value: club.defaults.rated ? 'Yes' : 'No' },
                         { label: 'Vegas scoring', value: club.defaults.vegasScoring ? 'On' : 'Off' },
                         { label: 'Join mode', value: club.joinMode === 'approval' ? 'Approval' : 'Open' },
-                      ].map((r) => (
-                        <View key={r.label} style={styles.ruleTile}>
-                          <Text style={styles.ruleTileLabel}>{r.label}</Text>
-                          <Text style={styles.ruleTileValue}>{r.value}</Text>
+                      ].map((r, i, arr) => (
+                        <View key={r.label} style={[styles.ruleRow, i === arr.length - 1 && styles.ruleRowLast]}>
+                          <Text style={styles.ruleLabel}>{r.label}</Text>
+                          <Text style={styles.ruleValue}>{r.value}</Text>
                         </View>
                       ))}
                     </View>
@@ -1180,16 +1080,13 @@ function MemberRow({ member, canManage, isOwner, slug, onDone, onOpenProfile }: 
     <View style={styles.memberRow}>
       <PlayerAvatar src={member.avatarUrl} name={member.name} size={34} onPress={onOpenProfile ? () => onOpenProfile(member.handle) : undefined} />
       <View style={{ flex: 1, minWidth: 0 }}>
-        <View style={styles.memberNameRow}>
-          <Text numberOfLines={1} style={styles.memberHandle} onPress={onOpenProfile ? () => onOpenProfile(member.handle) : undefined}>
-            @{member.handle}
-          </Text>
-          {member.role === 'owner' || member.role === 'director' ? (
-            <View style={styles.memberRolePill}><Text style={styles.memberRolePillText}>{roleLabel}</Text></View>
-          ) : null}
-        </View>
-        <Text style={styles.memberRole}>
-          {member.status === 'pending' ? 'Request to join' : member.status === 'banned' ? 'Removed' : 'Member'}
+        <Text numberOfLines={1} style={styles.memberHandle} onPress={onOpenProfile ? () => onOpenProfile(member.handle) : undefined}>
+          @{member.handle}
+          {member.role === 'owner' || member.role === 'director'
+            ? <Text style={styles.memberRoleInline}>{'  ·  '}{roleLabel}</Text>
+            : member.status === 'pending'
+              ? <Text style={styles.memberRoleInline}>{'  ·  '}Pending</Text>
+              : null}
         </Text>
       </View>
       {canManage && member.role !== 'owner' ? (
@@ -1252,19 +1149,6 @@ function makeStyles(colors: ThemeColors) {
     shadowColor: '#000000', shadowOpacity: 0.2, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 4,
   },
   heroInner: { padding: 16 },
-  heroTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  heroKickerRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  heroKickerDot: { width: 6, height: 6, borderRadius: 3 },
-  heroKicker: { fontSize: 12, fontFamily: fonts.extraBold, letterSpacing: 0.2 },
-  heroBadges: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  visibilityPill: {
-    flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999,
-    borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.wash,
-    paddingHorizontal: 8, paddingVertical: 3,
-  },
-  visibilityPillText: { color: colors.muted, fontSize: 10, fontFamily: fonts.bold },
-  rolePill: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
-  rolePillText: { fontSize: 10, fontFamily: fonts.extraBold, letterSpacing: 0.4 },
   heroMain: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 14 },
   clubTitle: { color: colors.ink, fontSize: 26, fontFamily: fonts.extraBold, letterSpacing: -0.6, lineHeight: 30 },
   clubMeta: { color: colors.muted, fontSize: 12, fontFamily: fonts.medium, marginTop: 4, lineHeight: 17 },
@@ -1282,21 +1166,7 @@ function makeStyles(colors: ThemeColors) {
   mottoText: { flex: 1, color: '#3a332a', fontSize: 12.5, fontFamily: fonts.bold, fontStyle: 'italic', lineHeight: 17.5 },
   clubDesc: { color: colors.muted, fontSize: 13, fontFamily: fonts.regular, lineHeight: 19.5, marginTop: 12 },
 
-  statBar: {
-    flexDirection: 'row', alignItems: 'stretch', marginTop: 14,
-    borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.rail, paddingVertical: 9,
-  },
-  statCell: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
-  statDivider: { width: 1, backgroundColor: colors.line, marginVertical: 2 },
-  statValue: { color: colors.ink, fontSize: 14.5, fontFamily: fonts.extraBold, fontVariant: ['tabular-nums'], letterSpacing: -0.2 },
-  statValueUnit: { color: colors.muted, fontSize: 11, fontFamily: fonts.bold },
-  statLabel: { color: colors.muted2, fontSize: 10.5, fontFamily: fonts.medium, marginTop: 1 },
 
-  tagRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, marginTop: 10 },
-  tag: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  tagText: { color: colors.muted2, fontSize: 11.5, fontFamily: fonts.medium },
-  vegasTag: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
-  vegasTagText: { fontSize: 10, fontFamily: fonts.extraBold, letterSpacing: 0.4 },
 
   heroActions: { marginTop: 16 },
   secondaryRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 10 },
@@ -1320,9 +1190,6 @@ function makeStyles(colors: ThemeColors) {
   },
   panelHeadRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 },
   panelTitle: { color: colors.ink, fontSize: 16, fontFamily: fonts.extraBold, letterSpacing: -0.2 },
-  panelSub: { color: colors.muted, fontSize: 12.5, fontFamily: fonts.regular, lineHeight: 18, marginTop: 3 },
-  countPill: { borderRadius: 999, backgroundColor: colors.wash, paddingHorizontal: 8, paddingVertical: 2 },
-  countText: { color: colors.muted2, fontSize: 11, fontFamily: fonts.bold, fontVariant: ['tabular-nums'] },
   closePill: {
     minHeight: 34, borderRadius: 10, backgroundColor: colors.surface3, borderBottomWidth: 3, borderBottomColor: colors.surface4,
     paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center',
@@ -1382,21 +1249,8 @@ function makeStyles(colors: ThemeColors) {
   deleteClubText: { color: colors.crimsonInk, fontSize: 12.5, fontFamily: fonts.bold },
 
   // ---- Private shell ----
-  privateHead: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 },
-  privateLock: {
-    width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: 'rgba(245,184,0,0.10)', borderWidth: 1, borderColor: 'rgba(245,184,0,0.26)',
-  },
   plainTitle: { color: colors.ink, fontSize: 18, fontFamily: fonts.extraBold, letterSpacing: -0.2 },
   plainSub: { color: colors.muted, fontSize: 13, fontFamily: fonts.regular, lineHeight: 19.5, marginTop: 4 },
-  privateTiles: { gap: 10, marginTop: 16 },
-  privateTile: {
-    borderRadius: 14, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.rail,
-    paddingHorizontal: 14, paddingVertical: 12,
-  },
-  privateTileLabel: { color: colors.muted2, fontSize: 11.5, fontFamily: fonts.medium },
-  privateTileValue: { color: colors.ink, fontSize: 24, fontFamily: fonts.extraBold, marginTop: 2, fontVariant: ['tabular-nums'] },
-  privateTileValueSmall: { color: colors.ink, fontSize: 14, fontFamily: fonts.bold, marginTop: 4 },
   directorChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
   directorChip: {
     flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999,
@@ -1421,13 +1275,6 @@ function makeStyles(colors: ThemeColors) {
   eventMonth: { color: colors.muted2, fontSize: 9, fontFamily: fonts.extraBold, letterSpacing: 0.6, textTransform: 'uppercase', marginTop: 1 },
   eventName: { color: colors.ink, fontSize: 13.5, fontFamily: fonts.extraBold, letterSpacing: -0.1 },
   eventMeta: { color: colors.muted, fontSize: 11.5, fontFamily: fonts.regular, marginTop: 2 },
-  eventStatusPill: {
-    flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999, borderWidth: 1,
-    paddingHorizontal: 8, paddingVertical: 4, flexShrink: 0,
-  },
-  eventStatusLive: { backgroundColor: 'rgba(34,153,104,0.12)', borderColor: 'rgba(34,153,104,0.30)' },
-  eventStatusWarm: { backgroundColor: 'rgba(245,184,0,0.10)', borderColor: 'rgba(245,184,0,0.30)' },
-  eventStatusMuted: { backgroundColor: colors.wash, borderColor: colors.line },
   eventStatusDot: { width: 5, height: 5, borderRadius: 2.5 },
   eventStatusText: { fontSize: 10, fontFamily: fonts.extraBold, letterSpacing: 0.2 },
 
@@ -1460,7 +1307,6 @@ function makeStyles(colors: ThemeColors) {
   },
   annHeadRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 },
   annTitleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
-  paperPinnedPill: { borderRadius: 999, backgroundColor: 'rgba(245,184,0,0.30)', paddingHorizontal: 7, paddingVertical: 2 },
   paperPinnedText: { color: '#6b4f00', fontSize: 9.5, fontFamily: fonts.extraBold, letterSpacing: 0.4 },
   annTitle: { color: '#231f1a', fontSize: 15, fontFamily: fonts.extraBold, letterSpacing: -0.1, lineHeight: 20, flexShrink: 1 },
   annMeta: { color: '#8a8072', fontSize: 11, fontFamily: fonts.regular, marginTop: 3 },
@@ -1469,13 +1315,6 @@ function makeStyles(colors: ThemeColors) {
   annBody: { color: '#3e3830', fontSize: 13, fontFamily: fonts.regular, lineHeight: 19.5, marginTop: 8 },
 
   // ---- Chat ----
-  liveChatPill: {
-    flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 999,
-    backgroundColor: 'rgba(34,153,104,0.12)', borderWidth: 1, borderColor: 'rgba(34,153,104,0.26)',
-    paddingHorizontal: 8, paddingVertical: 3,
-  },
-  liveChatDot: { width: 5, height: 5, borderRadius: 2.5, backgroundColor: colors.emeraldInk },
-  liveChatText: { color: colors.emeraldInk, fontSize: 10, fontFamily: fonts.bold },
   chatBox: { marginTop: 14, maxHeight: 380, borderRadius: 14, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.rail },
   chatEmpty: { color: colors.muted, fontSize: 12.5, fontFamily: fonts.regular, paddingHorizontal: 10, paddingVertical: 20, lineHeight: 18 },
   chatRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 8 },
@@ -1502,11 +1341,7 @@ function makeStyles(colors: ThemeColors) {
     flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 12, borderWidth: 1,
     borderColor: colors.line, backgroundColor: colors.rail, paddingHorizontal: 12, paddingVertical: 10,
   },
-  memberNameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   memberHandle: { color: colors.ink, fontSize: 13, fontFamily: fonts.extraBold, flexShrink: 1 },
-  memberRolePill: { borderRadius: 999, backgroundColor: 'rgba(245,184,0,0.14)', paddingHorizontal: 6, paddingVertical: 2 },
-  memberRolePillText: { color: colors.goldInk, fontSize: 9.5, fontFamily: fonts.extraBold, letterSpacing: 0.3 },
-  memberRole: { color: colors.muted, fontSize: 11, fontFamily: fonts.regular, marginTop: 2 },
   memberActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, flexShrink: 0 },
   memberActionBtn: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 5 },
   memberApproveBtn: { backgroundColor: 'rgba(34,153,104,0.15)' },
@@ -1515,13 +1350,17 @@ function makeStyles(colors: ThemeColors) {
   memberNeutralText: { color: colors.muted, fontSize: 10, fontFamily: fonts.bold },
 
   // ---- House rules ----
-  ruleGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
-  ruleTile: {
-    flexBasis: '46%', flexGrow: 1, borderRadius: 12, borderWidth: 1, borderColor: colors.line,
-    backgroundColor: colors.rail, paddingHorizontal: 12, paddingVertical: 10,
-  },
-  ruleTileLabel: { color: colors.muted2, fontSize: 10.5, fontFamily: fonts.medium },
-  ruleTileValue: { color: colors.ink, fontSize: 14.5, fontFamily: fonts.extraBold, letterSpacing: -0.1, marginTop: 2 },
   rulesFoot: { color: colors.muted, fontSize: 12, fontFamily: fonts.regular, lineHeight: 17, marginTop: 12 },
+  heroRules: { color: colors.muted, fontSize: 12, fontFamily: fonts.medium, lineHeight: 17, marginTop: 10, fontVariant: ['tabular-nums'] },
+  privateRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderTopWidth: 1, borderTopColor: colors.line, marginTop: 14, paddingTop: 12 },
+  privateRowLabel: { color: colors.muted, fontSize: 12.5, fontFamily: fonts.regular },
+  privateRowValue: { color: colors.ink, fontSize: 14, fontFamily: fonts.extraBold, fontVariant: ['tabular-nums'] },
+  panelCount: { color: colors.muted, fontSize: 12, fontFamily: fonts.bold, fontVariant: ['tabular-nums'] },
+  eventStatus: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 0 },
+  memberRoleInline: { color: colors.muted, fontSize: 11.5, fontFamily: fonts.medium },
+  ruleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderBottomWidth: 1, borderBottomColor: colors.line, paddingVertical: 10 },
+  ruleRowLast: { borderBottomWidth: 0 },
+  ruleLabel: { color: colors.muted, fontSize: 13, fontFamily: fonts.regular },
+  ruleValue: { color: colors.ink, fontSize: 13, fontFamily: fonts.bold },
   });
 }

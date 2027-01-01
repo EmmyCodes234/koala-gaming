@@ -180,18 +180,7 @@ export function BotSelectScreen({ navigation }: Props) {
             <CountryFlag code={bot.countryCode} size={12} />
           </View>
 
-          <View style={styles.botMetaRow}>
-            <Text style={styles.botRating}>{bot.rating}</Text>
-            <View style={[styles.botTagPill, {
-              backgroundColor: hexToRgba(bot.color, 0.10),
-              borderColor: hexToRgba(bot.color, 0.26),
-            }]}>
-              <Text style={styles.botTagText}>{bot.tag}</Text>
-            </View>
-            {bot.id === 'santa' ? (
-              <View style={styles.casualPill}><Text style={styles.casualText}>Casual</Text></View>
-            ) : null}
-          </View>
+          <Text style={styles.botMeta}>{bot.rating} · {bot.tag}{bot.id === 'santa' ? ' · Casual' : ''}</Text>
 
           <Text numberOfLines={2} style={styles.botBlurb}>{bot.blurb}</Text>
 
@@ -228,9 +217,7 @@ export function BotSelectScreen({ navigation }: Props) {
 
           <View style={styles.pageHeader}>
             <Text style={styles.pageTitle}>Play a Koala</Text>
-            <Text style={styles.pageSub}>
-              Pick an opponent, set the clock, and take the board. Rated for registered players — Santa only plays for fun.
-            </Text>
+            <Text style={styles.pageSub}>Pick an opponent and set the clock.</Text>
           </View>
 
           {error ? (
@@ -250,14 +237,6 @@ export function BotSelectScreen({ navigation }: Props) {
               end={{ x: 1, y: 1 }}
               style={styles.heroGradient}
             >
-              <View style={styles.heroTopRow}>
-                <View style={styles.heroStatusPill}>
-                  <View style={[styles.heroStatusDot, { backgroundColor: heroStatusColor }]} />
-                  <Text style={[styles.heroStatusText, { color: heroStatusColor }]}>{heroStatus}</Text>
-                </View>
-                <Text style={styles.heroRating}>{selectedBot.rating}</Text>
-              </View>
-
               <View style={styles.heroMainRow}>
                 <View style={[styles.heroAvatarRing, {
                   borderColor: hexToRgba(selectedBot.color, 0.36),
@@ -277,12 +256,7 @@ export function BotSelectScreen({ navigation }: Props) {
               <View style={styles.heroNameRow}>
                 <Text numberOfLines={1} style={styles.heroName}>{selectedBot.name}</Text>
                 <CountryFlag code={selectedBot.countryCode} size={16} />
-                <View style={[styles.heroTagPill, {
-                  backgroundColor: hexToRgba(selectedBot.color, 0.11),
-                  borderColor: hexToRgba(selectedBot.color, 0.28),
-                }]}>
-                  <Text style={styles.heroTagText}>{selectedBot.tag}</Text>
-                </View>
+                <Text style={styles.heroMeta}>{selectedBot.rating} · {selectedBot.tag}</Text>
               </View>
               <Text numberOfLines={3} style={styles.heroBlurb}>{selectedBot.blurb}</Text>
             </LinearGradient>
@@ -291,14 +265,8 @@ export function BotSelectScreen({ navigation }: Props) {
           {/* Bot ladder progress track */}
           <View style={styles.ladderCard}>
             <View style={styles.ladderHead}>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={styles.ladderTitle}>Bot ladder</Text>
-                <Text style={styles.ladderSub}>{defeatedCount} of {BOTS.length} defeated</Text>
-              </View>
-              <View style={styles.ladderBadge}>
-                <TrophyTileIcon size={14} color={colors.goldInk} />
-                <Text style={styles.ladderBadgeText}>{defeatedCount}/{BOTS.length}</Text>
-              </View>
+              <Text style={styles.ladderTitle}>Bot ladder</Text>
+              <Text style={styles.ladderSub}>{defeatedCount} of {BOTS.length} defeated</Text>
             </View>
             <View style={styles.ladderTokens}>
               {BOTS.map((bot) => {
@@ -337,13 +305,7 @@ export function BotSelectScreen({ navigation }: Props) {
           {groupedBots.map((group) => (
             <View key={group.key} style={styles.groupSection}>
               <View style={styles.groupHead}>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={styles.groupTitle}>{group.title}</Text>
-                  <Text style={styles.groupSub}>{group.subtitle}</Text>
-                </View>
-                <View style={styles.groupCountPill}>
-                  <Text style={styles.groupCount}>{group.bots.length}</Text>
-                </View>
+                <Text style={styles.groupTitle}>{group.title}</Text>
               </View>
               <View style={styles.botGrid}>
                 {group.bots.map(botCard)}
@@ -394,7 +356,6 @@ export function BotSelectScreen({ navigation }: Props) {
             <View style={styles.sheetHead}>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={styles.sheetTitle}>Match settings</Text>
-                <Text style={styles.sheetSub}>Applies to your next Koala game.</Text>
               </View>
               <Pressable onPress={() => setSettingsOpen(false)} style={styles.sheetDoneBtn}>
                 <Text style={styles.sheetDoneText}>Done</Text>
@@ -494,15 +455,6 @@ function makeStyles(colors: ThemeColors) {
       marginBottom: 14,
     },
     heroGradient: { padding: 16 },
-    heroTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-    heroStatusPill: {
-      flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999,
-      borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.wash,
-      paddingHorizontal: 9, paddingVertical: 4,
-    },
-    heroStatusDot: { width: 6, height: 6, borderRadius: 3 },
-    heroStatusText: { fontSize: 11, fontFamily: fonts.extraBold, letterSpacing: 0.2 },
-    heroRating: { color: colors.ink3, fontSize: 14, fontFamily: fonts.extraBold, fontVariant: ['tabular-nums'] },
     heroMainRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14 },
     heroAvatarRing: { padding: 4, borderRadius: 22, borderWidth: 1.5, flexShrink: 0 },
     heroBubble: {
@@ -519,10 +471,10 @@ function makeStyles(colors: ThemeColors) {
     heroBubbleSig: { color: '#5a5348', fontSize: 10.5, fontFamily: fonts.bold, flexShrink: 1 },
     heroBubbleHandle: { color: '#8a8072', fontSize: 10, fontFamily: fonts.medium },
     heroNameRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14 },
+    heroMeta: { color: colors.muted, fontSize: 12, fontFamily: fonts.medium, fontVariant: ['tabular-nums'], marginLeft: 2 },
     heroName: { color: colors.ink, fontSize: 21, fontFamily: fonts.extraBold, letterSpacing: -0.4, flexShrink: 1 },
-    heroTagPill: { borderRadius: 999, borderWidth: 1, paddingHorizontal: 8, paddingVertical: 2 },
-    heroTagText: { color: colors.ink2, fontSize: 10.5, fontFamily: fonts.bold },
     heroBlurb: { color: colors.muted, fontSize: 12.5, fontFamily: fonts.regular, lineHeight: 18, marginTop: 6 },
+    botMeta: { color: colors.muted, fontSize: 11.5, fontFamily: fonts.medium, marginTop: 5, fontVariant: ['tabular-nums'] },
 
     ladderCard: {
       borderRadius: 18, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface, padding: 14,
@@ -531,11 +483,6 @@ function makeStyles(colors: ThemeColors) {
     ladderHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
     ladderTitle: { color: colors.ink, fontSize: 16, fontFamily: fonts.extraBold, letterSpacing: -0.2 },
     ladderSub: { color: colors.muted, fontSize: 11.5, fontFamily: fonts.medium, marginTop: 2 },
-    ladderBadge: {
-      flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 999,
-      backgroundColor: colors.wash, paddingHorizontal: 9, paddingVertical: 4,
-    },
-    ladderBadgeText: { color: colors.goldInk, fontSize: 11.5, fontFamily: fonts.extraBold, fontVariant: ['tabular-nums'] },
     ladderTokens: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12 },
     ladderToken: { borderRadius: 11, padding: 2 },
     ladderTokenActive: { backgroundColor: colors.wash },
@@ -554,9 +501,6 @@ function makeStyles(colors: ThemeColors) {
     groupSection: { marginBottom: 24 },
     groupHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 10, paddingHorizontal: 2 },
     groupTitle: { color: colors.ink, fontSize: 18, fontFamily: fonts.bold, letterSpacing: -0.3 },
-    groupSub: { color: colors.muted, fontSize: 11.5, fontFamily: fonts.medium, marginTop: 2 },
-    groupCountPill: { borderRadius: 999, backgroundColor: colors.wash, paddingHorizontal: 8, paddingVertical: 2 },
-    groupCount: { color: colors.muted2, fontSize: 11, fontFamily: fonts.bold, fontVariant: ['tabular-nums'] },
     botGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
     botCard: {
       width: '48.3%', borderRadius: 16, borderWidth: 1, borderColor: colors.lineStrong,
@@ -578,12 +522,6 @@ function makeStyles(colors: ThemeColors) {
     selectDotInner: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#181715' },
     botNameRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 10 },
     botName: { color: colors.ink, fontSize: 15, fontFamily: fonts.extraBold, flexShrink: 1, letterSpacing: -0.1 },
-    botMetaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4, marginTop: 5 },
-    botRating: { color: colors.ink3, fontSize: 11.5, fontFamily: fonts.extraBold, fontVariant: ['tabular-nums'] },
-    botTagPill: { borderRadius: 999, borderWidth: 1, paddingHorizontal: 6, paddingVertical: 2 },
-    botTagText: { color: colors.ink2, fontSize: 9.5, fontFamily: fonts.bold },
-    casualPill: { borderRadius: 999, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.wash, paddingHorizontal: 6, paddingVertical: 2 },
-    casualText: { color: colors.muted, fontSize: 9.5, fontFamily: fonts.bold },
     botBlurb: { color: colors.muted, fontSize: 11.5, fontFamily: fonts.regular, lineHeight: 16, marginTop: 8, minHeight: 32 },
     botRecordRow: {
       flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 4,
@@ -616,7 +554,6 @@ function makeStyles(colors: ThemeColors) {
     },
     sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 16 },
     sheetTitle: { color: colors.ink, fontSize: 18, fontFamily: fonts.extraBold, letterSpacing: -0.2 },
-    sheetSub: { color: colors.muted, fontSize: 11.5, fontFamily: fonts.medium, marginTop: 2 },
     sheetDoneBtn: {
       minHeight: 38, paddingHorizontal: 16, borderRadius: 10, backgroundColor: colors.surface3,
       borderBottomWidth: 3, borderBottomColor: colors.surface4, alignItems: 'center', justifyContent: 'center',

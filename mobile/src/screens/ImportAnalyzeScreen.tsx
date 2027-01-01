@@ -170,9 +170,7 @@ export function ImportAnalyzeScreen({ navigation }: Props) {
           </Pressable>
 
           <Text style={styles.pageTitle}>Import .gcg</Text>
-          <Text style={styles.pageSub}>
-            Import a finished .gcg game to review every turn, find the best plays, and read the match report.
-          </Text>
+          <Text style={styles.pageSub}>Review a finished .gcg game.</Text>
 
           {error ? (
             <View style={styles.errorBanner}>

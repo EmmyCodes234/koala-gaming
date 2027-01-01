@@ -510,7 +510,7 @@ export function PlayScreen({ navigation, route }: Props) {
           </View>
         </View>
         {isSelf ? (
-          <View style={styles.youPill}><Text style={styles.youPillText}>You</Text></View>
+          <Text style={styles.youText}>You</Text>
         ) : (
           <Pressable style={styles.challengePill} onPress={() => openSeekSetup('direct', p.handle)}>
             <Text style={styles.challengePillText}>Challenge</Text>
@@ -584,7 +584,7 @@ export function PlayScreen({ navigation, route }: Props) {
                 onPress={() => navigation.navigate('Profile')}
                 accessibilityLabel={`Rapid rating ${myRating}. Open profile`}
               >
-                <Text style={styles.ratingTileLabel}>RAPID</Text>
+                <Text style={styles.ratingTileLabel}>Rapid</Text>
                 <Text style={styles.ratingTileNum}>{myRating}</Text>
               </Pressable>
             ) : (
@@ -632,19 +632,6 @@ export function PlayScreen({ navigation, route }: Props) {
               end={{ x: 1, y: 1 }}
               style={styles.deskInner}
             >
-              <View style={styles.deskTopRow}>
-                <View style={styles.deskPill}>
-                  <View style={styles.deskPillDot} />
-                  <Text style={styles.deskPillText}>Quick match</Text>
-                </View>
-                <Pressable style={styles.deskLiveLink} onPress={() => goParentTab('Watch')} hitSlop={8}>
-                  <EyeTileIcon size={13} color={colors.muted} />
-                  <Text style={styles.deskLiveText}>
-                    {loaded ? `${liveCount} live board${liveCount === 1 ? '' : 's'}` : 'Live boards'}
-                  </Text>
-                </Pressable>
-              </View>
-
               {/* Time rack: tactile tiles, selected tile turns ivory */}
               <View style={styles.rack}>
                 {timePresets.map((item) => {
@@ -677,8 +664,7 @@ export function PlayScreen({ navigation, route }: Props) {
                 <Text numberOfLines={1} style={styles.deskOptionsText}>
                   {dictionary} · {formatChallengeRuleShort(challengeRule)}{isRegisteredPlayer ? ' · Rated' : ' · Casual'}
                 </Text>
-                <Text style={styles.deskOptionsLink}>Options</Text>
-                <ChevronDownIcon size={13} color={colors.muted2} />
+                <ChevronDownIcon size={15} color={colors.muted2} />
               </Pressable>
 
               <KoalaButton
@@ -710,7 +696,7 @@ export function PlayScreen({ navigation, route }: Props) {
                   <Text numberOfLines={1} style={styles.featureSeatSub}>
                     {nextUp?.tournamentName && !nextUpConcluded
                       ? `Next up · ${nextUp.tournamentName}`
-                      : 'Club nights, Swiss events & live rooms'}
+                      : 'Club nights and events'}
                   </Text>
                 </View>
                 <ArrowRightIcon size={14} color={colors.muted2} />
@@ -756,7 +742,7 @@ export function PlayScreen({ navigation, route }: Props) {
                 </View>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={styles.featureSeatTitle}>Open a Table</Text>
-                  <Text numberOfLines={1} style={styles.featureSeatSub}>Publish a seek to the clubroom</Text>
+                  <Text numberOfLines={1} style={styles.featureSeatSub}>Post an open challenge</Text>
                 </View>
                 <ArrowRightIcon size={14} color={colors.muted2} />
               </Pressable>
@@ -794,14 +780,11 @@ export function PlayScreen({ navigation, route }: Props) {
           <View style={styles.sectionBlock}>
             <View style={styles.sectionHead}>
               <Text style={styles.sectionTitle}>Your games</Text>
-              {user && myGames.length > 0 ? (
-                <View style={styles.sectionCountPill}><Text style={styles.sectionCount}>{myGames.length}</Text></View>
-              ) : null}
             </View>
             {!user ? (
               <View style={styles.emptyCard}>
                 <Text style={styles.emptyTitle}>Keep your games</Text>
-                <Text style={styles.emptySub}>Sign in to save games in progress and track your rating.</Text>
+                <Text style={styles.emptySub}>Sign in to keep your games and rating.</Text>
                 <Pressable onPress={() => goAuth('Login')} hitSlop={8} style={styles.emptyLinkWrap}>
                   <Text style={styles.emptyLink}>Sign in</Text>
                 </Pressable>
@@ -812,7 +795,7 @@ export function PlayScreen({ navigation, route }: Props) {
               <View style={styles.emptyCard}>
                 <BadgeArt badgeId="first_game" size={54} />
                 <Text style={styles.emptyTitle}>Your games will appear here.</Text>
-                <Text style={styles.emptySub}>Start a game above, or join an open table below.</Text>
+                <Text style={styles.emptySub}>Start a game above or join an open table.</Text>
               </View>
             ) : (
               <View style={styles.card}>
@@ -845,7 +828,6 @@ export function PlayScreen({ navigation, route }: Props) {
           <View style={styles.sectionBlock}>
             <View style={styles.sectionHead}>
               <Text style={styles.sectionTitle}>Open tables</Text>
-              <View style={styles.sectionCountPill}><Text style={styles.sectionCount}>{orderedSeeks.length}</Text></View>
             </View>
             {!loaded && orderedSeeks.length === 0 ? (
               <View style={styles.card}>{skeletonRows(3)}</View>
@@ -853,7 +835,7 @@ export function PlayScreen({ navigation, route }: Props) {
               <View style={styles.emptyCard}>
                 <BadgeArt badgeId="first_game" size={54} />
                 <Text style={styles.emptyTitle}>No open tables right now.</Text>
-                <Text style={styles.emptySub}>Open a table above and it will show up here for the clubroom instantly.</Text>
+                <Text style={styles.emptySub}>Open a table above and it will appear here.</Text>
               </View>
             ) : (
               <View style={styles.card}>
@@ -918,10 +900,7 @@ export function PlayScreen({ navigation, route }: Props) {
           <View style={styles.sectionBlock}>
             <View style={styles.sectionHead}>
               <Text style={styles.sectionTitle}>Clubroom</Text>
-              <View style={styles.onlinePill}>
-                <View style={styles.onlineDot} />
-                <Text style={styles.onlinePillText}>{onlineCount} online</Text>
-              </View>
+              <Text style={styles.sectionMeta}>{onlineCount} online</Text>
             </View>
             <View style={styles.card}>
               <View style={styles.clubTabs}>
@@ -991,7 +970,7 @@ export function PlayScreen({ navigation, route }: Props) {
                     ) : chat.length === 0 ? (
                       <View style={styles.chatEmptyBox}>
                         <BadgeArt badgeId="first_win" size={44} />
-                        <Text style={styles.chatEmptyText}>Clubroom chat is quiet — say hello to start a conversation.</Text>
+                        <Text style={styles.chatEmptyText}>No messages yet. Say hello.</Text>
                       </View>
                     ) : (
                       chat.map((m, i) => {
@@ -1099,10 +1078,7 @@ export function PlayScreen({ navigation, route }: Props) {
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setQuickSettingsOpen(false)} accessibilityLabel="Close quick match settings" />
           <View style={[styles.quickSheet, { paddingBottom: insets.bottom + 16 }]}>
             <View style={styles.quickSheetHead}>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={styles.quickSheetTitle}>Quick match</Text>
-                <Text style={styles.quickSheetSub}>Set the pace and rules before you start.</Text>
-              </View>
+              <Text style={styles.quickSheetTitle}>Quick match</Text>
               <Pressable onPress={() => setQuickSettingsOpen(false)} style={styles.sheetDoneBtn}>
                 <Text style={styles.sheetDoneText}>Done</Text>
               </Pressable>
@@ -1329,8 +1305,8 @@ function makeStyles(colors: ThemeColors) {
     shadowColor: '#000000', shadowOpacity: 0.22, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 3,
   },
   ratingTilePressed: { transform: [{ translateY: 1 }], opacity: 0.94 },
-  ratingTileLabel: { color: '#7A6A4F', fontSize: 9.5, fontFamily: fonts.extraBold, letterSpacing: 1.2 },
-  ratingTileNum: { color: '#1E1A13', fontSize: 23, fontFamily: fonts.extraBold, letterSpacing: -0.4, fontVariant: ['tabular-nums'], marginTop: 3 },
+    ratingTileLabel: { color: '#7A6A4F', fontSize: 10.5, fontFamily: fonts.bold },
+  ratingTileNum: { color: '#1E1A13', fontSize: 23, fontFamily: fonts.extraBold, letterSpacing: -0.4, fontVariant: ['tabular-nums'], marginTop: 2 },
   signInBtn: {
     minHeight: 40, borderRadius: 12, backgroundColor: colors.surface3, paddingHorizontal: 16,
     alignItems: 'center', justifyContent: 'center', flexShrink: 0,
@@ -1369,19 +1345,9 @@ function makeStyles(colors: ThemeColors) {
     marginBottom: 22,
   },
   deskInner: { padding: 16 },
-  deskTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  deskPill: {
-    flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999,
-    borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.wash,
-    paddingHorizontal: 9, paddingVertical: 4,
-  },
-  deskPillDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.emeraldInk },
-  deskPillText: { color: colors.ink2, fontSize: 11, fontFamily: fonts.extraBold, letterSpacing: 0.2 },
-  deskLiveLink: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 4 },
-  deskLiveText: { color: colors.muted, fontSize: 11, fontFamily: fonts.medium, fontVariant: ['tabular-nums'] },
-
+          
   rack: {
-    flexDirection: 'row', gap: 8, marginTop: 14, padding: 6,
+    flexDirection: 'row', gap: 8, padding: 6,
     borderRadius: 16, backgroundColor: colors.rail, borderWidth: 1, borderColor: colors.line,
   },
   rackTile: {
@@ -1406,8 +1372,7 @@ function makeStyles(colors: ThemeColors) {
     paddingHorizontal: 12,
   },
   deskOptionsText: { flex: 1, color: colors.ink2, fontSize: 12.5, fontFamily: fonts.medium },
-  deskOptionsLink: { color: colors.goldInk, fontSize: 12, fontFamily: fonts.extraBold },
-  startBtn: { marginTop: 12 },
+    startBtn: { marginTop: 12 },
 
   // ---- Choose your seat ----
   sectionBlock: { marginBottom: 24 },
@@ -1416,9 +1381,8 @@ function makeStyles(colors: ThemeColors) {
     marginBottom: 10, paddingHorizontal: 2,
   },
   sectionTitle: { color: colors.ink, fontSize: 18, fontFamily: fonts.bold, letterSpacing: -0.3 },
-  sectionCountPill: { borderRadius: 999, backgroundColor: colors.wash, paddingHorizontal: 8, paddingVertical: 2 },
-  sectionCount: { color: colors.muted2, fontSize: 11, fontFamily: fonts.bold, fontVariant: ['tabular-nums'] },
-
+  sectionMeta: { color: colors.muted, fontSize: 12, fontFamily: fonts.medium, fontVariant: ['tabular-nums'] },
+    
   seatStack: { gap: 10 },
   seatGrid: { flexDirection: 'row', gap: 10 },
   seatPressed: { transform: [{ translateY: 1 }], opacity: 0.96 },
@@ -1495,14 +1459,7 @@ function makeStyles(colors: ThemeColors) {
   seekVegas: { color: colors.goldInk },
 
   // ---- Clubroom ----
-  onlinePill: {
-    flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 999,
-    borderWidth: 1, borderColor: 'rgba(34,153,104,0.26)', backgroundColor: 'rgba(34,153,104,0.10)',
-    paddingHorizontal: 9, paddingVertical: 3,
-  },
-  onlineDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.emeraldInk },
-  onlinePillText: { color: colors.emeraldInk, fontSize: 10.5, fontFamily: fonts.bold, fontVariant: ['tabular-nums'] },
-  clubTabs: {
+      clubTabs: {
     flexDirection: 'row', gap: 2, marginHorizontal: 10, marginTop: 10, padding: 4,
     borderRadius: 12, backgroundColor: colors.rail,
   },
@@ -1526,8 +1483,7 @@ function makeStyles(colors: ThemeColors) {
   rosterNameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   rosterHandle: { color: colors.ink, fontSize: 12.5, fontFamily: fonts.bold, flexShrink: 1 },
   rosterMeta: { color: colors.muted, fontSize: 11, fontFamily: fonts.regular, marginTop: 2, fontVariant: ['tabular-nums'] },
-  youPill: { borderRadius: 999, backgroundColor: 'rgba(34,153,104,0.15)', paddingHorizontal: 8, paddingVertical: 2, flexShrink: 0 },
-  youPillText: { color: colors.emeraldInk, fontSize: 11, fontFamily: fonts.bold },
+      youText: { color: colors.muted, fontSize: 11.5, fontFamily: fonts.bold },
   challengePill: {
     borderRadius: 999, borderWidth: 1, borderColor: colors.lineStrong,
     paddingHorizontal: 12, paddingVertical: 4, flexShrink: 0,
@@ -1621,8 +1577,7 @@ function makeStyles(colors: ThemeColors) {
   },
   quickSheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 16 },
   quickSheetTitle: { color: colors.ink, fontSize: 18, fontFamily: fonts.extraBold, letterSpacing: -0.2 },
-  quickSheetSub: { color: colors.muted, fontSize: 11.5, fontFamily: fonts.medium, marginTop: 2 },
-  sheetDoneBtn: {
+    sheetDoneBtn: {
     minHeight: 38, paddingHorizontal: 16, borderRadius: 10, backgroundColor: colors.surface3,
     borderBottomWidth: 3, borderBottomColor: colors.surface4, alignItems: 'center', justifyContent: 'center',
   },

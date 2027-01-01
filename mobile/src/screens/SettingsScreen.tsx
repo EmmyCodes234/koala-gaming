@@ -100,7 +100,7 @@ function Segmented({
   );
 }
 
-function SectionCard({ title, sub, children, headerRight }: { title: string; sub: string; children: React.ReactNode; headerRight?: React.ReactNode }) {
+function SectionCard({ title, sub, children, headerRight }: { title: string; sub?: string; children: React.ReactNode; headerRight?: React.ReactNode }) {
   const colors = useKoalaColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
@@ -108,7 +108,7 @@ function SectionCard({ title, sub, children, headerRight }: { title: string; sub
       <View style={styles.sectionHeadRow}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={styles.sectionTitle}>{title}</Text>
-          <Text style={styles.sectionSub}>{sub}</Text>
+          {sub ? <Text style={styles.sectionSub}>{sub}</Text> : null}
         </View>
         {headerRight}
       </View>
@@ -307,7 +307,7 @@ export function SettingsScreen({ navigation }: Props) {
           <View style={styles.column}>
 
             <View style={styles.pageHeader}>
-              <Text style={styles.pageTitle}>Settings & Preferences</Text>
+              <Text style={styles.pageTitle}>Settings</Text>
               <Text style={styles.pageSub}>
                 {!prefsLoaded
                   ? 'Loading preferences...'
@@ -351,7 +351,6 @@ export function SettingsScreen({ navigation }: Props) {
               {showSection('appearance') ? (
                 <SectionCard
                   title="Appearance"
-                  sub="Choose how Koala looks. Your choice follows your account when signed in."
                 >
                   <View style={styles.appearanceGrid}>
                     {([
@@ -405,7 +404,6 @@ export function SettingsScreen({ navigation }: Props) {
               {showSection('gameplay') ? (
                 <SectionCard
                   title="Gameplay & lobby defaults"
-                  sub="Pre-fill new game tables, quick start speed, and move safety controls."
                 >
                   <View style={styles.fieldsStack}>
                     <Segmented
@@ -474,7 +472,6 @@ export function SettingsScreen({ navigation }: Props) {
               {showSection('board') ? (
                 <SectionCard
                   title="Board & tile appearance"
-                  sub="Applies across live matches, replays, and Watch Live boards."
                 >
                   <Text style={[styles.fieldLabelBold, { marginTop: 20 }]}>Board palette</Text>
                   <View style={styles.paletteList}>
@@ -598,7 +595,6 @@ export function SettingsScreen({ navigation }: Props) {
               {showSection('spectator') ? (
                 <SectionCard
                   title="Spectator & fair-play privacy"
-                  sub="Control what is visible when watching live tables or reviewing finished matches."
                 >
                   <View style={styles.togglesStack}>
                     <ToggleSwitch
@@ -626,7 +622,6 @@ export function SettingsScreen({ navigation }: Props) {
               {showSection('audio') ? (
                 <SectionCard
                   title="Audio & tactile cues"
-                  sub="Maple tile clacks, warm electric-piano turn chimes, and clock alerts that mix cleanly with your music."
                 >
                   <View style={styles.audioTestRow}>
                     {([

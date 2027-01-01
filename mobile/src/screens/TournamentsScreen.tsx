@@ -191,26 +191,16 @@ export function TournamentsScreen({ navigation, route }: Props) {
           style={styles.eventCardInner}
         >
           <View style={styles.eventTopRow}>
-            <View style={[
-              styles.statePill,
-              isLive ? styles.statePillLive : isOpen ? styles.statePillOpen : styles.statePillMuted,
-            ]}>
-              {isLive ? <View style={styles.stateDot} /> : null}
+            <View style={styles.eventState}>
+              {isLive ? <View style={[styles.stateDot, { backgroundColor: colors.emeraldInk }]} /> : null}
               <Text style={[
-                styles.statePillText,
-                isLive ? styles.statePillTextLive : isOpen ? styles.statePillTextOpen : styles.statePillTextMuted,
+                styles.eventStateText,
+                { color: isLive ? colors.emeraldInk : isOpen ? colors.goldInk : colors.muted },
               ]}>
                 {stateWord}
               </Text>
             </View>
-            <View style={styles.eventTopRight}>
-              <View style={styles.lexBadge}>
-                <Text style={styles.lexBadgeText}>{t.rules.dictionary === 'NWL23' ? 'NWL23' : 'CSW24'}</Text>
-              </View>
-              <View style={styles.eventArrowCircle}>
-                <ArrowRightIcon size={14} color={colors.ink2} />
-              </View>
-            </View>
+            <Text style={styles.eventDict}>{t.rules.dictionary === 'NWL23' ? 'NWL23' : 'CSW24'}</Text>
           </View>
 
           <View style={styles.eventMainRow}>
@@ -249,14 +239,12 @@ export function TournamentsScreen({ navigation, route }: Props) {
               </Text>
             </View>
             {t.rules.vegasScoring ? (
-              <View style={styles.vegasPill}><Text style={styles.vegasPillText}>VEGAS SCORING</Text></View>
+              <Text style={styles.eventFlag}>Vegas</Text>
             ) : null}
             {pool !== null && t.prizes ? (
-              <View style={styles.prizePill}>
-                <Text style={styles.prizePillText}>
-                  {fmtNgn(pool)}{t.prizes.perPlayerAmountNgn > 0 && playerCount < t.capacity ? '+' : ''} prize pool
-                </Text>
-              </View>
+              <Text style={styles.eventPrize}>
+                {fmtNgn(pool)}{t.prizes.perPlayerAmountNgn > 0 && playerCount < t.capacity ? '+' : ''} prize pool
+              </Text>
             ) : null}
           </View>
         </LinearGradient>
@@ -287,9 +275,7 @@ export function TournamentsScreen({ navigation, route }: Props) {
             </View>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={styles.pageTitle}>Tournaments</Text>
-              <Text style={styles.pageSub}>
-                Discover club nights, Swiss events, and live rooms. Pick one, check in, take your seat.
-              </Text>
+              <Text style={styles.pageSub}>Club nights, Swiss events, and live rooms.</Text>
             </View>
           </View>
 
@@ -360,9 +346,6 @@ export function TournamentsScreen({ navigation, route }: Props) {
                 <View>
                   <View style={styles.sectionHead}>
                     <Text style={styles.sectionTitle}>Your events</Text>
-                    <View style={styles.sectionCountPill}>
-                      <Text style={styles.sectionCount}>{data.yourEvents.length}</Text>
-                    </View>
                   </View>
                   <View style={{ gap: 12 }}>
                     {data.yourEvents.map(eventCard)}
@@ -395,9 +378,6 @@ export function TournamentsScreen({ navigation, route }: Props) {
                   <View key={section.title}>
                     <View style={styles.sectionHead}>
                       <Text style={styles.sectionTitle}>{section.title}</Text>
-                      <View style={styles.sectionCountPill}>
-                        <Text style={styles.sectionCount}>{section.items.length}</Text>
-                      </View>
                     </View>
                     <View style={{ gap: 12 }}>
                       {section.items.map(eventCard)}
@@ -410,42 +390,10 @@ export function TournamentsScreen({ navigation, route }: Props) {
 
           {/* Sidebar blocks (stacked on mobile like web below lg) */}
           <View style={styles.sideStack}>
-            <View style={styles.hostCard}>
-              <View style={styles.hostHead}>
-                <View style={styles.hostEmblem}>
-                  <LinearGradient
-                    colors={['#2f604d', '#18392d'] as const}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={styles.hostEmblemFill}
-                  >
-                    <TrophyTileIcon size={22} color="#f5c642" />
-                  </LinearGradient>
-                </View>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={styles.hostTitle}>Host a club night</Text>
-                  <Text style={styles.hostSub}>
-                    Swiss or round-robin, online or in person. Live wait rooms, director tools and TSH/TOU exports come with it.
-                  </Text>
-                </View>
-              </View>
-              <Pressable
-                style={({ pressed }) => [styles.hostBtn, pressed && styles.btnPressed2]}
-                onPress={() => {
-                  if (createOpen) setCreateOpen(false);
-                  else openCreate();
-                }}
-              >
-                <Text style={styles.hostBtnText}>{createOpen ? 'Close create sheet' : 'Start an event'}</Text>
-              </Pressable>
-            </View>
-
             {user && !user.isGuest ? (
               <View style={styles.recordsPanel}>
                 <Text style={styles.recordsTitle}>Your records</Text>
-                <Text style={styles.recordsSub}>
-                  Download your entries, pairings, and game slips in one JSON file.
-                </Text>
+                <Text style={styles.recordsSub}>Download your entries, pairings, and game slips.</Text>
                 <Pressable style={styles.recordsBtn} onPress={() => void exportMyData()}>
                   <Text style={styles.recordsBtnText}>{exportCopied ? 'Saved!' : 'Export my tournament data'}</Text>
                 </Pressable>
@@ -1009,25 +957,6 @@ function makeStyles(colors: ThemeColors) {
   },
   startEventBtnText: { color: '#181715', fontSize: 13.5, fontFamily: fonts.extraBold },
 
-  nextUpCard: {
-    flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 20, borderRadius: 16,
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', backgroundColor: '#12352b', padding: 16, overflow: 'hidden',
-  },
-  nextUpIconBox: {
-    width: 40, height: 40, borderRadius: 11, backgroundColor: 'rgba(245,184,0,0.15)',
-    alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-  },
-  nextUpEyebrowRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  nextUpDot: { width: 6, height: 6, borderRadius: 3 },
-  nextUpEyebrow: { color: '#f5c642', fontSize: 11, fontFamily: fonts.bold },
-  nextUpLine: { color: '#f5f3ee', fontSize: 14.5, fontFamily: fonts.bold, marginTop: 2, lineHeight: 20 },
-  nextUpMore: { color: 'rgba(216,211,200,0.75)', fontSize: 11.5, fontFamily: fonts.medium, marginTop: 2, textDecorationLine: 'underline' },
-  nextUpCta: {
-    minHeight: 44, borderRadius: 10, backgroundColor: colors.gold, paddingHorizontal: 20,
-    borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.45)', borderBottomWidth: 4, borderBottomColor: colors.goldEdge,
-    alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-  },
-  nextUpCtaText: { color: '#181715', fontSize: 13, fontFamily: fonts.extraBold },
 
   filtersCard: {
     flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginBottom: 20,
@@ -1048,8 +977,6 @@ function makeStyles(colors: ThemeColors) {
   openNowTextActive: { color: colors.ink },
   openNowTextMuted: { color: colors.muted },
 
-  loadingPanel: { borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, padding: 24 },
-  loadingText: { color: colors.muted, fontSize: 13, fontFamily: fonts.regular },
   skeletonCard: {
     borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, padding: 16, gap: 14,
   },
@@ -1065,8 +992,6 @@ function makeStyles(colors: ThemeColors) {
   sectionsStack: { gap: 26 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, paddingHorizontal: 2 },
   sectionTitle: { color: colors.ink, fontSize: 18, fontFamily: fonts.bold, letterSpacing: -0.3 },
-  sectionCountPill: { borderRadius: 999, backgroundColor: colors.wash, paddingHorizontal: 8, paddingVertical: 2 },
-  sectionCount: { color: colors.muted2, fontSize: 11, fontFamily: fonts.bold, fontVariant: ['tabular-nums'] },
   emptyPanel: { borderRadius: 18, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface, padding: 28, alignItems: 'center' },
   emptyTitle: { color: colors.ink, fontSize: 16, fontFamily: fonts.extraBold, textAlign: 'center', marginTop: 14 },
   emptySub: { color: colors.muted, fontSize: 12.5, fontFamily: fonts.regular, lineHeight: 18, marginTop: 6, textAlign: 'center', maxWidth: 300 },
@@ -1084,19 +1009,7 @@ function makeStyles(colors: ThemeColors) {
   eventCardPressed: { transform: [{ translateY: 1 }], opacity: 0.96 },
   eventCardInner: { padding: 16, gap: 14 },
   eventTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  eventTopRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  eventArrowCircle: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.wash, alignItems: 'center', justifyContent: 'center' },
-  statePill: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, borderWidth: 1, paddingHorizontal: 9, paddingVertical: 4 },
-  statePillLive: { backgroundColor: 'rgba(34,153,104,0.14)', borderColor: 'rgba(34,153,104,0.36)' },
-  statePillOpen: { backgroundColor: 'rgba(245,184,0,0.11)', borderColor: 'rgba(245,184,0,0.32)' },
-  statePillMuted: { backgroundColor: colors.wash, borderColor: colors.line },
   stateDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.emerald },
-  statePillText: { fontSize: 11, fontFamily: fonts.extraBold, letterSpacing: 0.2 },
-  statePillTextLive: { color: colors.emeraldInk },
-  statePillTextOpen: { color: colors.goldInk },
-  statePillTextMuted: { color: colors.muted },
-  lexBadge: { borderRadius: 6, backgroundColor: colors.wash, paddingHorizontal: 7, paddingVertical: 3 },
-  lexBadgeText: { color: colors.ink3, fontSize: 10.5, fontFamily: fonts.bold },
   eventMainRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   eventEmblem: {
     width: 46, height: 46, borderRadius: 13, overflow: 'hidden', flexShrink: 0,
@@ -1116,35 +1029,8 @@ function makeStyles(colors: ThemeColors) {
   capacityTrack: { width: 82, height: 6, borderRadius: 3, backgroundColor: colors.rail, overflow: 'hidden' },
   capacityFill: { height: '100%', borderRadius: 3 },
   capacityText: { color: colors.muted, fontSize: 11.5, fontFamily: fonts.medium, fontVariant: ['tabular-nums'] },
-  vegasPill: {
-    borderRadius: 999, borderWidth: 1, borderColor: 'rgba(241,209,0,0.35)',
-    backgroundColor: 'rgba(241,209,0,0.12)', paddingHorizontal: 9, paddingVertical: 4,
-  },
-  vegasPillText: { color: colors.goldInk, fontSize: 10.5, fontFamily: fonts.extraBold },
-  prizePill: {
-    borderRadius: 999, borderWidth: 1, borderColor: 'rgba(245,184,0,0.45)',
-    backgroundColor: 'rgba(245,184,0,0.1)', paddingHorizontal: 9, paddingVertical: 4,
-  },
-  prizePillText: { color: colors.goldInk, fontSize: 11, fontFamily: fonts.extraBold, fontVariant: ['tabular-nums'] },
 
   sideStack: { gap: 16, marginTop: 26 },
-  hostCard: {
-    borderRadius: 18, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface, padding: 16,
-    shadowColor: '#000000', shadowOpacity: 0.22, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 4,
-  },
-  hostHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  hostEmblem: {
-    width: 44, height: 44, borderRadius: 12, overflow: 'hidden', flexShrink: 0,
-    borderWidth: 1, borderColor: 'rgba(245,198,66,0.22)', backgroundColor: '#12352b',
-  },
-  hostEmblemFill: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  hostTitle: { color: colors.ink, fontSize: 17, fontFamily: fonts.extraBold, letterSpacing: -0.2, lineHeight: 22 },
-  hostSub: { color: colors.muted, fontSize: 12.5, fontFamily: fonts.regular, lineHeight: 18, marginTop: 3 },
-  hostBtn: {
-    marginTop: 14, minHeight: 44, width: '100%', borderRadius: 12, backgroundColor: colors.surface3,
-    borderBottomWidth: 4, borderBottomColor: colors.surface4, alignItems: 'center', justifyContent: 'center', paddingVertical: 10,
-  },
-  hostBtnText: { color: colors.ink, fontSize: 13.5, fontFamily: fonts.bold },
   recordsPanel: {
     borderRadius: 18, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface, padding: 16,
     shadowColor: '#000000', shadowOpacity: 0.18, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 3,
@@ -1261,5 +1147,10 @@ function makeStyles(colors: ThemeColors) {
   pastRowBorder: { borderBottomWidth: 1, borderBottomColor: colors.line },
   pastRowName: { color: colors.ink, fontSize: 12.5, fontFamily: fonts.bold, flex: 1 },
   pastRowMeta: { color: colors.muted, fontSize: 12.5, fontFamily: fonts.regular },
+  eventState: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  eventStateText: { fontSize: 11.5, fontFamily: fonts.extraBold },
+  eventDict: { color: colors.muted, fontSize: 11.5, fontFamily: fonts.medium },
+  eventFlag: { color: colors.goldInk, fontSize: 11.5, fontFamily: fonts.bold },
+  eventPrize: { color: colors.ink3, fontSize: 11.5, fontFamily: fonts.bold, fontVariant: ['tabular-nums'] },
   });
 }

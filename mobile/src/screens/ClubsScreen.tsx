@@ -13,8 +13,7 @@ import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import { AppHeader } from '@/components/AppHeader';
 import { KoalaButton } from '@/components/KoalaButton';
 import { ClubhouseArt, SearchGlyph } from '@/components/ClubGlyphs';
-import { ArrowRightIcon, ClockTileIcon, XIcon } from '@/components/TileIcons';
-import { LockIcon } from '@/components/UiIcons';
+import { ArrowRightIcon, XIcon } from '@/components/TileIcons';
 import { Image as ExpoImage } from 'expo-image';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ClubsList'>;
@@ -35,11 +34,6 @@ export type Club = {
 
 type AccentMeta = { ring: string; soft: string; text: string; badgeBg: string; badgeText: string; swatch: string };
 const ACCENTS: Record<string, AccentMeta> = {
-  gold: { ring: 'rgba(245,184,0,0.3)', soft: 'rgba(245,184,0,0.1)', text: '#f5c642', badgeBg: 'rgba(245,184,0,0.15)', badgeText: '#f5c642', swatch: '#f5b800' },
-  emerald: { ring: 'rgba(34,153,104,0.3)', soft: 'rgba(34,153,104,0.1)', text: '#4ee2a4', badgeBg: 'rgba(34,153,104,0.15)', badgeText: '#4ee2a4', swatch: '#229968' },
-  sky: { ring: 'rgba(59,120,168,0.3)', soft: 'rgba(59,120,168,0.1)', text: '#87b3d1', badgeBg: 'rgba(59,120,168,0.15)', badgeText: '#87b3d1', swatch: '#3b78a8' },
-  crimson: { ring: 'rgba(224,62,82,0.3)', soft: 'rgba(224,62,82,0.1)', text: '#ff8a98', badgeBg: 'rgba(224,62,82,0.15)', badgeText: '#ff8a98', swatch: '#e03e52' },
-  slate: { ring: 'rgba(255,255,255,0.1)', soft: '#21201d', text: '#f5f3ee', badgeBg: '#21201d', badgeText: '#9e998e', swatch: '#9e998e' },
 };
 
 function clubInitials(name: string): string {
@@ -139,9 +133,9 @@ export function ClubsScreen({ navigation }: Props) {
             <View style={styles.clubNameRow}>
               <Text numberOfLines={1} style={styles.clubName}>{club.name}</Text>
               {mine ? (
-                <View style={[styles.statusPill, { backgroundColor: a.badgeBg }]}>
+                <View style={styles.joinedMark}>
                   <View style={[styles.statusDot, { backgroundColor: a.badgeText }]} />
-                  <Text style={[styles.statusPillText, { color: a.badgeText }]}>
+                  <Text style={[styles.joinedText, { color: a.badgeText }]}>
                     {club.myStatus === 'pending' ? 'Pending' : 'Joined'}
                   </Text>
                 </View>
@@ -166,46 +160,11 @@ export function ClubsScreen({ navigation }: Props) {
           <Text style={styles.clubDescFallback}>A club room for games that matter.</Text>
         ) : null}
 
-        {(club.meetingRhythm || club.joinMode === 'approval' || club.defaults.vegasScoring) ? (
-          <View style={styles.tagRow}>
-            {club.meetingRhythm ? (
-              <View style={styles.tag}>
-                <ClockTileIcon size={12} color={colors.muted2} />
-                <Text style={styles.tagText}>{club.meetingRhythm}</Text>
-              </View>
-            ) : null}
-            {club.joinMode === 'approval' ? (
-              <View style={styles.tag}>
-                <LockIcon size={11} color={colors.muted2} />
-                <Text style={styles.tagText}>Approval to join</Text>
-              </View>
-            ) : null}
-            {club.defaults.vegasScoring ? (
-              <View style={[styles.vegasTag, { backgroundColor: a.badgeBg }]}>
-                <Text style={[styles.vegasTagText, { color: a.badgeText }]}>Vegas</Text>
-              </View>
-            ) : null}
-          </View>
-        ) : null}
-
-        <View style={styles.statBar}>
-          <View style={styles.statCell}>
-            <Text style={styles.statValue}>{club.memberCount}</Text>
-            <Text style={styles.statLabel}>member{club.memberCount === 1 ? '' : 's'}</Text>
-          </View>
-          <View style={styles.statDivider} />
-          <View style={styles.statCell}>
-            <Text style={styles.statValue}>{club.defaults.dictionary}</Text>
-            <Text style={styles.statLabel}>word list</Text>
-          </View>
-          <View style={styles.statDivider} />
-          <View style={styles.statCell}>
-            <Text style={styles.statValue}>
-              {club.defaults.minutesPerSide}<Text style={styles.statValueUnit}> +{club.defaults.overtimeMinutes}</Text>
-            </Text>
-            <Text style={styles.statLabel}>minutes</Text>
-          </View>
-        </View>
+        <Text numberOfLines={2} style={styles.cardMeta}>
+          {club.meetingRhythm ? `${club.meetingRhythm} · ` : ''}
+          {club.memberCount} member{club.memberCount === 1 ? '' : 's'} · {club.defaults.dictionary} · {club.defaults.minutesPerSide}+{club.defaults.overtimeMinutes} min
+          {club.defaults.vegasScoring ? <Text style={{ color: a.badgeText }}>{'  ·  Vegas'}</Text> : null}
+        </Text>
       </Pressable>
     );
   };
@@ -221,13 +180,7 @@ export function ClubsScreen({ navigation }: Props) {
       </View>
       <View style={styles.skeletonNote} />
       <View style={[styles.skeletonBar, { width: '86%', marginTop: 12 }]} />
-      <View style={styles.statBar}>
-        <View style={styles.statCell}><View style={[styles.skeletonBar, { width: 36 }]} /></View>
-        <View style={styles.statDivider} />
-        <View style={styles.statCell}><View style={[styles.skeletonBar, { width: 44 }]} /></View>
-        <View style={styles.statDivider} />
-        <View style={styles.statCell}><View style={[styles.skeletonBar, { width: 40 }]} /></View>
-      </View>
+      <View style={[styles.skeletonBar, { width: '46%', marginTop: 14 }]} />
     </View>
   );
 
@@ -240,14 +193,8 @@ export function ClubsScreen({ navigation }: Props) {
           {/* Masthead */}
           <View style={styles.masthead}>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <View style={styles.kickerRow}>
-                <View style={styles.kickerDot} />
-                <Text style={styles.kicker}>The clubhouse</Text>
-              </View>
               <Text style={styles.pageTitle}>Clubs</Text>
-              <Text style={styles.pageSub}>
-                A home for your Scrabble people — house rules, club nights, and a table that&apos;s yours.
-              </Text>
+              <Text style={styles.pageSub}>A room for your Scrabble people.</Text>
             </View>
             <KoalaButton
               label="New club"
@@ -261,7 +208,6 @@ export function ClubsScreen({ navigation }: Props) {
             <View style={styles.section}>
               <View style={styles.sectionHead}>
                 <Text style={styles.sectionTitle}>Your clubs</Text>
-                <View style={styles.countPill}><Text style={styles.countText}>{myClubs.length}</Text></View>
               </View>
               <View style={styles.stack}>
                 {myClubs.map((c) => clubCard(c, true))}
@@ -272,9 +218,6 @@ export function ClubsScreen({ navigation }: Props) {
           <View style={styles.section}>
             <View style={styles.sectionHead}>
               <Text style={styles.sectionTitle}>{user && myClubs.length > 0 ? 'Discover clubs' : 'Public clubs'}</Text>
-              {!loading && clubs.length > 0 ? (
-                <View style={styles.countPill}><Text style={styles.countText}>{clubs.length}</Text></View>
-              ) : null}
             </View>
 
             {!loading && clubs.length > 0 ? (
@@ -305,7 +248,7 @@ export function ClubsScreen({ navigation }: Props) {
                 <ClubhouseArt width={176} height={127} />
                 <Text style={styles.emptyTitle}>No clubs yet</Text>
                 <Text style={styles.emptySub}>
-                  Start one for your club night or friend group. A name, a motto and a few house rules is all it takes.
+                  Start one for your club night or friend group.
                 </Text>
                 <View style={styles.emptyCta}>
                   <KoalaButton
@@ -319,7 +262,7 @@ export function ClubsScreen({ navigation }: Props) {
             ) : filteredClubs.length === 0 ? (
               <View style={styles.emptyCard}>
                 <Text style={styles.emptyTitle}>No clubs match “{query.trim()}”</Text>
-                <Text style={styles.emptySub}>Try a club name, a city, or a word list like CSW24.</Text>
+                <Text style={styles.emptySub}>Try a club name or a city.</Text>
                 <Pressable onPress={() => setQuery('')} hitSlop={8} style={styles.emptyLinkWrap}>
                   <Text style={styles.emptyLink}>Clear search</Text>
                 </Pressable>
@@ -445,12 +388,9 @@ export function CreateClubScreen({ navigation }: CreateProps) {
     </Pressable>
   );
 
-  const toggleRow = (label: string, hint: string, checked: boolean, onToggle: () => void) => (
+  const toggleRow = (label: string, checked: boolean, onToggle: () => void) => (
     <Pressable style={styles.toggleRow} onPress={onToggle} accessibilityRole="switch" accessibilityState={{ checked }}>
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={styles.toggleLabel}>{label}</Text>
-        <Text style={styles.toggleHint}>{hint}</Text>
-      </View>
+      <Text style={[styles.toggleLabel, { flex: 1, minWidth: 0 }]}>{label}</Text>
       <View style={[styles.switchTrack, checked && styles.switchTrackOn]}>
         <View style={[styles.switchKnob, checked && styles.switchKnobOn]} />
       </View>
@@ -472,17 +412,11 @@ export function CreateClubScreen({ navigation }: CreateProps) {
               <Text style={styles.backPillText}>Clubs</Text>
             </Pressable>
 
-            <View style={styles.kickerRow}>
-              <View style={styles.kickerDot} />
-              <Text style={styles.kicker}>Start a clubhouse</Text>
-            </View>
             <Text style={styles.pageTitle}>Create a club</Text>
-            <Text style={styles.pageSub}>
-              A permanent room for your club night, team, or friend group. Give it a name your members will be proud of.
-            </Text>
+            <Text style={styles.pageSub}>A room for your club night, team, or friend group.</Text>
 
             {/* Live preview */}
-            <Text style={styles.previewLabel}>Live preview</Text>
+            <Text style={styles.previewLabel}>Preview</Text>
             <View style={[styles.previewCard, { borderColor: accentMeta.ring }]}>
               <View style={styles.clubCardTop}>
                 <View style={[styles.previewCrest, { backgroundColor: accentMeta.soft, borderColor: accentMeta.ring }]}>
@@ -503,32 +437,9 @@ export function CreateClubScreen({ navigation }: CreateProps) {
                   {motto.trim() || 'Play sharp. Play fair.'}
                 </Text>
               </View>
-              {meetingRhythm.trim() ? (
-                <View style={styles.tagRow}>
-                  <View style={styles.tag}>
-                    <ClockTileIcon size={12} color={colors.muted2} />
-                    <Text style={styles.tagText}>{meetingRhythm.trim()}</Text>
-                  </View>
-                </View>
-              ) : null}
-              <View style={styles.statBar}>
-                <View style={styles.statCell}>
-                  <Text style={styles.statValue}>1</Text>
-                  <Text style={styles.statLabel}>member</Text>
-                </View>
-                <View style={styles.statDivider} />
-                <View style={styles.statCell}>
-                  <Text style={styles.statValue}>{dictionary}</Text>
-                  <Text style={styles.statLabel}>word list</Text>
-                </View>
-                <View style={styles.statDivider} />
-                <View style={styles.statCell}>
-                  <Text style={styles.statValue}>
-                    {minutesPerSide || '0'}<Text style={styles.statValueUnit}> +{overtimeMinutes || '0'}</Text>
-                  </Text>
-                  <Text style={styles.statLabel}>minutes</Text>
-                </View>
-              </View>
+              <Text style={styles.cardMeta}>
+                {meetingRhythm.trim() ? `${meetingRhythm.trim()} · ` : ''}1 member · {dictionary} · {minutesPerSide || '0'}+{overtimeMinutes || '0'} min
+              </Text>
             </View>
 
             {/* The basics */}
@@ -648,8 +559,8 @@ export function CreateClubScreen({ navigation }: CreateProps) {
               </View>
 
               <View style={styles.toggleList}>
-                {toggleRow('Rated games', 'Club results count toward ratings', rated, () => setRated((v) => !v))}
-                {toggleRow('Vegas scoring', 'Allow staked Vegas tables in the club', vegasScoring, () => setVegasScoring((v) => !v))}
+                {toggleRow('Rated games', rated, () => setRated((v) => !v))}
+                {toggleRow('Vegas scoring', vegasScoring, () => setVegasScoring((v) => !v))}
               </View>
             </View>
 
@@ -664,9 +575,6 @@ export function CreateClubScreen({ navigation }: CreateProps) {
                 loading={busy}
                 disabled={busy}
               />
-              <Text style={styles.submitNote}>
-                You&apos;ll be the club owner. You can add a crest after creating it.
-              </Text>
             </View>
           </View>
         </ScrollView>
@@ -683,9 +591,6 @@ function makeStyles(colors: ThemeColors) {
 
   // ---- Masthead ----
   masthead: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 18 },
-  kickerRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
-  kickerDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.gold },
-  kicker: { color: colors.ink3, fontSize: 13, fontFamily: fonts.bold, letterSpacing: 0.1 },
   pageTitle: { color: colors.ink, fontSize: 30, fontFamily: fonts.extraBold, letterSpacing: -0.7, lineHeight: 35 },
   pageSub: { color: colors.muted, fontSize: 13, fontFamily: fonts.regular, lineHeight: 19, marginTop: 6, maxWidth: 310 },
   newClubBtn: { width: 110, marginTop: 2 },
@@ -694,8 +599,6 @@ function makeStyles(colors: ThemeColors) {
   section: { marginBottom: 26 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10, paddingHorizontal: 2 },
   sectionTitle: { color: colors.ink, fontSize: 18, fontFamily: fonts.bold, letterSpacing: -0.3 },
-  countPill: { borderRadius: 999, backgroundColor: colors.wash, paddingHorizontal: 8, paddingVertical: 2 },
-  countText: { color: colors.muted2, fontSize: 11, fontFamily: fonts.bold, fontVariant: ['tabular-nums'] },
   stack: { gap: 12 },
 
   // ---- Search ----
@@ -716,12 +619,10 @@ function makeStyles(colors: ThemeColors) {
   clubNameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   clubName: { color: colors.ink, fontSize: 17, fontFamily: fonts.extraBold, letterSpacing: -0.25, flexShrink: 1 },
   clubOwner: { color: colors.muted, fontSize: 12, fontFamily: fonts.medium, marginTop: 2 },
-  statusPill: {
-    flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999,
-    paddingHorizontal: 8, paddingVertical: 3, flexShrink: 0,
-  },
+  joinedMark: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 0 },
+  joinedText: { fontSize: 11, fontFamily: fonts.bold },
+  cardMeta: { color: colors.muted, fontSize: 12, fontFamily: fonts.regular, lineHeight: 17, marginTop: 10, fontVariant: ['tabular-nums'] },
   statusDot: { width: 5, height: 5, borderRadius: 2.5 },
-  statusPillText: { fontSize: 10.5, fontFamily: fonts.extraBold, letterSpacing: 0.2 },
 
   // Cream motto note (shared with Create preview)
   mottoNote: {
@@ -740,23 +641,8 @@ function makeStyles(colors: ThemeColors) {
   clubDesc: { color: colors.muted, fontSize: 12.5, fontFamily: fonts.regular, lineHeight: 18.5, marginTop: 10 },
   clubDescFallback: { color: colors.muted2, fontSize: 12.5, fontFamily: fonts.regular, marginTop: 10 },
 
-  tagRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, marginTop: 10 },
-  tag: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  tagText: { color: colors.muted2, fontSize: 11.5, fontFamily: fonts.medium },
-  vegasTag: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
-  vegasTagText: { fontSize: 10, fontFamily: fonts.extraBold, letterSpacing: 0.4 },
 
   // Stat strip (shared with Create preview)
-  statBar: {
-    flexDirection: 'row', alignItems: 'stretch', marginTop: 14,
-    borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.rail,
-    paddingVertical: 9,
-  },
-  statCell: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
-  statDivider: { width: 1, backgroundColor: colors.line, marginVertical: 2 },
-  statValue: { color: colors.ink, fontSize: 14.5, fontFamily: fonts.extraBold, fontVariant: ['tabular-nums'], letterSpacing: -0.2 },
-  statValueUnit: { color: colors.muted, fontSize: 11, fontFamily: fonts.bold },
-  statLabel: { color: colors.muted2, fontSize: 10.5, fontFamily: fonts.medium, marginTop: 1 },
 
   // ---- Empty states ----
   emptyCard: {
@@ -851,7 +737,6 @@ function makeStyles(colors: ThemeColors) {
     borderColor: colors.line, backgroundColor: colors.rail, paddingHorizontal: 12, paddingVertical: 11,
   },
   toggleLabel: { color: colors.ink, fontSize: 13, fontFamily: fonts.bold },
-  toggleHint: { color: colors.muted, fontSize: 11, fontFamily: fonts.regular, lineHeight: 15, marginTop: 2 },
   switchTrack: {
     width: 42, height: 26, borderRadius: 13, backgroundColor: colors.surface3, borderWidth: 1,
     borderColor: colors.lineStrong, padding: 2, justifyContent: 'center',
@@ -869,6 +754,5 @@ function makeStyles(colors: ThemeColors) {
   },
   errorBoxText: { color: colors.crimsonInk, fontSize: 13, fontFamily: fonts.regular, lineHeight: 19 },
   submitBlock: { marginTop: 18, gap: 10 },
-  submitNote: { color: colors.muted, fontSize: 12, fontFamily: fonts.regular, lineHeight: 17, textAlign: 'center' },
   });
 }

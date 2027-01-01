@@ -532,14 +532,7 @@ export function ProfileScreen({ navigation }: Props) {
                 <View style={styles.followTopRow}>
                   <View style={[styles.statusDot, { backgroundColor: activityTone.dot }]} />
                   <Text style={[styles.followStatus, { color: activityTone.text }]}>
-                    {activityInfo.label.toUpperCase()}
-                  </Text>
-                  <Text style={styles.followNote}>
-                    {activityInfo.tone === 'watching'
-                      ? 'Spectating live'
-                      : followGame.status === 'waiting'
-                        ? 'Table open'
-                        : 'Follow the board live'}
+                    {activityInfo.label}
                   </Text>
                 </View>
                 <View style={styles.gameSummaryBox}>
@@ -555,9 +548,6 @@ export function ProfileScreen({ navigation }: Props) {
                           <PlayerAvatar src={seat.avatarUrl} name={seat.name} size={20} />
                           <Text numberOfLines={1} style={[styles.seatName, { color: isMe ? colors.ink : colors.ink2 }]}>{seat.name}</Text>
                           <CountryFlag code={seat.countryCode} size={11} />
-                          {seat.isBot ? (
-                            <View style={styles.botPill}><Text style={styles.botPillText}>bot</Text></View>
-                          ) : null}
                           {onTurn ? <View style={styles.turnDot} /> : null}
                         </View>
                         <Text style={styles.seatScore}>{seat.score}</Text>
@@ -596,7 +586,6 @@ export function ProfileScreen({ navigation }: Props) {
             <View style={styles.section}>
               <View style={styles.sectionHead}>
                 <Text style={styles.sectionTitle}>Game ratings</Text>
-                <View style={styles.livePill}><Text style={styles.livePillText}>Live</Text></View>
               </View>
               {RATING_BUCKETS.map((bucketMeta) => {
                 const bucket = stats?.bucketStats?.[bucketMeta.key];
@@ -637,7 +626,6 @@ export function ProfileScreen({ navigation }: Props) {
               <View style={styles.plainCardHead}>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={styles.plainCardTitle}>Trophies</Text>
-                  <Text style={styles.plainCardSub}>Tournament placements. Your highest trophy sits beside your name at the board.</Text>
                 </View>
                 <Text style={styles.plainCardCount}>{trophyEntries.length} earned</Text>
               </View>
@@ -676,9 +664,7 @@ export function ProfileScreen({ navigation }: Props) {
                 </View>
               ) : history.length === 0 ? (
                 <View style={styles.emptyHistory}>
-                  <Text style={styles.emptyHistoryText}>
-                    No finished games yet. Once a game ends it will appear here so you can reopen the board and review it move by move.
-                  </Text>
+                  <Text style={styles.emptyHistoryText}>No finished games yet.</Text>
                   <Pressable style={({ pressed }) => [styles.amberBtnHistory, pressed && styles.btnPressed2]} onPress={goPlay}>
                     <Text style={styles.amberBtnHistoryText}>Play a game</Text>
                   </Pressable>
@@ -887,9 +873,6 @@ export function BadgesPanelMobile({ achievements, signals }: { achievements: Use
       <View style={styles.badgesHead}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={styles.plainCardTitle}>Badges</Text>
-          <Text style={styles.badgesSub}>
-            Milestones and habits, from your first bingo to a thousand games. Trophies are placements; badges are everything else.
-          </Text>
         </View>
         <Text style={styles.badgesCount}>{earnedCount} of {catalog.length}</Text>
       </View>

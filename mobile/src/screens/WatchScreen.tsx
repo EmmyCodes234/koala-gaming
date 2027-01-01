@@ -110,7 +110,6 @@ export function WatchScreen({ navigation }: Props) {
           {/* PageHeader (web WatchClient) */}
           <View style={styles.pageHeader}>
             <Text style={styles.pageTitle}>Watch live</Text>
-            <Text style={styles.pageSub}>Open any board to follow every move in real time.</Text>
             <View style={styles.headerActions}>
               <Pressable onPress={() => navigation.navigate('ImportAnalyze')} hitSlop={8} style={styles.headerTextLink}>
                 <Text style={styles.headerTextLinkText}>Import .gcg</Text>
@@ -159,9 +158,7 @@ export function WatchScreen({ navigation }: Props) {
               <Text style={styles.emptyTitle}>
                 {filter === 'human' ? 'No human tables are live' : 'No live games right now'}
               </Text>
-              <Text style={styles.emptySub}>
-                Start a match and this page will pick it up automatically — no refresh needed.
-              </Text>
+              <Text style={styles.emptySub}>Start a match and it will show up here.</Text>
               <View style={styles.emptyBtns}>
                 <Pressable style={({ pressed }) => [styles.emptyAmber, pressed && styles.btnPressed2]} onPress={goPlay}>
                   <Text style={styles.emptyAmberText}>Start a game</Text>

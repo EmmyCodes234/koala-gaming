@@ -251,9 +251,7 @@ export function RanksScreen({ navigation }: Props) {
             <Text style={styles.backLink}>← Back</Text>
           </Pressable>
           <Text style={styles.pageTitle}>Ranks</Text>
-          <Text style={styles.pageSub}>
-            The clubhouse table, sorted by live ratings. Recently active members only — quiet accounts fall off the board until their next game.
-          </Text>
+          <Text style={styles.pageSub}>Sorted by live ratings.</Text>
 
           {/* Category chips row (scope is always "club"). */}
           <ScrollView
