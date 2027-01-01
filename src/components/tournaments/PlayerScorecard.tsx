@@ -86,7 +86,7 @@ export function PlayerScorecard({
     scoredRounds.length > 0
       ? scoredRounds.reduce((s, r) => s + (r.oppScore ?? 0), 0) / scoredRounds.length
       : null;
-  const record = `${entry.wins}–${entry.losses}${entry.draws > 0 ? `–${entry.draws}` : ""}`;
+  const record = `${entry.wins}-${entry.losses}${entry.draws > 0 ? `-${entry.draws}` : ""}`;
 
   const stats = [
     { label: "Rank", value: formatStandingRank(row.rank, row.tied), valueClass: "" },
@@ -98,7 +98,7 @@ export function PlayerScorecard({
       valueClass:
         entry.spread > 0 ? "text-emerald-ink" : entry.spread < 0 ? "text-crimson-ink" : "",
     },
-    { label: "High game", value: entry.highGame ? String(entry.highGame) : "—", valueClass: "" },
+    { label: "High game", value: entry.highGame ? String(entry.highGame) : ", ", valueClass: "" },
   ];
 
   return (
@@ -188,7 +188,7 @@ export function PlayerScorecard({
                   {r.opponentHandle ? (
                     `@${r.opponentHandle}`
                   ) : (
-                    <span className="font-medium text-muted-2">—</span>
+                    <span className="font-medium text-muted-2">, </span>
                   )}
                 </span>
                 <span className="justify-self-center">
@@ -197,7 +197,7 @@ export function PlayerScorecard({
                 <span className="text-right text-[12.5px] whitespace-nowrap tabular-nums text-ink-2 sm:text-[13px]">
                   {margin !== null ? (
                     <>
-                      {r.myScore}–{r.oppScore}{" "}
+                      {r.myScore}-{r.oppScore}{" "}
                       <span
                         className={
                           margin > 0
@@ -211,7 +211,7 @@ export function PlayerScorecard({
                       </span>
                     </>
                   ) : (
-                    <span className="text-muted-2">—</span>
+                    <span className="text-muted-2">, </span>
                   )}
                 </span>
                 <span
@@ -225,7 +225,7 @@ export function PlayerScorecard({
                       : "text-muted-2"
                   }`}
                 >
-                  {r.result ? formatSpread(r.spreadAfter) : "—"}
+                  {r.result ? formatSpread(r.spreadAfter) : ", "}
                 </span>
                 <span className="hidden text-right text-[13px] font-bold tabular-nums text-ink sm:block">
                   {fmtPoints(r.pointsAfter)}

@@ -9,7 +9,7 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://koalas.lol";
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "Koala. — The easiest way to play Scrabble online",
+    default: "Koala. The easiest way to play Scrabble online",
     template: "%s · Koala.",
   },
   description:
@@ -22,14 +22,14 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     siteName: "Koala.",
-    title: "Koala. — The easiest way to play Scrabble online",
+    title: "Koala. The easiest way to play Scrabble online",
     description:
       "Play fast word games against friends or smart Koala bots, watch live matches with crowd chat, and climb the board.",
     url: siteUrl,
   },
   twitter: {
     card: "summary_large_image",
-    title: "Koala. — The easiest way to play Scrabble online",
+    title: "Koala. The easiest way to play Scrabble online",
     description:
       "Play fast word games against friends or smart Koala bots, watch live matches with crowd chat, and climb the board.",
   },

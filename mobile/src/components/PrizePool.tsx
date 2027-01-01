@@ -49,7 +49,7 @@ export function PrizePoolCard({
       <Text style={styles.poolDesc}>
         {isFinal || (capacity > 0 && playerCount >= capacity)
           ? `${fmtMoney(prizes.baseAmountNgn)} + ${fmtMoney(prizes.perPlayerAmountNgn)} per player · paid to ${ordinal(prizes.places.length)}`
-          : `Grows by ${fmtMoney(prizes.perPlayerAmountNgn)} for every player who enters${capacity > 0 ? ` — up to ${fmtMoney(prizePoolForPlayers(prizes, capacity))} at a full house of ${capacity}` : ''}. Paid to ${ordinal(prizes.places.length)}.`}
+          : `Grows by ${fmtMoney(prizes.perPlayerAmountNgn)} for every player who enters${capacity > 0 ? `, up to ${fmtMoney(prizePoolForPlayers(prizes, capacity))} at a full house of ${capacity}` : ''}. Paid to ${ordinal(prizes.places.length)}.`}
       </Text>
 
       <View style={{ marginTop: 12, gap: 6 }}>
@@ -133,7 +133,7 @@ function PrizeBreakdownSheet({
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <Text numberOfLines={1} style={styles.awardHandle}>@{a.handle}</Text>
                       {a.placesCovered.length > 1 ? (
-                        <Text style={styles.awardTie}>tied {ordinal(a.placesCovered[0])}–{ordinal(a.placesCovered[a.placesCovered.length - 1])} · split</Text>
+                        <Text style={styles.awardTie}>tied {ordinal(a.placesCovered[0])}-{ordinal(a.placesCovered[a.placesCovered.length - 1])} · split</Text>
                       ) : null}
                     </View>
                     <Text style={styles.awardAmount}>{fmtMoney(a.amountNgn)}</Text>

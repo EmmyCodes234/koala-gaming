@@ -121,7 +121,7 @@ export function buildWelcomeEmail(params: {
   const playUrl = `${baseUrl}/play`;
 
   const html = renderEmailShell({
-    preheader: `Glad you're here, @${params.handle} — Emmanuel`,
+    preheader: `Glad you're here, @${params.handle}, Emmanuel`,
     bannerPath: "/email/banner-welcome.png",
     bannerAlt: "Koala clubroom welcome banner",
     headline: `Hey ${firstName}, welcome to Koala!`,
@@ -133,17 +133,17 @@ export function buildWelcomeEmail(params: {
         Your handle <strong>@${escapeHtml(params.handle)}</strong> is all set, and your starting club rating of <strong>1500</strong> is ready across every speed. Whether you want a quick match with friends, practice against one of our four bots, or just watching live boards with crowd chat, jump right in.
       </p>
       <p style="margin:0;">
-        If you ever spot something off or have an idea to make Koala better, just hit reply — I actually read these.
+        If you ever spot something off or have an idea to make Koala better, just hit reply, I actually read these.
       </p>
       <p style="margin:16px 0 0 0;font-weight:700;color:#141413;">
-        — Emmanuel Enyi<br />
+Emmanuel Enyi<br />
         <span style="font-weight:500;color:#6E6A61;font-size:13px;">Founder, Koala</span>
       </p>
     `,
     ctaLabel: "Jump onto a board",
     ctaUrl: playUrl,
     ctaTone: "gold",
-    footnote: "Thanks for joining early — see you in the clubroom.",
+    footnote: "Thanks for joining early, see you in the clubroom.",
   });
 
   const text = [
@@ -154,9 +154,9 @@ export function buildWelcomeEmail(params: {
     `Your handle @${params.handle} is all set, with a starting rating of 1500.`,
     `Jump onto a board: ${playUrl}`,
     "",
-    "If you ever spot something off or have an idea, just hit reply — I actually read these.",
+    "If you ever spot something off or have an idea, just hit reply, I actually read these.",
     "",
-    "— Emmanuel Enyi",
+    ", Emmanuel Enyi",
     "Founder, Koala (koalas.lol)",
   ].join("\n");
 
@@ -191,7 +191,7 @@ export function buildPasswordResetEmail(params: {
     ctaUrl: params.resetUrl,
     ctaTone: "blue",
     footnote:
-      "Didn't ask for a password reset? You can safely ignore this email — your password has not changed.",
+      "Didn't ask for a password reset? You can safely ignore this email, your password has not changed.",
   });
 
   const text = [
@@ -203,7 +203,7 @@ export function buildPasswordResetEmail(params: {
     "",
     "If you didn't ask for this, you can safely ignore this email.",
     "",
-    "— Koala (koalas.lol)",
+    ", Koala (koalas.lol)",
   ].join("\n");
 
   return {
@@ -252,7 +252,7 @@ export function buildDirectChallengeEmail(params: {
     "",
     `View and accept on the seeks page: ${seeksUrl}`,
     "",
-    "— Koala (koalas.lol)",
+    ", Koala (koalas.lol)",
   ].join("\n");
 
   return {
@@ -318,7 +318,7 @@ export function buildSecurityAlertEmail(params: {
     "",
     "If you didn't make this change, reset your password right away.",
     "",
-    "— Koala (koalas.lol)",
+    ", Koala (koalas.lol)",
   ].join("\n");
 
   return {
@@ -372,7 +372,7 @@ export function buildRematchEmail(params: {
     "",
     `Join the rematch board: ${joinUrl}`,
     "",
-    "— Koala (koalas.lol)",
+    ", Koala (koalas.lol)",
   ].join("\n");
 
   return {
@@ -653,12 +653,12 @@ export function buildTournamentStartReminderEmail(params: {
   const subject = soon
     ? `Starting soon: ${params.details.tournamentName}`
     : `Coming up: ${params.details.tournamentName}`;
-  const headline = soon ? "Starting soon — see you there" : "Coming up soon";
+  const headline = soon ? "Starting soon, see you there" : "Coming up soon";
 
   const html = renderEmailShell({
     preheader: soon
-      ? `${params.details.tournamentName} starts soon — ${when}.`
-      : `${params.details.tournamentName} is coming up — ${when}.`,
+      ? `${params.details.tournamentName} starts soon, ${when}.`
+      : `${params.details.tournamentName} is coming up, ${when}.`,
     bannerPath: "/email/banner-tournament.png",
     bannerAlt: "Koala tournament banner",
     headline,
@@ -668,7 +668,7 @@ export function buildTournamentStartReminderEmail(params: {
       </p>
       ${tournamentDetailsBlock(params.details)}
       <p style="margin:0;">
-        Be signed in and in the room a few minutes early — pairings appear there once the director publishes the first round.
+        Be signed in and in the room a few minutes early, pairings appear there once the director publishes the first round.
       </p>
     `,
     ctaLabel: "Go to tournament room",
@@ -689,7 +689,7 @@ export function buildTournamentStartReminderEmail(params: {
     "",
     `Go to tournament room: ${roomUrl}`,
     "",
-    "— Koala (koalas.lol)",
+    ", Koala (koalas.lol)",
   ].join("\n");
 
   return { subject, html, text };
@@ -725,7 +725,7 @@ export function buildPatronThankYouEmail(params: {
         Merry Christmas, and thank you. For the money, yes. But mostly for believing a small team could build the Scrabble room players deserve, and then helping us do it.
       </p>
       <p style="margin:16px 0 0 0;font-weight:700;color:#141413;">
-        — Emmanuel<br />
+Emmanuel<br />
         <span style="font-weight:500;color:#6E6A61;font-size:13px;">Founder, Koala</span>
       </p>
     `,
@@ -750,7 +750,7 @@ export function buildPatronThankYouEmail(params: {
     "",
     `Back to the board: ${playUrl}`,
     "",
-    "— Emmanuel",
+    ", Emmanuel",
     "Founder, Koala (koalas.lol)",
   ].join("\n");
 
@@ -852,7 +852,7 @@ export function buildWeeklyDigestEmail(params: {
       Hey ${escapeHtml(firstName)},
     </p>
     <p style="margin:0 0 16px 0;text-align:left;">
-      Busy week on Koala. We basically lived in the editor so you could have faster arena games, a proper endgame trainer, and a theme that won&apos;t burn your retinas at noon. No fluff — here&apos;s what just went live.
+      Busy week on Koala. We basically lived in the editor so you could have faster arena games, a proper endgame trainer, and a theme that won&apos;t burn your retinas at noon. No fluff, here&apos;s what just went live.
     </p>
 
     <!-- Since Launch Milestone Strip -->
@@ -890,7 +890,7 @@ export function buildWeeklyDigestEmail(params: {
         Play <strong>Dozey, Bramble, Gumleaf or Dropbear</strong> at any hour, or step up to Santa while his twelve doors are open. Every bot result is a real board, not a script.
       </p>
       <p style="margin:0;font-size:14px;line-height:1.55;color:#3D3A34;text-align:left;">
-        We also built <strong>The Forge</strong> — playable endgame drills against Ackee that animate the winning line after every attempt, plus a daily challenge.
+        We also built <strong>The Forge</strong>, playable endgame drills against Ackee that animate the winning line after every attempt, plus a daily challenge.
       </p>
     </div>
 
@@ -920,21 +920,21 @@ export function buildWeeklyDigestEmail(params: {
       Top 3 on Koala last week
     </div>
     <p style="margin:0 0 12px 0;font-size:13.5px;color:#55524B;text-align:left;">
-      299 player matches completed across the clubroom — tip your hat to last week&apos;s top scorers:
+      299 player matches completed across the clubroom, tip your hat to last week&apos;s top scorers:
     </p>
     <div style="margin:0 0 16px 0;background-color:#FAF8F3;border:1px solid #EFECE4;border-radius:12px;">
       ${spotlightRowsHtml}
     </div>
 
     <p style="margin:8px 0 0 0;font-size:14px;">
-      See something annoying or have a feature wish? Just hit reply — I read every message.<br/><br/>
+      See something annoying or have a feature wish? Just hit reply, I read every message.<br/><br/>
       <strong style="color:#141413;">Emmanuel Enyi</strong><br/>
       <span style="color:#6E6A61;font-size:13px;">Founder, Koala</span>
     </p>
   `;
 
   const html = renderEmailShell({
-    preheader: "House bots, Light Mode, Ackee 5-ply reports & last week's Top 3 players — Emmanuel",
+    preheader: "House bots, Light Mode, Ackee 5-ply reports & last week's Top 3 players, Emmanuel",
     bannerPath: "/email/banner-weekly.png",
     bannerAlt: "Koala weekly dispatch banner",
     headline: "What we shipped this week",
@@ -963,7 +963,7 @@ export function buildWeeklyDigestEmail(params: {
     "",
     "Top 3 Players Last Week (299 completed matches):",
     ...players.map(
-      (p) => `#${p.rank} ${p.name} (@${p.handle}) — ${p.wins} wins · ${p.summary} · Best: ${p.bestWord}`,
+      (p) => `#${p.rank} ${p.name} (@${p.handle}), ${p.wins} wins · ${p.summary} · Best: ${p.bestWord}`,
     ),
     "",
     `Jump onto a board: ${playUrl}`,

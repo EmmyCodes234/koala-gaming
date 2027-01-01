@@ -175,7 +175,7 @@ export function ResultSheetModal({
                 <div className="rounded-[10px] border border-crimson/35 bg-crimson/10 p-3 text-[12.5px] text-crimson-ink">
                   Flagged by @{table.dispute.byHandle}:{" "}
                   {table.dispute.category.replace("_", " ")}
-                  {table.dispute.note ? ` — "${table.dispute.note}"` : ""}
+                  {table.dispute.note ? `, "${table.dispute.note}"` : ""}
                 </div>
               )}
 

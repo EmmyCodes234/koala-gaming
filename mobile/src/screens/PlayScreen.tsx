@@ -76,7 +76,7 @@ function Flair({ player, size = 16, showPatron = false }: { player: { isFounding
   );
 }
 
-// Seasonal strip (web SantaCard): only through the Dec 1–25 event window.
+// Seasonal strip (web SantaCard): only through the Dec 1-25 event window.
 function SantaStrip({ navigation }: { navigation: any }) {
   const colors = useKoalaColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -378,7 +378,7 @@ export function PlayScreen({ navigation, route }: Props) {
       setSeekSheetOpen(false);
       setSeekNotice(targetHandle
         ? `Direct challenge sent to @${targetHandle.replace(/^@/, '')}.`
-        : 'Your seek is live — anyone online can join.');
+        : 'Your seek is live, anyone online can join.');
       void loadAll();
     } catch (e: any) {
       setSheetError(e?.message || 'Could not publish this table.');
@@ -556,7 +556,7 @@ export function PlayScreen({ navigation, route }: Props) {
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View style={styles.column}>
 
-          {/* Masthead — greeting-first header with your rating as a tactile ivory tile */}
+          {/* Masthead, greeting-first header with your rating as a tactile ivory tile */}
           <View style={styles.masthead}>
             <View style={{ flex: 1, minWidth: 0 }}>
               {user ? (
@@ -624,7 +624,7 @@ export function PlayScreen({ navigation, route }: Props) {
             </View>
           ) : null}
 
-          {/* The match desk — our signature: pick a time tile off the rack */}
+          {/* The match desk, our signature: pick a time tile off the rack */}
           <View style={styles.deskCard}>
             <LinearGradient
               colors={[colors.surface2, colors.surface] as unknown as [string, string]}
@@ -677,7 +677,7 @@ export function PlayScreen({ navigation, route }: Props) {
             </LinearGradient>
           </View>
 
-          {/* Ways to play — feature + tile bento in our card language */}
+          {/* Ways to play, feature + tile bento in our card language */}
           <View style={styles.sectionBlock}>
             <View style={styles.sectionHead}>
               <Text style={styles.sectionTitle}>Ways to play</Text>
@@ -813,7 +813,7 @@ export function PlayScreen({ navigation, route }: Props) {
                           <CountryFlag code={g.playerTwo.countryCode} size={12} />
                         </View>
                         <Text numberOfLines={1} style={styles.rowSub}>
-                          {g.dictionary} · {g.playerOne.score}–{g.playerTwo.score} · {g.minutesPerSide}m
+                          {g.dictionary} · {g.playerOne.score}-{g.playerTwo.score} · {g.minutesPerSide}m
                         </Text>
                       </View>
                     </View>
@@ -1066,7 +1066,7 @@ export function PlayScreen({ navigation, route }: Props) {
         </View>
       </ScrollView>
 
-      {/* Quick match settings — mirrors the bots settings sheet */}
+      {/* Quick match settings, mirrors the bots settings sheet */}
       <Modal
         visible={quickSettingsOpen}
         transparent
@@ -1196,7 +1196,7 @@ export function PlayScreen({ navigation, route }: Props) {
               {[
                 'Treat others how you want to be treated',
                 'No help from players, apps, or engines in live rated games',
-                'Finish every game — no quitting or stalling',
+                'Finish every game, no quitting or stalling',
               ].map((rule, i) => (
                 <View key={rule} style={styles.ruleRow}>
                   <View style={styles.ruleNum}><Text style={styles.ruleNumText}>{i + 1}</Text></View>
@@ -1240,7 +1240,7 @@ export function PlayScreen({ navigation, route }: Props) {
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>Become a Koala Patron</Text>
             <Text style={styles.modalSub}>
-              Patrons get a badge and our thanks — nothing that changes the game. Gifts keep Koala running and free to play.
+              Patrons get a badge and our thanks, nothing that changes the game. Gifts keep Koala running and free to play.
             </Text>
             <ScrollView style={{ maxHeight: 320, marginTop: 12 }} showsVerticalScrollIndicator={false}>
               {PATRON_TIERS.map((tier) => (

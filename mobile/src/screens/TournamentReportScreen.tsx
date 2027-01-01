@@ -251,7 +251,7 @@ export function TournamentReportScreen({ navigation, route }: Props) {
                   : ''}
               </Text>
               <Text style={styles.panelNote}>
-                Files download with the same names as web — save them via the share sheet, or copy the club summary below.
+                Files download with the same names as web, save them via the share sheet, or copy the club summary below.
               </Text>
               {exportData.preflight.changedSinceLastExport ? (
                 <Text style={styles.changedWarn}>Results changed since your last export. Send again?</Text>
@@ -297,14 +297,14 @@ export function TournamentReportScreen({ navigation, route }: Props) {
                     {(exportData.tshFiles?.length ?? 0) > 1
                       ? `Download TSH archive (${exportData.tshFiles!.length} divisions)`
                       : 'Download TSH file'}
-                    {copiedLabel === 'tsh' ? ' — saved!' : ''}
+                    {copiedLabel === 'tsh' ? ', saved!' : ''}
                   </Text>
                 </Pressable>
                 <Pressable style={[styles.destBtn, busy && styles.btnBusy]} disabled={busy} onPress={() => void sendDestination('tou')}>
-                  <Text style={styles.destBtnText}>Download TOU file{copiedLabel === 'tou' ? ' — saved!' : ''}</Text>
+                  <Text style={styles.destBtnText}>Download TOU file{copiedLabel === 'tou' ? ', saved!' : ''}</Text>
                 </Pressable>
                 <Pressable style={[styles.destBtn, busy && styles.btnBusy]} disabled={busy} onPress={() => void sendDestination('csv')}>
-                  <Text style={styles.destBtnText}>Download CSV{copiedLabel === 'csv' ? ' — saved!' : ''}</Text>
+                  <Text style={styles.destBtnText}>Download CSV{copiedLabel === 'csv' ? ', saved!' : ''}</Text>
                 </Pressable>
                 <Pressable style={[styles.destBtn, busy && styles.btnBusy]} disabled={busy} onPress={() => void sendDestination('summary')}>
                   <Text style={styles.destBtnText}>{copiedSummary ? 'Summary copied!' : 'Copy club summary'}</Text>
@@ -323,7 +323,7 @@ export function TournamentReportScreen({ navigation, route }: Props) {
                         onPress={() => void sendTshDivision(file)}
                       >
                         <Text style={styles.divFileText}>
-                          {file.divisionName} · {file.filename}{copiedLabel === file.filename ? ' — saved!' : ''}
+                          {file.divisionName} · {file.filename}{copiedLabel === file.filename ? ', saved!' : ''}
                         </Text>
                       </Pressable>
                     ))}
@@ -336,7 +336,7 @@ export function TournamentReportScreen({ navigation, route }: Props) {
           {t.status === 'final' && t.provisionalUntil ? (
             <View style={styles.provisionalBox}>
               <Text style={styles.provisionalText}>
-                Provisional results — 24-hour correction window closes{' '}
+                Provisional results, 24-hour correction window closes{' '}
                 {new Date(t.provisionalUntil).toLocaleString()}.
               </Text>
             </View>
@@ -356,7 +356,7 @@ export function TournamentReportScreen({ navigation, route }: Props) {
                       <View style={styles.rowsHead}>
                         <Text style={styles.rowsHeadText}>Player</Text>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-                          <Text style={styles.rowsHeadText}>W–L</Text>
+                          <Text style={styles.rowsHeadText}>W-L</Text>
                           <Text style={[styles.rowsHeadText, { width: 64, textAlign: 'right' }]}>Spread</Text>
                         </View>
                       </View>
@@ -368,7 +368,7 @@ export function TournamentReportScreen({ navigation, route }: Props) {
                           </View>
                           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
                             <Text style={styles.standingWL}>
-                              {row.entry.wins}–{row.entry.losses}{row.entry.draws > 0 ? `–${row.entry.draws}` : ''}
+                              {row.entry.wins}-{row.entry.losses}{row.entry.draws > 0 ? `-${row.entry.draws}` : ''}
                             </Text>
                             <Text style={[styles.standingSpread, { width: 64, textAlign: 'right' }]}>{formatSpread(row.entry.spread)}</Text>
                           </View>
@@ -398,7 +398,7 @@ export function TournamentReportScreen({ navigation, route }: Props) {
                         <Text style={styles.slipText}>
                           {tbl.isBye
                             ? `@${s1?.handle ?? 'player'} (bye)`
-                            : `@${s1?.handle ?? 'p1'} ${slip.p1Score}–${slip.p2Score} @${s2?.handle ?? 'p2'}`}
+                            : `@${s1?.handle ?? 'p1'} ${slip.p1Score}-${slip.p2Score} @${s2?.handle ?? 'p2'}`}
                         </Text>
                       </View>
                       <Text style={styles.slipMeta}>{slip.endReason}</Text>

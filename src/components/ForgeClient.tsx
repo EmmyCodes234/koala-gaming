@@ -814,7 +814,7 @@ export function ForgeClient({
     const text = [
       `Koala Forge #${game.puzzleNumber} · ${game.difficulty.label}`,
       won ? "Played the winning sequence." : "Ackee held the line.",
-      `You ${game.youScore} — ${game.themScore} Ackee`,
+      `You ${game.youScore}, ${game.themScore} Ackee`,
       "https://koalas.lol/daily",
     ].join("\n");
     try {
@@ -966,7 +966,7 @@ export function ForgeClient({
           <div className="rounded-[16px] border border-line bg-surface p-6 text-center">
             <p className="text-sm font-bold text-ink">No missed plays queued yet</p>
             <p className="mt-1.5 text-xs text-muted">
-              Finish any game against a player or Koala bot and click Analyze — Koach will drop your biggest missed bingos and turning points straight into this deck.
+              Finish any game against a player or Koala bot and click Analyze, Koach will drop your biggest missed bingos and turning points straight into this deck.
             </p>
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
               <Link
@@ -1042,7 +1042,7 @@ export function ForgeClient({
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 text-[11.5px] font-bold text-ink-3">
                     <RackIcon size={14} />
-                    {solutionOpen ? "Their line — your rack" : "Your rack"}
+                    {solutionOpen ? "Their line, your rack" : "Your rack"}
                   </div>
                   <span className="text-[10.5px] text-faint">
                     {rackForDisplay.length} tiles
@@ -1172,7 +1172,7 @@ export function ForgeClient({
                     <div className="mt-3 flex items-center justify-between gap-2 border-t border-line pt-2.5">
                       <div className="flex items-center gap-1.5 text-[11.5px] font-bold text-ink-3">
                         <EyeTileIcon size={14} />
-                        Their rack — open
+                        Their rack, open
                       </div>
                       <span className="text-[10.5px] text-faint">
                         {themRackForDisplay.length} tiles
@@ -1418,7 +1418,7 @@ export function ForgeClient({
                             {step.kind === "pass" ? "PASS" : stripHooks(step.word)}
                           </span>
                           <span className="font-bold tabular-nums">
-                            {step.score ? `+${step.score}` : "—"}
+                            {step.score ? `+${step.score}` : ", "}
                           </span>
                         </button>
                       ))}
@@ -1543,7 +1543,7 @@ export function ForgeClient({
                   }`}
                 >
                   {!game.hasMoves
-                    ? "No legal play — pass."
+                    ? "No legal play, pass."
                     : livePreview?.ok
                       ? `${livePreview.coord} ${livePreview.word} +${livePreview.score}`
                       : livePreview
@@ -1683,7 +1683,7 @@ function MoveLog({ log }: { log: ForgeMoveLogEntry[] }) {
                   {entry.kind === "pass" ? "PASS" : stripHooks(entry.word)}
                 </span>
                 <span className="font-bold tabular-nums text-ink-2">
-                  {entry.score ? `+${entry.score}` : "—"}
+                  {entry.score ? `+${entry.score}` : ", "}
                 </span>
               </div>
             ))}
@@ -1721,7 +1721,7 @@ function StatsCard({
       <div className="mt-2 grid grid-cols-3 gap-2">
         <MiniStat label="Streak" value={`${stats?.streak ?? 0}d`} />
         <MiniStat label="Best" value={`${stats?.bestStreak ?? 0}d`} />
-        <MiniStat label="This week" value={attempted === 0 ? "—" : `${accuracy}%`} />
+        <MiniStat label="This week" value={attempted === 0 ? ", " : `${accuracy}%`} />
       </div>
       <p className="mt-2 text-[10.5px] leading-relaxed text-faint">
         Harder endgames move your rating more. Daily counts once; practice counts every game.

@@ -151,7 +151,7 @@ export const BADGES: Record<string, BadgeDefinition> = {
     family: "events",
   },
 
-  // Santa's Twelve Doors — event badges earned by the Santa hook, not a metric.
+  // Santa's Twelve Doors, event badges earned by the Santa hook, not a metric.
   santa_nice_list: {
     id: "santa_nice_list",
     name: "Nice List",
@@ -193,7 +193,7 @@ export const BADGES: Record<string, BadgeDefinition> = {
     family: "events",
   },
 
-  // Founding Patrons — supporter badges, granted by gift, shown forever.
+  // Founding Patrons, supporter badges, granted by gift, shown forever.
   ...PATRON_BADGES,
 
   // ----------------------------------------------------------------- badges
@@ -707,7 +707,7 @@ export function badgesCrossed(
 export interface AchievementProgress {
   current: number;
   target: number;
-  /** 0–1, clamped. */
+  /** 0-1, clamped. */
   ratio: number;
   unit: string;
   /** False while a rating badge is still waiting on its minimum sample. */

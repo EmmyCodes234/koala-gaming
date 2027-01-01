@@ -73,8 +73,8 @@ export function RanksClient({ initialScope = "club" }: { initialScope?: Scope })
           title={scope === "forge" ? "Forge ranks" : "Ranks"}
           description={
             scope === "forge"
-              ? "The endgame table. Every rated Forge position counts — daily and practice. Recently active members only."
-              : "The clubhouse table, sorted by live ratings. Recently active members only — quiet accounts fall off the board until their next game."
+              ? "The endgame table. Every rated Forge position counts, daily and practice. Recently active members only."
+              : "The clubhouse table, sorted by live ratings. Recently active members only, quiet accounts fall off the board until their next game."
           }
           action={
             forgeOnly && scope === "forge" ? (

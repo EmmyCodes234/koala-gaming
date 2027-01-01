@@ -478,7 +478,7 @@ export function AnalyzerScreen({ navigation, route }: Props) {
                 letterSize={14}
                 pointsSize={7}
               />
-            )) : <Text style={styles.rackEmpty}>–</Text>}
+            )) : <Text style={styles.rackEmpty}>-</Text>}
           </View>
         </View>
 

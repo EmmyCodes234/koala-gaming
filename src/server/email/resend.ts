@@ -25,7 +25,7 @@ export function getPublicSiteUrl(): string {
 
 function getFromEmail(): string {
   // Env values are sometimes stored wrapped in literal quotes, which
-  // Resend rejects (422) — strip one layer defensively.
+  // Resend rejects (422), strip one layer defensively.
   const raw = process.env.RESEND_FROM_EMAIL?.trim().replace(/^["']|["']$/g, "").trim();
   if (raw) return raw;
   return "Koala. <hello@koalas.lol>";

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { RanksClient } from "@/components/RanksClient";
 
 export const metadata: Metadata = {
-  title: "Ranks — Koala Clubhouse Ratings",
+  title: "Ranks, Koala Clubhouse Ratings",
   description:
     "See the clubhouse rankings by rating category. Recently active members only.",
 };

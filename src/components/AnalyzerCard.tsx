@@ -147,7 +147,7 @@ export const AnalyzerCard = memo(function AnalyzerCard({
 
       {playedMove && matchedIdx === -1 && (
         <div className="relative flex shrink-0 items-center justify-between gap-2 overflow-hidden border-b border-gold/25 bg-gold/12 py-1.5 pl-4 pr-3 font-mono text-[11px] tabular-nums">
-          {/* Amber left-edge bar — matches the in-list indicator */}
+          {/* Amber left-edge bar, matches the in-list indicator */}
           <span className="absolute left-0 top-0 bottom-0 w-[3px] bg-gold" aria-hidden="true" />
           <div className="flex min-w-0 items-center gap-2">
             <span className="shrink-0 font-bold text-gold-ink">{playedMove.coord}</span>

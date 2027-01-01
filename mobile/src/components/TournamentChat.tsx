@@ -320,7 +320,7 @@ export function TournamentChat({
     setBusy(true);
     const ok = await call({ action: 'voice', audio: audioBase64, durationSec });
     setBusy(false);
-    if (!ok) setError((prev) => prev ?? 'Network error — voice message not sent.');
+    if (!ok) setError((prev) => prev ?? 'Network error, voice message not sent.');
   }
 
   async function react(id: string, emoji: string) {
@@ -716,7 +716,7 @@ export function TournamentChat({
                           <Image source={{ uri: `${API_BASE}/stickers/naija/${id}.webp` }} style={{ width: 32, height: 32 }} resizeMode="contain" />
                         </Pressable>
                       ))}
-                      <Text style={styles.stickerNote}>Naija stickers — insert into your message</Text>
+                      <Text style={styles.stickerNote}>Naija stickers, insert into your message</Text>
                     </View>
                   ) : null}
                 </View>

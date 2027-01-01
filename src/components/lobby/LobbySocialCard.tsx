@@ -100,7 +100,7 @@ export function LobbySocialCard({
         <div className="max-h-56 divide-y divide-line overflow-y-auto pr-0.5 sm:max-h-64">
           {lobbyChat.length === 0 ? (
             <p className="rounded-[10px] bg-surface-2 p-3 text-center text-xs text-muted">
-              Clubroom chat is quiet — say hello to start a conversation.
+              Clubroom chat is quiet, say hello to start a conversation.
             </p>
           ) : (
             lobbyChat.map((c) => (

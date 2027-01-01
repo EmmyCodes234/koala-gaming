@@ -45,7 +45,7 @@ export async function POST(
   } catch (err) {
     console.error("[chat] unhandled error", err);
     return NextResponse.json(
-      { error: "Chat had a hiccup — please try sending again." },
+      { error: "Chat had a hiccup, please try sending again." },
       { status: 500 },
     );
   }

@@ -40,22 +40,22 @@ export async function registerLeagueTeam(
   input: { teamName: unknown; contact: unknown; handles: unknown },
 ): Promise<RegisterResult> {
   if (Date.now() > REGISTRATION_CLOSE_MS) {
-    return { ok: false, error: "Registration closed on 10 January. The draw is next — see you at the fixtures.", status: 409 };
+    return { ok: false, error: "Registration closed on 10 January. The draw is next, see you at the fixtures.", status: 409 };
   }
   const teamName = typeof input.teamName === "string" ? input.teamName.trim() : "";
   if (teamName.length < 2 || teamName.length > 40) {
-    return { ok: false, error: "Team name must be 2–40 characters.", status: 400 };
+    return { ok: false, error: "Team name must be 2-40 characters.", status: 400 };
   }
   const contact = typeof input.contact === "string" ? input.contact.trim() : "";
   if (contact.length < 7 || contact.length > 120) {
-    return { ok: false, error: "Captain contact must be a WhatsApp number or email (7–120 characters).", status: 400 };
+    return { ok: false, error: "Captain contact must be a WhatsApp number or email (7-120 characters).", status: 400 };
   }
   const rawHandles = Array.isArray(input.handles) ? input.handles : [];
   const handles = rawHandles.map(normalizeHandle).filter(Boolean);
   if (handles.length < 1 || handles.length > SQUAD_SIZE || handles.some((h) => !/^[a-z0-9_]{3,20}$/.test(h))) {
     return {
       ok: false,
-      error: `Add the captain now, plus up to ${SQUAD_SIZE - 1} more squad handles — interest first, complete six by 10 January.`,
+      error: `Add the captain now, plus up to ${SQUAD_SIZE - 1} more squad handles, interest first, complete six by 10 January.`,
       status: 400,
     };
   }

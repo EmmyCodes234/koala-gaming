@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { DirectorRecordClient } from "@/components/tournaments/DirectorRecordClient";
 
 export const metadata: Metadata = {
-  title: "Director Record — Koala",
+  title: "Director Record, Koala",
   description: "Public tournament director record and event history.",
 };
 

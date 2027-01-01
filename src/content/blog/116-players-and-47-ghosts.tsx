@@ -15,7 +15,7 @@ export const meta: BlogPostMeta = {
   title: "116 players and 47 ghosts",
   deck: "We thought we had 46 players. Our own code was lying to us. The database had receipts.",
   excerpt:
-    "Koala's first week live: 116 registered players, 47 guests, 558 finished games among our first leaderboard — and the day we discovered our own analytics had been undercounting us.",
+    "Koala's first week live: 116 registered players, 47 guests, 558 finished games among our first leaderboard, and the day we discovered our own analytics had been undercounting us.",
   category: "Milestone",
   publishedAt: "2026-12-11",
   readingMinutes: 5,
@@ -85,7 +85,7 @@ export default function Post() {
       <P>
         That was the size of our first ranked leaderboard. It was also, we assumed, roughly the
         size of our player base. Forty-six people. A club you could fit in a minibus. We&apos;d
-        built the whole thing — the clocks, the arena, the bots, the badge wall — for what we
+        built the whole thing, the clocks, the arena, the bots, the badge wall, for what we
         privately imagined as a group chat with a Scrabble board attached.
       </P>
 
@@ -99,7 +99,7 @@ export default function Post() {
       </P>
 
       <P>
-        Then we filtered out the guests — every <Em>guest_…</Em> handle, 47 of them — and arrived
+        Then we filtered out the guests, every <Em>guest_…</Em> handle, 47 of them, and arrived
         at the number in the title:
       </P>
 
@@ -128,15 +128,15 @@ export default function Post() {
       <P>
         Largely, they are Scrabble players who found a small, free, slightly obsessive new club and
         decided to stay for a game. A loud contingent of Nigerian players arrived first and
-        loudest — the lobby chat filled up with flags and greetings at hours that suggested nobody
+        loudest, the lobby chat filled up with flags and greetings at hours that suggested nobody
         involved had a functioning sleep schedule. (Relatable. We checked the timestamps. We also
         have no functioning sleep schedule. This is a two-way mirror.)
       </P>
 
       <P>
         Among the 46 players on that first leaderboard, their game records alone contain{" "}
-        <Em>558 finished games and 11,142 plays</Em>. In those plays — because we cannot help
-        ourselves — <Em>26 successfully challenged phonies</Em>. Twenty-six documented crimes. Thirty-one
+        <Em>558 finished games and 11,142 plays</Em>. In those plays, because we cannot help
+        ourselves, <Em>26 successfully challenged phonies</Em>. Twenty-six documented crimes. Thirty-one
         challenges thrown at perfectly legal words. The full hall of fame, including CANOLAO, is in{" "}
         <a href="/blog/everyone-has-played-a-phony" className="font-semibold text-[#111111] underline underline-offset-4">
           our previous post
@@ -147,7 +147,7 @@ export default function Post() {
 
       <P>
         And running underneath all of it, non-stop since launch, is the arena: Santa Koalaus vs
-        Dropbear, currently <Em>44–6 across 50 games</Em> at an 88% win rate. Santa remains a
+        Dropbear, currently <Em>44-6 across 50 games</Em> at an 88% win rate. Santa remains a
         menace. Dropbear remains employed. The other 114 of us are somewhere in between, trying to
         beat them both.
       </P>
@@ -206,7 +206,7 @@ export default function Post() {
       </P>
 
       <P>
-        We&apos;re going to keep building the board, the bots, and the club around you — and this
+        We&apos;re going to keep building the board, the bots, and the club around you, and this
         time, we&apos;re measuring with the right ruler.
       </P>
 
@@ -218,7 +218,7 @@ export default function Post() {
         Counted live on 11 December from the production users table: 163 accounts, 47 of them
         guests (<Em>guest_…</Em> handles), leaving 116 registered players. Game and phony numbers
         are from the 46 leaderboard players&apos; records, as counted in our previous post. The
-        arena record (44–6) was current when this was written and is, if anything, getting worse
+        arena record (44-6) was current when this was written and is, if anything, getting worse
         for Dropbear.
       </Note>
     </>

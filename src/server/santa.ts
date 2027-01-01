@@ -428,7 +428,7 @@ export async function awardSantaPodiumTrophies(
       {
         badgeId: "santa_runner_up",
         eventId: "santa-twelve-doors-2026",
-        detail: "2nd place — Santa's Twelve Doors 2026",
+        detail: "2nd place, Santa's Twelve Doors 2026",
       },
     ]);
     awarded += 1;
@@ -438,7 +438,7 @@ export async function awardSantaPodiumTrophies(
       {
         badgeId: "santa_third_place",
         eventId: "santa-twelve-doors-2026",
-        detail: "3rd place — Santa's Twelve Doors 2026",
+        detail: "3rd place, Santa's Twelve Doors 2026",
       },
     ]);
     awarded += 1;

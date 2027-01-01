@@ -420,7 +420,7 @@ export function TournamentChat({
       onChanged();
       return true;
     } catch {
-      setError("Network error — message not sent.");
+      setError("Network error, message not sent.");
       return false;
     }
   };
@@ -498,7 +498,7 @@ export function TournamentChat({
       }
       onChanged();
     } catch {
-      setError("Network error — voice message not sent.");
+      setError("Network error, voice message not sent.");
     } finally {
       setBusy(false);
     }
@@ -1097,7 +1097,7 @@ export function TournamentChat({
                         </button>
                       ))}
                       <span className="col-span-4 px-1 pt-0.5 text-[10px] leading-relaxed text-muted-2">
-                        Naija stickers — insert into your message
+                        Naija stickers, insert into your message
                       </span>
                     </span>
                   )}

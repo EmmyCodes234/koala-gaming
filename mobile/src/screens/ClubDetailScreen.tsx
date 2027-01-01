@@ -43,6 +43,11 @@ type Room = {
 };
 
 const ACCENTS: Record<string, { ring: string; soft: string; text: string; badgeBg: string; badgeText: string; swatch: string; glow: string; glowMid: string; glowRgb: string }> = {
+  gold: { ring: 'rgba(245,184,0,0.3)', soft: 'rgba(245,184,0,0.1)', text: '#f5c642', badgeBg: 'rgba(245,184,0,0.15)', badgeText: '#f5c642', swatch: '#f5b800', glow: 'rgba(245,184,0,0.18)', glowMid: 'rgba(245,184,0,0.05)', glowRgb: '245,184,0' },
+  emerald: { ring: 'rgba(34,153,104,0.3)', soft: 'rgba(34,153,104,0.1)', text: '#4ee2a4', badgeBg: 'rgba(34,153,104,0.15)', badgeText: '#4ee2a4', swatch: '#229968', glow: 'rgba(34,153,104,0.18)', glowMid: 'rgba(34,153,104,0.05)', glowRgb: '34,153,104' },
+  sky: { ring: 'rgba(59,120,168,0.3)', soft: 'rgba(59,120,168,0.1)', text: '#87b3d1', badgeBg: 'rgba(59,120,168,0.15)', badgeText: '#87b3d1', swatch: '#3b78a8', glow: 'rgba(59,120,168,0.18)', glowMid: 'rgba(59,120,168,0.05)', glowRgb: '59,120,168' },
+  crimson: { ring: 'rgba(224,62,82,0.3)', soft: 'rgba(224,62,82,0.1)', text: '#ff8a98', badgeBg: 'rgba(224,62,82,0.15)', badgeText: '#ff8a98', swatch: '#e03e52', glow: 'rgba(224,62,82,0.18)', glowMid: 'rgba(224,62,82,0.05)', glowRgb: '224,62,82' },
+  slate: { ring: 'rgba(255,255,255,0.1)', soft: '#21201d', text: '#f5f3ee', badgeBg: '#21201d', badgeText: '#9e998e', swatch: '#9e998e', glow: 'rgba(245,243,238,0.08)', glowMid: 'rgba(245,243,238,0.02)', glowRgb: '245,243,238' },
 };
 
 function clubInitials(name: string): string {

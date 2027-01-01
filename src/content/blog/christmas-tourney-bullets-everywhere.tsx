@@ -41,7 +41,7 @@ export default function Post() {
       <Figure caption="The Koala Christmas Tourney. 20 humans, 5 rounds, one Yamaha laptop.">
         <img
           src="/illustrations/christmas-tourney-2026.jpg"
-          alt="Koala Christmas Tourney 2026 — 20 players, 5 rounds, CSW24"
+          alt="Koala Christmas Tourney 2026, 20 players, 5 rounds, CSW24"
           width={1600}
           height={900}
           className="block w-full rounded-[24px] border border-[#EDE8DE] bg-white"

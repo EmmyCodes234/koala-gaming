@@ -3,7 +3,7 @@
 import { BadgeTip } from "./BadgeTip";
 import { FlairToken } from "./FlairIcons";
 
-export const FOUNDING_TOOLTIP = "Founding Player — one of the first 116 registered players on Koala";
+export const FOUNDING_TOOLTIP = "Founding Player, one of the first 116 registered players on Koala";
 
 /**
  * The founding-player marker shown beside a name anywhere the shared name

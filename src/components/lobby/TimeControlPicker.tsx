@@ -150,7 +150,7 @@ export function TimeControlPicker({
             </span>
           </div>
         </div>
-        <p className="mt-1 text-[10.5px] text-muted-2">1–180 minutes per side</p>
+        <p className="mt-1 text-[10.5px] text-muted-2">1-180 minutes per side</p>
       </div>
 
       {/* Per-move increment (optional) */}
@@ -243,7 +243,7 @@ export function TimeControlPicker({
             </div>
           </div>
           <p className="mt-1 text-[10.5px] text-muted-2">
-            1–30 minutes · −10 pts per overtime minute
+            1-30 minutes · −10 pts per overtime minute
           </p>
         </div>
       )}

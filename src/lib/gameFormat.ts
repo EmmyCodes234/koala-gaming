@@ -203,10 +203,10 @@ export function buildPostGameShareText(opts: {
   });
   const outcome =
     opts.winnerIndex === "draw"
-      ? `Drew ${opts.p1Score}–${opts.p2Score}: ${opts.p1Name} vs ${opts.p2Name}`
+      ? `Drew ${opts.p1Score}-${opts.p2Score}: ${opts.p1Name} vs ${opts.p2Name}`
       : opts.winnerIndex === 1
-        ? `${opts.p2Name} beat ${opts.p1Name} (${opts.p2Score}–${opts.p1Score})`
-        : `${opts.p1Name} beat ${opts.p2Name} (${opts.p1Score}–${opts.p2Score})`;
+        ? `${opts.p2Name} beat ${opts.p1Name} (${opts.p2Score}-${opts.p1Score})`
+        : `${opts.p1Name} beat ${opts.p2Name} (${opts.p1Score}-${opts.p2Score})`;
   const bestPart =
     opts.bestWord && opts.bestWord.points > 0
       ? ` | Best word: ${opts.bestWord.word} (+${opts.bestWord.points})`

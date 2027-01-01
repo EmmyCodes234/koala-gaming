@@ -1,5 +1,5 @@
 // Player flair row (web SeatNameLine/RosterRow parity): founding token,
-// highest trophy, and — on roster surfaces — the top patron (sponsor) badge.
+// highest trophy, and, on roster surfaces, the top patron (sponsor) badge.
 import React, { useMemo } from 'react';
 import { View } from 'react-native';
 import { BadgeArt } from '@/components/BadgeArt';

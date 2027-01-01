@@ -239,11 +239,11 @@ export function TournamentQrScreen({ navigation, route }: Props) {
               <Text style={styles.doneTitle}>Result recorded</Text>
               <Text style={styles.doneSub}>
                 {ctx.recordedScore
-                  ? `Table ${ctx.tableNumber} · ${ctx.recordedScore.p1Score}–${ctx.recordedScore.p2Score}`
-                  : 'Thank you — the director has your score.'}
+                  ? `Table ${ctx.tableNumber} · ${ctx.recordedScore.p1Score}-${ctx.recordedScore.p2Score}`
+                  : 'Thank you, the director has your score.'}
               </Text>
               <Text style={styles.doneNote}>
-                Wrong score? Find a director — only crew can change a recorded result.
+                Wrong score? Find a director, only crew can change a recorded result.
               </Text>
               <Pressable style={styles.amberBtn} onPress={() => navigation.navigate('TournamentDetail', { slug })}>
                 <Text style={styles.amberBtnText}>Back to the room</Text>
@@ -261,7 +261,7 @@ export function TournamentQrScreen({ navigation, route }: Props) {
             <View style={[styles.panel, { alignItems: 'center' }]}>
               <Text style={styles.doneTitle}>This game is still being played</Text>
               <Text style={styles.doneSub}>
-                Table {ctx.tableNumber} is live online — its result records itself.
+                Table {ctx.tableNumber} is live online, its result records itself.
               </Text>
             </View>
           ) : (
@@ -301,7 +301,7 @@ export function TournamentQrScreen({ navigation, route }: Props) {
                 {busy ? <ActivityIndicator color="#201806" /> : <Text style={styles.amberBtnText}>{busy ? 'Recording…' : 'Record result'}</Text>}
               </Pressable>
               <Text style={styles.formNote}>
-                Double-check both scores — once recorded, only a director can change them.
+                Double-check both scores, once recorded, only a director can change them.
               </Text>
             </View>
           )}

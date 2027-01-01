@@ -123,7 +123,7 @@ export function ResultSheetModal({
                 <View style={styles.disputeBox}>
                   <Text style={styles.disputeText}>
                     Flagged by @{table.dispute.byHandle}: {String(table.dispute.category).replace('_', ' ')}
-                    {table.dispute.note ? ` — "${table.dispute.note}"` : ''}
+                    {table.dispute.note ? `, "${table.dispute.note}"` : ''}
                   </Text>
                 </View>
               ) : null}

@@ -35,7 +35,7 @@ const TABS: Array<{ id: SettingsTab; label: string }> = [
 const MUSIC_PRESETS = [
   { label: 'Lofi Beats (Spotify)', uri: 'spotify:playlist:37i9dQZF1DWWQRwui0ExPn' },
   { label: 'New Lofi (Spotify)', uri: 'spotify:playlist:37i9dQZF1DX3SNr5BeQZSd' },
-  { label: 'Lofi Girl — beats to relax/study to', uri: 'spotify:playlist:0vvXsWCC9xrXsKd4FyS8kM' },
+  { label: 'Lofi Girl, beats to relax/study to', uri: 'spotify:playlist:0vvXsWCC9xrXsKd4FyS8kM' },
 ];
 
 function ToggleSwitch({
@@ -200,7 +200,7 @@ export function SettingsScreen({ navigation }: Props) {
       if (data.user?.preferences) setPrefs(mergePreferences(data.user.preferences));
       setSaveFeedback({ ok: true, text: user ? 'Saved and synced to your account.' : 'Saved on this device.' });
     } catch {
-      setSaveFeedback({ ok: false, text: 'Saved on this device — sync failed. It will retry next change.' });
+      setSaveFeedback({ ok: false, text: 'Saved on this device, sync failed. It will retry next change.' });
     }
   }, [prefs, user]);
 
@@ -210,7 +210,7 @@ export function SettingsScreen({ navigation }: Props) {
       await apiFetch('/api/auth/me', { method: 'PATCH', body: JSON.stringify({ preferences: { ...DEFAULT_PREFERENCES } }) });
       setSaveFeedback({ ok: true, text: user ? 'Preferences reset to defaults and synced.' : 'Preferences reset to defaults.' });
     } catch {
-      setSaveFeedback({ ok: false, text: 'Preferences reset on this device — sync failed.' });
+      setSaveFeedback({ ok: false, text: 'Preferences reset on this device, sync failed.' });
     }
   }
 
@@ -312,7 +312,7 @@ export function SettingsScreen({ navigation }: Props) {
                 {!prefsLoaded
                   ? 'Loading preferences...'
                   : user
-                    ? `Signed in as @${user.handle} — changes sync across devices.`
+                    ? `Signed in as @${user.handle}, changes sync across devices.`
                     : 'Saving on this device. Sign in to sync across devices.'}
               </Text>
               <Pressable
@@ -523,7 +523,7 @@ export function SettingsScreen({ navigation }: Props) {
                     <ToggleSwitch
                       checked={prefs.showBoardCoords}
                       onChange={(next) => void applyPatch({ showBoardCoords: next })}
-                      label="Show A–O / 1–15 coordinates"
+                      label="Show A-O / 1-15 coordinates"
                       description="Display row and column labels around the board."
                     />
                     <ToggleSwitch
@@ -613,7 +613,7 @@ export function SettingsScreen({ navigation }: Props) {
                   <View style={styles.skyInfoBox}>
                     <Text style={styles.skyInfoText}>
                       <Text style={styles.skyInfoStrong}>Active match privacy: </Text>
-                      While playing at an active board, each player can only see their own rack — opponent racks are never shown on your game screen.
+                      While playing at an active board, each player can only see their own rack, opponent racks are never shown on your game screen.
                     </Text>
                   </View>
                 </SectionCard>
@@ -673,7 +673,7 @@ export function SettingsScreen({ navigation }: Props) {
                       checked={prefs.musicEnabled}
                       onChange={(next) => void applyPatch({ musicEnabled: next })}
                       label="Show Spotify music player during games"
-                      description="Opt-in embed on board pages. Free Spotify accounts hear ads and playlists shuffle — that is Spotify's free tier, not a bug."
+                      description="Opt-in embed on board pages. Free Spotify accounts hear ads and playlists shuffle, that is Spotify's free tier, not a bug."
                     />
                     {prefs.musicEnabled ? (
                       <View style={styles.musicFields}>

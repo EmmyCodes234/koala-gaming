@@ -69,7 +69,7 @@ function ResultPill({ result }: { result: VegasRoundResult }) {
   if (result === 'L') return <View style={[styles.pill, styles.pillLoss]}><Text style={[styles.pillText, { color: colors.crimsonInk }]}>Lost</Text></View>;
   if (result === 'D') return <View style={[styles.pill, styles.pillDraw]}><Text style={[styles.pillText, { color: colors.muted }]}>Drew</Text></View>;
   if (result === 'live') return <View style={[styles.pill, styles.pillLive]}><Text style={[styles.pillText, { color: colors.skyInk }]}>Live</Text></View>;
-  return <Text style={styles.pillDash}>—</Text>;
+  return <Text style={styles.pillDash}>, </Text>;
 }
 
 function rankMedalStyle(rank: number, tied: boolean, colors: ThemeColors) {
@@ -109,8 +109,8 @@ export function PlayerBiggiesModal({
     : null;
   const stats = [
     { label: 'Rank', value: player.tied ? `${player.rank}=` : String(player.rank), color: colors.ink },
-    { label: 'Record', value: `${player.wins}–${player.losses}${player.draws > 0 ? `–${player.draws}` : ''}`, color: colors.ink },
-    { label: 'Biggies', value: `${player.biggiesWon}–${player.biggiesConceded}`, color: colors.ink },
+    { label: 'Record', value: `${player.wins}-${player.losses}${player.draws > 0 ? `-${player.draws}` : ''}`, color: colors.ink },
+    { label: 'Biggies', value: `${player.biggiesWon}-${player.biggiesConceded}`, color: colors.ink },
     {
       label: 'Net Biggies',
       value: `${player.diff > 0 ? '+' : ''}${player.diff}`,
@@ -162,7 +162,7 @@ export function PlayerBiggiesModal({
               <View key={r.round} style={styles.roundRow}>
                 <Text style={[styles.roundCellRnd, { width: 26, textAlign: 'right' }]}>{r.round}</Text>
                 <Text numberOfLines={2} style={[styles.roundCellOpp, { flex: 1, minWidth: 0 }]}>
-                  {r.opponentHandle ? wrapHandle(`@${r.opponentHandle}`) : '—'}
+                  {r.opponentHandle ? wrapHandle(`@${r.opponentHandle}`) : ', '}
                 </Text>
                 <View style={styles.roundCellResult}>
                   <ResultPill result={r.result} />
@@ -170,15 +170,15 @@ export function PlayerBiggiesModal({
                 <Text style={[styles.roundCellScore, { flex: 1, minWidth: 84, textAlign: 'right' }]}>
                   {margin !== null ? (
                     <>
-                      {r.scoreOwn}–{r.scoreOpp}{' '}
+                      {r.scoreOwn}-{r.scoreOpp}{' '}
                       <Text style={{ color: margin > 0 ? colors.emeraldInk : margin < 0 ? colors.crimsonInk : colors.muted, fontFamily: fonts.bold }}>
                         {margin > 0 ? `+${margin}` : String(margin)}
                       </Text>
                     </>
-                  ) : '—'}
+                  ) : ', '}
                 </Text>
                 <Text style={[styles.roundCellBig, { width: 46, textAlign: 'right' }]}>
-                  {hasBiggies ? `${r.biggiesOwn}–${r.biggiesOpp}` : '—'}
+                  {hasBiggies ? `${r.biggiesOwn}-${r.biggiesOpp}` : ', '}
                 </Text>
                 <Text
                   style={[
@@ -190,7 +190,7 @@ export function PlayerBiggiesModal({
                     },
                   ]}
                 >
-                  {hasBiggies ? `${runningNet > 0 ? '+' : ''}${runningNet}` : '—'}
+                  {hasBiggies ? `${runningNet > 0 ? '+' : ''}${runningNet}` : ', '}
                 </Text>
               </View>
             );
@@ -333,7 +333,7 @@ export function VegasLeaderboard({
   return (
     <View>
       {!isComplete ? (
-        <Text style={styles.provisionalNote}>Provisional — updates as tables finish. Tap a player for their scorecard.</Text>
+        <Text style={styles.provisionalNote}>Provisional, updates as tables finish. Tap a player for their scorecard.</Text>
       ) : null}
       {data.players.length === 0 ? (
         <View style={styles.panelCenter}>
@@ -380,7 +380,7 @@ export function VegasLeaderboard({
                     <PlayerFlair isFoundingPlayer={p.isFoundingPlayer} highestBadgeId={p.highestBadgeId} badgeSize={15} foundingSize={15} />
                   </View>
                 </View>
-                <Text style={[styles.bigCell, { width: 84, textAlign: 'center' }]}>{p.biggiesWon}–{p.biggiesConceded}</Text>
+                <Text style={[styles.bigCell, { width: 84, textAlign: 'center' }]}>{p.biggiesWon}-{p.biggiesConceded}</Text>
                 <Text
                   style={[
                     styles.bigCell,

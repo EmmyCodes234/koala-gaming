@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ClubRoomClient } from "@/components/clubs/ClubRoomClient";
 
 export const metadata: Metadata = {
-  title: "Club — Koala",
+  title: "Club, Koala",
   description: "A Koala club room.",
 };
 

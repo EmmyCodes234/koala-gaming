@@ -38,7 +38,7 @@ function fmtNaira(kobo: number): string {
 /**
  * Compact live scorecard shown inside the game room for a Vegas bout game:
  * bout score, this game's Biggies, all-games Biggie totals, and the money
- * balance — so both players never have to leave the board to check the score.
+ * balance, so both players never have to leave the board to check the score.
  */
 export function BoutGamePanel({ boutId, gameNumber }: { boutId: string; gameNumber: number }) {
   const [centre, setCentre] = useState<PanelCentre | null>(null);
@@ -134,7 +134,7 @@ export function BoutGamePanel({ boutId, gameNumber }: { boutId: string; gameNumb
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
         <h3 className="text-[13px] font-extrabold text-ink">Vegas bout</h3>
         <p className="text-[13px] font-semibold text-ink tabular-nums [overflow-wrap:anywhere]">
-          @{handle0} {bout.playerOneWins}–{bout.playerTwoWins} @{handle1}
+          @{handle0} {bout.playerOneWins}-{bout.playerTwoWins} @{handle1}
           <span className="ml-1.5 font-medium text-muted">
             {bout.formatBestOf === 1 ? "· One game" : `· Best of ${bout.formatBestOf}`}
           </span>
@@ -145,7 +145,7 @@ export function BoutGamePanel({ boutId, gameNumber }: { boutId: string; gameNumb
         <p className="flex items-baseline justify-between gap-2">
           <span className="font-bold text-muted">Biggies in this game</span>
           <span className="shrink-0 font-bold tabular-nums text-ink">
-            {gameCounts[0]}–{gameCounts[1]}
+            {gameCounts[0]}-{gameCounts[1]}
           </span>
         </p>
         {wonLabels(0).length > 0 ? (
@@ -178,7 +178,7 @@ export function BoutGamePanel({ boutId, gameNumber }: { boutId: string; gameNumb
         <div className="flex items-center justify-between gap-3">
           <dt className="text-muted">Biggies, all games</dt>
           <dd className="shrink-0 font-bold tabular-nums text-ink">
-            {totals[0]}–{totals[1]}
+            {totals[0]}-{totals[1]}
           </dd>
         </div>
         <div className="flex items-center justify-between gap-3">

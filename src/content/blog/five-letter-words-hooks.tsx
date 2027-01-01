@@ -51,7 +51,7 @@ export default function Post() {
       </Lead>
 
       <P>
-        Four is a respectable answer. It is also less than a third of the truth — and the gap
+        Four is a respectable answer. It is also less than a third of the truth, and the gap
         between what a good player can recall and what the dictionary actually allows is where a
         lot of games are quietly decided.
       </P>
@@ -78,8 +78,8 @@ export default function Post() {
       <H2 id="method">What we counted</H2>
 
       <P>
-        We pulled every five-letter word out of the CSW24 dictionary — the one Koala&apos;s engine
-        plays from — and asked two questions of each. Which letters can sit in front of it? Which
+        We pulled every five-letter word out of the CSW24 dictionary, the one Koala&apos;s engine
+        plays from, and asked two questions of each. Which letters can sit in front of it? Which
         can sit behind?
       </P>
 
@@ -93,7 +93,7 @@ export default function Post() {
       <P>
         The method is not clever: 26 letters, 52 checks per word, 13,018 words. What is new is
         doing it to the entire five-letter space at once and adding up the answer. Hook lists have
-        been printed since the 1970s, but they are usually shown one word at a time — a column in a
+        been printed since the 1970s, but they are usually shown one word at a time, a column in a
         book, a line on a card. Nobody tends to look at the shape of the whole list.
       </P>
 
@@ -126,7 +126,7 @@ export default function Post() {
       <H2 id="asymmetry">The asymmetry nobody trains</H2>
 
       <P>
-        <Em>10,907 words — 84% — have no front hook at all.</Em> Back hooks are far more common:
+        <Em>10,907 words, 84%, have no front hook at all.</Em> Back hooks are far more common:
         only 6,668 (51%) have none. So the back of a five-letter word is where you extend, and the
         front is where you almost never get to.
       </P>
@@ -170,7 +170,7 @@ export default function Post() {
       <P>
         A hook turns one tile into two words. Play <Em>S</Em> behind a word and you score the
         hooked word plus the word you extended, in one turn. It is the cheapest way to add points in
-        the game — and the reason a five-letter word with hooks is worth more than a five-letter
+        the game, and the reason a five-letter word with hooks is worth more than a five-letter
         word without.
       </P>
 
@@ -198,8 +198,8 @@ export default function Post() {
 
       <P>
         We laid all 13,018 words out with their hooks: 106 pages, three columns, front hooks on one
-        side and back hooks on the other. It is free, and it is dedicated to Femi Awowade —{" "}
-        <Em>&quot;The Champ&quot;</Em> — one of the players who made this game worth building for.
+        side and back hooks on the other. It is free, and it is dedicated to Femi Awowade, {" "}
+        <Em>&quot;The Champ&quot;</Em>, one of the players who made this game worth building for.
       </P>
 
       <DownloadCard

@@ -19,7 +19,7 @@ const REGISTRY: BlogPost[] = [
   { meta: yearEndMeta, Content: YearEndPost },
 ];
 
-/** Newest first. Add a post by importing it here — everything else is derived. */
+/** Newest first. Add a post by importing it here, everything else is derived. */
 export const posts: BlogPost[] = [...REGISTRY].sort(
   (a, b) => Date.parse(b.meta.publishedAt) - Date.parse(a.meta.publishedAt),
 );

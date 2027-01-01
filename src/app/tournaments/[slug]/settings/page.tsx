@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { PreflightSettingsClient } from "@/components/tournaments/PreflightSettingsClient";
 
 export const metadata: Metadata = {
-  title: "Preflight Settings — Koala Tournaments",
+  title: "Preflight Settings, Koala Tournaments",
   description: "Pre-event settings and lock states.",
 };
 

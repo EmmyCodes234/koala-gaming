@@ -38,7 +38,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   }
   const limited = rateLimit(`vegas_bout::${user.id}::${getClientIp(req)}`, 30, 60_000);
   if (!limited.allowed) {
-    return NextResponse.json({ ok: false, error: "Slow down — too many attempts." }, { status: 429 });
+    return NextResponse.json({ ok: false, error: "Slow down, too many attempts." }, { status: 429 });
   }
   const { id } = await ctx.params;
   const boutId = id as Id<"bouts">;

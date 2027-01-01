@@ -164,9 +164,9 @@ export function buildVegasScorecardHtml(model: VegasScorecardModel, mode: "docum
 
   const netBlock =
     model.net.kind === "final"
-      ? `<div class="netlabel">Net result</div><div class="netamt">${fmtNaira(model.net.amountKobo)}</div><div class="netdir">${model.net.amountKobo === 0 ? "Nothing moves — the stake and Biggies cancel out." : `@${esc(model.net.receiver)} receives from @${esc(model.net.payer)}`}</div>`
+      ? `<div class="netlabel">Net result</div><div class="netamt">${fmtNaira(model.net.amountKobo)}</div><div class="netdir">${model.net.amountKobo === 0 ? "Nothing moves, the stake and Biggies cancel out." : `@${esc(model.net.receiver)} receives from @${esc(model.net.payer)}`}</div>`
       : model.net.kind === "live"
-        ? `<div class="netlabel">Biggie balance so far</div><div class="netamt small">${fmtNaira(model.net.amountKobo)}</div><div class="netdir">${model.net.amountKobo === 0 ? "Level — no Biggie money has moved yet." : `from @${esc(model.net.trailer)} to @${esc(model.net.leader)} so far`}</div>`
+        ? `<div class="netlabel">Biggie balance so far</div><div class="netamt small">${fmtNaira(model.net.amountKobo)}</div><div class="netdir">${model.net.amountKobo === 0 ? "Level, no Biggie money has moved yet." : `from @${esc(model.net.trailer)} to @${esc(model.net.leader)} so far`}</div>`
         : `<p class="muted">${esc(model.net.message)}</p>`;
 
   const biggieToWinnerKobo =
@@ -174,14 +174,14 @@ export function buildVegasScorecardHtml(model: VegasScorecardModel, mode: "docum
   const moneyRows =
     model.net.kind === "final"
       ? `<tr><td>Bout stake<span class="sub">from @${esc(model.net.loser)} to @${esc(model.net.winner)}</span></td><td class="num">${fmtNaira(model.stakeKobo)}</td></tr>
-<tr><td>Biggies advantage<span class="sub">${diff === 0 ? `Level at ${model.totalsOwn}–${model.totalsOpp}` : `${Math.abs(diff)} × ${fmtNaira(model.biggieValueKobo)} · ${biggieToWinnerKobo > 0 ? `from @${esc(model.net.loser)} to @${esc(model.net.winner)}` : `from @${esc(model.net.winner)} to @${esc(model.net.loser)}`}`}</span></td><td class="num">${fmtNaira(Math.abs(biggieToWinnerKobo))}</td></tr>
+<tr><td>Biggies advantage<span class="sub">${diff === 0 ? `Level at ${model.totalsOwn}-${model.totalsOpp}` : `${Math.abs(diff)} × ${fmtNaira(model.biggieValueKobo)} · ${biggieToWinnerKobo > 0 ? `from @${esc(model.net.loser)} to @${esc(model.net.winner)}` : `from @${esc(model.net.winner)} to @${esc(model.net.loser)}`}`}</span></td><td class="num">${fmtNaira(Math.abs(biggieToWinnerKobo))}</td></tr>
 `
       : model.stakeKobo === 0 && model.biggieValueKobo === 0
         ? `<tr><td>Stake, each player</td><td class="num">No stake agreed</td></tr>
-<tr><td>Biggies so far (all games)</td><td class="num">${model.totalsOwn}–${model.totalsOpp}</td></tr>`
+<tr><td>Biggies so far (all games)</td><td class="num">${model.totalsOwn}-${model.totalsOpp}</td></tr>`
         : `<tr><td>Stake, each player</td><td class="num">${fmtNaira(model.stakeKobo)}</td></tr>
 <tr><td>Each Biggie</td><td class="num">${fmtNaira(model.biggieValueKobo)}</td></tr>
-<tr><td>Biggies so far (all games)</td><td class="num">${model.totalsOwn}–${model.totalsOpp}</td></tr>`;
+<tr><td>Biggies so far (all games)</td><td class="num">${model.totalsOwn}-${model.totalsOpp}</td></tr>`;
 
   const pillFor = (r: VegasScorecardRow) => {
     switch (r.result) {
@@ -194,7 +194,7 @@ export function buildVegasScorecardHtml(model: VegasScorecardModel, mode: "docum
       case "live":
         return `<span class="pill livep">Live</span>`;
       default:
-        return `<span class="pill pend">—</span>`;
+        return `<span class="pill pend">, </span>`;
     }
   };
 
@@ -207,8 +207,8 @@ export function buildVegasScorecardHtml(model: VegasScorecardModel, mode: "docum
         spread === null ? "" : ` <span class="${spread > 0 ? "pos" : spread < 0 ? "neg" : ""}">(${spread > 0 ? "+" : ""}${spread})</span>`;
       const hasBiggies = r.biggiesOwn !== null && r.biggiesOpp !== null;
       if (hasBiggies) runningNet += (r.biggiesOwn as number) - (r.biggiesOpp as number);
-      const netTxt = hasBiggies ? `${runningNet > 0 ? "+" : ""}${runningNet}` : "—";
-      return `<tr><td class="num">${r.round}</td><td>${r.opponent === "—" ? "—" : `@${esc(r.opponent)}`}</td><td>${pillFor(r)}</td><td class="num">${hasScore ? `${r.scoreOwn}–${r.scoreOpp}${spreadTxt}` : "—"}</td><td class="num">${hasBiggies ? `${r.biggiesOwn}–${r.biggiesOpp}` : "—"}</td><td class="num">${netTxt}</td></tr>`;
+      const netTxt = hasBiggies ? `${runningNet > 0 ? "+" : ""}${runningNet}` : ", ";
+      return `<tr><td class="num">${r.round}</td><td>${r.opponent === ", " ? ", " : `@${esc(r.opponent)}`}</td><td>${pillFor(r)}</td><td class="num">${hasScore ? `${r.scoreOwn}-${r.scoreOpp}${spreadTxt}` : ", "}</td><td class="num">${hasBiggies ? `${r.biggiesOwn}-${r.biggiesOpp}` : ", "}</td><td class="num">${netTxt}</td></tr>`;
     })
     .join("");
 
@@ -234,12 +234,12 @@ export function buildVegasScorecardHtml(model: VegasScorecardModel, mode: "docum
 <div class="sub">${esc(model.stateLine)}</div>
 ${model.description ? `<div class="sub">${esc(model.description)}</div>` : ""}
 </div>
-<section><h2>${esc(model.playerName)} — rounds 1 to ${roundsPlayed}</h2>
+<section><h2>${esc(model.playerName)}, rounds 1 to ${roundsPlayed}</h2>
 <table><tr><th class="num">Round</th><th>Opponent</th><th>Result</th><th class="num">Score</th><th class="num">Biggies</th><th class="num">Net</th></tr>${scoreRows}</table>
 <p class="muted" style="margin-top:10px">${esc(avgLine)}</p></section>
 <section><h2>Money, as agreed</h2>${netBlock}
 <table style="margin-top:14px">${moneyRows}</table>
-<p class="muted" style="margin-top:12px">Koala records the terms and counts the Biggies. Koala does not hold, move, or guarantee stake money — players settle between themselves.</p></section>
+<p class="muted" style="margin-top:12px">Koala records the terms and counts the Biggies. Koala does not hold, move, or guarantee stake money, players settle between themselves.</p></section>
 <section><h2>Biggies by category</h2>
 ${totalAwards === 0 ? `<p class="muted">No Biggies awarded yet.</p>` : ""}
 <table style="margin-top:4px"><tr><th>Category</th><th class="num">@${esc(model.subjectHandle)}</th><th class="num">${model.opponentHandle ? `@${esc(model.opponentHandle)}` : "Opponents"}</th></tr>${categoryRows}<tr class="total"><td>Total</td><td class="num">${model.totalsOwn}</td><td class="num">${model.totalsOpp}</td></tr></table></section>
@@ -254,7 +254,7 @@ ${totalAwards === 0 ? `<p class="muted">No Biggies awarded yet.</p>` : ""}
   }
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(model.playerName)}’s Vegas scorecard — Koala</title>
+<title>${esc(model.playerName)}’s Vegas scorecard, Koala</title>
 <style>${CSS}</style></head>
 <body>${bodyInner}</body></html>`;
 }
@@ -270,7 +270,7 @@ function roundRectPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: n
 }
 
 /**
- * Render the scorecard as a minimalist PNG poster — wordmark, round table,
+ * Render the scorecard as a minimalist PNG poster, wordmark, round table,
  * one averages line, then brief financials. No prose. Triggers download.
  */
 export function downloadVegasScorecard(model: VegasScorecardModel): void {
@@ -386,14 +386,14 @@ export function downloadVegasScorecard(model: VegasScorecardModel): void {
     ctx.textAlign = "right";
     ctx.fillText(String(r.round), colRound, y);
 
-    const oppText = r.opponent === "—" ? "—" : `@${r.opponent}`;
+    const oppText = r.opponent === ", " ? ", " : `@${r.opponent}`;
     fitSize(oppText, colResult - colOpp - 86, 27, 600);
     ctx.fillStyle = "#231f1a";
     ctx.textAlign = "left";
     ctx.fillText(oppText, colOpp, y);
 
     // Result pill
-    const pill = { W: "Won", L: "Lost", D: "Drew", live: "Live", pending: "—" }[r.result];
+    const pill = { W: "Won", L: "Lost", D: "Drew", live: "Live", pending: ", " }[r.result];
     const pillStyle = {
       W: ["#dcf2d3", "#1e6b34"],
       L: ["#f8d7d7", "#9c2b2b"],
@@ -401,7 +401,7 @@ export function downloadVegasScorecard(model: VegasScorecardModel): void {
       live: ["#d9ebf7", "#12507a"],
       pending: null,
     }[r.result];
-    if (pillStyle && pill !== "—") {
+    if (pillStyle && pill !== ", ") {
       ctx.font = font(800, 21);
       const pw = ctx.measureText(pill).width + 28;
       roundRectPath(ctx, colResult - pw / 2, y - 24, pw, 34, 8);
@@ -414,15 +414,15 @@ export function downloadVegasScorecard(model: VegasScorecardModel): void {
       ctx.font = font(600, 24);
       ctx.fillStyle = "#a39a86";
       ctx.textAlign = "center";
-      ctx.fillText("—", colResult, y);
+      ctx.fillText(", ", colResult, y);
     }
 
-    // Score (own–opp + spread)
+    // Score (own-opp + spread)
     ctx.textAlign = "right";
     if (r.scoreOwn !== null && r.scoreOpp !== null) {
       const spread = r.scoreOwn - r.scoreOpp;
       const spreadTxt = ` (${spread > 0 ? "+" : ""}${spread})`;
-      const scoreTxt = `${r.scoreOwn}–${r.scoreOpp}`;
+      const scoreTxt = `${r.scoreOwn}-${r.scoreOpp}`;
       ctx.font = font(700, 27);
       const scoreW = ctx.measureText(scoreTxt).width;
       const spreadW = ctx.measureText(spreadTxt).width;
@@ -433,7 +433,7 @@ export function downloadVegasScorecard(model: VegasScorecardModel): void {
     } else {
       ctx.font = font(600, 24);
       ctx.fillStyle = "#a39a86";
-      ctx.fillText("—", colScore, y);
+      ctx.fillText(", ", colScore, y);
     }
 
     // Biggies + running net
@@ -441,9 +441,9 @@ export function downloadVegasScorecard(model: VegasScorecardModel): void {
     if (hasBiggies) runningNet += (r.biggiesOwn as number) - (r.biggiesOpp as number);
     ctx.font = font(700, 27);
     ctx.fillStyle = "#231f1a";
-    ctx.fillText(hasBiggies ? `${r.biggiesOwn}–${r.biggiesOpp}` : "—", colBiggies, y);
+    ctx.fillText(hasBiggies ? `${r.biggiesOwn}-${r.biggiesOpp}` : ", ", colBiggies, y);
     ctx.fillStyle = !hasBiggies ? "#a39a86" : runningNet > 0 ? "#1e7a34" : runningNet < 0 ? "#b02a3d" : "#6f675a";
-    ctx.fillText(hasBiggies ? `${runningNet > 0 ? "+" : ""}${runningNet}` : "—", colNet, y);
+    ctx.fillText(hasBiggies ? `${runningNet > 0 ? "+" : ""}${runningNet}` : ", ", colNet, y);
   });
 
   // Averages line
@@ -478,7 +478,7 @@ export function downloadVegasScorecard(model: VegasScorecardModel): void {
     ctx.fillStyle = "#231f1a";
     const dir =
       model.net.amountKobo === 0
-        ? "Nothing moves — stake and Biggies cancel out."
+        ? "Nothing moves, stake and Biggies cancel out."
         : `@${model.net.receiver} receives from @${model.net.payer}`;
     fitSize(dir, W - PAD * 2, 29, 700);
     ctx.fillText(dir, PAD, finDirY);
@@ -492,7 +492,7 @@ export function downloadVegasScorecard(model: VegasScorecardModel): void {
     ctx.font = font(700, 29);
     const dir =
       model.net.amountKobo === 0
-        ? "Level — no Biggie money has moved yet."
+        ? "Level, no Biggie money has moved yet."
         : `from @${model.net.trailer} to @${model.net.leader} so far`;
     fitSize(dir, W - PAD * 2, 29, 700);
     ctx.fillText(dir, PAD, finDirY);

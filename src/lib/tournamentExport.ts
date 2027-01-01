@@ -33,7 +33,7 @@ export function foldAscii(input: string): string {
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/[’‘]/g, "'")
     .replace(/[“”]/g, '"')
-    .replace(/[—–·]/g, "-")
+    .replace(/[, -·]/g, "-")
     .replace(/[^\x20-\x7e]/g, "");
 }
 

@@ -35,5 +35,5 @@ export const EMMANUEL: BlogAuthor = {
   role: "Founder & engineering",
   photo: "/team/emmanuel-enyi.jpg",
   href: "/team",
-  bio: "Emmanuel builds Koala — the engine, the clocks, the tournament rooms, and the dictionary behind this post.",
+  bio: "Emmanuel builds Koala, the engine, the clocks, the tournament rooms, and the dictionary behind this post.",
 };

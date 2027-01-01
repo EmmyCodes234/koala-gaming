@@ -65,7 +65,7 @@ export function QrEntryClient({ slug, token }: { slug: string; token: string }) 
       }
       setDone(true);
     } catch {
-      setError("Network error. Your scores were not recorded — try again.");
+      setError("Network error. Your scores were not recorded, try again.");
     } finally {
       setBusy(false);
     }
@@ -102,11 +102,11 @@ export function QrEntryClient({ slug, token }: { slug: string; token: string }) 
             <div className="text-[15px] font-bold text-ink">Result recorded</div>
             <p className="mt-1 text-[13px] tabular-nums text-muted">
               {ctx.recordedScore
-                ? `Table ${ctx.tableNumber} · ${ctx.recordedScore.p1Score}–${ctx.recordedScore.p2Score}`
-                : "Thank you — the director has your score."}
+                ? `Table ${ctx.tableNumber} · ${ctx.recordedScore.p1Score}-${ctx.recordedScore.p2Score}`
+                : "Thank you, the director has your score."}
             </p>
             <p className="mt-3 text-[12.5px] text-muted">
-              Wrong score? Find a director — only crew can change a recorded result.
+              Wrong score? Find a director, only crew can change a recorded result.
             </p>
             <Link
               href={`/tournaments/${slug}`}
@@ -130,7 +130,7 @@ export function QrEntryClient({ slug, token }: { slug: string; token: string }) 
           <Panel className="p-6 text-center">
             <div className="text-[15px] font-bold text-ink">This game is still being played</div>
             <p className="mt-1 text-[13px] text-muted">
-              Table {ctx.tableNumber} is live online — its result records itself.
+              Table {ctx.tableNumber} is live online, its result records itself.
             </p>
           </Panel>
         ) : (
@@ -193,7 +193,7 @@ export function QrEntryClient({ slug, token }: { slug: string; token: string }) 
               {busy ? "Recording…" : "Record result"}
             </button>
             <p className="mt-2 text-center text-[11.5px] text-muted">
-              Double-check both scores — once recorded, only a director can change them.
+              Double-check both scores, once recorded, only a director can change them.
             </p>
           </Panel>
         )}

@@ -28,14 +28,14 @@ export function ShareRow({ path, title }: { path: string; title?: string }) {
         await navigator.share({ title: title ?? "Koala journal", url });
         return;
       } catch {
-        /* dismissed — fall through to copy */
+        /* dismissed, fall through to copy */
       }
     }
     await copy();
   }
 
   const shareText = title
-    ? `${title} — via koalas.lol`
+    ? `${title}, via koalas.lol`
     : "41% of five-letter words in CSW24 are dead ends. We counted all 13,018.";
   const xHref = `https://twitter.com/intent/tweet?text=${encodeURIComponent(
     shareText,

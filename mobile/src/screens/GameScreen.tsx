@@ -1610,7 +1610,7 @@ export function GameScreen({ navigation, route }: Props) {
             <View style={styles.outplayBanner}>
               <Text style={styles.outplayText}>
                 <Text style={styles.outplayStrong}>{opp.name} played their last tiles. </Text>
-                Pass to finish the game — or challenge the last play.
+                Pass to finish the game, or challenge the last play.
               </Text>
             </View>
           ) : null}
@@ -1618,7 +1618,7 @@ export function GameScreen({ navigation, route }: Props) {
           {pausedForReady ? (
             <View style={styles.readyBanner}>
               <Text style={styles.readyText}>
-                Waiting for both players to load — Turn 1 clock starts automatically once ready.
+                Waiting for both players to load, Turn 1 clock starts automatically once ready.
               </Text>
               {!iAmReady ? (
                 <Pressable
@@ -1645,7 +1645,7 @@ export function GameScreen({ navigation, route }: Props) {
           {canDraft && !isMyTurn && game.status === 'live' ? (
             <View style={styles.premoveBanner}>
               <Text style={styles.premoveText}>
-                Pre-move: place tiles now — press Play on your turn{drafted.length > 0 ? ` (${drafted.length} queued)` : ''}
+                Pre-move: place tiles now, press Play on your turn{drafted.length > 0 ? ` (${drafted.length} queued)` : ''}
               </Text>
             </View>
           ) : null}
@@ -1721,7 +1721,7 @@ export function GameScreen({ navigation, route }: Props) {
             <View style={styles.typePad}>
               <View style={styles.typePadHead}>
                 <Text style={styles.typePadTitle}>
-                  Type letters{aimCell ? ` — aim ${String.fromCharCode(65 + aimCell.c)}${aimCell.r + 1} ${aimCell.dir === 'H' ? '→' : '↓'}` : ' — tap board to aim'}
+                  Type letters{aimCell ? `, aim ${String.fromCharCode(65 + aimCell.c)}${aimCell.r + 1} ${aimCell.dir === 'H' ? '→' : '↓'}` : ', tap board to aim'}
                 </Text>
                 <Pressable onPress={() => setTypeMode(false)} hitSlop={8}>
                   <Text style={styles.typePadDone}>Done</Text>
@@ -1808,7 +1808,7 @@ export function GameScreen({ navigation, route }: Props) {
 
         <View style={styles.deckWrap}>
           <View style={styles.column}>
-            {/* Below-board deck (web mobile) — same page scroll as the board */}
+            {/* Below-board deck (web mobile), same page scroll as the board */}
           <View style={styles.infoStrip}>
             <View style={{ minWidth: 0 }}>
               <Text style={styles.infoLine}>
@@ -1831,7 +1831,7 @@ export function GameScreen({ navigation, route }: Props) {
                 {game.status === 'done' ? `${game.bagCount} tiles in bag` : `${game.unseenCount} unseen (${game.bagCount} in bag)`}
               </Text>
               <View style={styles.segment}>
-                {([['alpha', 'A–Z'], ['counts', 'V/C'], ['hidden', 'Hide']] as const).map(([id, label]) => (
+                {([['alpha', 'A-Z'], ['counts', 'V/C'], ['hidden', 'Hide']] as const).map(([id, label]) => (
                   <Pressable
                     key={id}
                     onPress={() => setBagView(id)}
@@ -1864,7 +1864,7 @@ export function GameScreen({ navigation, route }: Props) {
                 ) : null}
               </View>
             ) : (
-              <Text style={styles.bagHidden}>Pool hidden — count {bagDisplay.count} still shown above.</Text>
+              <Text style={styles.bagHidden}>Pool hidden, count {bagDisplay.count} still shown above.</Text>
             )}
           </View>
 
@@ -1936,7 +1936,7 @@ export function GameScreen({ navigation, route }: Props) {
                   {game.playerChat.length === 0 ? (
                     <View style={styles.chatEmpty}>
                       <BadgeArt badgeId="first_win" size={52} />
-                      <Text style={styles.chatEmptyText}>No messages yet — say hi to {opp.name}.</Text>
+                      <Text style={styles.chatEmptyText}>No messages yet, say hi to {opp.name}.</Text>
                     </View>
                   ) : (
                     game.playerChat.map((c, idx) => {
@@ -2060,7 +2060,7 @@ export function GameScreen({ navigation, route }: Props) {
                 <Text style={styles.modalCloseText}>×</Text>
               </Pressable>
             </View>
-            <Text style={styles.modalSub}>Pick 1–7 tiles to swap. Tap tiles to move them between piles.</Text>
+            <Text style={styles.modalSub}>Pick 1-7 tiles to swap. Tap tiles to move them between piles.</Text>
             <View style={{ marginTop: 16, gap: 10 }}>
               <View>
                 <View style={styles.pileHead}>

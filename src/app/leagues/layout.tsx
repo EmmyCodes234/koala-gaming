@@ -49,7 +49,7 @@ export default function LeaguesLayout({ children }: { children: ReactNode }) {
       <footer className="border-t border-[#111111]/10">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-6 text-[13px] text-[#111111]/55 sm:px-6">
           <p>
-            <span className="font-bold text-[#111111]">Koala League · Season 1</span> — part of{" "}
+            <span className="font-bold text-[#111111]">Koala League · Season 1</span>, part of{" "}
             <a className="font-semibold underline underline-offset-4" href="https://koalas.lol/">
               koalas.lol
             </a>

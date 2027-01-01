@@ -285,14 +285,14 @@ export function SeekSheet({
               />
               <ToggleRow
                 title="Rated game"
-                sub={rated ? 'On — your rating can move.' : 'Off — casual, rating stays put.'}
+                sub={rated ? 'On, your rating can move.' : 'Off, casual, rating stays put.'}
                 on={rated}
                 onColor="#229968"
                 onPress={() => onRatedChange(!rated)}
               />
               <ToggleRow
                 title="Vegas scoring"
-                sub={vegasScoring ? 'On — Biggies counted automatically, series terms below.' : 'Off — standard scoring only.'}
+                sub={vegasScoring ? 'On, Biggies counted automatically, series terms below.' : 'Off, standard scoring only.'}
                 on={vegasScoring}
                 onColor="#f5b800"
                 onPress={() => onVegasScoringChange(!vegasScoring)}
@@ -300,7 +300,7 @@ export function SeekSheet({
               {vegasScoring ? (
                 <View style={styles.vegasTerms}>
                   <OptionGrid
-                    label="Series — best of games"
+                    label="Series, best of games"
                     value={String(vegasBestOf)}
                     options={[1, 3, 5, 7, 9, 11, 13, 15].map((n) => ({ value: String(n), label: String(n) }))}
                     columns={4}
@@ -329,7 +329,7 @@ export function SeekSheet({
                     </View>
                   </View>
                   <Text style={styles.vegasNote}>
-                    Your opponent sees these exact terms when they join. Biggies tracked: J, K, Q, X, Z, both blanks, both bingos — played or held at game end.
+                    Your opponent sees these exact terms when they join. Biggies tracked: J, K, Q, X, Z, both blanks, both bingos, played or held at game end.
                   </Text>
                 </View>
               ) : null}

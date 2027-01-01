@@ -126,7 +126,7 @@ export async function createBout(
     if (!invitedHandle) return { ok: false, error: "Pick the player you’re challenging.", status: 400 };
     const invited = await getUserByIdOrHandle(invitedHandle);
     if (!invited) return { ok: false, error: `No registered Koala account found for ${invitedHandle.startsWith("@") ? invitedHandle : `@${invitedHandle}`}.`, status: 400 };
-    if (invited.id === user.id) return { ok: false, error: "You can’t challenge yourself — pick someone else.", status: 400 };
+    if (invited.id === user.id) return { ok: false, error: "You can’t challenge yourself, pick someone else.", status: 400 };
     playerTwoId = invited.id;
     invitedPlayerId = invited.id;
   } else if (typeof input.invitedHandle === "string" && input.invitedHandle.trim()) {
@@ -284,7 +284,7 @@ async function ensureNextGame(boutId: Id<"bouts">): Promise<void> {
     });
     await convexMutation(api.vegas.attachGameId, { boutGameId, gameId: game.id, now: Date.now() });
   } catch {
-    // e.g. a player is mid-game elsewhere — the pending slot stays reserved
+    // e.g. a player is mid-game elsewhere, the pending slot stays reserved
     // and the sweeper retries creation on the next pass.
   }
 }
@@ -338,7 +338,7 @@ function withBoutLock<T>(boutId: string, fn: () => Promise<T>): Promise<T> {
 
 /**
  * Idempotent reconciliation: derive Biggies for any finished bout games the
- * resolution mutation hasn't recorded yet (covers every completion path —
+ * resolution mutation hasn't recorded yet (covers every completion path
  * moves, resigns, timeout sweeps, director settles), then advance the bout
  * by creating the next game when needed. Safe to call on every centre load
  * and from the background sweeper.
@@ -422,7 +422,7 @@ export async function getBoutCentre(
     : null;
   // Live Biggies preview: played-and-secured categories from the current
   // game, derived server-side from the authoritative game record. These are
-  // provisional stamps only — completion resolution stays the source of truth.
+  // provisional stamps only, completion resolution stays the source of truth.
   let liveAwards: { boutGameId: string; awards: { category: string; boutPlayerIndex: number; resolutionType: string; sourceTurn?: number }[] } | null = null;
   const centreGames = (centre.games as { id: string; gameId?: string; seatPlayerIds: string[]; status: string }[] | undefined) ?? [];
   const liveRow = centreGames.find((g) => (g.status === "pending" || g.status === "live") && g.gameId);

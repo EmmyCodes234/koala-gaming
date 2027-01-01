@@ -1,5 +1,5 @@
 /**
- * Founding Patron Drive — one catalog shared by the donate page, the
+ * Founding Patron Drive, one catalog shared by the donate page, the
  * achievements list, the Bachs checkout route and the webhook fulfilment.
  *
  * Rules that live here so they cannot drift:
@@ -152,7 +152,7 @@ export function isPatronBadgeId(badgeId: string | null | undefined): boolean {
 }
 
 // ---------------------------------------------------------------------------
-// Currencies — every fiat currency Bachs can price a checkout in, plus the
+// Currencies, every fiat currency Bachs can price a checkout in, plus the
 // stablecoins and crypto rails it offers alongside them. `ngnPerUnit` is a
 // deliberately conservative fixed rate for the drive (rates checked
 // 2026-12-20, rounded down), so a local price never converts to less than the
@@ -205,7 +205,7 @@ export const PATRON_CURRENCIES: PatronCurrency[] = [
     ngnPerUnit: 115,
     roundTo: 5,
     decimals: 0,
-    methods: "Mobile money — MTN MoMo, Telecel, AirtelTigo",
+    methods: "Mobile money, MTN MoMo, Telecel, AirtelTigo",
     chip: "GH₵ GHS",
     flagCountry: "GH",
     group: "africa",
@@ -218,7 +218,7 @@ export const PATRON_CURRENCIES: PatronCurrency[] = [
     ngnPerUnit: 10.6,
     roundTo: 50,
     decimals: 0,
-    methods: "Mobile money — M-Pesa, Airtel Money, T-Kash",
+    methods: "Mobile money, M-Pesa, Airtel Money, T-Kash",
     chip: "KSh KES",
     flagCountry: "KE",
     group: "africa",
@@ -231,7 +231,7 @@ export const PATRON_CURRENCIES: PatronCurrency[] = [
     ngnPerUnit: 0.5,
     roundTo: 500,
     decimals: 0,
-    methods: "Mobile money — M-Pesa, Tigo Pesa, Airtel Money",
+    methods: "Mobile money, M-Pesa, Tigo Pesa, Airtel Money",
     chip: "TSh TZS",
     flagCountry: "TZ",
     group: "africa",
@@ -244,7 +244,7 @@ export const PATRON_CURRENCIES: PatronCurrency[] = [
     ngnPerUnit: 0.325,
     roundTo: 500,
     decimals: 0,
-    methods: "Mobile money — MTN MoMo, Airtel Money",
+    methods: "Mobile money, MTN MoMo, Airtel Money",
     chip: "USh UGX",
     flagCountry: "UG",
     group: "africa",
@@ -257,7 +257,7 @@ export const PATRON_CURRENCIES: PatronCurrency[] = [
     ngnPerUnit: 0.9,
     roundTo: 100,
     decimals: 0,
-    methods: "Mobile money — MTN MoMo, Airtel Money",
+    methods: "Mobile money, MTN MoMo, Airtel Money",
     chip: "FRw RWF",
     flagCountry: "RW",
     group: "africa",
@@ -270,7 +270,7 @@ export const PATRON_CURRENCIES: PatronCurrency[] = [
     ngnPerUnit: 0.79,
     roundTo: 100,
     decimals: 0,
-    methods: "Mobile money — TNM Mpamba, Airtel Money",
+    methods: "Mobile money, TNM Mpamba, Airtel Money",
     chip: "MK MWK",
     flagCountry: "MW",
     group: "africa",
@@ -283,7 +283,7 @@ export const PATRON_CURRENCIES: PatronCurrency[] = [
     ngnPerUnit: 63,
     roundTo: 5,
     decimals: 0,
-    methods: "Mobile money — MTN MoMo, Airtel Money, Zamtel",
+    methods: "Mobile money, MTN MoMo, Airtel Money, Zamtel",
     chip: "ZK ZMW",
     flagCountry: "ZM",
     group: "africa",
@@ -296,7 +296,7 @@ export const PATRON_CURRENCIES: PatronCurrency[] = [
     ngnPerUnit: 2.2,
     roundTo: 100,
     decimals: 0,
-    methods: "Mobile money — MTN MoMo, Orange Money",
+    methods: "Mobile money, MTN MoMo, Orange Money",
     chip: "FCFA XAF",
     group: "africa",
   },
@@ -308,7 +308,7 @@ export const PATRON_CURRENCIES: PatronCurrency[] = [
     ngnPerUnit: 2.2,
     roundTo: 100,
     decimals: 0,
-    methods: "Mobile money — Orange Money, MTN MoMo, Moov Money, Wave",
+    methods: "Mobile money, Orange Money, MTN MoMo, Moov Money, Wave",
     chip: "CFA XOF",
     group: "africa",
   },

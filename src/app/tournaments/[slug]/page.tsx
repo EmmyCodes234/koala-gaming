@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { TournamentRoomClient } from "@/components/tournaments/TournamentRoomClient";
 
 export const metadata: Metadata = {
-  title: "Tournament Room — Koala",
+  title: "Tournament Room, Koala",
   description: "Live tables, score slips, standings, and room feed.",
 };
 

@@ -179,7 +179,7 @@ export function BadgesPanel({
             <div className="mt-2 text-[11px] font-semibold text-muted">
               {selectedEarned
                 ? selectedEarned.detail === BACKFILL_DETAIL
-                  ? "Earned earlier — recognised from career stats."
+                  ? "Earned earlier, recognised from career stats."
                   : `Earned ${formatShortDate(selectedEarned.earnedAt)}`
                 : selectedProgress
                   ? `${formatNumber(selectedProgress.current)} / ${formatNumber(selectedProgress.target)} ${selectedProgress.unit}`

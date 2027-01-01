@@ -112,7 +112,7 @@ export interface TurnTelemetry {
 
 /**
  * Deterministic moment tag from telemetry facts. The LLM never decides
- * whether a turn was a missed bingo — the engine does.
+ * whether a turn was a missed bingo, the engine does.
  */
 export function koachMomentTag(
   turn: Pick<
@@ -185,7 +185,7 @@ export function scrubBingoClaims(text: string, allowed: boolean): string {
 }
 
 /**
- * Templated moment explanation built purely from telemetry — the floor when
+ * Templated moment explanation built purely from telemetry, the floor when
  * the model's prose fails validation. A bingo is always described as a
  * 7-tile *play*, never as the word itself.
  */
@@ -198,7 +198,7 @@ export function koachMomentFallbackText(turn: TurnTelemetry): string {
       : turn.playedIsBingo
         ? ", a 7-tile bingo play"
         : "";
-  return `Turn ${turn.turnNumber}: you played ${turn.playedWord} at ${turn.playedCoord} (${turn.playedScore} pts), leaving ${playedLeave}. The board offered ${turn.bestWord} at ${turn.bestCoord} (${turn.bestScore} pts)${bingoBit}, leaving ${bestLeave} — about ${Math.round(turn.equityLoss)} points of value on the table.`;
+  return `Turn ${turn.turnNumber}: you played ${turn.playedWord} at ${turn.playedCoord} (${turn.playedScore} pts), leaving ${playedLeave}. The board offered ${turn.bestWord} at ${turn.bestCoord} (${turn.bestScore} pts)${bingoBit}, leaving ${bestLeave}, about ${Math.round(turn.equityLoss)} points of value on the table.`;
 }
 
 export interface SeatTelemetry {

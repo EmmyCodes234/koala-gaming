@@ -80,7 +80,7 @@ export function KoachBoardCompareBar({
         aria-pressed={mode === "best"}
         title={
           conflicts > 0 && mode === "both"
-            ? "Some best-move tiles overlap your played tiles — best-only shows the full word."
+            ? "Some best-move tiles overlap your played tiles, best-only shows the full word."
             : undefined
         }
         className={`cursor-pointer rounded-[6px] border px-2 py-0.5 text-[10px] font-bold transition ${

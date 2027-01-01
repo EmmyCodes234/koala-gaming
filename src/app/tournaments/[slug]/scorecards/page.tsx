@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { ScorecardsClient } from "@/components/tournaments/ScorecardsClient";
 
 export const metadata: Metadata = {
-  title: "Scorecards — Koala",
+  title: "Scorecards, Koala",
   description: "Printable per-player QR scorecards for in-person tournaments.",
   robots: { index: false, follow: false },
 };

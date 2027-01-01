@@ -86,7 +86,7 @@ export function VegasScoringPanel({ gameId }: { gameId: string }) {
             ? `@${winner} wins the series. Net ${fmtNaira(netToWinner)} from @${loser} to @${winner}.`
             : `@${winner} wins the series. Net ${fmtNaira(netToWinner)} from @${winner} to @${loser}.`;
     } else if (diff === 0) {
-      moneyLine = "Biggies level — no Biggie money has moved yet.";
+      moneyLine = "Biggies level, no Biggie money has moved yet.";
     } else {
       const leader = diff > 0 ? handle0 : handle1;
       const trailer = diff > 0 ? handle1 : handle0;
@@ -103,7 +103,7 @@ export function VegasScoringPanel({ gameId }: { gameId: string }) {
         </span>
       </div>
       <p className="mt-1.5 text-[13.5px] leading-relaxed font-semibold text-ink tabular-nums [overflow-wrap:anywhere]">
-        @{handle0} {data.gamesWon[0]}–{data.gamesWon[1]} @{handle1}
+        @{handle0} {data.gamesWon[0]}-{data.gamesWon[1]} @{handle1}
         <span className="ml-1.5 font-medium text-muted">
           {terms ? `· Best of ${terms.bestOf}` : data.games.length > 1 ? "· Series" : "· Single game"}
         </span>
@@ -113,7 +113,7 @@ export function VegasScoringPanel({ gameId }: { gameId: string }) {
         <p className="flex items-baseline justify-between gap-2">
           <span className="font-bold text-muted">Biggies in this game</span>
           <span className="shrink-0 font-bold tabular-nums text-ink">
-            {gameCounts[0]}–{gameCounts[1]}
+            {gameCounts[0]}-{gameCounts[1]}
           </span>
         </p>
         {wonLabels(0).length > 0 ? (
@@ -147,7 +147,7 @@ export function VegasScoringPanel({ gameId }: { gameId: string }) {
           <div className="flex items-center justify-between gap-3">
             <dt className="text-muted">Biggies, all games</dt>
             <dd className="shrink-0 font-bold tabular-nums text-ink">
-              {data.totals[0]}–{data.totals[1]}
+              {data.totals[0]}-{data.totals[1]}
             </dd>
           </div>
         ) : null}

@@ -20,7 +20,7 @@ const FOUNDER: TeamMember = {
   id: "emmanuel",
   name: "Emmanuel Enyi",
   role: "Founder & engineering",
-  bio: "Emmanuel builds Koala. He wanted a calm, fast place to play Scrabble online and run club tournaments, so he started building it himself—the engine, clocks, tournament rooms, and everything in between.",
+  bio: "Emmanuel builds Koala. He wanted a calm, fast place to play Scrabble online and run club tournaments, so he started building it himself, the engine, clocks, tournament rooms, and everything in between.",
   photo: "/team/emmanuel-enyi.jpg",
   photoClass: "object-cover object-center",
   accentColor: "#FFD200",
@@ -40,7 +40,7 @@ const TEAM_MEMBERS: TeamMember[] = [
     id: "piper",
     name: "Opeoluwa ‘Piper’ Omotayo",
     role: "Creative director & events manager",
-    bio: "Popularly known as Piper, she is a Scrabble player, commentator, and creative media professional focused on telling the stories behind the game. Through content creation, tournament coverage, player interviews, and live commentary, she brings a fresh perspective to Scrabble media—and runs Scrabbleverse to spotlight the people, stories, and culture of Scrabble beyond the board.",
+    bio: "Popularly known as Piper, she is a Scrabble player, commentator, and creative media professional focused on telling the stories behind the game. Through content creation, tournament coverage, player interviews, and live commentary, she brings a fresh perspective to Scrabble media, and runs Scrabbleverse to spotlight the people, stories, and culture of Scrabble beyond the board.",
     photo: "/team/opeoluwa-omotayo.jpg",
     photoClass: "object-cover object-[50%_75%]",
     accentColor: "#FF1F5A",
@@ -78,7 +78,7 @@ export function TeamPageClient() {
 
   return (
     <div className="min-h-screen bg-white text-[#111111] antialiased">
-      {/* Top Bar — Allo rhythm matching LandingPageClient */}
+      {/* Top Bar, Allo rhythm matching LandingPageClient */}
       <header className="mx-auto flex w-full max-w-[1440px] items-center justify-between gap-3 px-4 py-4 sm:px-6 sm:py-5 md:px-8">
         <Link
           href="/"
@@ -207,7 +207,7 @@ export function TeamPageClient() {
             </div>
           </article>
 
-          {/* 2x2 Team Grid — portrait aspect-[10/11] keeps faces and shoulders framed cleanly */}
+          {/* 2x2 Team Grid, portrait aspect-[10/11] keeps faces and shoulders framed cleanly */}
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-8">
             {TEAM_MEMBERS.map((member) => (
               <article

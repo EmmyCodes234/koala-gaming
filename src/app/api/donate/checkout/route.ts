@@ -28,7 +28,7 @@ function noStoreJson(body: unknown, status = 200) {
  * Starts a hosted Bachs checkout for a Founding Patron gift. One-time; the
  * price is anchored in naira with locked local-currency options so donors can
  * pay by African mobile money, card, or crypto in their own currency.
- * The badge is never granted here — only the signed webhook does that.
+ * The badge is never granted here, only the signed webhook does that.
  */
 export async function POST(req: NextRequest) {
   if (!isSameOriginRequest(req)) {
@@ -78,7 +78,7 @@ export async function POST(req: NextRequest) {
       currency.code,
     );
     const tooLargeError =
-      "That is a wonderfully large gift — email hello@koalas.lol and we'll sort it out.";
+      "That is a wonderfully large gift, email hello@koalas.lol and we'll sort it out.";
 
     let amountNgn: number;
     let localAmount: number;

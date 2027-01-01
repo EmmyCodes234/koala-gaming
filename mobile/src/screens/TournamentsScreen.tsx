@@ -867,7 +867,7 @@ function CreateEventSheet({
           <Text style={styles.toggleSectionSub}>
             {vegasScoring
               ? 'Biggies tracked automatically in every table game. Standings stay score-based.'
-              : 'Off — table games score normally with no Biggie tracking.'}
+              : 'Off, table games score normally with no Biggie tracking.'}
           </Text>
         </View>
         <Pressable

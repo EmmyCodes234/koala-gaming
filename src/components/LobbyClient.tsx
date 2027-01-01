@@ -190,7 +190,7 @@ export function LobbyClient() {
     setSeekNotice(
       targetHandle
         ? `Direct challenge sent to @${targetHandle.replace(/^@/, "")}.`
-        : "Your seek is live — anyone online can join.",
+        : "Your seek is live, anyone online can join.",
     );
     await refresh();
   };
@@ -468,7 +468,7 @@ export function LobbyClient() {
                 ) : userActiveGames.length === 0 ? (
                   <div className="px-5 py-4">
                     <p className="text-[12.5px] text-muted">
-                      No active games yet — your next board is one Start away.
+                      No active games yet, your next board is one Start away.
                     </p>
                   </div>
                 ) : (
@@ -492,7 +492,7 @@ export function LobbyClient() {
                               <CountryFlag code={ug.playerTwo.countryCode} size={12} />
                             </div>
                             <div className="mt-1 text-[11.5px] tabular-nums text-muted">
-                              {ug.dictionary} · {ug.playerOne.score}–{ug.playerTwo.score} ·{" "}
+                              {ug.dictionary} · {ug.playerOne.score}-{ug.playerTwo.score} ·{" "}
                               {ug.minutesPerSide}m
                             </div>
                           </div>

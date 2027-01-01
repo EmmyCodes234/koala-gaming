@@ -151,7 +151,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
   // Simple time-travel state: null = Live; 0..moves.length = state after ply N
   const [viewPly, setViewPly] = useState<number | null>(null);
 
-  // Woogles-style Analyzer state (bottom-left card — always automatic)
+  // Woogles-style Analyzer state (bottom-left card, always automatic)
   const [candidates, setCandidates] = useState<AnalysisCandidate[]>([]);
   const [analysisLoading, setAnalysisLoading] = useState(false);
   const [deepAnalysis, setDeepAnalysis] = useState(false);
@@ -898,13 +898,13 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                       <div className="flex items-center justify-between gap-2">
                         <span>Bingos</span>
                         <strong className="text-ink">
-                          {bingoCounts[0]} – {bingoCounts[1]}
+                          {bingoCounts[0]} - {bingoCounts[1]}
                         </strong>
                       </div>
                       <div className="flex items-center justify-between gap-2">
                         <span>Biggest play</span>
                         <strong className="min-w-0 truncate text-ink">
-                          {biggestPlay ? `${biggestPlay.word} (${biggestPlay.points})` : "—"}
+                          {biggestPlay ? `${biggestPlay.word} (${biggestPlay.points})` : ", "}
                         </strong>
                       </div>
                       <div className="flex items-center justify-between gap-2">
@@ -1047,7 +1047,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
             </div>
             )}
 
-            {/* Bottom-Left Woogles-Style Analyzer Card — Shown Only When Analyzing */}
+            {/* Bottom-Left Woogles-Style Analyzer Card, Shown Only When Analyzing */}
             {analyzing && !game.boutMeta && !game.vegasScoring && (
               <>
                 <AnalyzerCard
@@ -1216,7 +1216,7 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                           </span>
                           <div className={`flex items-center gap-1 ${isActive ? "" : "opacity-70"}`}>
                             {rack.length === 0 ? (
-                              <span className="text-[11px] text-muted-2">—</span>
+                              <span className="text-[11px] text-muted-2">, </span>
                             ) : (
                               rack.map((t) => (
                                 <span
@@ -1410,8 +1410,8 @@ export function WatchRoomClient({ gameId }: { gameId: string }) {
                           {seriesStats.leftName}{" "}
                           <span className="text-gold-ink">
                             {game.seriesId || (game.seriesGameNumber ?? 1) > 1
-                              ? `${seriesStats.seriesLeftWins}–${seriesStats.seriesRightWins}`
-                              : `${seriesStats.leftWins}–${seriesStats.rightWins}`}
+                              ? `${seriesStats.seriesLeftWins}-${seriesStats.seriesRightWins}`
+                              : `${seriesStats.leftWins}-${seriesStats.rightWins}`}
                           </span>{" "}
                           {seriesStats.rightName}
                         </span>

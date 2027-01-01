@@ -615,7 +615,7 @@ export function AnalyzeWorkspaceClient() {
                 <p className="mt-2 text-[10.5px] text-muted-2">
                   {overlay === "hooks"
                     ? `${hookKeys.length} hook square${hookKeys.length === 1 ? "" : "s"} (empty squares adjacent to a tile).`
-                    : `${threatKeys.length} premium hook square${threatKeys.length === 1 ? "" : "s"} — likely bingo lanes.`}
+                    : `${threatKeys.length} premium hook square${threatKeys.length === 1 ? "" : "s"}, likely bingo lanes.`}
                 </p>
               )}
 
@@ -624,7 +624,7 @@ export function AnalyzeWorkspaceClient() {
                   <div className="flex items-center justify-between text-[11px] font-semibold text-emerald-ink">
                     <span>Infer · next mover</span>
                     <span className="text-muted-2">
-                      {mvAtPly ? (mvAtPly.playerIndex === 1 ? parsed.playerTwo.name : parsed.playerOne.name) : "—"}
+                      {mvAtPly ? (mvAtPly.playerIndex === 1 ? parsed.playerTwo.name : parsed.playerOne.name) : ", "}
                     </span>
                   </div>
                   {moverRack.length > 0 ? (

@@ -465,7 +465,7 @@ export interface TournamentChatItem {
   createdAt: number;
   isCrew?: boolean;
   /**
-   * Reactions as a list — NOT a map keyed by emoji: Convex rejects emoji
+   * Reactions as a list, NOT a map keyed by emoji: Convex rejects emoji
    * (non-identifier) object keys inside stored documents.
    */
   reactions?: Array<{ emoji: string; userIds: string[] }>;
@@ -695,8 +695,8 @@ export function computeStandings(
     const rank = sameScoreAsPrev ? rows[i - 1].rank : i + 1;
     const tied = sameScoreAsPrev || sameScoreAsNext;
 
-    let tiebreakNote = `${entry.wins}W–${entry.losses}L`;
-    if (entry.draws > 0) tiebreakNote += `–${entry.draws}D`;
+    let tiebreakNote = `${entry.wins}W-${entry.losses}L`;
+    if (entry.draws > 0) tiebreakNote += `-${entry.draws}D`;
     tiebreakNote += ` · spread ${formatSpread(entry.spread)} · seed #${entry.seed}`;
     if (tied) {
       tiebreakNote = `Tied on points & spread · ${tiebreakNote}`;
@@ -1375,7 +1375,7 @@ export function pairRoundEntries(input: {
 
   // Method dispatch: an explicit advanced.method always wins. Otherwise the
   // intent maps to a method, except top_seeds_late's early seed-fold, which
-  // keeps the legacy greedy path below for rounds 1–2.
+  // keeps the legacy greedy path below for rounds 1-2.
   const explicitMethod = input.advanced?.method;
   const legacyFold =
     !explicitMethod && input.intent === "top_seeds_late" && input.roundNumber <= 2;
@@ -2427,7 +2427,7 @@ export function pickNextUpItem(input: {
           tournamentId: t.id,
           slug: t.slug,
           tournamentName: t.name,
-          line: `${t.name} · Round ${latestTable.roundNumber} recorded · you ${myScore}–${oppScore} ${oppLabel}`,
+          line: `${t.name} · Round ${latestTable.roundNumber} recorded · you ${myScore}-${oppScore} ${oppLabel}`,
           ctaLabel: "See slip",
           href: `/tournaments/${t.slug}`,
           urgency: 70, eyebrow: "Result recorded",
@@ -2470,7 +2470,7 @@ export function pickNextUpItem(input: {
         tournamentId: t.id,
         slug: t.slug,
         tournamentName: t.name,
-        line: `${t.name} · ${entry.wins}W–${entry.losses}L · ${formatSpread(entry.spread)}`,
+        line: `${t.name} · ${entry.wins}W-${entry.losses}L · ${formatSpread(entry.spread)}`,
         ctaLabel: "See report",
         href: `/tournaments/${t.slug}/report`,
         urgency: 20, eyebrow: "Final standings",
@@ -2664,7 +2664,7 @@ export function pairRoundDivisionAware(input: {
 }
 
 /**
- * Flow D2–D4: Build a real preview of the next draw (and a 1-round lookahead)
+ * Flow D2-D4: Build a real preview of the next draw (and a 1-round lookahead)
  * without mutating database state, surfacing any repeats explicitly.
  * Division-aware: the preview is exactly what publishing the same intent
  * would create, per division, byes included.
@@ -3122,7 +3122,7 @@ export const CREW_ROLE_CARDS: Array<{
 
 /**
  * Flow B5: Suggest balanced rating-based flights (2 or 3 divisions), never
- * named "General" — always "Division 1 · Open", "Division 2 · Under X", etc.
+ * named "General", always "Division 1 · Open", "Division 2 · Under X", etc.
  */
 export function suggestDivisionSplit(
   entries: readonly TournamentEntry[],

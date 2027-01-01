@@ -16,7 +16,7 @@ import { EMMANUEL, type BlogPostMeta } from "./types";
 export const meta: BlogPostMeta = {
   slug: "mumin-joins-koala",
   title: "Meet Mumin.",
-  deck: "Jimoh Abdulmumin took four series off Santa Koalaus — more than anyone else, by a distance. His prize was a permanent Koala bot in his name. He chose Mumin, and you can play him now.",
+  deck: "Jimoh Abdulmumin took four series off Santa Koalaus, more than anyone else, by a distance. His prize was a permanent Koala bot in his name. He chose Mumin, and you can play him now.",
   excerpt:
     "Santa's Twelve Doors is over. Abdulmumin won it with four series taken from 12 doors opened; Tiles and cryptictranquilo complete the podium. First prize was a permanent Koala bot named after the winner. Meet Mumin.",
   category: "Santa's Twelve Doors",
@@ -41,10 +41,10 @@ export default function Post() {
         <Em>251&ndash;53</Em>, and the human who beat him most often now plays for Koala.
       </Lead>
 
-      <Figure caption="Mumin — named by Jimoh Abdulmumin, winner of Santa's Twelve Doors. He plays at Santa-tier strength, permanently.">
+      <Figure caption="Mumin, named by Jimoh Abdulmumin, winner of Santa's Twelve Doors. He plays at Santa-tier strength, permanently.">
         <img
           src="/illustrations/mumin-reveal.jpg"
-          alt="Meet Mumin — Jimoh Abdulmumin, winner of Santa's Twelve Doors, now a permanent Koala bot"
+          alt="Meet Mumin, Jimoh Abdulmumin, winner of Santa's Twelve Doors, now a permanent Koala bot"
           width={1600}
           height={900}
           className="block w-full rounded-[24px] border border-[#EDE8DE] bg-white"

@@ -144,7 +144,7 @@ function buildVegasModelFromGame(
     net = { kind: 'none', message: 'Scoring only · No stake agreed' };
   }
   const rows: VegasScorecardRow[] = vdata.games.map((g) => {
-    const pair = g.scoreLabel.split('–').map((s) => parseInt(s.trim(), 10));
+    const pair = g.scoreLabel.split('-').map((s) => parseInt(s.trim(), 10));
     const ownScore = Number.isFinite(pair[subjectIdx]) ? pair[subjectIdx] : null;
     const oppScore = Number.isFinite(pair[oppIdx]) ? pair[oppIdx] : null;
     const ownBiggies = g.awards.filter((a) => a.seriesPlayerIndex === subjectIdx).length;
@@ -349,17 +349,17 @@ export function PostGameCard({
   let scoreSummary = '';
   if (game.winnerIndex === 'draw') {
     outcomeTitle = 'Match drawn';
-    scoreSummary = `${p1.score} – ${p2.score}`;
+    scoreSummary = `${p1.score} - ${p2.score}`;
   } else if (typeof viewerSeat === 'number') {
     const myPl = viewerSeat === 0 ? p1 : p2;
     const oppPl = viewerSeat === 0 ? p2 : p1;
     outcomeTitle = game.winnerIndex === viewerSeat ? 'You won' : `${oppPl.name} won`;
     scoreSummary = game.winnerIndex === viewerSeat
-      ? `${myPl.score} – ${oppPl.score}`
-      : `${oppPl.score} – ${myPl.score}`;
+      ? `${myPl.score} - ${oppPl.score}`
+      : `${oppPl.score} - ${myPl.score}`;
   } else {
     outcomeTitle = game.winnerIndex === 0 ? `${p1.name} won` : `${p2.name} won`;
-    scoreSummary = game.winnerIndex === 0 ? `${p1.score} – ${p2.score}` : `${p2.score} – ${p1.score}`;
+    scoreSummary = game.winnerIndex === 0 ? `${p1.score} - ${p2.score}` : `${p2.score} - ${p1.score}`;
   }
 
   const p1RatingInfo = {

@@ -23,26 +23,26 @@ const KIND_LABELS: Record<Kind, string> = {
 
 const EVENTS: LeagueEvent[] = [
   { date: "2027-01-10", title: "Registration closes", detail: "23:59 WAT. Complete squads of six, captain included. The Album locks at 12 teams plus waitlist.", kind: "admin" },
-  { date: "2027-01-13", title: "Logo deadline", detail: "20:00 WAT. Approved logos lock for the season — no logo means a tile crest is assigned at the draw.", kind: "admin" },
+  { date: "2027-01-13", title: "Logo deadline", detail: "20:00 WAT. Approved logos lock for the season, no logo means a tile crest is assigned at the draw.", kind: "admin" },
   { date: "2027-01-15", title: "The draw", detail: "19:00. Pots by team coefficient, then fixtures for the whole season, published.", kind: "draw" },
   { date: "2027-01-17", title: "Rehearsal ties", detail: "Non-competitive test ties on the new matchday system. Bring your questions, break things here.", kind: "league" },
   { date: "2027-01-24", title: "Matchday 1", detail: "League phase opens. Slots at 14:00 / 16:00 / 18:00, Matchday Centre live.", kind: "league" },
   { date: "2027-01-31", title: "Matchday 2", detail: "League phase. Lineups lock Thursday 20:00.", kind: "league" },
   { date: "2027-02-07", title: "Matchday 3", detail: "League phase. Lineups lock Thursday 20:00.", kind: "league" },
-  { date: "2027-02-14", title: "Matchday 4", detail: "Valentine’s Day — late slots earn their keep today. League phase.", kind: "league" },
+  { date: "2027-02-14", title: "Matchday 4", detail: "Valentine’s Day, late slots earn their keep today. League phase.", kind: "league" },
   { date: "2027-02-15", title: "Transfer window opens", detail: "After Matchday 4: captains may swap players with director approval.", kind: "admin" },
   { date: "2027-02-16", title: "Transfer window", detail: "One-for-one swaps, squads stay at six. Director approves every move.", kind: "admin" },
-  { date: "2027-02-17", title: "Rosters lock", detail: "20:00 WAT. The transfer window closes — squads are frozen for the run-in.", kind: "admin" },
+  { date: "2027-02-17", title: "Rosters lock", detail: "20:00 WAT. The transfer window closes, squads are frozen for the run-in.", kind: "admin" },
   { date: "2027-02-21", title: "Matchday 5", detail: "League phase resumes with refreshed squads.", kind: "league" },
   { date: "2027-02-28", title: "Matchday 6", detail: "League phase. Three matchdays left after this one.", kind: "league" },
   { date: "2027-03-07", title: "Matchday 7", detail: "League phase. Table pressure party begins.", kind: "league" },
   { date: "2027-03-14", title: "Matchday 8", detail: "Final league-phase Sunday. Every tie kicks off with the table to play for.", kind: "league" },
-  { date: "2027-03-21", title: "Playoff leg 1", detail: "5th–12th, two-legged: 5v12 · 6v11 · 7v10 · 8v9. Winners join the top 4 in the Quarter-finals.", kind: "knockout" },
+  { date: "2027-03-21", title: "Playoff leg 1", detail: "5th-12th, two-legged: 5v12 · 6v11 · 7v10 · 8v9. Winners join the top 4 in the Quarter-finals.", kind: "knockout" },
   { date: "2027-04-04", title: "Playoff leg 2", detail: "Aggregate boards, then cumulative spread. Easter Sunday (28 Mar) is deliberately left empty.", kind: "knockout" },
   { date: "2027-04-11", title: "Quarter-finals + Shield semis", detail: "Top 4 seeded against playoff winners, reseeded by league position. Shield semifinals alongside.", kind: "knockout" },
   { date: "2027-04-18", title: "Semi-final leg 1", detail: "Two-legged semifinals begin.", kind: "knockout" },
   { date: "2027-04-25", title: "Semi-final leg 2", detail: "Aggregate decides who lifts... almost. One week to the final.", kind: "knockout" },
-  { date: "2027-05-02", title: "Final Day", detail: "Shield final in the afternoon. The Krown final at 18:00 — fifth-board decider if boards finish 2–2.", kind: "final" },
+  { date: "2027-05-02", title: "Final Day", detail: "Shield final in the afternoon. The Krown final at 18:00, fifth-board decider if boards finish 2-2.", kind: "final" },
 ];
 
 const MONTHS = ["January", "February", "March", "April", "May"];
@@ -132,7 +132,7 @@ export function LeagueCalendar() {
                   type="button"
                   onClick={() => setSelected(iso)}
                   aria-pressed={isSelected}
-                  aria-label={`${iso}${events.length ? ` — ${events.map((e) => e.title).join(", ")}` : ""}`}
+                  aria-label={`${iso}${events.length ? `, ${events.map((e) => e.title).join(", ")}` : ""}`}
                   className={`flex aspect-square flex-col items-center justify-start rounded-xl border pt-1.5 transition ${
                     isSelected
                       ? "border-[#08251A] bg-[#08251A] text-white"
@@ -184,7 +184,7 @@ export function LeagueCalendar() {
               <h4 className="lg-display text-2xl leading-tight">No league event</h4>
               <p className="mt-2 text-[15px] leading-relaxed text-white/70">
                 {selectedIsSunday
-                  ? "A quiet Sunday — perfect for a friendly, a rehearsal tie, or watching the replays."
+                  ? "A quiet Sunday, perfect for a friendly, a rehearsal tie, or watching the replays."
                   : "The board is resting. Lineups and Matchday Centres land on Thursdays."}
               </p>
             </div>

@@ -91,7 +91,7 @@ export async function POST(req: NextRequest) {
   const mode = body.mode === "friend" ? "friend" : body.mode === "quick" ? "quick" : "bot";
   const botId = typeof body.botId === "string" ? body.botId : "bramble";
 
-  // Baloney only ever plays under 5-point challenge — his whole character
+  // Baloney only ever plays under 5-point challenge, his whole character
   // is bluffing, and the mode is what makes the bluffing (and challenging
   // it) real. Enforced server-side so API clients can't sneak him into
   // other rules.
@@ -120,7 +120,7 @@ export async function POST(req: NextRequest) {
   const parsedVegasTerms = wantVegas ? parseVegasTerms(body.vegasTerms) : null;
   if (parsedVegasTerms === "invalid") {
     return NextResponse.json(
-      { error: "Vegas terms need a best-of (odd, 1–15) with stake and Biggie amounts of ₦0 or more." },
+      { error: "Vegas terms need a best-of (odd, 1-15) with stake and Biggie amounts of ₦0 or more." },
       { status: 400 },
     );
   }

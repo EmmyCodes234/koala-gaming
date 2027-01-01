@@ -324,7 +324,7 @@ export function TournamentTableScreen({ navigation, route }: Props) {
 
           {loadFailed ? (
             <View style={styles.reconnectBox}>
-              <Text style={styles.reconnectText}>Reconnecting — this table view may be out of date.</Text>
+              <Text style={styles.reconnectText}>Reconnecting, this table view may be out of date.</Text>
               <Pressable onPress={() => void fetchSnapshot()} hitSlop={6}>
                 <Text style={styles.reconnectBtn}>Retry now</Text>
               </Pressable>
@@ -368,7 +368,7 @@ export function TournamentTableScreen({ navigation, route }: Props) {
             ) : null}
             {snap.walkoverAgainstMe && snap.walkoverDueAt ? (
               <Text style={[styles.walkoverText, { color: colors.goldInk, fontFamily: fonts.bold }]}>
-                Take your seat — if you don&rsquo;t arrive within{' '}
+                Take your seat, if you don&rsquo;t arrive within{' '}
                 {formatCountdownClock(Math.max(0, snap.walkoverDueAt - now))}, this table goes to your opponent.
               </Text>
             ) : null}
@@ -405,7 +405,7 @@ export function TournamentTableScreen({ navigation, route }: Props) {
             {table.status === 'recorded' && table.scoreSlip ? (
               <View style={styles.recordedBox}>
                 <Text style={styles.recordedScore}>
-                  @{s1?.handle} {table.scoreSlip.p1Score}–{table.scoreSlip.p2Score} @{s2?.handle}
+                  @{s1?.handle} {table.scoreSlip.p1Score}-{table.scoreSlip.p2Score} @{s2?.handle}
                 </Text>
                 <Text style={styles.recordedMeta}>
                   {table.scoreSlip.endReason} · recorded {formatRelativeAge(table.scoreSlip.recordedAt, now)}

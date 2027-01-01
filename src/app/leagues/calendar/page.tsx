@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { LeagueCalendar } from "@/components/leagues/LeagueCalendar";
 
 export const metadata: Metadata = {
-  title: "Calendar — The Koala League",
+  title: "Calendar, The Koala League",
   description:
     "Every date that matters in Koala League Season 1: registration, the draw, Sunday matchdays, playoffs, and Final Day on 2 May 2027. Tap any date for the detail.",
   alternates: { canonical: "/leagues/calendar" },
@@ -23,7 +23,7 @@ export default function LeagueCalendarPage() {
               One road<span className="text-[#FF3980]">.</span>
             </h1>
             <p className="mt-5 text-lg font-semibold leading-relaxed">
-              From the January draw to Final Day on 2 May — tap any date in the calendar below.
+              From the January draw to Final Day on 2 May, tap any date in the calendar below.
             </p>
             <p className="mt-3 text-[16px] leading-relaxed text-[#111111]/70">
               Matchdays are always Sundays, kickoffs at 14:00, 16:00, and 18:00 (the marquee slot).
@@ -47,7 +47,7 @@ export default function LeagueCalendarPage() {
         <div className="grid gap-4 md:grid-cols-3">
           {[
             ["Valentine’s slot", "Matchday 4 lands on Sunday 14 February. Captains: take the late kickoff and survive. The late slot exists for a reason.", "#FF3980"],
-            ["Easter, respected", "No games on Easter Sunday (28 March). Playoff legs sit either side of it — a built-in breather, not a scheduling accident.", "#005A37"],
+            ["Easter, respected", "No games on Easter Sunday (28 March). Playoff legs sit either side of it, a built-in breather, not a scheduling accident.", "#005A37"],
             ["Final Day · 2 May", "Shield final in the afternoon, The Krown final at 18:00. Awards for Best Crest, Best Team Name, and Best Captain’s Quote in between.", "#F1D100"],
           ].map(([titleText, body, accent]) => (
             <article key={titleText} className="lg-card bg-white p-5">

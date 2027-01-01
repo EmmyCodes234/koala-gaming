@@ -6,7 +6,7 @@ import { useState } from "react";
  * Opt-in Spotify embed player for board pages.
  *
  * Spotify's Web Playback SDK and Player API are Premium-only, and 30-second
- * previews were deprecated for new apps in Nov 2024 — but the official embed
+ * previews were deprecated for new apps in Nov 2024, but the official embed
  * widget works for free accounts (with ads, shuffle-only playlists). The
  * iframe only mounts after the user expands the panel, so games carry no
  * third-party load until music is deliberately opened.
@@ -14,7 +14,7 @@ import { useState } from "react";
 export const MUSIC_PRESETS: Array<{ label: string; uri: string }> = [
   { label: "Lofi Beats (Spotify)", uri: "spotify:playlist:37i9dQZF1DWWQRwui0ExPn" },
   { label: "New Lofi (Spotify)", uri: "spotify:playlist:37i9dQZF1DX3SNr5BeQZSd" },
-  { label: "Lofi Girl — beats to relax/study to", uri: "spotify:playlist:0vvXsWCC9xrXsKd4FyS8kM" },
+  { label: "Lofi Girl, beats to relax/study to", uri: "spotify:playlist:0vvXsWCC9xrXsKd4FyS8kM" },
 ];
 
 export function spotifyUriToUrl(uri: string): string {
@@ -60,7 +60,7 @@ export function SpotifyMusicPanel({ uri }: { uri: string }) {
         />
       ) : (
         <p className="mt-1 text-[11px] leading-relaxed text-muted">
-          Spotify embed — free accounts hear ads between tracks.
+          Spotify embed, free accounts hear ads between tracks.
         </p>
       )}
     </div>

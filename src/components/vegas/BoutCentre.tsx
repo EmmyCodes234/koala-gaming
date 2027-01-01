@@ -93,7 +93,7 @@ function fmtNaira(kobo: number): string {
 }
 
 function fmtDate(ms?: number): string {
-  if (!ms) return "—";
+  if (!ms) return ", ";
   return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(ms));
 }
 
@@ -412,7 +412,7 @@ export function BoutCentre({
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
-      setError("Copy failed — the link is in your address bar.");
+      setError("Copy failed, the link is in your address bar.");
     }
   }
 
@@ -423,7 +423,7 @@ export function BoutCentre({
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
-      setError("Copy failed — the link is in your address bar.");
+      setError("Copy failed, the link is in your address bar.");
     }
   }
 
@@ -457,7 +457,7 @@ export function BoutCentre({
 
   return (
     <div className="mx-auto w-full max-w-[860px] px-4 pb-28 pt-5 sm:px-6 sm:pt-7">
-      {/* Bout header — tournament room pattern: status dot + title + state line */}
+      {/* Bout header, tournament room pattern: status dot + title + state line */}
       <header className="rounded-[10px] border border-line bg-surface px-5 py-4">
         <div className="flex flex-wrap items-center gap-2">
           <span
@@ -489,7 +489,7 @@ export function BoutCentre({
           <div className="shrink-0 text-center leading-none">
             <div className="text-[24px] font-black tabular-nums text-ink">
               {bout.playerOneWins}
-              <span className="mx-0.5 text-faint">–</span>
+              <span className="mx-0.5 text-faint">-</span>
               {bout.playerTwoWins}
             </div>
             <div className="mt-1 hidden items-center justify-center gap-1 text-[10.5px] font-semibold whitespace-nowrap text-muted sm:flex">
@@ -588,12 +588,12 @@ export function BoutCentre({
       <section id="vegas-biggies" className={`${cardCls} mt-4 scroll-mt-[150px]`} aria-label="Biggies">
         <h2 className="text-[13.5px] font-semibold text-ink">Biggies</h2>
 
-        <p className="mt-3.5 text-[12px] font-bold text-muted">Bout-wide — all games</p>
+        <p className="mt-3.5 text-[12px] font-bold text-muted">Bout-wide, all games</p>
         <div className="mt-1.5 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
           <p className="min-w-0 text-[14px] leading-tight font-extrabold text-ink [overflow-wrap:anywhere]">@{handle0}</p>
           <p className="text-[22px] leading-none font-extrabold tabular-nums text-ink">
             {totals[0]}
-            <span className="mx-1 text-faint">–</span>
+            <span className="mx-1 text-faint">-</span>
             {totals[1]}
           </p>
           <p className="min-w-0 text-right text-[14px] leading-tight font-extrabold text-ink [overflow-wrap:anywhere]">@{handle1}</p>
@@ -606,7 +606,7 @@ export function BoutCentre({
 
         {centre.games.length > 0 ? (
           <>
-            <h3 className="mt-4 text-[13px] font-semibold text-ink">By category — all games</h3>
+            <h3 className="mt-4 text-[13px] font-semibold text-ink">By category, all games</h3>
             <div className="mt-2 divide-y divide-line rounded-xl border border-line px-3">
               {categoryBreakdown.map(({ cat, perGame, counts }) => (
                 <details key={cat.key} className="group">
@@ -615,7 +615,7 @@ export function BoutCentre({
                     <span className="min-w-0 flex-1 text-[13.5px] font-semibold text-ink [overflow-wrap:anywhere]">{cat.label}</span>
                     <span className="w-[58px] shrink-0 text-right text-[13.5px] font-extrabold tabular-nums">
                       <span className={counts[0] > 0 ? "text-ink" : "text-faint"}>{counts[0]}</span>
-                      <span className="mx-0.5 font-semibold text-faint">–</span>
+                      <span className="mx-0.5 font-semibold text-faint">-</span>
                       <span className={counts[1] > 0 ? "text-ink" : "text-faint"}>{counts[1]}</span>
                     </span>
                     <span className="group-open:hidden">
@@ -633,7 +633,7 @@ export function BoutCentre({
                         .filter((p) => p.award)
                         .map(({ game, award }) => (
                           <p key={game.id} className="[overflow-wrap:anywhere]">
-                            Game {game.gameNumber} — @{award!.boutPlayerIndex === 0 ? handle0 : handle1} · {resolutionLabel(award!)}
+                            Game {game.gameNumber}, @{award!.boutPlayerIndex === 0 ? handle0 : handle1} · {resolutionLabel(award!)}
                           </p>
                         ))
                     )}
@@ -654,7 +654,7 @@ export function BoutCentre({
                   : selectedGame.status === "pending"
                     ? "Setting up · "
                     : ""}
-                {selectedCounts[0]}–{selectedCounts[1]} in this game
+                {selectedCounts[0]}-{selectedCounts[1]} in this game
               </span>
             </div>
             {centre.games.length > 1 ? (
@@ -728,7 +728,7 @@ export function BoutCentre({
           </>
         ) : null}
         <p className="mt-3 text-[12px] leading-relaxed text-faint">
-          A Biggie is won the moment its tile is played. A tile still on your rack counts too — but only once the game ends. Spectators
+          A Biggie is won the moment its tile is played. A tile still on your rack counts too, but only once the game ends. Spectators
           never see racks in a Vegas bout. Tap any Biggie for its record.
         </p>
       </section>
@@ -743,7 +743,7 @@ export function BoutCentre({
             <p className="mt-3.5 text-[12px] font-bold text-muted">Net result</p>
             <p className="mt-1 text-[30px] leading-none font-extrabold tabular-nums text-ink">{fmtNaira(netAmountKobo)}</p>
             <p className="mt-1.5 text-[15px] font-bold text-ink">
-              {netAmountKobo === 0 ? "Nothing moves — the stake and Biggies cancel out." : `@${netReceiverHandle} receives from @${netPayerHandle}`}
+              {netAmountKobo === 0 ? "Nothing moves, the stake and Biggies cancel out." : `@${netReceiverHandle} receives from @${netPayerHandle}`}
             </p>
             <dl className="mt-4 space-y-2.5 border-t border-line pt-3.5 text-[13.5px]">
               <div className="flex items-center justify-between gap-3">
@@ -760,7 +760,7 @@ export function BoutCentre({
                   {biggieDiff === 0 ? "Biggies advantage" : `Biggies advantage (${Math.abs(biggieDiff)} × ${fmtNaira(bout.biggieValueKobo)})`}
                   <span className="block text-[12px] font-medium text-faint [overflow-wrap:anywhere]">
                     {biggieDiff === 0
-                      ? `Level at ${totals[0]}–${totals[1]} — no Biggie money moves`
+                      ? `Level at ${totals[0]}-${totals[1]}, no Biggie money moves`
                       : biggieToWinnerKobo > 0
                         ? `from @${loserHandle} to @${winnerHandle}`
                         : `from @${winnerHandle} to @${loserHandle}`}
@@ -777,7 +777,7 @@ export function BoutCentre({
               {fmtNaira(Math.abs(biggieDiff) * bout.biggieValueKobo)}
             </p>
             <p className="mt-1.5 text-[14px] font-semibold text-ink">
-              {biggieDiff === 0 ? "Level — no Biggie money has moved yet." : `from @${biggieTrailerHandle} to @${biggieLeaderHandle} so far`}
+              {biggieDiff === 0 ? "Level, no Biggie money has moved yet." : `from @${biggieTrailerHandle} to @${biggieLeaderHandle} so far`}
             </p>
             <dl className="mt-4 space-y-2.5 border-t border-line pt-3.5 text-[13.5px]">
               <div className="flex items-center justify-between gap-3">
@@ -811,7 +811,7 @@ export function BoutCentre({
           </>
         )}
         <p className="mt-3.5 text-[12px] leading-relaxed text-faint">
-          Koala records the terms and counts the Biggies. Koala does not hold, move, or guarantee stake money — players settle between
+          Koala records the terms and counts the Biggies. Koala does not hold, move, or guarantee stake money, players settle between
           themselves.
         </p>
       </section>
@@ -827,7 +827,7 @@ export function BoutCentre({
               const p2Biggies = [...awards.values()].filter((a) => a.boutPlayerIndex === 1).length;
               const hasForfeit = [...awards.values()].some((a) => a.resolutionType === "FORFEIT_RESOLUTION");
               const winnerHandle = g.winnerBoutPlayer === 0 ? handle0 : g.winnerBoutPlayer === 1 ? handle1 : null;
-              const biggiesFor = p1Biggies === p2Biggies ? `Biggies ${p1Biggies}–${p2Biggies}` : `Biggies ${p1Biggies}–${p2Biggies} to @${p1Biggies > p2Biggies ? handle0 : handle1}`;
+              const biggiesFor = p1Biggies === p2Biggies ? `Biggies ${p1Biggies}-${p2Biggies}` : `Biggies ${p1Biggies}-${p2Biggies} to @${p1Biggies > p2Biggies ? handle0 : handle1}`;
               return (
                 <div key={g.id} className="flex items-center gap-3 px-5 py-2.5">
                   <span className="w-[58px] shrink-0 text-[13px] font-bold text-ink">Game {g.gameNumber}</span>
@@ -839,7 +839,7 @@ export function BoutCentre({
                   >
                     <span className="block text-[15px] font-bold text-ink tabular-nums [overflow-wrap:anywhere]">
                       {typeof g.playerOneScore === "number"
-                        ? `${g.playerOneScore}–${g.playerTwoScore}`
+                        ? `${g.playerOneScore}-${g.playerTwoScore}`
                         : g.status === "live"
                           ? "Live now"
                           : g.status === "pending"
@@ -928,7 +928,7 @@ export function BoutCentre({
                 <input id="vegas-edit-title" className={`${inputCls} mt-1.5`} value={editTitle} onChange={(e) => setEditTitle(e.target.value)} maxLength={80} />
               </div>
               <div>
-                <label className={labelCls} htmlFor="vegas-edit-format">Format, best of (odd, 1–15)</label>
+                <label className={labelCls} htmlFor="vegas-edit-format">Format, best of (odd, 1-15)</label>
                 <input id="vegas-edit-format" className={`${inputCls} mt-1.5`} inputMode="numeric" value={editFormat} onChange={(e) => setEditFormat(e.target.value)} />
               </div>
               <div>

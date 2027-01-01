@@ -44,7 +44,7 @@ export function HookQuiz() {
   const status = revealed
     ? "All thirteen: B C D F G H L M P R S T W."
     : complete
-      ? "Clean sweep — every hook found."
+      ? "Clean sweep, every hook found."
       : miss
         ? `${miss} does not hook ASHED.`
         : `${found.length} of ${TOTAL} found.`;

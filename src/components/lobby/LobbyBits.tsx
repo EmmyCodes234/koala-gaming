@@ -14,7 +14,7 @@ import type { ChallengeRule, DictionaryChoice } from "./lobbyApi";
 export function LexiconBadge({ dictionary }: { dictionary: DictionaryChoice }) {
   return (
     <span
-      title={dictionary === "CSW24" ? "CSW24 — Collins Scrabble Words" : "NWL23 — NASPA Word List"}
+      title={dictionary === "CSW24" ? "CSW24, Collins Scrabble Words" : "NWL23, NASPA Word List"}
       className="inline-flex items-center rounded-[5px] bg-wash px-1.5 py-0.5 text-[10.5px] font-bold tracking-tight text-ink-3"
     >
       {dictionary}

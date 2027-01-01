@@ -61,7 +61,7 @@ export function ScorecardsClient({ slug }: { slug: string }) {
             <h1 className="text-[20px] font-bold text-ink">Printable scorecards</h1>
             <p className="mt-0.5 max-w-[560px] text-[12.5px] text-muted">
               One card per player. Players scan their own QR code after the game to enter both
-              scores. Print before the event — the cards work for every round, and survive
+              scores. Print before the event, the cards work for every round, and survive
               re-pairings or division moves.
             </p>
           </div>

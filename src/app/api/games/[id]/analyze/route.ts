@@ -33,10 +33,10 @@ export async function POST(
   }
 
   // Vegas bouts/tournaments: racks are private, and the analyzer is
-  // rack-derived — it must never run for these games, for anyone.
+  // rack-derived, it must never run for these games, for anyone.
   if (game.boutMeta || game.vegasScoring) {
     return NextResponse.json(
-      { error: "Analyzer is disabled for Vegas games — racks stay private." },
+      { error: "Analyzer is disabled for Vegas games, racks stay private." },
       { status: 403 },
     );
   }

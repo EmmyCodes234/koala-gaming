@@ -14,7 +14,7 @@ import { EMMANUEL, type BlogPostMeta } from "./types";
 export const meta: BlogPostMeta = {
   slug: "everyone-has-played-a-phony",
   title: "Everyone has played a phony",
-  deck: "A six-letter word, played with total confidence, that does not exist. Here is how often that happens on Koala — and why nobody challenges it.",
+  deck: "A six-letter word, played with total confidence, that does not exist. Here is how often that happens on Koala, and why nobody challenges it.",
   excerpt:
     "We counted every successfully challenged phony from Koala's first week: 26 caught, 31 challenges denied, and a hall of fame that includes CANOLAO.",
   category: "From the board",
@@ -83,8 +83,8 @@ export default function Post() {
     <>
       <Lead>
         It&apos;s move 19. You&apos;re down 60. Your opponent has been fishing their rack for a
-        suspiciously long time — that idle anagramming, tiles clicking back into order, clicking
-        again — and then they slam down a six-letter word through a triple.
+        suspiciously long time, that idle anagramming, tiles clicking back into order, clicking
+        again, and then they slam down a six-letter word through a triple.
       </Lead>
 
       <P>You have never seen this word in your life.</P>
@@ -95,14 +95,14 @@ export default function Post() {
         vocabulary. It&apos;s <Em>tile tracking</Em>. You&apos;ve seen most of the tiles in the
         bag. You know what&apos;s on your rack, what&apos;s on the board, what&apos;s gone. If
         their six-letter thunderbolt requires a third E, and you can account for all four E&apos;s
-        without leaving your chair — you don&apos;t have a vocabulary problem. You have proof.
+        without leaving your chair, you don&apos;t have a vocabulary problem. You have proof.
         Challenge. Collect your turn. Watch a person become furniture.
       </P>
 
       <P>
         But most of the time it isn&apos;t provable. Most of the time it&apos;s vibes: the word{" "}
         <Em>looks</Em> smooth, the leave it keeps makes sense, the board position hurts exactly
-        the way a real word would. And now you&apos;re doing the ugliest math in games — not
+        the way a real word would. And now you&apos;re doing the ugliest math in games, not
         points math, embarrassment math. Challenge and be wrong: word stands, you lose your turn,
         and you get to think about it for the remaining forty moves. Challenge and be right: you
         save yourself maybe thirty points and get half a second of smug. Don&apos;t challenge:
@@ -123,7 +123,7 @@ export default function Post() {
       <P>
         First, context, because terminology is destiny here. An <Em>outplay</Em> is a real word so
         obscure that the person across the board has never encountered it. Being outplayed feels
-        identical to being fooled by a phony — same squint, same sinking feeling — except the word
+        identical to being fooled by a phony, same squint, same sinking feeling, except the word
         is in the dictionary and you are the problem.
       </P>
 
@@ -135,7 +135,7 @@ export default function Post() {
       <P>
         From across the board, these two crimes are indistinguishable. Both arrive with total
         confidence. Both use the one lane you needed. The only difference is what happens when
-        somebody finally checks — and that asymmetry is the beating heart of competitive
+        somebody finally checks, and that asymmetry is the beating heart of competitive
         Scrabble&apos;s psychology. Every suspicious word is a tiny referendum on your own
         knowledge, held at the worst possible moment, with your clock running.
       </P>
@@ -155,14 +155,14 @@ export default function Post() {
         Koala tracks a profile stat called &ldquo;Phonies played.&rdquo; Here is its dirty secret,
         freely admitted: <Em>it only counts phonies that got caught.</Em> A phony that nobody
         challenges leaves no fingerprints. The word enters the record books as a normal citizen.
-        So every number below is a <Em>caught</Em> number — the visible fraction of a crime whose
+        So every number below is a <Em>caught</Em> number, the visible fraction of a crime whose
         true total is, by construction, unknowable. Our lying statistic only counts liars who were
         caught, which is exactly how it sounds.
       </P>
 
       <P>
         We pulled the game records of the <Em>46 players on Koala&apos;s first ranked leaderboard</Em>{" "}
-        — the most active boards from our first week live: <Em>558 finished games, 11,142 plays</Em>{" "}
+the most active boards from our first week live: <Em>558 finished games, 11,142 plays</Em>{" "}
         in total.
       </P>
 
@@ -184,13 +184,13 @@ export default function Post() {
       </div>
 
       <P>
-        <Em>26 plays</Em> were successfully challenged as phonies — <Em>0.23% of all plays</Em>,
+        <Em>26 plays</Em> were successfully challenged as phonies, <Em>0.23% of all plays</Em>,
         one in every 435 moves is a caught felony. They clustered in just <Em>13 games</Em>. Phonies
         are not evenly distributed like weather. They come in outbreaks.
       </P>
 
       <P>
-        And <Em>31 challenges were denied</Em> — people challenged real words more often than fake
+        And <Em>31 challenges were denied</Em>, people challenged real words more often than fake
         words were caught. Let that sit. We are, as a species of Scrabble players, better at
         inventing words than at recognizing them.
       </P>
@@ -202,7 +202,7 @@ export default function Post() {
       </P>
 
       <P>
-        By rule: 12 caught under five-point, 8 under double, 6 under ten. Zero under void —
+        By rule: 12 caught under five-point, 8 under double, 6 under ten. Zero under void
         because void rejects the word before it ever touches the board. Void players are safe,
         correct, and entirely without stories.
       </P>
@@ -224,10 +224,10 @@ export default function Post() {
       </P>
 
       <P>
-        Then there is the cluster — <Tiles word="CLOB" size={24} className="mx-1" />{" "}
+        Then there is the cluster, <Tiles word="CLOB" size={24} className="mx-1" />{" "}
         <Tiles word="CANOL" size={24} className="mx-1" /> <Tiles word="CANOLAO" size={24} className="mx-1" />{" "}
         <Tiles word="CLOBOA" size={24} className="mx-1" /> <Tiles word="NLOB" size={24} className="mx-1" />{" "}
-        <Tiles word="LOBN" size={24} className="mx-1" /> — which appears to be one rack having a
+        <Tiles word="LOBN" size={24} className="mx-1" />, which appears to be one rack having a
         complete public breakdown. Somewhere in those six attempts you can hear a person
         rearranging the same five letters with increasing confidence and decreasing accuracy, like
         a coder renaming a variable at 3 a.m. CLOB. No. CANOL. No. CANOLAO?? Also no. By NLOB
@@ -242,7 +242,7 @@ export default function Post() {
       </P>
 
       <P>
-        And <Tiles word="DORMIENTS" size={24} className="mx-1" /> — nine letters, plural,
+        And <Tiles word="DORMIENTS" size={24} className="mx-1" />, nine letters, plural,
         committed. Somebody looked at that and thought: <Em>this looks Latin, this looks finished,
         this looks like a word a professor would know.</Em> It is not. It is the longest confirmed
         phony in our sample and the holdout candidate for most confident crime in Koala history.
@@ -285,13 +285,13 @@ export default function Post() {
 
       <P>
         We can&apos;t count the ones that got away. Nobody can. That&apos;s not a bug in the
-        statistic — that <Em>is</Em> the phenomenon. Every Scrabble player alive is carrying at
+        statistic, that <Em>is</Em> the phenomenon. Every Scrabble player alive is carrying at
         least one word in their history that should not be there, scored points it never earned,
         and probably still shows up in the final margin.
       </P>
 
       <P>
-        You know yours. We know ours — several hundred, statistically, across this sample alone,
+        You know yours. We know ours, several hundred, statistically, across this sample alone,
         quietly sitting in game records dressed as honest words.
       </P>
 
@@ -306,10 +306,10 @@ export default function Post() {
       <Note title="Methodology">
         The 46 players on Koala&apos;s first ranked leaderboard, from our first week live; 558
         finished games and 11,142 plays across their records. A &ldquo;caught phony&rdquo; is a play
-        recorded as challenged and upheld with invalid words — the only kind our records can see.
+        recorded as challenged and upheld with invalid words, the only kind our records can see.
         Challenges recorded as denied (31) are challenges against real words. Void-rule games reject
         phonies at entry, so none appear there. The sample is weighted toward bot games (530 of 558),
-        because that is mostly what Koala players play — another confession for another post.
+        because that is mostly what Koala players play, another confession for another post.
       </Note>
     </>
   );

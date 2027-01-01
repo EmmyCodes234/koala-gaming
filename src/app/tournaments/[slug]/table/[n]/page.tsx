@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { WaitingRoomClient } from "@/components/tournaments/WaitingRoomClient";
 
 export const metadata: Metadata = {
-  title: "Waiting Room — Koala Tournaments",
+  title: "Waiting Room, Koala Tournaments",
   description: "Take your seat at the table and start the deal.",
 };
 

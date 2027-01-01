@@ -116,14 +116,14 @@ export function NewClubClient() {
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Join mode">
               <select value={joinMode} onChange={(e) => setJoinMode(e.target.value as "open" | "approval")} className={inputClass}>
-                <option value="open">Open — anyone can join</option>
-                <option value="approval">Approval — director accepts requests</option>
+                <option value="open">Open, anyone can join</option>
+                <option value="approval">Approval, director accepts requests</option>
               </select>
             </Field>
             <Field label="Visibility">
               <select value={visibility} onChange={(e) => setVisibility(e.target.value as "public" | "private")} className={inputClass}>
-                <option value="public">Public — visible in club list</option>
-                <option value="private">Private — link only</option>
+                <option value="public">Public, visible in club list</option>
+                <option value="private">Private, link only</option>
               </select>
             </Field>
           </div>

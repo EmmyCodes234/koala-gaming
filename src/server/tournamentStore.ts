@@ -1168,7 +1168,7 @@ async function markUncheckedNoShows(args: {
   reason: string;
   feedText: (marked: number) => string;
   /** When set (clock sweep), only entrants who joined before this instant
-   *  can be marked — late joiners entered after the door closed on paper
+   *  can be marked, late joiners entered after the door closed on paper
    *  but the director kept entries open, so they are not instant no-shows. */
   onlyJoinedBefore?: number;
 }): Promise<number> {
@@ -1373,7 +1373,7 @@ async function putTableWithRetry(
   firstAttempt: TournamentTable,
   rebuild: (fresh: TournamentTable) => TournamentTable,
 ): Promise<TournamentTable> {
-  // Every attempt writes rebuild(base) — never the raw base row. (Writing
+  // Every attempt writes rebuild(base), never the raw base row. (Writing
   // the base row on the happy path silently no-ops the caller's change:
   // walkovers/forfeits appeared to file while the table stayed untouched,
   // re-firing every sweep.) Retry on ANY write failure with a fresh read:
@@ -1924,7 +1924,7 @@ export async function recordTournamentGameResult(game: StoredGameRecord): Promis
 
   await appendFeedItem(tournamentId, {
     kind: "score_slip",
-    text: `Table ${table.tableNumber} · @${game.playerOne.handle} ${p1Score}–${p2Score} @${game.playerTwo.handle}`,
+    text: `Table ${table.tableNumber} · @${game.playerOne.handle} ${p1Score}-${p2Score} @${game.playerTwo.handle}`,
     tableNumber: table.tableNumber,
     roundNumber: table.roundNumber,
   });
@@ -2622,7 +2622,7 @@ async function recomputeAndSaveStandingsOnce(
   // Diff-first: a single finished game changes exactly two entries, so the
   // usual recompute writes 2 patches instead of storming every entry (each
   // patch also touches the tournament row, which fired a room refresh per
-  // patch — the mid-storm partial-standings symptom). Failed patches retry
+  // patch, the mid-storm partial-standings symptom). Failed patches retry
   // a few times and then queue one repair pass (below) instead of being
   // silently dropped until some later result happens to re-trigger us.
   const beforeById = new Map(bundle.entries.map((e) => [e.id, e]));
@@ -2698,7 +2698,7 @@ async function recomputeAndSaveStandingsOnce(
       } catch (err) {
         // A live round write raced us (OCC arrives as a generic Convex
         // "Server Error", so it cannot be reliably distinguished here);
-        // the next recompute will reconcile. Never fail the caller — the
+        // the next recompute will reconcile. Never fail the caller, the
         // slip that triggered this recompute has already been recorded.
         console.error("[tournaments] round reconcile failed", round.id, err);
       }
@@ -2723,7 +2723,7 @@ async function recomputeAndSaveStandingsOnce(
 
 /**
  * Automatic walkover: a seated player whose opponent never arrived is
- * awarded the table (forfeit 50–0) once the wait threshold runs out.
+ * awarded the table (forfeit 50-0) once the wait threshold runs out.
  * Crew can still amend the slip afterwards like any forfeit.
  */
 async function applyWalkover(input: {
@@ -2749,7 +2749,7 @@ async function applyWalkover(input: {
     spread: 50,
     gameId: base.gameId,
     firstSeat: 0,
-    endReason: `Walkover — @${loser.handle} did not arrive within ${thresholdMin} minutes`,
+    endReason: `Walkover, @${loser.handle} did not arrive within ${thresholdMin} minutes`,
     recordedAt: now,
     recordedBy: "engine",
     actorHandle: "engine",
@@ -2950,7 +2950,7 @@ async function sweepAutoNoShows(
     if (!autoNoShowDue(t, now)) continue;
     // The clock door-close is an in-person concept. Online entrants are
     // checked in at join, and online absence is handled per-round by the
-    // walkover auto-eject — never by branding present players no-show here.
+    // walkover auto-eject, never by branding present players no-show here.
     if (t.where === "online") continue;
     const bundle = await convexQuery<RawRoomBundle | null>(api.tournaments.getRoomBundle, {
       tournamentId: t.id,
@@ -3078,7 +3078,7 @@ export function stopTournamentSweeper(): void {
 
 /**
  * Update a chat row in place. There is no patch mutation for chat yet, so
- * this deletes + reinserts the same id/data (the row is briefly absent —
+ * this deletes + reinserts the same id/data (the row is briefly absent
  * acceptable for reactions/edits/votes). Swap for a patch mutation when a
  * Convex deploy is next available.
  */
@@ -3086,7 +3086,7 @@ async function appendChatItem(item: TournamentChatItem): Promise<void> {
   try {
     await convexMutation(api.tournaments.appendChat, { item });
   } catch {
-    // One retry for transient Convex hiccups (the insert is transactional —
+    // One retry for transient Convex hiccups (the insert is transactional
     // a failed call means nothing landed, so a retry cannot duplicate).
     await new Promise((r) => setTimeout(r, 250));
     await convexMutation(api.tournaments.appendChat, { item });
@@ -3138,7 +3138,7 @@ export async function postTournamentChat(input: {
       const waitSec = Math.ceil((slowSec * 1000 - (now - lastOwn.createdAt)) / 1000);
       return {
         ok: false,
-        error: `Slow mode is on — you can chat again in ${waitSec}s.`,
+        error: `Slow mode is on, you can chat again in ${waitSec}s.`,
         status: 429,
       };
     }
@@ -3211,7 +3211,7 @@ export async function postTournamentVoice(input: {
       const waitSec = Math.ceil((slowSec * 1000 - (Date.now() - lastOwn.createdAt)) / 1000);
       return {
         ok: false,
-        error: `Slow mode is on — you can chat again in ${waitSec}s.`,
+        error: `Slow mode is on, you can chat again in ${waitSec}s.`,
         status: 429,
       };
     }
@@ -3781,7 +3781,7 @@ export async function submitQrResult(input: {
   const s2 = table.seats[1];
   await appendFeedItem(tournament.id, {
     kind: "score_slip",
-    text: `Table ${table.tableNumber} · @${s1?.handle ?? "p1"} ${p1Score}–${p2Score} @${s2?.handle ?? "p2"} (entered by @${entry.handle})`,
+    text: `Table ${table.tableNumber} · @${s1?.handle ?? "p1"} ${p1Score}-${p2Score} @${s2?.handle ?? "p2"} (entered by @${entry.handle})`,
     actorHandle: entry.handle,
     tableNumber: table.tableNumber,
     roundNumber: table.roundNumber,
@@ -4116,8 +4116,8 @@ export async function directorTableControl(input: {
   await appendFeedItem(tournament.id, {
     kind: isEdit ? "amendment" : "score_slip",
     text: isEdit
-      ? `Table ${table.tableNumber} edited by @${input.actor.handle} (${p1Score}–${p2Score}) · ${reason}`
-      : `Table ${table.tableNumber} · @${s1?.handle ?? "p1"} ${p1Score}–${p2Score} @${s2?.handle ?? "p2"}`,
+      ? `Table ${table.tableNumber} edited by @${input.actor.handle} (${p1Score}-${p2Score}) · ${reason}`
+      : `Table ${table.tableNumber} · @${s1?.handle ?? "p1"} ${p1Score}-${p2Score} @${s2?.handle ?? "p2"}`,
     actorHandle: input.actor.handle,
     tableNumber: table.tableNumber,
     roundNumber: table.roundNumber,

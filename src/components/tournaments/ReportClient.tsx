@@ -229,7 +229,7 @@ export function ReportClient({ slug }: { slug: string }) {
 
         <ErrorBanner message={error} onDismiss={() => setError(null)} />
 
-        {/* Send Results Preflight Sheet (Flow G5 — named destinations, no format dropdown) */}
+        {/* Send Results Preflight Sheet (Flow G5, named destinations, no format dropdown) */}
         {sendOpen && exportData && (
           <Panel className="mb-6 space-y-4 p-5 sm:p-6">
             <div>
@@ -360,7 +360,7 @@ export function ReportClient({ slug }: { slug: string }) {
 
         {t.status === "final" && t.provisionalUntil && (
           <Panel className="mb-5 border-gold/30 p-4 text-[13px] text-ink-2">
-            Provisional results — 24-hour correction window closes{" "}
+            Provisional results, 24-hour correction window closes{" "}
             {new Date(t.provisionalUntil).toLocaleString()}.
           </Panel>
         )}
@@ -383,7 +383,7 @@ export function ReportClient({ slug }: { slug: string }) {
                     <div className="flex items-center justify-between gap-2 px-4 py-2 text-[11px] font-semibold text-muted-2 sm:px-5">
                       <span>Player</span>
                       <span className="flex items-center gap-4">
-                        <span>W–L</span>
+                        <span>W-L</span>
                         <span className="w-16 text-right">Spread</span>
                       </span>
                     </div>
@@ -402,8 +402,8 @@ export function ReportClient({ slug }: { slug: string }) {
                         </div>
                         <div className="flex items-center gap-4 tabular-nums">
                           <span className="font-extrabold text-ink">
-                            {row.entry.wins}–{row.entry.losses}
-                            {row.entry.draws > 0 ? `–${row.entry.draws}` : ""}
+                            {row.entry.wins}-{row.entry.losses}
+                            {row.entry.draws > 0 ? `-${row.entry.draws}` : ""}
                           </span>
                           <span className="w-16 text-right font-bold text-ink-2">
                             {formatSpread(row.entry.spread)}
@@ -440,7 +440,7 @@ export function ReportClient({ slug }: { slug: string }) {
                       <span className="text-ink-2">
                         {tbl.isBye
                           ? `@${s1?.handle ?? "player"} (bye)`
-                          : `@${s1?.handle ?? "p1"} ${slip.p1Score}–${slip.p2Score} @${
+                          : `@${s1?.handle ?? "p1"} ${slip.p1Score}-${slip.p2Score} @${
                               s2?.handle ?? "p2"
                             }`}
                       </span>

@@ -110,7 +110,7 @@ export interface EndgameSolution {
   pvLine: string[];
 }
 
-/** Bounded Negamax Alpha-Beta solver when bag === 0 (< 80ms–600ms budget), with PV extraction. */
+/** Bounded Negamax Alpha-Beta solver when bag === 0 (< 80ms-600ms budget), with PV extraction. */
 export function solveEndgameWithPv(
   kwg: KwgLexicon,
   board: Board,
@@ -461,7 +461,7 @@ function buildOpponentSamples(
     add(weightedThreatSample(unseen, Math.min(7, unseen.length)));
   }
   // Bounded: duplicate-heavy unseen pools (common in endgames) may have
-  // fewer distinct sample racks than requested, and `add` dedupes — an
+  // fewer distinct sample racks than requested, and `add` dedupes, an
   // unbounded loop here pinned the event loop forever on such positions.
   let attempts = 0;
   while (samples.length < count && unseen.length > 0 && attempts < count * 8) {
@@ -678,7 +678,7 @@ function chooseDozeyMove(scored: BotScoredMove[]): BotDecision {
  * from the top of the scored list with a flatter (more forgiving) random
  * pick than Dozey, usually waves at an available bingo instead of taking
  * it, and occasionally asks for fresh tiles on a hopeless rack. No lane
- * blocking, no endgame solving — beatable, but never silly.
+ * blocking, no endgame solving, beatable, but never silly.
  */
 function choosePebbleMove(
   scored: BotScoredMove[],
@@ -696,7 +696,7 @@ function choosePebbleMove(
   // Pick by raw score only (a beginner chases points, not leave equity),
   // from a deep pool with geometric weights, plus an occasional whim pick.
   // Measured predecessors: v1 (top-10 equity pool) averaged 8.5 regret and
-  // took 81% of bingos; v2 (top-18 score pool) 12.1 regret, 69% bingos —
+  // took 81% of bingos; v2 (top-18 score pool) 12.1 regret, 69% bingos
   // multiple bingo placements crowd the top of the score pool, so bingos
   // are now explicitly waved at below. Target ~20+ regret, ~25% bingo take.
   const byScore = [...scored]
@@ -957,12 +957,12 @@ function tryBuildPhony(
  * Ackee bot decision runner.
  *
  * Each tier has a distinct brain:
- * - Pebble: friendly beginner — honest top words, flatter picks, bingos waved away, no endgame solve.
- * - Baloney: strong bluffer — Dozey-grade legal play plus rare, highly believable phonies (5-point challenge only; enforced by callers).
- * - Dozey: improved club casual — top words with occasional human-shaped mistakes.
- * - Bramble: tight club player — leave equity, lane blocking, floater danger.
- * - Gumleaf: tournament player — KLV leaves, bingo awareness, sampled replies.
- * - Dropbear: boss — full table read, adversarial reply sampling, 3-ply lines,
+ * - Pebble: friendly beginner, honest top words, flatter picks, bingos waved away, no endgame solve.
+ * - Baloney: strong bluffer, Dozey-grade legal play plus rare, highly believable phonies (5-point challenge only; enforced by callers).
+ * - Dozey: improved club casual, top words with occasional human-shaped mistakes.
+ * - Bramble: tight club player, leave equity, lane blocking, floater danger.
+ * - Gumleaf: tournament player, KLV leaves, bingo awareness, sampled replies.
+ * - Dropbear: boss, full table read, adversarial reply sampling, 3-ply lines,
  *   bingo blocking, bag management, and an exact endgame solver.
  */
 export function chooseAckeeBotMove(params: {
@@ -1002,7 +1002,7 @@ export function chooseAckeeBotMove(params: {
 
   // Exact endgames. The arena demon solves deepest, then Dropbear, Gumleaf
   // and Bramble. Human Santa is the exception: no peeking at the opponent's
-  // real rack — he solves against racks sampled from the legal unseen pool
+  // real rack, he solves against racks sampled from the legal unseen pool
   // and picks the move with the best average outcome (strength without cheating).
   if (bag.length === 0 && (botId === "santa" || botId === "mumin") && !arenaDemon) {
     const pool = legalUnseenPool(board, botRack);

@@ -49,7 +49,7 @@ export async function POST(
 
   const word = typeof body.word === "string" ? body.word.trim().toUpperCase() : "";
   if (!/^[A-Z]{2,15}$/.test(word)) {
-    return NextResponse.json({ ok: false, reason: "Enter a word of 2–15 letters." });
+    return NextResponse.json({ ok: false, reason: "Enter a word of 2-15 letters." });
   }
 
   const kwg = getKwgLexicon(game.dictionary);

@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { QrEntryClient } from "@/components/tournaments/QrEntryClient";
 
 export const metadata: Metadata = {
-  title: "Scorecard — Koala",
+  title: "Scorecard, Koala",
   description: "Enter your tournament result.",
   robots: { index: false, follow: false },
 };

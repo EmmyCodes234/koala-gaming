@@ -47,10 +47,10 @@ export default function Post() {
         it from Santa. There are twelve doors, and tomorrow the last one opens.
       </P>
 
-      <Figure caption="Santa Koalaus, boss of the Twelve Doors. The score above was checked on 24 December 2026 — it will have moved by the time you read this, slightly, in his favour.">
+      <Figure caption="Santa Koalaus, boss of the Twelve Doors. The score above was checked on 24 December 2026, it will have moved by the time you read this, slightly, in his favour.">
         <img
           src="/illustrations/santa-twelve-doors.jpg"
-          alt="Santa's Twelve Doors — Santa Koalaus in a Santa hat, with the score Santa 205, humans 37, checked eleven days into the event"
+          alt="Santa's Twelve Doors, Santa Koalaus in a Santa hat, with the score Santa 205, humans 37, checked eleven days into the event"
           width={1600}
           height={900}
           className="block w-full rounded-[24px] border border-[#EDE8DE] bg-white"

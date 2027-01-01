@@ -234,7 +234,7 @@ export function BotsClient() {
                         {rec?.defeated ? (
                           <span className="text-emerald-ink"> · Defeated</span>
                         ) : totalPlayed > 0 && rec ? (
-                          ` · ${rec.wins}W–${rec.losses}L`
+                          ` · ${rec.wins}W-${rec.losses}L`
                         ) : null}
                       </div>
                     </div>

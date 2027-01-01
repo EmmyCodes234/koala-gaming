@@ -489,7 +489,7 @@ export function WaitingRoomClient({
 
                 {snap.walkoverAgainstMe && snap.walkoverDueAt && (
                   <p className="mt-1.5 text-[12.5px] font-semibold text-gold-ink">
-                    Take your seat — if you don&apos;t arrive within{" "}
+                    Take your seat, if you don&apos;t arrive within{" "}
                     <span className="tabular-nums">
                       {formatCountdownClock(Math.max(0, snap.walkoverDueAt - now))}
                     </span>
@@ -512,7 +512,7 @@ export function WaitingRoomClient({
               />
             </div>
 
-            {/* Deal countdown — quiet progress, no theatrics */}
+            {/* Deal countdown, quiet progress, no theatrics */}
             {table.status === "set" && dealMsLeft !== null && (
               <div
                 aria-live="polite"
@@ -563,7 +563,7 @@ export function WaitingRoomClient({
             {table.status === "recorded" && table.scoreSlip && (
               <div className="mt-5 rounded-[14px] border border-line bg-rail/60 p-4 text-center">
                 <div className="text-[15px] font-bold tabular-nums text-ink">
-                  @{s1?.handle} {table.scoreSlip.p1Score}–{table.scoreSlip.p2Score} @
+                  @{s1?.handle} {table.scoreSlip.p1Score}-{table.scoreSlip.p2Score} @
                   {s2?.handle}
                 </div>
                 <div className="mt-1 text-[12.5px] text-muted">

@@ -16,7 +16,7 @@ import { EMMANUEL, type BlogPostMeta } from "./types";
 export const meta: BlogPostMeta = {
   slug: "keep-koala-free",
   title: "Koala is free. Here's the bill.",
-  deck: "We built a free Scrabble club for 200 players and 59 ghosts. Today we're asking for help keeping it running — honestly, once, and without a single \u201climited edition\u201d badge.",
+  deck: "We built a free Scrabble club for 200 players and 59 ghosts. Today we're asking for help keeping it running, honestly, once, and without a single \u201climited edition\u201d badge.",
   excerpt:
     "The 2026 Founding Patron Drive: six unlimited naira-priced tiers you can pay for in your own currency, no gameplay advantage, no donor list, and a badge that says thanks. Here's where the money goes and why we're asking now.",
   category: "Founding Patron Drive",
@@ -56,7 +56,7 @@ export default function Post() {
       <Figure caption="Six tiers. Unlimited patrons. No power-ups.">
         <img
           src="/illustrations/founding-patron-drive.jpg"
-          alt="Keep Koala free — 2026 Founding Patron Drive, with the Koala mascot and Founding Patron badges"
+          alt="Keep Koala free, 2026 Founding Patron Drive, with the Koala mascot and Founding Patron badges"
           width={1600}
           height={900}
           className="block w-full rounded-[24px] border border-[#EDE8DE] bg-white"

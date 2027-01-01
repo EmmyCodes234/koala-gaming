@@ -61,9 +61,9 @@ export function TeamLogoUpload() {
       const form = new FormData();
       form.append("file", file);
       const up = await fetch(signData.url, { method: "POST", body: form });
-      if (!up.ok) throw new Error("Upload failed — try a smaller PNG, JPG or WebP.");
+      if (!up.ok) throw new Error("Upload failed, try a smaller PNG, JPG or WebP.");
       const { storageId } = (await up.json()) as { storageId?: string };
-      if (!storageId) throw new Error("Upload failed — no storage reference returned.");
+      if (!storageId) throw new Error("Upload failed, no storage reference returned.");
       const res = await fetch("/api/leagues/logo", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -81,10 +81,10 @@ export function TeamLogoUpload() {
 
   return (
     <div className="rounded-[20px] border-2 border-dashed border-[#111111]/20 bg-[#FCFCFC] p-4 text-left">
-      <p className="text-xs font-bold tracking-[0.14em] text-[#111111]/60">TEAM LOGO — OPTIONAL NOW, DUE 13 JAN</p>
+      <p className="text-xs font-bold tracking-[0.14em] text-[#111111]/60">TEAM LOGO, OPTIONAL NOW, DUE 13 JAN</p>
       {done ? (
         <p className="mt-3 text-[14px] font-semibold leading-relaxed text-[#005A37]">
-          Logo received — pending director approval. It appears in the Album once approved, then locks at the draw.
+          Logo received, pending director approval. It appears in the Album once approved, then locks at the draw.
         </p>
       ) : (
         <>
@@ -131,7 +131,7 @@ export function TeamLogoUpload() {
             {busy ? "Uploading…" : "Upload logo for approval"}
           </button>
           <p className="mt-2 text-xs leading-relaxed text-[#111111]/50">
-            No logo by the deadline? We assign a tile crest at the draw — permanent for the season.
+            No logo by the deadline? We assign a tile crest at the draw, permanent for the season.
           </p>
         </>
       )}

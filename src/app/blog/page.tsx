@@ -8,11 +8,11 @@ import { formatPostDate, posts } from "@/content/blog/posts";
 export const metadata: Metadata = {
   title: "Blog",
   description:
-    "Word data, tournament strategy, and honest post-mortems from the people building Koala — the easiest way to play Scrabble online.",
+    "Word data, tournament strategy, and honest post-mortems from the people building Koala, the easiest way to play Scrabble online.",
   alternates: { canonical: "/blog" },
   openGraph: {
     type: "website",
-    title: "Koala. Blog — notes from the board",
+    title: "Koala. Blog, notes from the board",
     description:
       "Word data, tournament strategy, and honest post-mortems from the people building Koala.",
     url: "/blog",
@@ -20,7 +20,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Koala. Blog — notes from the board",
+    title: "Koala. Blog, notes from the board",
     description:
       "Word data, tournament strategy, and honest post-mortems from the people building Koala.",
     images: ["/illustrations/blog-hero.jpg"],

@@ -92,7 +92,7 @@ export function BadgeTip({
       ref={triggerRef}
       tabIndex={0}
       role="button"
-      aria-label={`${title} — ${description}`}
+      aria-label={`${title}, ${description}`}
       aria-describedby={open ? idRef.current : undefined}
       className="inline-flex cursor-help items-center align-middle"
       onMouseEnter={scheduleOpen}

@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
   }
   const limited = rateLimit(`league_logo::${user.id}::${getClientIp(req)}`, 20, 60_000);
   if (!limited.allowed) {
-    return NextResponse.json({ ok: false, error: "Slow down — too many attempts." }, { status: 429 });
+    return NextResponse.json({ ok: false, error: "Slow down, too many attempts." }, { status: 429 });
   }
 
   let body: LogoBody;

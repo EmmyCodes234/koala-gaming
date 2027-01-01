@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { NoticeboardClient } from "@/components/tournaments/NoticeboardClient";
 
 export const metadata: Metadata = {
-  title: "Set the table — Koala Tournaments",
+  title: "Set the table, Koala Tournaments",
   description: "Create and publish a clubroom Scrabble tournament in one sheet.",
 };
 

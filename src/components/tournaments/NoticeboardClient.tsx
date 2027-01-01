@@ -164,7 +164,7 @@ function EventCard({
 }
 
 /**
- * Flow B2 — "Set the table" single-scroll creation sheet.
+ * Flow B2, "Set the table" single-scroll creation sheet.
  * No stepper, no wizard, no slug field, no review step.
  */
 export function CreateEventSheet({
@@ -806,7 +806,7 @@ export function CreateEventSheet({
             <p className="mt-0.5 text-[12.5px] text-muted">
               {vegasScoring
                 ? "Biggies tracked automatically in every table game. Standings stay score-based."
-                : "Off — table games score normally with no Biggie tracking."}
+                : "Off, table games score normally with no Biggie tracking."}
             </p>
           </div>
           <button

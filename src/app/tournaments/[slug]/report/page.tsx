@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { ReportClient } from "@/components/tournaments/ReportClient";
 
 export const metadata: Metadata = {
-  title: "Tournament Report — Koala",
+  title: "Tournament Report, Koala",
   description: "Standings and score slips.",
 };
 

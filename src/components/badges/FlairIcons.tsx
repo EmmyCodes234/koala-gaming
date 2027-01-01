@@ -3,8 +3,8 @@ import { useId } from "react";
 /**
  * Koala flair tokens: who a player is, as distinct from medals (what a
  * player has done). Every token is bespoke mascot art on the shared token
- * anatomy — deep-green field, gold inner ring, sampled mascot palette
- * (tile cream #F8EAC5, rack gold #FDC705, ink #33363F, fur #7A8599) — so
+ * anatomy, deep-green field, gold inner ring, sampled mascot palette
+ * (tile cream #F8EAC5, rack gold #FDC705, ink #33363F, fur #7A8599), so
  * the set reads as one family at 16px and as illustration at 60px.
  *
  * Roadmap tokens (same anatomy, own motifs): patron (gum blossom),

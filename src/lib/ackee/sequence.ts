@@ -690,12 +690,12 @@ function difficultyFor(params: {
 function briefFor(spread: number, stars: number): string {
   const level = stars >= 4 ? "This is a deep one." : stars === 3 ? "The reply matters." : "";
   if (spread < 0) {
-    return `You trail by ${Math.abs(spread)}. The bag is empty and their rack is open. Play the winning sequence — Ackee answers every move. ${level}`.trim();
+    return `You trail by ${Math.abs(spread)}. The bag is empty and their rack is open. Play the winning sequence, Ackee answers every move. ${level}`.trim();
   }
   if (spread > 0) {
-    return `You lead by ${spread}. The bag is empty and their rack is open. Keep the win — Ackee answers every move. ${level}`.trim();
+    return `You lead by ${spread}. The bag is empty and their rack is open. Keep the win, Ackee answers every move. ${level}`.trim();
   }
-  return `The game is level. The bag is empty and their rack is open. Play the winning sequence — Ackee answers every move. ${level}`.trim();
+  return `The game is level. The bag is empty and their rack is open. Play the winning sequence, Ackee answers every move. ${level}`.trim();
 }
 
 export function generateForgePuzzle(params: {

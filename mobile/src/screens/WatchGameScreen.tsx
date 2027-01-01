@@ -449,7 +449,7 @@ export function WatchGameScreen({ navigation, route }: Props) {
                     </Pressable>
                     <View style={[styles.rackRow, { gap: rackGap, minHeight: rackTileSize }, !isActive && styles.rackRowDim]}>
                       {(rack ?? []).length === 0 ? (
-                        <Text style={styles.rackEmpty}>–</Text>
+                        <Text style={styles.rackEmpty}>-</Text>
                       ) : (
                         (rack ?? []).map((t) => (
                           <GameTile

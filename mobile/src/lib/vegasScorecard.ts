@@ -103,7 +103,7 @@ function roundRectPath(ctx: any, x: number, y: number, w: number, h: number, r: 
 }
 
 /**
- * Render the scorecard as a minimalist PNG poster — wordmark, round table,
+ * Render the scorecard as a minimalist PNG poster, wordmark, round table,
  * one averages line, then brief financials. No prose.
  */
 export function drawVegasScorecard(ctx: any, model: VegasScorecardModel): void {
@@ -210,14 +210,14 @@ export function drawVegasScorecard(ctx: any, model: VegasScorecardModel): void {
     ctx.textAlign = 'right';
     ctx.fillText(String(r.round), colRound, y);
 
-    const oppText = r.opponent === '—' ? '—' : `@${r.opponent}`;
+    const oppText = r.opponent === ', ' ? ', ' : `@${r.opponent}`;
     fitSize(oppText, colResult - colOpp - 86, 27, 600);
     ctx.fillStyle = '#231f1a';
     ctx.textAlign = 'left';
     ctx.fillText(oppText, colOpp, y);
 
     // Result pill
-    const pill = { W: 'Won', L: 'Lost', D: 'Drew', live: 'Live', pending: '—' }[r.result];
+    const pill = { W: 'Won', L: 'Lost', D: 'Drew', live: 'Live', pending: ', ' }[r.result];
     const pillStyle = {
       W: ['#dcf2d3', '#1e6b34'],
       L: ['#f8d7d7', '#9c2b2b'],
@@ -225,7 +225,7 @@ export function drawVegasScorecard(ctx: any, model: VegasScorecardModel): void {
       live: ['#d9ebf7', '#12507a'],
       pending: null,
     }[r.result];
-    if (pillStyle && pill !== '—') {
+    if (pillStyle && pill !== ', ') {
       ctx.font = font(800, 21);
       const pw = ctx.measureText(pill).width + 28;
       roundRectPath(ctx, colResult - pw / 2, y - 24, pw, 34, 8);
@@ -238,15 +238,15 @@ export function drawVegasScorecard(ctx: any, model: VegasScorecardModel): void {
       ctx.font = font(600, 24);
       ctx.fillStyle = '#a39a86';
       ctx.textAlign = 'center';
-      ctx.fillText('—', colResult, y);
+      ctx.fillText(', ', colResult, y);
     }
 
-    // Score (own–opp + spread)
+    // Score (own-opp + spread)
     ctx.textAlign = 'right';
     if (r.scoreOwn !== null && r.scoreOpp !== null) {
       const spread = r.scoreOwn - r.scoreOpp;
       const spreadTxt = ` (${spread > 0 ? '+' : ''}${spread})`;
-      const scoreTxt = `${r.scoreOwn}–${r.scoreOpp}`;
+      const scoreTxt = `${r.scoreOwn}-${r.scoreOpp}`;
       ctx.font = font(700, 27);
       const scoreW = ctx.measureText(scoreTxt).width;
       const spreadW = ctx.measureText(spreadTxt).width;
@@ -257,7 +257,7 @@ export function drawVegasScorecard(ctx: any, model: VegasScorecardModel): void {
     } else {
       ctx.font = font(600, 24);
       ctx.fillStyle = '#a39a86';
-      ctx.fillText('—', colScore, y);
+      ctx.fillText(', ', colScore, y);
     }
 
     // Biggies + running net
@@ -265,9 +265,9 @@ export function drawVegasScorecard(ctx: any, model: VegasScorecardModel): void {
     if (hasBiggies) runningNet += (r.biggiesOwn as number) - (r.biggiesOpp as number);
     ctx.font = font(700, 27);
     ctx.fillStyle = '#231f1a';
-    ctx.fillText(hasBiggies ? `${r.biggiesOwn}–${r.biggiesOpp}` : '—', colBiggies, y);
+    ctx.fillText(hasBiggies ? `${r.biggiesOwn}-${r.biggiesOpp}` : ', ', colBiggies, y);
     ctx.fillStyle = !hasBiggies ? '#a39a86' : runningNet > 0 ? '#1e7a34' : runningNet < 0 ? '#b02a3d' : '#6f675a';
-    ctx.fillText(hasBiggies ? `${runningNet > 0 ? '+' : ''}${runningNet}` : '—', colNet, y);
+    ctx.fillText(hasBiggies ? `${runningNet > 0 ? '+' : ''}${runningNet}` : ', ', colNet, y);
   });
 
   // Averages line
@@ -302,7 +302,7 @@ export function drawVegasScorecard(ctx: any, model: VegasScorecardModel): void {
     ctx.fillStyle = '#231f1a';
     const dir =
       model.net.amountKobo === 0
-        ? 'Nothing moves — stake and Biggies cancel out.'
+        ? 'Nothing moves, stake and Biggies cancel out.'
         : `@${model.net.receiver} receives from @${model.net.payer}`;
     fitSize(dir, W - PAD * 2, 29, 700);
     ctx.fillText(dir, PAD, finDirY);
@@ -316,7 +316,7 @@ export function drawVegasScorecard(ctx: any, model: VegasScorecardModel): void {
     ctx.font = font(700, 29);
     const dir =
       model.net.amountKobo === 0
-        ? 'Level — no Biggie money has moved yet.'
+        ? 'Level, no Biggie money has moved yet.'
         : `from @${model.net.trailer} to @${model.net.leader} so far`;
     fitSize(dir, W - PAD * 2, 29, 700);
     ctx.fillText(dir, PAD, finDirY);
@@ -372,7 +372,7 @@ export function buildVegasScorecardModel(player: VegasPlayer, data: LeaderboardD
     totalsOpp: player.biggiesConceded,
     rows: player.rounds.map((r) => ({
       round: r.round,
-      opponent: r.opponentHandle ?? '—',
+      opponent: r.opponentHandle ?? ', ',
       result: r.result,
       scoreOwn: r.scoreOwn,
       scoreOpp: r.scoreOpp,
@@ -386,7 +386,7 @@ export function buildVegasScorecardModel(player: VegasPlayer, data: LeaderboardD
       ['Dictionary', data.rules.dictionary],
       ['Challenge', challengeLabels[data.rules.challengeRule] ?? data.rules.challengeRule],
       ['Rated games', data.rules.rated ? 'Yes' : 'No'],
-      ['Vegas scoring', 'On — every table game'],
+      ['Vegas scoring', 'On, every table game'],
     ],
     termsNote: 'Biggies are tracked automatically in every table game. Tournament standings remain score-based.',
     termsVersion: null,

@@ -1,5 +1,5 @@
 /**
- * Santa's Twelve Doors — the Christmas event's single source of rules truth.
+ * Santa's Twelve Doors, the Christmas event's single source of rules truth.
  *
  * Everything here is pure: date math, the daily series shape and the reward
  * ladder. The server and the event page both read from this file so a door
@@ -18,7 +18,7 @@ export const SANTA_EVENT = {
   days: 12,
   /** A series is first to three wins. */
   winsToTakeSeries: 3,
-  /** Hard cap so a 2–2 series still ends. */
+  /** Hard cap so a 2-2 series still ends. */
   maxGames: 5,
   minutesPerSide: 5,
   overtimeMaxSec: 60,
@@ -85,7 +85,7 @@ export function santaPhase(now: Date = new Date()): SantaPhase {
   return "open";
 }
 
-/** Milliseconds until the next UTC midnight — the next door. */
+/** Milliseconds until the next UTC midnight, the next door. */
 export function msUntilNextUtcDay(now: Date = new Date()): number {
   const next = new Date(now);
   next.setUTCHours(24, 0, 0, 0);

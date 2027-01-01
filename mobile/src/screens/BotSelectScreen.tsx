@@ -247,7 +247,7 @@ export function BotSelectScreen({ navigation }: Props) {
                 <View style={styles.heroBubble}>
                   <Text style={styles.heroBubbleText}>{selectedBot.greeting}</Text>
                   <View style={styles.heroBubbleFoot}>
-                    <Text style={styles.heroBubbleSig}>— {selectedBot.name}</Text>
+                    <Text style={styles.heroBubbleSig}>, {selectedBot.name}</Text>
                     <Text style={styles.heroBubbleHandle}>@{selectedBot.handle}</Text>
                   </View>
                 </View>

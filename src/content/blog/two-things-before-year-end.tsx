@@ -41,7 +41,7 @@ export default function Post() {
         table people already play on.
       </Lead>
 
-      <Figure caption="Vegas scoring and Clubs — the year-end target, shipped.">
+      <Figure caption="Vegas scoring and Clubs, the year-end target, shipped.">
         <img
           src="/illustrations/year-end-vegas-and-clubs.jpg"
           alt="Koala year-end update: Vegas scoring and Clubs shipped"

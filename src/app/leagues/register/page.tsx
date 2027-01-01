@@ -4,7 +4,7 @@ import { getCurrentUser } from "@/server/httpAuth";
 import { listLeagueRegistrationsPublic } from "@/server/leagueStore";
 
 export const metadata: Metadata = {
-  title: "Register your team — The Koala League",
+  title: "Register your team, The Koala League",
   description:
     "Captains: register your squad of six for Koala League Season 1. Free entry, pre-formed teams, signups close 10 January. Logos due 13 January, locked at the draw.",
   alternates: { canonical: "/leagues/register" },
@@ -30,14 +30,14 @@ export default async function LeagueRegisterPage() {
             your six<span className="text-[#FF3980]">.</span>
           </h1>
           <ul className="mt-6 max-w-md space-y-3 text-[15px] leading-relaxed text-[#111111]/70">
-            <li>• A complete squad of six registered Koala players — captain included.</li>
+            <li>• A complete squad of six registered Koala players, captain included.</li>
             <li>• One registration per captain. First 12 complete squads take the spots.</li>
-            <li>• Logos due by 13 January, locked at the draw — or we assign you a tile crest, permanently.</li>
+            <li>• Logos due by 13 January, locked at the draw, or we assign you a tile crest, permanently.</li>
             <li>• Captain contact stays private. It’s never published on this site.</li>
           </ul>
           <p className="mt-6 max-w-md text-[14px] leading-relaxed text-[#111111]/55">
             New to Koala? Create your free account first, then come back as captain. Player photos are
-            opt-in later from your profile — they never block a signup.
+            opt-in later from your profile, they never block a signup.
           </p>
         </div>
         <RegisterTeamForm

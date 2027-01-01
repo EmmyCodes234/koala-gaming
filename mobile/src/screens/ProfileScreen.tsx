@@ -678,7 +678,7 @@ export function ProfileScreen({ navigation }: Props) {
                       <View key={game.id} style={styles.historyCard}>
                         <View style={styles.historyHead}>
                           <View>
-                            <Text style={styles.historyScore}>{game.myScore} – {game.opponentScore}</Text>
+                            <Text style={styles.historyScore}>{game.myScore} - {game.opponentScore}</Text>
                             <Text style={styles.historyTime}>{formatRelativeTime(game.endedAt)}</Text>
                           </View>
                           <Text style={[styles.historyResult, { color: resultTone }]}>{game.result}</Text>
@@ -902,7 +902,7 @@ export function BadgesPanelMobile({ achievements, signals }: { achievements: Use
             <Text style={styles.badgeDetailFoot}>
               {selectedEarned
                 ? selectedEarned.detail === BACKFILL_DETAIL
-                  ? 'Earned earlier — recognised from career stats.'
+                  ? 'Earned earlier, recognised from career stats.'
                   : `Earned ${formatShortDate(selectedEarned.earnedAt)}`
                 : selectedProgress
                   ? `${fmtNum(selectedProgress.current)} / ${fmtNum(selectedProgress.target)} ${selectedProgress.unit}`

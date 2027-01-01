@@ -217,7 +217,7 @@ export function ImportAnalyzeScreen({ navigation }: Props) {
               <View style={styles.panel}>
                 <Text style={styles.gameTitle} numberOfLines={2}>{parsed.title}</Text>
                 <Text style={styles.gameSub}>
-                  {parsed.playerOne.name} {parsed.playerOne.score} – {parsed.playerTwo.score} {parsed.playerTwo.name}
+                  {parsed.playerOne.name} {parsed.playerOne.score} - {parsed.playerTwo.score} {parsed.playerTwo.name}
                   {parsed.endReason ? ` · ${parsed.endReason}` : ''}
                 </Text>
                 <View style={styles.dictRow}>
@@ -265,7 +265,7 @@ export function ImportAnalyzeScreen({ navigation }: Props) {
 
                 <View style={styles.scoreRow}>
                   <Text numberOfLines={1} style={styles.scoreSide}>{parsed.playerOne.name}</Text>
-                  <Text style={styles.scoreBig}>{boardView.p1Score} – {boardView.p2Score}</Text>
+                  <Text style={styles.scoreBig}>{boardView.p1Score} - {boardView.p2Score}</Text>
                   <Text numberOfLines={1} style={[styles.scoreSide, { textAlign: 'right' }]}>{parsed.playerTwo.name}</Text>
                 </View>
 
@@ -313,7 +313,7 @@ export function ImportAnalyzeScreen({ navigation }: Props) {
                             {c.isBingo ? <View style={styles.bingoPill}><Text style={styles.bingoPillText}>BINGO</Text></View> : null}
                             {isPlayed ? <View style={styles.playedPill}><Text style={styles.playedPillText}>Played</Text></View> : null}
                           </View>
-                          <Text style={styles.candSub}>{c.coord} · Leave {c.leave || '—'}</Text>
+                          <Text style={styles.candSub}>{c.coord} · Leave {c.leave || ', '}</Text>
                         </View>
                         <Text style={styles.candScore}>+{c.score}</Text>
                       </Pressable>

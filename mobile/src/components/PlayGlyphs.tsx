@@ -1,4 +1,4 @@
-// Colourful flat glyphs for the Play screen's seat cards — our own icon
+// Colourful flat glyphs for the Play screen's seat cards, our own icon
 // language (paired with KoalaIcon / Tile icons), never emojis.
 import React from 'react';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';

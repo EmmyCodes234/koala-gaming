@@ -3,13 +3,13 @@ import { Tiles } from "@/components/blog/Prose";
 import { listLeagueRegistrationsPublic, type PublicLeagueTeam } from "@/server/leagueStore";
 
 export const metadata: Metadata = {
-  title: "The Album — Koala League Season 1 teams",
+  title: "The Album, Koala League Season 1 teams",
   description:
     "The official sticker album of Koala League Season 1: all 12 team slots, confirmed squads, captains, and the waitlist. First 12 complete squads are in.",
   alternates: { canonical: "/leagues/album" },
 };
 
-// Registrations change between deploys — never prerender the Album.
+// Registrations change between deploys, never prerender the Album.
 export const dynamic = "force-dynamic";
 
 function initialsOf(name: string): string {
@@ -101,11 +101,11 @@ export default async function LeagueAlbumPage() {
               The Album<span className="text-[#FF3980]">.</span>
             </h1>
             <p className="mt-5 text-lg font-semibold leading-relaxed">
-              Twelve slots. Every confirmed squad, stuck in place — in the order it registered.
+              Twelve slots. Every confirmed squad, stuck in place, in the order it registered.
             </p>
             <p className="mt-3 text-[16px] leading-relaxed text-[#111111]/70">
-              First 12 complete squads of six take the league. After that, you’re on the waitlist —
-              in order — until the draw. Logos land here once approved; until then, teams wear
+              First 12 complete squads of six take the league. After that, you’re on the waitlist
+              in order, until the draw. Logos land here once approved; until then, teams wear
               their tile crest.
             </p>
             <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -140,14 +140,14 @@ export default async function LeagueAlbumPage() {
             >
               <span className="lg-display text-3xl">No. {registered.length + i + 1}</span>
               <p className="text-sm font-semibold">
-                Empty — for now. Be sticker No. {registered.length + i + 1} before 10 January.
+                Empty, for now. Be sticker No. {registered.length + i + 1} before 10 January.
               </p>
             </div>
           ))}
         </div>
         {registered.length === 0 ? (
           <p className="mt-6 text-[15px] text-[#111111]/60">
-            The album is still blank — the first captain to register gets sticker No. 1 and permanent bragging rights.
+            The album is still blank, the first captain to register gets sticker No. 1 and permanent bragging rights.
           </p>
         ) : null}
       </section>
@@ -156,7 +156,7 @@ export default async function LeagueAlbumPage() {
         <section className="mx-auto w-full max-w-6xl px-4 pb-10 sm:px-6" aria-label="Waitlist">
           <h2 className="lg-display text-3xl">The Waitlist</h2>
           <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-[#111111]/65">
-            In order. If a place opens before the draw, the director promotes the next team and messages its captain —
+            In order. If a place opens before the draw, the director promotes the next team and messages its captain
             logos then lock at the draw like everyone else’s.
           </p>
           <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -171,7 +171,7 @@ export default async function LeagueAlbumPage() {
         <section className="mx-auto w-full max-w-6xl px-4 pb-10 sm:px-6" aria-label="Showing interest">
           <h2 className="lg-display text-3xl">Showing interest</h2>
           <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-[#111111]/65">
-            Squads still being assembled. An interest sticker holds nobody’s league spot — complete all six by
+            Squads still being assembled. An interest sticker holds nobody’s league spot, complete all six by
             10 January to join the Album proper.
           </p>
           <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -186,9 +186,9 @@ export default async function LeagueAlbumPage() {
         <div className="rounded-[26px] bg-[#FBF0D3] p-6 sm:p-8">
           <h2 className="lg-display text-3xl">How stickers work</h2>
           <ul className="mt-4 grid gap-2 text-[15px] leading-relaxed text-[#111111]/75 md:grid-cols-2">
-            <li>• Sticker numbers are registration order — No. 1 really is first come, first served.</li>
+            <li>• Sticker numbers are registration order, No. 1 really is first come, first served.</li>
             <li>• Tile crests show until a logo is approved; approved logos lock with the squad at the draw.</li>
-            <li>• Coefficients (average rating of each squad’s top four) publish at the draw — pot placement is earned, not gifted.</li>
+            <li>• Coefficients (average rating of each squad’s top four) publish at the draw, pot placement is earned, not gifted.</li>
             <li>• Player photos are opt-in and approved; until then, squads wear their DiceBear avatars in match coverage.</li>
           </ul>
         </div>

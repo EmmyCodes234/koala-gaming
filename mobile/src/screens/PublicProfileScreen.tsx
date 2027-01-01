@@ -235,7 +235,7 @@ export function PublicProfileScreen({ navigation, route }: Props) {
                   <Text style={styles.handleSep}>·</Text>
                   <View style={[styles.statusDot, { backgroundColor: activityTone.dot }]} />
                   <Text style={[styles.statusText, { color: activityTone.text }]}>
-                    {activityInfo.label}{activityInfo.detail ? ` — ${activityInfo.detail}` : ''}
+                    {activityInfo.label}{activityInfo.detail ? `, ${activityInfo.detail}` : ''}
                   </Text>
                 </View>
               </View>
@@ -295,7 +295,7 @@ export function PublicProfileScreen({ navigation, route }: Props) {
                   {followGame.playerOne.name} vs {followGame.playerTwo.name}
                 </Text>
                 <Text style={styles.followScore}>
-                  {followGame.playerOne.score} – {followGame.playerTwo.score}
+                  {followGame.playerOne.score} - {followGame.playerTwo.score}
                 </Text>
               </View>
               <Pressable
@@ -392,7 +392,7 @@ export function PublicProfileScreen({ navigation, route }: Props) {
                 <View key={game.id} style={styles.historyCard}>
                   <View style={styles.historyHead}>
                     <View>
-                      <Text style={styles.historyScore}>{game.myScore} – {game.opponentScore}</Text>
+                      <Text style={styles.historyScore}>{game.myScore} - {game.opponentScore}</Text>
                       <Text style={styles.historyTime}>{formatRelativeTime(game.endedAt)}</Text>
                     </View>
                     <Text style={[styles.historyResult, { color: resultTone }]}>{game.result}</Text>

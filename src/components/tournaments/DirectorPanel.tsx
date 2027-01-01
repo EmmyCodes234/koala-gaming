@@ -243,7 +243,7 @@ export function DirectorPanel({
     <div className="space-y-4 px-4 py-4">
       <ErrorBanner message={error} onDismiss={() => setError(null)} />
 
-      {/* Attention first — problems outrank everything else */}
+      {/* Attention first, problems outrank everything else */}
       {attentionTables.length > 0 && (
         <Panel className="divide-y divide-line overflow-hidden">
           <div className="flex items-center gap-2 border-b border-line bg-surface-2 px-4 py-3 text-[14px] font-bold text-ink">
@@ -311,7 +311,7 @@ export function DirectorPanel({
         </Panel>
       )}
 
-      {/* Draft readiness checklist — before entrants while setting up */}
+      {/* Draft readiness checklist, before entrants while setting up */}
       {t.status === "draft" && bundle && (
         <Panel className="p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -368,7 +368,7 @@ export function DirectorPanel({
                     <div key={e.id} className="px-4 py-1 text-[14px] text-ink-2">
                       {e.name}{" "}
                       <span className="text-muted">
-                        ({e.wins}–{e.losses})
+                        ({e.wins}-{e.losses})
                       </span>
                     </div>
                   ))}
@@ -379,7 +379,7 @@ export function DirectorPanel({
         })}
       </Panel>
 
-      {/* 5-Row Director Run Sheet (Section 8.4 — no 18-button toolbox) */}
+      {/* 5-Row Director Run Sheet (Section 8.4, no 18-button toolbox) */}
       <Panel className="divide-y divide-line overflow-hidden">
         <div className="flex items-center justify-between border-b border-line bg-surface-2 px-4 py-3">
           <span className="text-[14px] font-bold text-ink">Run sheet</span>
@@ -607,7 +607,7 @@ export function DirectorPanel({
         </Panel>
       )}
 
-      {/* Pairing Chooser + Draw Preview + Manual Pairing (Flows D2–D5, F2) */}
+      {/* Pairing Chooser + Draw Preview + Manual Pairing (Flows D2-D5, F2) */}
       {chooserOpen && bundle?.pairing && (
         <Panel className="overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface-2 px-4 py-3">
@@ -751,7 +751,7 @@ export function DirectorPanel({
                     <div className="mt-4">
                       <div className="text-[13px] font-bold text-ink">Round-by-round schedule</div>
                       <p className="mt-0.5 text-[12px] leading-snug text-muted">
-                        Simulated with the higher-rated player winning each game — a planning
+                        Simulated with the higher-rated player winning each game, a planning
                         view, not a promise.
                       </p>
                       <div className="mt-2 overflow-x-auto rounded-[10px] border border-line bg-surface">
@@ -805,7 +805,7 @@ export function DirectorPanel({
                                         {cell.opponentSeed}. @{cell.opponentHandle}
                                       </span>
                                     ) : (
-                                      <span className="text-faint">—</span>
+                                      <span className="text-faint">, </span>
                                     )}
                                   </td>
                                 ))}
@@ -1121,7 +1121,7 @@ export function DirectorPanel({
         </Panel>
       )}
 
-      {/* More tools — Woogles outline-button grid */}
+      {/* More tools, Woogles outline-button grid */}
       <section>
         <div className="mb-2 text-[12px] font-bold text-muted-2">
           More tools
@@ -1292,7 +1292,7 @@ export function DirectorPanel({
         </Panel>
       )}
 
-      {/* Door List (Flows C5–C8 for In person / Hybrid) */}
+      {/* Door List (Flows C5-C8 for In person / Hybrid) */}
       {activeTool === "door" && (
         <Panel className="overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-[#eecf7d] to-[#dfa92e] px-4 py-3">

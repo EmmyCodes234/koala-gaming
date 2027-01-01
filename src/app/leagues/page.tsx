@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Tiles } from "@/components/blog/Prose";
 import { listLeagueRegistrationsPublic, type PublicLeagueTeam } from "@/server/leagueStore";
 
-const title = "The Koala League — Season 1 (2027)";
+const title = "The Koala League, Season 1 (2027)";
 const description =
   "12 teams. Squads of six. Four boards a tie, every board a best-of-3. Fixed Sunday matchdays, a live table, and one trophy: The Krown. Signups close 10 January.";
 
@@ -26,7 +26,7 @@ export const metadata: Metadata = {
   },
 };
 
-// Registrations change between deploys — never prerender the Album count.
+// Registrations change between deploys, never prerender the Album count.
 export const dynamic = "force-dynamic";
 
 function initialsOf(name: string): string {
@@ -104,7 +104,7 @@ export default async function LeaguesPage() {
 
   return (
     <main>
-      {/* Hero — centred type, cutout collage as the star. No frame, no backdrop box. */}
+      {/* Hero, centred type, cutout collage as the star. No frame, no backdrop box. */}
       <section id="top" className="mx-auto flex w-full max-w-4xl flex-col items-center px-4 pb-16 pt-14 text-center sm:px-6 lg:pt-20">
         <span className="lg-burst inline-block -rotate-3 bg-[#005A37] px-5 py-3 text-xs font-bold tracking-widest text-white">
           SEASON 1 · 2027
@@ -116,11 +116,11 @@ export default async function LeaguesPage() {
         </h1>
         <img
           src="/illustrations/league-hero-cutout.webp"
-          alt="Koala League sticker collage — the captain koala holding The Krown trophy, surrounded by league stickers"
+          alt="Koala League sticker collage, the captain koala holding The Krown trophy, surrounded by league stickers"
           className="mt-8 w-full max-w-2xl [filter:drop-shadow(0_24px_34px_rgba(17,17,17,0.20))]"
         />
         <p className="mt-8 max-w-xl text-xl font-semibold leading-relaxed">
-          12 teams. Six players a squad. Four boards a tie. One trophy — The Krown.
+          12 teams. Six players a squad. Four boards a tie. One trophy, The Krown.
         </p>
         <p className="mt-3 max-w-xl text-[16px] leading-relaxed text-[#111111]/70">
           Club Scrabble, done properly: fixed Sunday matchdays, home and away, a live table,
@@ -131,7 +131,7 @@ export default async function LeaguesPage() {
             href="/leagues/register"
             className="rounded-full bg-[#F1D100] px-6 py-3 text-[15px] font-bold text-[#111111] shadow-[0_0_0_3px_#ffffff,0_2px_8px_rgba(17,17,17,0.2)] transition-transform hover:-rotate-1"
           >
-            Register your team — free
+            Register your team, free
           </a>
           <a
             href="/leagues/format"
@@ -159,7 +159,7 @@ export default async function LeaguesPage() {
           <div>
             <h2 className="lg-display text-4xl sm:text-5xl">The Album</h2>
             <p className="mt-2 max-w-lg text-[15px] leading-relaxed text-[#111111]/65">
-              Every confirmed squad, stuck in place. First 12 complete teams take the league —
+              Every confirmed squad, stuck in place. First 12 complete teams take the league
               after that, you’re on the waitlist.
             </p>
           </div>
@@ -179,7 +179,7 @@ export default async function LeaguesPage() {
           </div>
         ) : (
           <p className="mt-6 text-[15px] text-[#111111]/60">
-            The album is still blank — the first captain to register gets sticker No. 1 and permanent bragging rights.
+            The album is still blank, the first captain to register gets sticker No. 1 and permanent bragging rights.
           </p>
         )}
 
@@ -200,7 +200,7 @@ export default async function LeaguesPage() {
             </span>
             <p className="lg-display mt-4 text-3xl leading-tight">Free to enter. Worth winning.</p>
             <p className="mt-3 max-w-md text-[15px] leading-relaxed text-white/70">
-              Season 1 entry is free. The prize pool is Koala-funded from a ₦100,000 base —
+              Season 1 entry is free. The prize pool is Koala-funded from a ₦100,000 base
               a sponsor joining before Matchday 1 can only make it bigger. The final figure
               is published and locked at the draw. No mid-season renegotiation; we learned that at Christmas.
             </p>
@@ -220,10 +220,10 @@ export default async function LeaguesPage() {
       <section className="mx-auto w-full max-w-6xl px-4 pb-20 sm:px-6" aria-label="Explore the league">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {[
-            ["/leagues/format", "The format", "Pots, matchdays, the table and the road to the Krown — every rule of the competition.", "#005A37"],
+            ["/leagues/format", "The format", "Pots, matchdays, the table and the road to the Krown, every rule of the competition.", "#005A37"],
             ["/leagues/album", "The Album", "All 12 sticker slots: confirmed squads, captains, and who’s still waiting for a spot.", "#FF3980"],
             ["/leagues/calendar", "Calendar", "Every Sunday that matters, from the 15 January draw to Final Day on 2 May.", "#006470"],
-            ["/leagues/register", "Register your squad", "Captains only: six handles, one form, sticker No. next — free entry.", "#732500"],
+            ["/leagues/register", "Register your squad", "Captains only: six handles, one form, sticker No. next, free entry.", "#732500"],
           ].map(([href, titleText, body, accent]) => (
             <a key={titleText} href={href} className="lg-card group bg-white p-6 transition-transform hover:-rotate-1">
               <span className="inline-block rounded-full px-3 py-1 text-[11px] font-bold tracking-wide text-white" style={{ background: accent }}>

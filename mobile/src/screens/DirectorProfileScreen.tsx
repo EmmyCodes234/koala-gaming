@@ -85,8 +85,8 @@ export function DirectorProfileScreen({ navigation, route }: Props) {
 
   const stats: Array<{ label: string; value: string }> = [
     { label: 'Events run', value: String(record.eventsRun) },
-    { label: 'Completion', value: record.eventsRun > 0 ? `${record.completionRatePct}%` : '—' },
-    { label: 'Average fill', value: record.eventsRun > 0 ? `${record.averageFillPct}%` : '—' },
+    { label: 'Completion', value: record.eventsRun > 0 ? `${record.completionRatePct}%` : ', ' },
+    { label: 'Average fill', value: record.eventsRun > 0 ? `${record.averageFillPct}%` : ', ' },
     { label: 'Corrections · Disputes', value: `${record.correctionsCount} · ${record.disputesCount}` },
   ];
 

@@ -34,7 +34,7 @@ export function CreateBoutForm() {
     setError(null);
     const formatBestOf = useCustom ? Number(customFormat) : format;
     if (!Number.isInteger(formatBestOf) || formatBestOf < 1 || formatBestOf > 15 || formatBestOf % 2 === 0) {
-      setError("Choose an odd format between 1 and 15 — for example, best of 5.");
+      setError("Choose an odd format between 1 and 15, for example, best of 5.");
       return;
     }
     const stakeNaira = Number(stake);
@@ -44,7 +44,7 @@ export function CreateBoutForm() {
       return;
     }
     if (mode === "direct" && !invitedHandle.trim()) {
-      setError("Pick the player you are challenging — or switch to a shareable link.");
+      setError("Pick the player you are challenging, or switch to a shareable link.");
       return;
     }
     const scheduledStartAt = scheduled ? new Date(scheduled).getTime() : undefined;
@@ -135,7 +135,7 @@ export function CreateBoutForm() {
 
       <section>
         <h2 className={sectionTitleCls}>How many games?</h2>
-        <p className={helpCls}>Best of — the first player to win the majority of games takes the bout.</p>
+        <p className={helpCls}>Best of, the first player to win the majority of games takes the bout.</p>
         <div className="mt-3 flex flex-wrap gap-2">
           {FORMAT_CHIPS.map((n) => (
             <button
@@ -170,7 +170,7 @@ export function CreateBoutForm() {
             inputMode="numeric"
             value={customFormat}
             onChange={(e) => setCustomFormat(e.target.value.replace(/[^0-9]/g, ""))}
-            placeholder="Odd number, 1–15"
+            placeholder="Odd number, 1-15"
             aria-label="Custom best-of number"
           />
         ) : null}
@@ -226,7 +226,7 @@ export function CreateBoutForm() {
                 </button>
               ))}
             </div>
-            <p className={helpCls}>Invite-only bouts do not appear in public lists — only people with the link can open them.</p>
+            <p className={helpCls}>Invite-only bouts do not appear in public lists, only people with the link can open them.</p>
           </div>
           <div>
             <label className={labelCls} htmlFor="vegas-scheduled">Start time (optional)</label>
@@ -246,13 +246,13 @@ export function CreateBoutForm() {
         </div>
         <div className="mt-4">
           <label className={labelCls} htmlFor="vegas-description">Note for your opponent (optional)</label>
-          <textarea id="vegas-description" className={`${inputCls} mt-1.5 min-h-[76px]`} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={500} placeholder="Anything they should know — house rules, mind games, beef…" />
+          <textarea id="vegas-description" className={`${inputCls} mt-1.5 min-h-[76px]`} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={500} placeholder="Anything they should know, house rules, mind games, beef…" />
         </div>
       </section>
 
       <p className="max-w-xl text-[13.5px] leading-relaxed text-muted">
         Standard Koala settings apply: CSW24 dictionary, 10-minute clocks, double challenge. The terms above lock once both players
-        accept the same version. Koala does not hold or move money — the figures are the terms you both agreed.
+        accept the same version. Koala does not hold or move money, the figures are the terms you both agreed.
       </p>
 
       {error ? (

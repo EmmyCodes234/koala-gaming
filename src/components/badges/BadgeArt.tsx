@@ -5,7 +5,7 @@ import { PATRON_TIERS } from "@/lib/patrons";
 /**
  * Bespoke Koala badge art. Every badge is a small scene on the shared token
  * field (deep-green ground, rarity-coloured ring) starring the same koala
- * portrait in different moods, accessories, and props — never a generic
+ * portrait in different moods, accessories, and props, never a generic
  * shield with a glyph in it. Medals are achievements; the founding token
  * in FlairIcons remains the separate identity flair.
  */

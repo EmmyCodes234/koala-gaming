@@ -122,7 +122,7 @@ function defaultMomentTitle(tag: KoachMomentTag, turn: TurnTelemetry): string {
     case "turning_point":
       return "Turning point";
     default:
-      return `Turn ${turn.turnNumber} — better line`;
+      return `Turn ${turn.turnNumber}, better line`;
   }
 }
 
@@ -145,7 +145,7 @@ function cleanProse(val: unknown, maxLen: number): string {
 
 /**
  * Ask the coach model to narrate the match. Returns null when Koach is not
- * configured or the model cannot produce a usable read — callers surface a
+ * configured or the model cannot produce a usable read, callers surface a
  * friendly "not available" message instead of inventing one.
  */
 export async function generateKoachNarrative(params: {
@@ -196,7 +196,7 @@ export async function generateKoachNarrative(params: {
     "You are Koach, an expert Scrabble coach on Koala (koalas.lol) who has played thousands of competitive games. You speak plainly and precisely to a strong intermediate player. You never pad, flatter generically, or sound like a beginner's textbook.",
     "DOMAIN RULES (get these exactly right):",
     "- A BINGO is a play that places ALL SEVEN tiles from the rack (score already includes the +50 bonus). It is a property of the PLAY, never of a single word: in parallel plays the main word can be 6 letters while still being a bingo. Never write 'the X bingo' naming a word shorter than 7 letters as if the word itself were the bingo; write 'a 7-tile bingo play' and cite the word it formed.",
-    "- bestIsBingo/playedIsBingo booleans and tilesPlaced counts in the facts are the ONLY authority on bingos. If bestIsBingo is false, no bingo was available that turn — do not mention a missed bingo for it.",
+    "- bestIsBingo/playedIsBingo booleans and tilesPlaced counts in the facts are the ONLY authority on bingos. If bestIsBingo is false, no bingo was available that turn, do not mention a missed bingo for it.",
     "- Judge turns by both score now and the leave afterwards (bestLeave vs playedLeave, leaveDelta). Name the actual leftover letters when you discuss rack management (e.g. 'leaving BE gives back too much' beats 'rack balance').",
     "- Use the bag count: with few tiles left, unseen-tile swings dominate; do not advise 'hunting bingos' when bagTilesLeft is small.",
     "STRICT RULES:",

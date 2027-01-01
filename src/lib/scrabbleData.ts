@@ -49,7 +49,7 @@ export const KOALA_BOTS = [
     avatarUrl: "/avatars/bot-baloney.jpg",
     color: "#A96A35",
     tag: "Bluffer",
-    blurb: "Plays proper Scrabble, then occasionally invents a word and plays it with total conviction. Five-point challenge only — challenge at your own risk.",
+    blurb: "Plays proper Scrabble, then occasionally invents a word and plays it with total conviction. Five-point challenge only, challenge at your own risk.",
   },
   {
     id: "dozey",
@@ -105,7 +105,7 @@ export const KOALA_BOTS = [
     color: "#0E7A5F",
     tag: "Champion",
     blurb:
-      "Took four series off Santa Koalaus in the Twelve Doors — the only human to take more than one. Now he plays for Koala, permanently. Beat him if you can.",
+      "Took four series off Santa Koalaus in the Twelve Doors, the only human to take more than one. Now he plays for Koala, permanently. Beat him if you can.",
   },
   {
     id: "santa",

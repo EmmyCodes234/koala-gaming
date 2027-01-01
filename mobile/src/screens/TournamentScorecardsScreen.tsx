@@ -119,7 +119,7 @@ export function TournamentScorecardsScreen({ navigation, route }: Props) {
               <Text style={styles.pageTitle}>Printable scorecards</Text>
               <Text style={styles.pageSub}>
                 One card per player. Players scan their own QR code after the game to enter both
-                scores. Print before the event — the cards work for every round, and survive
+                scores. Print before the event, the cards work for every round, and survive
                 re-pairings or division moves.
               </Text>
             </View>

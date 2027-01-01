@@ -323,7 +323,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
   }, [gameId, localRack]);
 
   // Claim the badges this specific game crossed, once, while the result card is
-  // fresh. Missing this (closed tab, guest, spectator) is harmless — the next
+  // fresh. Missing this (closed tab, guest, spectator) is harmless, the next
   // profile view backfills the same badges as retroactive.
   useEffect(() => {
     if (!game || game.status !== "done") {
@@ -386,7 +386,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     const was = wasMyTurnRef.current;
     wasMyTurnRef.current = isMyTurn;
     if (isMyTurn && !was) {
-      document.title = "Your turn — Koala";
+      document.title = "Your turn, Koala";
       if (document.visibilityState === "hidden") {
         try {
           if (typeof Notification !== "undefined" && Notification.permission === "granted") {
@@ -413,7 +413,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
       if (fetchInFlightRef.current) {
         // A revision landed mid-fetch: queue one trailing fetch instead of
         // dropping the update (the dropped update previously waited for the
-        // 8s fallback poll — the "move appears late" symptom).
+        // 8s fallback poll, the "move appears late" symptom).
         fetchQueuedRef.current = true;
         return;
       }
@@ -1625,7 +1625,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
     }
   };
 
-  // Exchange modal keyboard picking: A–Z toggles a matching tile, "−" toggles
+  // Exchange modal keyboard picking: A-Z toggles a matching tile, "−" toggles
   // all seven, Enter swaps, Backspace clears the selection.
   useEffect(() => {
     if (!exchangeOpen) return;
@@ -2346,14 +2346,14 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               <div className="mb-2 flex w-full max-w-[540px] lg:max-w-[820px] items-center justify-center gap-2 rounded-[10px] border border-crimson/40 bg-crimson/15 px-3 py-1.5 text-center text-[11px] font-bold text-crimson-ink lg:w-[min(100%,540px)] [@media(min-height:830px)_and_(min-width:1440px)]:w-[min(100%,660px)]">
                 <span className="h-2 w-2 animate-pulse rounded-full bg-crimson" />
                 <span>
-                  {isOffline ? "You appear offline — reconnecting…" : "Reconnecting to live table…"}
+                  {isOffline ? "You appear offline, reconnecting…" : "Reconnecting to live table…"}
                 </span>
               </div>
             )}
 
             {pausedForReady && (
               <div className="mb-2 w-full max-w-[540px] lg:max-w-[820px] rounded-[10px] border border-sky/35 bg-sky/10 px-3 py-1.5 text-center text-[11px] font-bold text-sky-ink lg:w-[min(100%,540px)] [@media(min-height:830px)_and_(min-width:1440px)]:w-[min(100%,660px)]">
-                Waiting for both players to load — Turn 1 clock starts automatically once ready.
+                Waiting for both players to load, Turn 1 clock starts automatically once ready.
               </div>
             )}
 
@@ -2486,8 +2486,8 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                     <span>{seriesStats.leftName}</span>
                     <span className="rounded-[5px] bg-gold/8 px-1.5 py-0.5 text-gold-ink">
                       {game.seriesId || (game.seriesGameNumber ?? 1) > 1
-                        ? `${seriesStats.seriesLeftWins}–${seriesStats.seriesRightWins}`
-                        : `${seriesStats.leftWins}–${seriesStats.rightWins}`}
+                        ? `${seriesStats.seriesLeftWins}-${seriesStats.seriesRightWins}`
+                        : `${seriesStats.leftWins}-${seriesStats.rightWins}`}
                     </span>
                     <span>{seriesStats.rightName}</span>
                   </div>
@@ -2557,14 +2557,14 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   {oppPlayer?.name ?? "Your opponent"} played their last tiles.
                 </span>{" "}
                 <span className="text-ink-2">
-                  Pass to finish the game — or challenge the last play.
+                  Pass to finish the game, or challenge the last play.
                 </span>
               </div>
             )}
 
             {canDraft && !isMyTurn && (
               <div className="mt-1.5 w-full max-w-[540px] lg:max-w-[820px] rounded-[10px] bg-sky/20 px-3 py-1.5 text-center text-[11px] font-bold leading-snug text-sky-ink ring-1 ring-sky/30 lg:w-[min(100%,540px)] [@media(min-height:830px)_and_(min-width:1440px)]:w-[min(100%,660px)]">
-                Pre-move: place tiles now — press Play on your turn
+                Pre-move: place tiles now, press Play on your turn
                 {drafted.length > 0 ? ` (${drafted.length} queued)` : ""}
               </div>
             )}
@@ -2772,7 +2772,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 {currentUser?.isGuest && (
                   <div className="mt-2 flex w-full max-w-[540px] lg:max-w-[820px] flex-col gap-2 rounded-[12px] border border-line bg-rail px-4 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between lg:w-[min(100%,540px)] [@media(min-height:830px)_and_(min-width:1440px)]:w-[min(100%,660px)]">
                     <span className="text-ink-3">
-                      Playing as a guest — claim your handle to keep this game &amp; track ratings.
+                      Playing as a guest, claim your handle to keep this game &amp; track ratings.
                     </span>
                     <button
                       type="button"
@@ -3111,7 +3111,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 <div className="flex shrink-0 items-center gap-0.5 rounded-[7px] bg-rail p-0.5">
                   {(
                     [
-                      { id: "alpha", label: "A–Z" },
+                      { id: "alpha", label: "A-Z" },
                       { id: "counts", label: "V/C" },
                       { id: "hidden", label: "Hide" },
                     ] as const
@@ -3174,7 +3174,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               )}
               {bagView === "hidden" && (
                 <p className="mt-2 text-[11px] text-muted-2">
-                  Pool hidden — count {bagDisplay.count} still shown above.
+                  Pool hidden, count {bagDisplay.count} still shown above.
                 </p>
               )}
             </div>
@@ -3305,7 +3305,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                     <div ref={mobileChatRef} className="max-h-52 space-y-2 overflow-y-auto pr-0.5">
                       {game.playerChat.length === 0 ? (
                         <p className="rounded-[10px] bg-surface-2 p-3 text-center text-xs text-muted">
-                          No messages yet — say hi to {oppPlayer.name}.
+                          No messages yet, say hi to {oppPlayer.name}.
                         </p>
                       ) : (
                         game.playerChat.map((c) => (
@@ -3424,7 +3424,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   <div className="flex items-center gap-0.5 rounded-[7px] bg-rail p-0.5">
                     {(
                       [
-                        { id: "alpha", label: "A–Z" },
+                        { id: "alpha", label: "A-Z" },
                         { id: "counts", label: "V/C" },
                         { id: "hidden", label: "Hide" },
                       ] as const
@@ -3491,7 +3491,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
 
               {bagView === "hidden" && (
                 <p className="mt-2 text-[11px] text-muted-2">
-                  Pool hidden — {bagDisplay.count} unseen tiles still tracked.
+                  Pool hidden, {bagDisplay.count} unseen tiles still tracked.
                 </p>
               )}
             </div>
@@ -3519,8 +3519,8 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                     <span className="min-w-0 break-words">{seriesStats.leftName}</span>
                     <span className="shrink-0 rounded-[7px] bg-gold/8 px-2 py-0.5 text-gold-ink">
                       {game.seriesId || (game.seriesGameNumber ?? 1) > 1
-                        ? `${seriesStats.seriesLeftWins} – ${seriesStats.seriesRightWins}`
-                        : `${seriesStats.leftWins} – ${seriesStats.rightWins}`}
+                        ? `${seriesStats.seriesLeftWins} - ${seriesStats.seriesRightWins}`
+                        : `${seriesStats.leftWins} - ${seriesStats.rightWins}`}
                     </span>
                     <span className="min-w-0 break-words text-right">{seriesStats.rightName}</span>
                   </div>
@@ -3529,8 +3529,8 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                       <span>Avg {seriesStats.leftAvgScore}</span>
                       {(game.seriesId || (game.seriesGameNumber ?? 1) > 1) && (
                         <span>
-                          All-time {seriesStats.leftWins}–{seriesStats.rightWins}
-                          {seriesStats.draws > 0 ? `–${seriesStats.draws}` : ""}
+                          All-time {seriesStats.leftWins}-{seriesStats.rightWins}
+                          {seriesStats.draws > 0 ? `-${seriesStats.draws}` : ""}
                         </span>
                       )}
                       <span>Avg {seriesStats.rightAvgScore}</span>
@@ -3713,7 +3713,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 </button>
               </div>
               <p className="mt-1 text-xs text-muted">
-                Void rules only — validity is public, so look up any word before you play it.
+                Void rules only, validity is public, so look up any word before you play it.
               </p>
               <form
                 onSubmit={(e) => {
@@ -3781,7 +3781,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                 </button>
               </div>
               <p className="mt-1 text-xs text-muted">
-                Pick 1–7 tiles to swap. Press a letter to toggle it, − for all, Enter to swap.
+                Pick 1-7 tiles to swap. Press a letter to toggle it, − for all, Enter to swap.
               </p>
 
               {(() => {
@@ -3907,11 +3907,11 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   <span className="font-bold text-gold-ink">Aim → / Flip ↓</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Type A–Z</span>
+                  <span>Type A-Z</span>
                   <span className="font-bold text-gold-ink">Place tile</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Shift + A–Z</span>
+                  <span>Shift + A-Z</span>
                   <span className="font-bold text-gold-ink">Place Blank</span>
                 </div>
                 <div className="flex justify-between">
@@ -3943,7 +3943,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   <span className="font-bold text-gold-ink">Exchange all seven</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>In exchange: A–Z / − / Enter</span>
+                  <span>In exchange: A-Z / − / Enter</span>
                   <span className="font-bold text-gold-ink">Pick / toggle all / swap</span>
                 </div>
               </div>
@@ -4024,7 +4024,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
               <h3 className="text-base font-bold text-ink">Resign this game?</h3>
               <p className="mt-1.5 text-xs leading-relaxed text-muted">
                 {game?.rated
-                  ? "This is a rated game — resigning will count as a loss."
+                  ? "This is a rated game, resigning will count as a loss."
                   : "You will lose this game. This cannot be undone."}
               </p>
               <div className="mt-4 flex gap-2">
@@ -4104,7 +4104,7 @@ export function PlayerRoomClient({ gameId }: { gameId: string }) {
                   <h3 className="text-base font-bold text-ink">Pick blank letter</h3>
                   <p className="mt-0.5 text-[11px] text-muted">
                     Square {String.fromCharCode(65 + blankPromptCell.c)}
-                    {blankPromptCell.r + 1} · Tap a tile or type A–Z
+                    {blankPromptCell.r + 1} · Tap a tile or type A-Z
                   </p>
                 </div>
                 <button

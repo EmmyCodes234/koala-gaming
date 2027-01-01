@@ -172,7 +172,7 @@ export interface StoredGameRecord {
   turnStartedAt?: number;
   /** Max overtime in seconds before losing on time (default 300 = 5 min). */
   overtimeMaxSec?: number;
-  /** Per-turn time increment in seconds (0–60). */
+  /** Per-turn time increment in seconds (0-60). */
   incrementSec?: number;
   /** Ready handshake state for 2-player human matches before Turn 1 clock starts. */
   readySeats?: [boolean, boolean];
@@ -944,7 +944,7 @@ async function applyBotMoveInternal(game: StoredGameRecord): Promise<StoredGameR
       playerName: nextMover.name,
       playerHandle: nextMover.handle,
       avatarUrl: nextMover.avatarUrl,
-      coord: "—",
+      coord: ", ",
       word: "Pass",
       hookedWord: "Pass",
       rackStr: preRackStr,
@@ -987,7 +987,7 @@ async function applyBotMoveInternal(game: StoredGameRecord): Promise<StoredGameR
       playerName: nextMover.name,
       playerHandle: nextMover.handle,
       avatarUrl: nextMover.avatarUrl,
-      coord: "—",
+      coord: ", ",
       word: `Exch ${returnedToBag.length}`,
       hookedWord: `Exch ${returnedToBag.join("")}`,
       rackStr: preRackStr,
@@ -1674,7 +1674,7 @@ async function createGameRecordInner(input: CreateGameRecordInput): Promise<Stor
   const dict: DictionaryName = input.dictionary ?? "CSW24";
   const minsRaw = input.minutesPerSide ?? 10;
   const mins = Number.isFinite(minsRaw) ? Math.max(1, Math.min(180, Math.round(minsRaw))) : 10;
-  // Overtime cap: 1–30 minutes, default 5. Stored in seconds.
+  // Overtime cap: 1-30 minutes, default 5. Stored in seconds.
   const rawOtMin = input.overtimeMaxSec !== undefined ? Math.round(input.overtimeMaxSec / 60) : 5;
   const overtimeMaxSec = Math.max(60, Math.min(1800, Math.round(Math.max(1, rawOtMin) * 60)));
   const incRaw = input.incrementSec ?? 0;
@@ -1794,7 +1794,7 @@ async function createGameRecordInner(input: CreateGameRecordInput): Promise<Stor
       // Stale unjoined lobby: safe to drop.
       drop.add(g.id);
     } else if (g.status === "waiting" && g.playerOne.userId === input.creator.id) {
-      // Only count/evict waiting games — never evict live or done games.
+      // Only count/evict waiting games, never evict live or done games.
       remainingActive.push(g);
     }
   }
@@ -2103,7 +2103,7 @@ async function commitPlayerActionOnce(
     isAnnotatorActor &&
     (body.action === "resign" || body.action === "gift_time" || body.action === "ready" || body.action === "abort")
   ) {
-    return { ok: false, error: "Annotators record moves — they cannot resign, gift time, or ready up." };
+    return { ok: false, error: "Annotators record moves, they cannot resign, gift time, or ready up." };
   }
 
   if (body.action === "resign") {
@@ -2158,7 +2158,7 @@ async function commitPlayerActionOnce(
     return {
       ok: true,
       game: g,
-      notice: seats[0] && seats[1] ? "Both players ready — clocks running." : "",
+      notice: seats[0] && seats[1] ? "Both players ready, clocks running." : "",
     };
   }
 
@@ -2341,7 +2341,7 @@ async function commitPlayerActionOnce(
       playerName: mover.name,
       playerHandle: mover.handle,
       avatarUrl: mover.avatarUrl,
-      coord: "—",
+      coord: ", ",
       word: "Overtime",
       hookedWord: "Overtime",
       rackStr: preRackStr,
@@ -2379,7 +2379,7 @@ async function commitPlayerActionOnce(
       playerName: mover.name,
       playerHandle: mover.handle,
       avatarUrl: mover.avatarUrl,
-      coord: "—",
+      coord: ", ",
       word: "Pass",
       hookedWord: "Pass",
       rackStr: preRackStr,
@@ -2429,7 +2429,7 @@ async function commitPlayerActionOnce(
       playerName: mover.name,
       playerHandle: mover.handle,
       avatarUrl: mover.avatarUrl,
-      coord: "—",
+      coord: ", ",
       word: `Exch ${toReturn.length}`,
       hookedWord: `Exch ${toReturn.length}`,
       rackStr: preRackStr,

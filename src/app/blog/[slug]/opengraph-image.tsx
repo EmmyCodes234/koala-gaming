@@ -122,15 +122,15 @@ export default async function BlogOpenGraphImage({
           </div>
           <div style={{ fontSize: 20, fontWeight: 700, color: "#8A7A1F", marginTop: 6 }}>
             {isPhony
-              ? "caught phonies — CANOLAO was not a word"
+              ? "caught phonies, CANOLAO was not a word"
               : isMilestone
-                ? "players in week one — and 47 ghosts"
+                ? "players in week one, and 47 ghosts"
                 : isPatron
-                  ? "tiers — unlimited patrons, zero power-ups"
+                  ? "tiers, unlimited patrons, zero power-ups"
                   : isSanta
-                    ? "Santa wins in 243 games — checked 24 Dec"
+                    ? "Santa wins in 243 games, checked 24 Dec"
                     : isMumin
-                      ? "series taken off Santa — now a Koala bot"
+                      ? "series taken off Santa, now a Koala bot"
                       : "have no hooks at all"}
           </div>
           <div style={{ display: "flex", gap: 8, marginTop: 26 }}>

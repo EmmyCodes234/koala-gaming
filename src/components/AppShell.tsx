@@ -238,7 +238,7 @@ export function AppShell({
           </nav>
         </div>
 
-        {/* Bottom Utility Stack — Always Visible */}
+        {/* Bottom Utility Stack, Always Visible */}
         <div className="space-y-2 pt-3">
           <button
             type="button"
@@ -407,7 +407,7 @@ export function AppShell({
               onClick={() => setFriendsDrawerOpen(true)}
               aria-label={
                 onlineCount > 0
-                  ? `Players — ${onlineCount} online`
+                  ? `Players, ${onlineCount} online`
                   : "Clubroom players"
               }
               title="Players online"

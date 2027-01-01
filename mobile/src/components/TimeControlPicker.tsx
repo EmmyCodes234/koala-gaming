@@ -99,7 +99,7 @@ export function TimeControlPicker({
             ]}
           />
         </View>
-        <Text style={styles.caption}>1–180 minutes per side</Text>
+        <Text style={styles.caption}>1-180 minutes per side</Text>
       </View>
 
       {showIncrement && onChangeIncrementSec ? (
@@ -141,7 +141,7 @@ export function TimeControlPicker({
               style={[styles.customInput, overtimeFocused ? styles.customInputGold : styles.customInputPlain]}
             />
           </View>
-          <Text style={styles.caption}>1–30 minutes · −10 pts per overtime minute</Text>
+          <Text style={styles.caption}>1-30 minutes · −10 pts per overtime minute</Text>
         </View>
       ) : null}
     </View>

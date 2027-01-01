@@ -140,7 +140,7 @@ function RatedToggle({ rated, onChange }: { rated: boolean; onChange: (value: bo
       <span className="min-w-0">
         <span className="block font-semibold text-ink-3">Rated game</span>
         <span className="mt-0.5 block text-[11.5px] text-muted-2">
-          {rated ? "On — your rating can move." : "Off — casual, rating stays put."}
+          {rated ? "On, your rating can move." : "Off, casual, rating stays put."}
         </span>
       </span>
       <span
@@ -175,7 +175,7 @@ function VegasToggle({ vegas, onChange }: { vegas: boolean; onChange: (value: bo
       <span className="min-w-0">
         <span className="block font-semibold text-ink-3">Vegas scoring</span>
         <span className="mt-0.5 block text-[11.5px] text-muted-2">
-          {vegas ? "On — Biggies counted automatically, series terms below." : "Off — standard scoring only."}
+          {vegas ? "On, Biggies counted automatically, series terms below." : "Off, standard scoring only."}
         </span>
       </span>
       <span
@@ -461,7 +461,7 @@ export function SeekModal({
         {setup.vegasScoring ? (
           <div className="space-y-3 border-t border-line pt-3">
             <OptionGrid<number>
-              label="Series — best of games"
+              label="Series, best of games"
               value={setup.vegasBestOf}
               columns="grid-cols-4"
               options={[1, 3, 5, 7, 9, 11, 13, 15].map((n) => ({ value: n, label: String(n) }))}
@@ -490,7 +490,7 @@ export function SeekModal({
               </div>
             </div>
             <p className="text-[11px] leading-relaxed text-muted-2">
-              Your opponent sees these exact terms when they join. Biggies tracked: J, K, Q, X, Z, both blanks, both bingos — played or held at game end.
+              Your opponent sees these exact terms when they join. Biggies tracked: J, K, Q, X, Z, both blanks, both bingos, played or held at game end.
             </p>
           </div>
         ) : null}

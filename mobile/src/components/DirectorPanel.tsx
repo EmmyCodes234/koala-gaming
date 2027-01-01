@@ -409,7 +409,7 @@ export function DirectorPanel({
                   {members.map((e) => (
                     <Text key={e.id} style={styles.entrantLine}>
                       {e.name}{' '}
-                      <Text style={{ color: colors.muted }}>({e.wins}–{e.losses})</Text>
+                      <Text style={{ color: colors.muted }}>({e.wins}-{e.losses})</Text>
                     </Text>
                   ))}
                 </View>
@@ -656,7 +656,7 @@ export function DirectorPanel({
                     <View style={{ marginTop: 14 }}>
                       <Text style={styles.previewTitle}>Round-by-round schedule</Text>
                       <Text style={styles.mutedSmall}>
-                        Simulated with the higher-rated player winning each game — a planning view, not a promise.
+                        Simulated with the higher-rated player winning each game, a planning view, not a promise.
                       </Text>
                       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 8 }}>
                         <View>
@@ -686,7 +686,7 @@ export function DirectorPanel({
                                     ? 'Bye'
                                     : cell.opponentHandle
                                       ? `${cell.isFirst ? '1st ' : ''}${cell.opponentSeed}. @${cell.opponentHandle}`
-                                      : '—'}
+                                      : ', '}
                                 </Text>
                               ))}
                             </View>
@@ -787,7 +787,7 @@ export function DirectorPanel({
                         style={styles.linkText}
                         onPress={() => setPickedUserId(null)}
                       >
-                        Pairing @{entryById.get(pickedUserId)?.handle} — cancel
+                        Pairing @{entryById.get(pickedUserId)?.handle}, cancel
                       </Text>
                     </>
                   ) : null}

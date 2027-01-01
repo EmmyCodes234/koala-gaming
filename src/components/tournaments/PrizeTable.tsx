@@ -118,7 +118,7 @@ function PrizeBreakdownSheet({
                       </div>
                       {a.placesCovered.length > 1 && (
                         <div className="truncate text-[11.5px] text-muted">
-                          tied {ordinal(a.placesCovered[0])}–{ordinal(a.placesCovered[a.placesCovered.length - 1])} · split
+                          tied {ordinal(a.placesCovered[0])}-{ordinal(a.placesCovered[a.placesCovered.length - 1])} · split
                         </div>
                       )}
                     </div>
@@ -240,7 +240,7 @@ export function PrizePoolCard({
         <div className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
           {isFinal || playerCount >= capacity
             ? `${fmtMoney(prizes.baseAmountNgn)} + ${fmtMoney(prizes.perPlayerAmountNgn)} per player · paid to ${ordinal(prizes.places.length)}`
-            : `Grows by ${fmtMoney(prizes.perPlayerAmountNgn)} for every player who enters — up to ${fmtMoney(prizePoolForPlayers(prizes, capacity))} at a full house of ${capacity}. Paid to ${ordinal(prizes.places.length)}.`}
+            : `Grows by ${fmtMoney(prizes.perPlayerAmountNgn)} for every player who enters, up to ${fmtMoney(prizePoolForPlayers(prizes, capacity))} at a full house of ${capacity}. Paid to ${ordinal(prizes.places.length)}.`}
         </div>
 
         <div className="mt-3 space-y-1.5">

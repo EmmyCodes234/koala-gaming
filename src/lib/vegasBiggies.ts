@@ -1,12 +1,12 @@
 /**
- * Koala Vegas Biggies engine — pure derivation from a finished game record.
+ * Koala Vegas Biggies engine, pure derivation from a finished game record.
  *
  * A Biggie is awarded exactly once, to the player who plays that physical
  * tile (J/K/Q/X/Z, either blank) or still holds it on their rack when the
  * game ends. Drawing and exchanging a tile earns nothing by itself; the
  * final attribution (played-or-held) makes temporary possession irrelevant.
  * Bingo Biggies are chronological milestones: first and second validated
- * 7-tile plays. On a forfeit (resign/director forfeit — never a timeout),
+ * 7-tile plays. On a forfeit (resign/director forfeit, never a timeout),
  * every unresolved category is credited to the opponent.
  *
  * Derivation is board-driven (tiles actually on the board, grouped by the
@@ -67,7 +67,7 @@ export const BIGGIE_CATEGORIES: BiggieCategory[] = [
 
 const LETTER_BIGGIES = ["J", "K", "Q", "X", "Z"] as const;
 
-/** Resignations and director forfeits only — timeouts and voids are not forfeits. */
+/** Resignations and director forfeits only, timeouts and voids are not forfeits. */
 export function isForfeitEndReason(reason: string | undefined | null): boolean {
   if (!reason) return false;
   const r = reason.toLowerCase();
@@ -101,7 +101,7 @@ export function resolveBiggies(
       ? game.winnerIndex
       : null;
 
-  // Letter Biggies: unique physical tiles — played (non-blank) or held at end.
+  // Letter Biggies: unique physical tiles, played (non-blank) or held at end.
   // On a forfeit, tiles held by the forfeiter are unresolved and sweep to the
   // opponent below; only the winner's held tiles resolve normally.
   for (const letter of LETTER_BIGGIES) {
@@ -135,7 +135,7 @@ export function resolveBiggies(
     }
   }
 
-  // Blank Biggies: chronological resolution — blanks played during the game
+  // Blank Biggies: chronological resolution, blanks played during the game
   // in turn order, then blanks still held at the end (seat-0 rack first, a
   // deterministic labelling order; per-player totals are identical either way).
   const blankResolutions: { playerIndex: 0 | 1; resolutionType: "PLAYED" | "REMAINING_ON_RACK"; turn?: number }[] = [];
@@ -195,7 +195,7 @@ export function resolveBiggies(
   };
 }
 
-/** Mid-game preview: only Biggies already secured by a play — never rack-held, never forfeit-swept. */
+/** Mid-game preview: only Biggies already secured by a play, never rack-held, never forfeit-swept. */
 export function resolveLiveBiggies(game: BiggiesGameLike): { awards: BiggieAward[]; unresolved: BiggieCategory[] } {
   return resolveBiggies(game, { liveOnly: true });
 }

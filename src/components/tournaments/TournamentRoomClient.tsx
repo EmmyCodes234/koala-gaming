@@ -185,7 +185,7 @@ function SeatInline({
         <PlayerAvatar src={seat.avatarUrl} name={seat.name} size={32} />
       ) : (
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-wash text-[11px] font-semibold text-muted">
-          —
+
         </span>
       )}
       <div className="min-w-0 flex-1">
@@ -391,7 +391,7 @@ function TableLedgerRow({
               )}
               {entry && (
                 <span className="shrink-0 text-[13px] tabular-nums text-muted">
-                  ({entry.wins}–{entry.losses})
+                  ({entry.wins}-{entry.losses})
                 </span>
               )}
               {score !== undefined && score !== null && (
@@ -574,7 +574,7 @@ function StandingsList({
                   <div>{row.tiebreakNote}</div>
                   <div className="mt-1 text-muted">
                     Firsts: {row.entry.firsts} · High game:{" "}
-                    {row.entry.highGame || "—"}
+                    {row.entry.highGame || ", "}
                     {row.entry.draws > 0 ? ` · Draws: ${row.entry.draws}` : ""}
                     {row.entry.bestWord
                       ? ` · Best word: ${row.entry.bestWord.word} (+${row.entry.bestWord.points})`
@@ -953,7 +953,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
 
   const handleShareCeremony = async (row: StandingRow | null, trn: TournamentRecord) => {
     const line = row
-      ? `${trn.name} — finished ${formatStandingRank(row.rank, row.tied)} (${row.entry.wins}W–${row.entry.losses}L, ${formatSpread(row.entry.spread)}) on Koala`
+      ? `${trn.name}, finished ${formatStandingRank(row.rank, row.tied)} (${row.entry.wins}W-${row.entry.losses}L, ${formatSpread(row.entry.spread)}) on Koala`
       : `${trn.name} final results on Koala`;
     try {
       await navigator.clipboard.writeText(`${line}\n${window.location.href}`);
@@ -1129,7 +1129,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
             ? `${room.champion.entry.wins} wins · ${formatSpread(room.champion.entry.spread)} spread${championDivision ? ` · ${championDivision}` : ""}`
             : "",
           myStanding
-            ? `Your finish ${formatStandingRank(myStanding.rank, myStanding.tied)} · ${myStanding.entry.wins}W–${myStanding.entry.losses}L · ${formatSpread(myStanding.entry.spread)}`
+            ? `Your finish ${formatStandingRank(myStanding.rank, myStanding.tied)} · ${myStanding.entry.wins}W-${myStanding.entry.losses}L · ${formatSpread(myStanding.entry.spread)}`
             : "",
           t.status === "final" && t.provisionalUntil
             ? `Provisional until ${new Date(t.provisionalUntil).toLocaleString(undefined, {
@@ -1148,7 +1148,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
           ? `${formatTournamentSummaryLine(t)} · Only crew can see this room`
           : bannerKind === "checkin"
             ? canCheckIn
-              ? "Tap I'm here when you arrive — round 1 follows check-in."
+              ? "Tap I'm here when you arrive, round 1 follows check-in."
               : "Players check in here before round 1."
             : bannerKind === "between"
               ? `All tables in · Standings updated${leader && leader.entry.wins > 0 ? ` · @${leader.entry.handle} leads` : ""}`
@@ -1161,7 +1161,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                     ? room.myTable!.status === "live"
                       ? "Your clock is running."
                       : room.myTable!.status === "set"
-                        ? "Both players seated — dealing tiles."
+                        ? "Both players seated, dealing tiles."
                         : room.myTable!.status === "held"
                           ? "Someone asked for a minute."
                           : "Take your seat when you're ready."
@@ -1288,7 +1288,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
           </div>
         )}
 
-        {/* Dynamic state banner — one hero that morphs with the tournament state */}
+        {/* Dynamic state banner, one hero that morphs with the tournament state */}
         <section
           className={`relative mx-auto mb-5 hidden w-full overflow-hidden rounded-[14px] border ${
             bannerKind === "champion"
@@ -1397,7 +1397,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
         </section>
 
         <div className="grid min-h-0 flex-1 gap-[18px] xl:grid-cols-[320px_minmax(0,1fr)_340px]">
-          {/* Left rail: Players / Room — Woogles pane, Koala contents (feed lives here now) */}
+          {/* Left rail: Players / Room, Woogles pane, Koala contents (feed lives here now) */}
           <aside className="order-2 flex min-h-0 min-w-0 flex-col xl:order-1 xl:h-full">
             <section className="flex min-h-0 flex-col overflow-hidden rounded-[10px] border border-line bg-surface xl:h-full">
               <div className="shrink-0 border-b border-line px-4 py-2">
@@ -1804,7 +1804,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
                         </span>
                         {room.myTable.scoreSlip && (
                           <span className="text-[15px] font-bold tabular-nums text-gold-ink">
-                            {room.myTable.scoreSlip.p1Score}–
+                            {room.myTable.scoreSlip.p1Score}-
                             {room.myTable.scoreSlip.p2Score}
                           </span>
                         )}
@@ -2015,7 +2015,7 @@ export function TournamentRoomClient({ slug }: { slug: string }) {
             )}
             </div>
 
-            {/* Round bar — center card footer (Woogles geometry, Koala sand) */}
+            {/* Round bar, center card footer (Woogles geometry, Koala sand) */}
             {t.totalRounds > 0 && (
               <div className="flex h-[60px] shrink-0 items-stretch border-t border-line">
                 <button

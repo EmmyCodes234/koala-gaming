@@ -143,7 +143,7 @@ export function WatchClient() {
                   : "No live games right now"}
             </h2>
             <p className="mt-2 max-w-sm text-[13px] leading-relaxed text-muted">
-              Start a match and this page will pick it up automatically — no refresh needed.
+              Start a match and this page will pick it up automatically, no refresh needed.
             </p>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
               <Link

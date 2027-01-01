@@ -8,7 +8,7 @@ import { FlairToken } from "./FlairIcons";
 /**
  * Every badge renders as bespoke Koala scene art (BadgeArt), wrapped in the
  * Woogles-style hover card (BadgeTip). The founding badge is identity, not
- * achievement, so it keeps its separate flair token — with the same card.
+ * achievement, so it keeps its separate flair token, with the same card.
  */
 export function BadgeMedal({
   badgeId,

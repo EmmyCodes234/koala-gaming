@@ -1,4 +1,4 @@
-// Ported from src/lib/gcg.ts (web) — parse + board-at-ply only (no export/download).
+// Ported from src/lib/gcg.ts (web), parse + board-at-ply only (no export/download).
 
 export interface TilePlacement { r: number; c: number; letter: string; isBlank?: boolean }
 

@@ -98,7 +98,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
       gameId: g.id,
       gameNumber: g.seriesGameNumber ?? i + 1,
       status: g.status,
-      scoreLabel: g.status === "waiting" ? "Not started" : `${scoreFor(0)}–${scoreFor(1)}`,
+      scoreLabel: g.status === "waiting" ? "Not started" : `${scoreFor(0)}-${scoreFor(1)}`,
       winnerSeriesIndex,
       awards,
     };

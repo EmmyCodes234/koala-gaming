@@ -3,9 +3,9 @@ const BUCKETS = [
   { label: "1", value: 4747 },
   { label: "2", value: 1761 },
   { label: "3", value: 683 },
-  { label: "4–5", value: 360 },
-  { label: "6–7", value: 68 },
-  { label: "8–9", value: 39 },
+  { label: "4-5", value: 360 },
+  { label: "6-7", value: 68 },
+  { label: "8-9", value: 39 },
   { label: "10+", value: 25 },
 ];
 

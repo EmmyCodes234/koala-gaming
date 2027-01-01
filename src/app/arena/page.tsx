@@ -8,13 +8,13 @@ import { getArenaHeadToHead } from "@/server/gameStore";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "The Arena — Santa Koalaus vs Dropbear",
+  title: "The Arena, Santa Koalaus vs Dropbear",
   description:
     "The all-time head-to-head between Santa Koalaus and Dropbear. Wins, points, biggest margin and every recent result from Koala's arena.",
 };
 
 function formatWhen(at: number): string {
-  if (!at) return "—";
+  if (!at) return ", ";
   return `${new Date(at).toLocaleString("en-GB", {
     day: "numeric",
     month: "short",
@@ -33,7 +33,7 @@ export default async function ArenaPage() {
   const streak = arenaStreak(summary);
   const biggest = summary.biggestMarginWinner
     ? `${summary.biggestMarginWinner === "santa" ? "Santa" : "Dropbear"} by ${summary.biggestMargin}`
-    : "—";
+    : ", ";
 
   return (
     <AppShell active="watch">
@@ -60,7 +60,7 @@ export default async function ArenaPage() {
             <div className="text-center tabular-nums">
               <div className="text-[34px] leading-none font-bold tracking-[-0.02em] text-ink">
                 {summary.santaWins}
-                <span className="px-2 text-muted-2">–</span>
+                <span className="px-2 text-muted-2">-</span>
                 {summary.dropbearWins}
               </div>
               <div className="mt-1 text-[11px] font-semibold text-muted">
@@ -81,7 +81,7 @@ export default async function ArenaPage() {
                   <span className="animate-live-breath h-1.5 w-1.5 rounded-full bg-emerald" />
                   Live now
                   <span className="tabular-nums text-muted">
-                    Santa {live.santaScore} – {live.dropbearScore} Dropbear
+                    Santa {live.santaScore} - {live.dropbearScore} Dropbear
                   </span>
                 </div>
                 <Link
@@ -110,7 +110,7 @@ export default async function ArenaPage() {
             <div className="text-[11px] font-semibold text-muted">Average score</div>
             <div className="mt-1 text-[18px] leading-none font-bold tabular-nums text-ink">
               {santaAvg}
-              <span className="text-[12px] font-semibold text-muted"> – {dropbearAvg}</span>
+              <span className="text-[12px] font-semibold text-muted"> - {dropbearAvg}</span>
             </div>
           </Panel>
           <Panel className="p-3.5">
@@ -122,7 +122,7 @@ export default async function ArenaPage() {
             <div className="mt-1 text-[14px] leading-tight font-bold text-ink">
               {streak.winner
                 ? `${streak.winner === "santa" ? "Santa" : "Dropbear"} × ${streak.count}`
-                : "—"}
+                : ", "}
             </div>
           </Panel>
         </div>
@@ -170,7 +170,7 @@ export default async function ArenaPage() {
                         </div>
                         <div className="flex shrink-0 items-center gap-3 tabular-nums">
                           <span className="text-[12.5px] font-bold text-ink">
-                            {result.santaScore} – {result.dropbearScore}
+                            {result.santaScore} - {result.dropbearScore}
                           </span>
                           <span className="text-[11px] font-semibold text-muted">
                             {formatWhen(result.at)}

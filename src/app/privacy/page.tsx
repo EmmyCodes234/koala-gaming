@@ -58,7 +58,7 @@ const SECTIONS = [
     id: "retention-infrastructure",
     title: "5. Storage, Infrastructure & Retention",
     paragraphs: [
-      "Match state, user profiles, sessions, and real-time feeds are persisted using our application server and Convex database infrastructure. Temporary state—such as expired authentication sessions, unclaimed open seeks, stale waiting tables, and older finished bot-arena exhibitions—is pruned automatically.",
+      "Match state, user profiles, sessions, and real-time feeds are persisted using our application server and Convex database infrastructure. Temporary state, such as expired authentication sessions, unclaimed open seeks, stale waiting tables, and older finished bot-arena exhibitions, is pruned automatically.",
       "Completed human match logs and profile statistics are retained so you and your opponents can review past games, run post-match analysis, and track head-to-head records over time.",
     ],
   },

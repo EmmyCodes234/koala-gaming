@@ -145,7 +145,7 @@ export function SettingsClient() {
             loadingUser
               ? "Loading preferences..."
               : user
-                ? `Signed in as @${user.handle} — changes sync across devices.`
+                ? `Signed in as @${user.handle}, changes sync across devices.`
                 : "Saving locally on this browser. Sign in to sync across devices."
           }
           action={
@@ -496,7 +496,7 @@ export function SettingsClient() {
                       id="pref-coords"
                       checked={prefs.showBoardCoords}
                       onChange={(next) => void applyPatch({ showBoardCoords: next })}
-                      label="Show A–O / 1–15 coordinates"
+                      label="Show A-O / 1-15 coordinates"
                       description="Display row and column labels around the board."
                     />
                     <ToggleSwitch
@@ -656,7 +656,7 @@ export function SettingsClient() {
 
               <div className="mt-4 rounded-[12px] border border-sky/30 bg-sky/10 px-4 py-3 text-[11.5px] leading-relaxed text-sky-ink">
                 <strong className="font-bold text-ink">Active match privacy:</strong>{" "}
-                While playing at an active board, each player can only see their own rack — opponent
+                While playing at an active board, each player can only see their own rack, opponent
                 racks are never shown on your game screen.
               </div>
             </section>
@@ -749,7 +749,7 @@ export function SettingsClient() {
                   checked={prefs.musicEnabled}
                   onChange={(next) => void applyPatch({ musicEnabled: next })}
                   label="Show Spotify music player during games"
-                  description="Opt-in embed on board pages. Free Spotify accounts hear ads and playlists shuffle — that is Spotify's free tier, not a bug."
+                  description="Opt-in embed on board pages. Free Spotify accounts hear ads and playlists shuffle, that is Spotify's free tier, not a bug."
                 />
                 {prefs.musicEnabled && (
                   <div className="mt-3 space-y-2.5">

@@ -95,13 +95,13 @@ export function DirectorRecordClient({ handle }: { handle: string }) {
               <div>
                 <div className="text-[11px] font-bold text-muted">Completion</div>
                 <div className="mt-0.5 text-[18px] font-bold tabular-nums text-ink">
-                  {record.eventsRun > 0 ? `${record.completionRatePct}%` : "—"}
+                  {record.eventsRun > 0 ? `${record.completionRatePct}%` : ", "}
                 </div>
               </div>
               <div>
                 <div className="text-[11px] font-bold text-muted">Average fill</div>
                 <div className="mt-0.5 text-[18px] font-bold tabular-nums text-ink">
-                  {record.eventsRun > 0 ? `${record.averageFillPct}%` : "—"}
+                  {record.eventsRun > 0 ? `${record.averageFillPct}%` : ", "}
                 </div>
               </div>
               <div>

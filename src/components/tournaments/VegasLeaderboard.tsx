@@ -50,7 +50,7 @@ function RoundResultPill({ result }: { result: TournamentVegasPlayer["rounds"][n
         Live
       </span>
     );
-  return <span className="text-[11px] font-semibold text-muted-2">—</span>;
+  return <span className="text-[11px] font-semibold text-muted-2">, </span>;
 }
 
 function PlayerBiggiesScorecardModal({
@@ -106,7 +106,7 @@ function PlayerBiggiesScorecardModal({
       totalsOpp: player.biggiesConceded,
       rows: player.rounds.map((r) => ({
         round: r.round,
-        opponent: r.opponentHandle ?? "—",
+        opponent: r.opponentHandle ?? ", ",
         result: r.result,
         scoreOwn: r.scoreOwn,
         scoreOpp: r.scoreOpp,
@@ -120,7 +120,7 @@ function PlayerBiggiesScorecardModal({
         ["Dictionary", data.rules.dictionary],
         ["Challenge", challengeLabels[data.rules.challengeRule] ?? data.rules.challengeRule],
         ["Rated games", data.rules.rated ? "Yes" : "No"],
-        ["Vegas scoring", "On — every table game"],
+        ["Vegas scoring", "On, every table game"],
       ],
       termsNote: "Biggies are tracked automatically in every table game. Tournament standings remain score-based.",
       termsVersion: null,
@@ -132,8 +132,8 @@ function PlayerBiggiesScorecardModal({
 
   const stats = [
     { label: "Rank", value: player.tied ? `${player.rank}=` : String(player.rank), valueClass: "" },
-    { label: "Record", value: `${player.wins}–${player.losses}${player.draws > 0 ? `–${player.draws}` : ""}`, valueClass: "" },
-    { label: "Biggies", value: `${player.biggiesWon}–${player.biggiesConceded}`, valueClass: "" },
+    { label: "Record", value: `${player.wins}-${player.losses}${player.draws > 0 ? `-${player.draws}` : ""}`, valueClass: "" },
+    { label: "Biggies", value: `${player.biggiesWon}-${player.biggiesConceded}`, valueClass: "" },
     {
       label: "Net Biggies",
       value: `${player.diff > 0 ? "+" : ""}${player.diff}`,
@@ -211,7 +211,7 @@ function PlayerBiggiesScorecardModal({
                   title={r.opponentHandle ? `@${r.opponentHandle}` : undefined}
                   className="min-w-0 text-[13.5px] leading-snug font-semibold break-all text-ink sm:text-[14px]"
                 >
-                  {r.opponentHandle ? `@${r.opponentHandle}` : <span className="font-medium text-muted-2">—</span>}
+                  {r.opponentHandle ? `@${r.opponentHandle}` : <span className="font-medium text-muted-2">, </span>}
                 </span>
                 <span className="justify-self-center">
                   <RoundResultPill result={r.result} />
@@ -219,25 +219,25 @@ function PlayerBiggiesScorecardModal({
                 <span className="text-right text-[12.5px] whitespace-nowrap tabular-nums text-ink-2 sm:text-[13px]">
                   {margin !== null ? (
                     <>
-                      {r.scoreOwn}–{r.scoreOpp}{" "}
+                      {r.scoreOwn}-{r.scoreOpp}{" "}
                       <span className={margin > 0 ? "font-semibold text-emerald-ink" : margin < 0 ? "font-semibold text-crimson-ink" : "text-muted"}>
                         ({margin > 0 ? "+" : ""}
                         {margin})
                       </span>
                     </>
                   ) : (
-                    <span className="text-muted-2">—</span>
+                    <span className="text-muted-2">, </span>
                   )}
                 </span>
                 <span className="text-right text-[13px] font-semibold tabular-nums text-ink">
-                  {hasBiggies ? `${r.biggiesOwn}–${r.biggiesOpp}` : <span className="text-muted-2">—</span>}
+                  {hasBiggies ? `${r.biggiesOwn}-${r.biggiesOpp}` : <span className="text-muted-2">, </span>}
                 </span>
                 <span
                   className={`text-right text-[13px] font-semibold tabular-nums ${
                     !hasBiggies ? "text-muted-2" : runningNet > 0 ? "text-emerald-ink" : runningNet < 0 ? "text-crimson-ink" : "text-muted"
                   }`}
                 >
-                  {hasBiggies ? `${runningNet > 0 ? "+" : ""}${runningNet}` : "—"}
+                  {hasBiggies ? `${runningNet > 0 ? "+" : ""}${runningNet}` : ", "}
                 </span>
               </div>
             );
@@ -312,7 +312,7 @@ export function VegasLeaderboard({ slug, viewerUserId }: { slug: string; viewerU
   return (
     <div>
       {!isComplete ? (
-        <p className="px-4 pt-3 text-[12px] text-muted">Provisional — updates as tables finish. Tap a player for their scorecard.</p>
+        <p className="px-4 pt-3 text-[12px] text-muted">Provisional, updates as tables finish. Tap a player for their scorecard.</p>
       ) : null}
       {data.players.length === 0 ? (
         <div className="m-4 rounded-[10px] border border-line bg-surface p-6 text-center">
@@ -364,7 +364,7 @@ export function VegasLeaderboard({ slug, viewerUserId }: { slug: string; viewerU
                     </span>
                   </span>
                   <span className="flex items-center justify-center border-l border-line text-[13px] font-semibold tabular-nums text-ink-2 sm:text-[14px]">
-                    {p.biggiesWon}–{p.biggiesConceded}
+                    {p.biggiesWon}-{p.biggiesConceded}
                   </span>
                   <span
                     className={`flex items-center justify-center border-l border-line text-[13px] font-bold tabular-nums sm:text-[14px] ${

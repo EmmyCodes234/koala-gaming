@@ -87,7 +87,7 @@ export function SantaClient({
 
   const today = status.today;
   const remaining = now === null ? null : Math.max(0, status.nextDoorAt - now);
-  const countdown = remaining === null ? "—" : formatRemaining(remaining);
+  const countdown = remaining === null ? ", " : formatRemaining(remaining);
 
   const ladder = useMemo(
     () => santaLadderState(status.winningDays, status.doorsOpened),
@@ -157,7 +157,7 @@ export function SantaClient({
           </span>
           <div className="flex items-center gap-1.5 whitespace-nowrap">
             <span className="text-[12px] font-medium tabular-nums text-ink-2">
-              {row.wins}–{row.santaWins} vs Santa
+              {row.wins}-{row.santaWins} vs Santa
             </span>
             <span
               className={`rounded-full px-2 py-[3px] text-[11.5px] font-bold tabular-nums ${
@@ -343,7 +343,7 @@ export function SantaClient({
           <Panel className="p-3.5">
             <div className="text-[11px] font-semibold text-muted">Today</div>
             <div className="mt-1 text-[18px] leading-none font-bold tabular-nums text-ink">
-              {today ? `${today.wins}–${today.santaWins}` : "—"}
+              {today ? `${today.wins}-${today.santaWins}` : ", "}
             </div>
           </Panel>
           <Panel className="p-3.5">
@@ -387,7 +387,7 @@ export function SantaClient({
                         {row.countryCode && <CountryFlag code={row.countryCode} size={13} />}
                       </div>
                       <div className="mt-1.5 text-[11.5px] font-medium tabular-nums text-muted">
-                        {row.seriesWon} series &middot; {row.wins}–{row.santaWins} vs Santa
+                        {row.seriesWon} series &middot; {row.wins}-{row.santaWins} vs Santa
                       </div>
                     </>
                   ) : (
@@ -412,7 +412,7 @@ export function SantaClient({
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/avatars/bot-mumin.jpg"
-                alt="Mumin — the new Koala bot named after Jimoh Abdulmumin"
+                alt="Mumin, the new Koala bot named after Jimoh Abdulmumin"
                 width={96}
                 height={96}
                 className="h-24 w-24 shrink-0 rounded-full border-2 border-gold/60 object-cover"
@@ -423,7 +423,7 @@ export function SantaClient({
                 </div>
                 <h2 className="mt-1 text-[20px] font-bold text-ink">Meet Mumin</h2>
                 <p className="mt-1 max-w-[560px] text-[13px] leading-relaxed text-ink-2">
-                  Jimoh Abdulmumin took four series off Santa Koalaus — all twelve doors opened,
+                  Jimoh Abdulmumin took four series off Santa Koalaus, all twelve doors opened,
                   nobody else took more than one. His prize was a permanent Koala bot named after
                   him, and he chose the name <strong>Mumin</strong>. He plays at Santa-tier
                   strength now. Beat him if you can.
@@ -483,7 +483,7 @@ export function SantaClient({
           <div className="mb-3 flex items-center justify-between gap-3">
             <h2 className="text-[13px] font-bold text-ink">The twelve doors</h2>
             <span className="text-[11px] font-semibold text-muted">
-              {today ? `Day ${today.index} of 12` : "14–25 December"}
+              {today ? `Day ${today.index} of 12` : "14-25 December"}
             </span>
           </div>
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
@@ -528,7 +528,7 @@ export function SantaClient({
                     ) : null}
                   </div>
                   <div className="mt-2 text-[15px] leading-none font-bold tabular-nums text-ink">
-                    {opened ? `${state?.wins ?? 0}–${state?.santaWins ?? 0}` : day.shortDate}
+                    {opened ? `${state?.wins ?? 0}-${state?.santaWins ?? 0}` : day.shortDate}
                   </div>
                   <div className="mt-1.5 text-[11px] font-semibold text-muted">
                     {opened ? statusText : isToday ? "Open now" : "Waiting"}

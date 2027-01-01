@@ -414,7 +414,7 @@ export function PlayerProfileView({
                   <div className="flex items-start justify-between gap-2 border-b border-line px-4 py-3">
                     <div className="min-w-0">
                       <div className="text-base font-extrabold leading-tight tabular-nums text-ink">
-                        {game.myScore} – {game.opponentScore}
+                        {game.myScore} - {game.opponentScore}
                       </div>
                       <div className="mt-0.5 text-[11px] font-medium text-ink-3">
                         {formatRelativeTime(game.endedAt)}

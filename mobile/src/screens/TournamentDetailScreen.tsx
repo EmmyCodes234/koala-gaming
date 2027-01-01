@@ -201,7 +201,7 @@ function TableLedgerRow({
                 <View style={styles.firstPill}><Text style={styles.firstPillText}>1st</Text></View>
               ) : null}
               {entry ? (
-                <Text style={styles.ledgerEntryWL}>({entry.wins}–{entry.losses})</Text>
+                <Text style={styles.ledgerEntryWL}>({entry.wins}-{entry.losses})</Text>
               ) : null}
               {score !== undefined && score !== null ? (
                 <Text style={[styles.ledgerScore, won && styles.ledgerScoreWin]}>{score}</Text>
@@ -332,7 +332,7 @@ function StandingsList({
                 <View style={styles.standingExpanded}>
                   <Text style={styles.tiebreakText}>{row.tiebreakNote}</Text>
                   <Text style={styles.tiebreakSub}>
-                    Firsts: {row.entry.firsts} · High game: {row.entry.highGame || '—'}
+                    Firsts: {row.entry.firsts} · High game: {row.entry.highGame || ', '}
                     {row.entry.draws > 0 ? ` · Draws: ${row.entry.draws}` : ''}
                     {row.entry.bestWord ? ` · Best word: ${row.entry.bestWord.word} (+${row.entry.bestWord.points})` : ''}
                   </Text>
@@ -427,7 +427,7 @@ function ScorecardModal({
   const avgOpp = scoredRounds.length > 0
     ? scoredRounds.reduce((s, r) => s + (r.oppScore ?? 0), 0) / scoredRounds.length
     : null;
-  const record = `${entry.wins}–${entry.losses}${entry.draws > 0 ? `–${entry.draws}` : ''}`;
+  const record = `${entry.wins}-${entry.losses}${entry.draws > 0 ? `-${entry.draws}` : ''}`;
   const fmtPoints = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
   const stats = [
@@ -439,7 +439,7 @@ function ScorecardModal({
       value: formatSpread(entry.spread),
       color: entry.spread > 0 ? colors.emeraldInk : entry.spread < 0 ? colors.crimsonInk : colors.ink,
     },
-    { label: 'High game', value: entry.highGame ? String(entry.highGame) : '—', color: colors.ink },
+    { label: 'High game', value: entry.highGame ? String(entry.highGame) : ', ', color: colors.ink },
   ];
 
   return (
@@ -492,7 +492,7 @@ function ScorecardModal({
               <View key={r.roundNumber} style={styles.scoreRow}>
                 <Text style={[styles.scoreCellRnd, { width: 26, textAlign: 'right' }]}>{r.roundNumber}</Text>
                 <Text numberOfLines={2} style={[styles.scoreCellOpp, { flex: 1, minWidth: 0 }]}>
-                  {r.opponentHandle ? wrapHandle(`@${r.opponentHandle}`) : '—'}
+                  {r.opponentHandle ? wrapHandle(`@${r.opponentHandle}`) : ', '}
                 </Text>
                 <View style={styles.scoreCellResult}>
                   {r.kind === 'bye' ? (
@@ -525,12 +525,12 @@ function ScorecardModal({
                 <Text style={[styles.scoreCellScore, { flex: 1, minWidth: 84, textAlign: 'right' }]}>
                   {margin !== null ? (
                     <>
-                      {r.myScore}–{r.oppScore}{' '}
+                      {r.myScore}-{r.oppScore}{' '}
                       <Text style={{ color: margin > 0 ? colors.emeraldInk : margin < 0 ? colors.crimsonInk : colors.muted, fontFamily: fonts.bold }}>
                         ({formatSpread(margin)})
                       </Text>
                     </>
-                  ) : '—'}
+                  ) : ', '}
                 </Text>
                 <Text
                   style={[
@@ -548,7 +548,7 @@ function ScorecardModal({
                     },
                   ]}
                 >
-                  {r.result ? formatSpread(r.spreadAfter) : '—'}
+                  {r.result ? formatSpread(r.spreadAfter) : ', '}
                 </Text>
               </View>
             );
@@ -689,7 +689,7 @@ export function TournamentDetailScreen({ navigation, route }: Props) {
 
   async function shareCeremony(row: StandingRow | null, trn: TournamentRecord) {
     const line = row
-      ? `${trn.name} — finished ${formatStandingRank(row.rank, row.tied)} (${row.entry.wins}W–${row.entry.losses}L, ${formatSpread(row.entry.spread)}) on Koala`
+      ? `${trn.name}, finished ${formatStandingRank(row.rank, row.tied)} (${row.entry.wins}W-${row.entry.losses}L, ${formatSpread(row.entry.spread)}) on Koala`
       : `${trn.name} final results on Koala`;
     const url = `${API_BASE}/tournaments/${encodeURIComponent(trn.slug)}`;
     await sharePlainText(`${line}\n${url}`, trn.name, url);
@@ -918,7 +918,7 @@ export function TournamentDetailScreen({ navigation, route }: Props) {
 
             {loadFailed ? (
               <View style={styles.reconnectBox}>
-                <Text style={styles.reconnectText}>Reconnecting — this room may be out of date.</Text>
+                <Text style={styles.reconnectText}>Reconnecting, this room may be out of date.</Text>
                 <Pressable onPress={() => void load(true)} hitSlop={6}>
                   <Text style={styles.reconnectBtn}>Retry now</Text>
                 </Pressable>
@@ -1066,7 +1066,7 @@ export function TournamentDetailScreen({ navigation, route }: Props) {
                     <View style={styles.myTableCenter}>
                       <Text style={styles.myTableCenterLabel}>Table {myTable.tableNumber}</Text>
                       {myTable.scoreSlip ? (
-                        <Text style={styles.myTableCenterScore}>{myTable.scoreSlip.p1Score}–{myTable.scoreSlip.p2Score}</Text>
+                        <Text style={styles.myTableCenterScore}>{myTable.scoreSlip.p1Score}-{myTable.scoreSlip.p2Score}</Text>
                       ) : null}
                     </View>
                     <SeatInline

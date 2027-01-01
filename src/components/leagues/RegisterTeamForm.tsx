@@ -54,7 +54,7 @@ export function RegisterTeamForm({ captainHandle, registeredTeamName, registered
     }
     const handles = [captainEntered, ...others.map(normalize)].filter(Boolean);
     if (teamName.trim().length < 2 || teamName.trim().length > 40) {
-      setError("Team name must be 2–40 characters.");
+      setError("Team name must be 2-40 characters.");
       return;
     }
     if (contact.trim().length < 7) {
@@ -62,7 +62,7 @@ export function RegisterTeamForm({ captainHandle, registeredTeamName, registered
       return;
     }
     if (handles.length < 1 || handles.length > 6 || handles.some((h) => !/^[a-z0-9_]{3,20}$/.test(h))) {
-      setError("Add the captain now, plus up to five more squad handles — interest first, complete six by 10 January.");
+      setError("Add the captain now, plus up to five more squad handles, interest first, complete six by 10 January.");
       return;
     }
     if (new Set(handles).size !== handles.length) {
@@ -70,7 +70,7 @@ export function RegisterTeamForm({ captainHandle, registeredTeamName, registered
       return;
     }
     if (!agreed) {
-      setError("Captains tick the box — that’s how we know the squad has read the rules.");
+      setError("Captains tick the box, that’s how we know the squad has read the rules.");
       return;
     }
     setBusy(true);
@@ -115,14 +115,14 @@ export function RegisterTeamForm({ captainHandle, registeredTeamName, registered
         <p className="lg-display mt-5 text-3xl leading-tight">{name}</p>
         <p className="mx-auto mt-3 max-w-sm text-[15px] leading-relaxed text-[#111111]/70">
           {status === "interest"
-            ? "That’s your interest staked — no league spot is held until the squad is complete. Add the rest any time before 10 January by resubmitting this form with all six handles."
+            ? "That’s your interest staked, no league spot is held until the squad is complete. Add the rest any time before 10 January by resubmitting this form with all six handles."
             : status === "waitlist"
-              ? "The first 12 complete squads are in. You’re on the waitlist — if a spot opens before the draw, the director will message you."
-              : "Your sticker is stuck in the album above. Logo due by Wednesday 13 January — the director will message you, captain. Draw: Friday 15 January."}
+              ? "The first 12 complete squads are in. You’re on the waitlist, if a spot opens before the draw, the director will message you."
+              : "Your sticker is stuck in the album above. Logo due by Wednesday 13 January, the director will message you, captain. Draw: Friday 15 January."}
         </p>
         {success?.claimed === false ? (
           <p className="mx-auto mt-3 max-w-sm text-[14px] leading-relaxed text-[#732500]">
-            You submitted without logging in — the director will confirm with the captain at the contact you gave
+            You submitted without logging in, the director will confirm with the captain at the contact you gave
             before the draw. Log in later with the captain account to upload the logo.
           </p>
         ) : null}
@@ -157,7 +157,7 @@ export function RegisterTeamForm({ captainHandle, registeredTeamName, registered
       />
 
       <label className="mt-5 block text-xs font-bold tracking-[0.14em] text-[#111111]/60" htmlFor="lg-contact">
-        CAPTAIN CONTACT — PRIVATE, NEVER PUBLISHED
+        CAPTAIN CONTACT, PRIVATE, NEVER PUBLISHED
       </label>
       <input
         id="lg-contact"
@@ -168,11 +168,11 @@ export function RegisterTeamForm({ captainHandle, registeredTeamName, registered
         autoComplete="off"
       />
 
-      <p className="mt-6 text-xs font-bold tracking-[0.14em] text-[#111111]/60">YOUR SIX — CAPTAIN FIRST</p>
+      <p className="mt-6 text-xs font-bold tracking-[0.14em] text-[#111111]/60">YOUR SIX, CAPTAIN FIRST</p>
       <p className="mt-1 text-xs text-[#111111]/50">
         {captainHandle
-          ? `Captain must match your logged-in account — you’re logged in as @${captainHandle}.`
-          : "No Koala login needed yet — we’ll confirm with the captain at the contact above before the draw. Log in later with the captain account to add the logo."}
+          ? `Captain must match your logged-in account, you’re logged in as @${captainHandle}.`
+          : "No Koala login needed yet, we’ll confirm with the captain at the contact above before the draw. Log in later with the captain account to add the logo."}
       </p>
       <div className="mt-2 grid gap-2 sm:grid-cols-2">
         <HandleAutocompleteInput
@@ -206,7 +206,7 @@ export function RegisterTeamForm({ captainHandle, registeredTeamName, registered
           className="mt-1 h-4 w-4 shrink-0 accent-[#005A37]"
         />
         <span>
-          We’ve read the rules — open book, Sunday matchdays, captains responsible for lineups and kickoff times.
+          We’ve read the rules, open book, Sunday matchdays, captains responsible for lineups and kickoff times.
           Squad of six, locked at the draw.
         </span>
       </label>
@@ -222,7 +222,7 @@ export function RegisterTeamForm({ captainHandle, registeredTeamName, registered
         disabled={busy}
         className="mt-6 w-full rounded-full bg-[#F1D100] px-6 py-3.5 text-[16px] font-bold text-[#111111] shadow-[0_0_0_3px_#ffffff,0_2px_8px_rgba(17,17,17,0.2)] transition-transform hover:-rotate-1 disabled:opacity-60"
       >
-        {busy ? "Sticking your team in…" : "Register team — it’s free"}
+        {busy ? "Sticking your team in…" : "Register team, it’s free"}
       </button>
       <p className="mt-3 text-center text-xs text-[#111111]/50">
         Logos are due by 13 January. No logo? We assign a tile crest at the draw.

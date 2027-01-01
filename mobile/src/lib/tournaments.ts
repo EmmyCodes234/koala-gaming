@@ -313,8 +313,8 @@ export function computeStandings(
       next !== undefined && next.points === entry.points && next.spread === entry.spread && next.wins === entry.wins;
     const rank = sameScoreAsPrev ? rows[i - 1].rank : i + 1;
     const tied = sameScoreAsPrev || sameScoreAsNext;
-    let tiebreakNote = `${entry.wins}W–${entry.losses}L`;
-    if (entry.draws > 0) tiebreakNote += `–${entry.draws}D`;
+    let tiebreakNote = `${entry.wins}W-${entry.losses}L`;
+    if (entry.draws > 0) tiebreakNote += `-${entry.draws}D`;
     tiebreakNote += ` · spread ${formatSpread(entry.spread)} · seed #${entry.seed}`;
     if (tied) {
       tiebreakNote = `Tied on points & spread · ${tiebreakNote}`;
