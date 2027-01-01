@@ -125,6 +125,19 @@ export function BotSelectScreen({ navigation }: Props) {
             </Text>
           </View>
 
+          {/* Featured bot greeting (Chess.com Play Bots pattern) */}
+          {(() => {
+            const featured = BOTS.find((b) => !progress[b.id]?.defeated) ?? BOTS[0];
+            return featured ? (
+              <View style={styles.greetingRow}>
+                <PlayerAvatar src={featured.avatarUrl} name={featured.name} size={44} statusDot="online" />
+                <View style={styles.greetingBubble}>
+                  <Text style={styles.greetingText}>Hi, I&apos;m {featured.name}! {featured.tag} {featured.rating} — let&apos;s play.</Text>
+                </View>
+              </View>
+            ) : null;
+          })()}
+
           {error ? (
             <View style={styles.errorBanner}>
               <Text style={styles.errorBannerText}>{error}</Text>
@@ -273,37 +286,6 @@ export function BotSelectScreen({ navigation }: Props) {
             })}
           </View>
 
-          {/* Harder test card */}
-          <View style={[styles.arenaCard, { marginTop: 12 }]}>
-            <View style={styles.arenaIconBox}>
-              <TrophyTileIcon size={18} color={colors.goldInk} />
-            </View>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={styles.arenaTitle}>Want a harder test?</Text>
-              <Text style={styles.arenaSub}>
-                The arena runs Santa Koalaus against Dropbear, non-stop. Watch the main event to study their leaves and endgames before you challenge either of them.
-              </Text>
-              <View style={styles.arenaLinksRow}>
-                <Pressable
-                  style={styles.arenaLink}
-                  onPress={() => (navigation as any).getParent?.()?.navigate('Watch')}
-                  hitSlop={6}
-                >
-                  <Text style={styles.arenaLinkText}>Watch live arena</Text>
-                  <ArrowRightIcon size={12} color={colors.goldInk} />
-                </Pressable>
-                <Pressable
-                  style={styles.arenaLink}
-                  onPress={() => navigation.navigate('Arena')}
-                  hitSlop={6}
-                >
-                  <Text style={styles.arenaLinkTextMuted}>Head-to-head</Text>
-                  <ArrowRightIcon size={12} color={colors.muted} />
-                </Pressable>
-              </View>
-            </View>
-          </View>
-
         </View>
       </ScrollView>
     </View>
@@ -320,6 +302,12 @@ function makeStyles(colors: ThemeColors) {
   pageHeader: { marginBottom: 24 },
   pageTitle: { color: colors.ink, fontSize: 28, fontFamily: fonts.bold, letterSpacing: -0.6, lineHeight: 30 },
   pageSub: { color: colors.muted, fontSize: 13, fontFamily: fonts.regular, lineHeight: 19, marginTop: 10, maxWidth: 560 },
+  greetingRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 16 },
+  greetingBubble: {
+    backgroundColor: colors.white, borderRadius: 16, borderTopLeftRadius: 4,
+    paddingHorizontal: 14, paddingVertical: 10, maxWidth: '78%',
+  },
+  greetingText: { color: '#231f1a', fontSize: 13.5, fontFamily: fonts.bold, lineHeight: 19 },
 
   errorBanner: {
     flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12,

@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  View, Text, StyleSheet, Pressable, ScrollView, TextInput, ActivityIndicator,
+  View, Text, StyleSheet, Pressable, ScrollView, TextInput, ActivityIndicator, Modal, Linking,
 } from 'react-native';
+import * as SecureStore from 'expo-secure-store';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -15,6 +16,7 @@ import { AppHeader } from '@/components/AppHeader';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { CountryFlag } from '@/components/CountryFlag';
 import { PlayerFlair } from '@/components/PlayerFlair';
+import { BadgeArt } from '@/components/BadgeArt';
 import { TrophyTileIcon, ClockTileIcon, XIcon } from '@/components/TileIcons';
 import { SeekSheet, type SeekAudience, type VegasTermsInput } from '@/components/SeekSheet';
 import {
@@ -165,6 +167,30 @@ export function PlayScreen({ navigation, route }: Props) {
   const [nextUp, setNextUp] = useState<NextUpItem | null>(null);
 
   const [seekSheetOpen, setSeekSheetOpen] = useState(false);
+  const [fairPlayAgreed, setFairPlayAgreed] = useState(false);
+  const [fairPlayLoaded, setFairPlayLoaded] = useState(false);
+  const [fairPlayOpen, setFairPlayOpen] = useState(false);
+  const fairPlayPendingRef = useRef<(() => void) | null>(null);
+  const [patronBannerOff, setPatronBannerOff] = useState(false);
+  const [patronModalOpen, setPatronModalOpen] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const agreed = await SecureStore.getItemAsync('koala-fairplay-agreed-v1');
+        const dismissed = await SecureStore.getItemAsync('koala-patron-banner-dismissed-at');
+        if (!active) return;
+        setFairPlayAgreed(agreed === '1');
+        setFairPlayLoaded(true);
+        if (dismissed) {
+          const at = Number(dismissed);
+          if (Number.isFinite(at) && Date.now() - at < 7 * 24 * 60 * 60 * 1000) setPatronBannerOff(true);
+        }
+      } catch { /* keep defaults */ }
+    })();
+    return () => { active = false; };
+  }, []);
   const [seekAudience, setSeekAudience] = useState<SeekAudience>('anyone');
   const [seekTargetHandle, setSeekTargetHandle] = useState<string | undefined>(undefined);
   const [sheetError, setSheetError] = useState<string | null>(null);
@@ -279,7 +305,20 @@ export function PlayScreen({ navigation, route }: Props) {
     navigation.setParams({ clubDefaults: undefined });
   }, [route.params?.clubDefaults, navigation]);
 
-  async function quickStart() {
+  function needsFairPlay(): boolean {
+    return rated && fairPlayLoaded && !fairPlayAgreed;
+  }
+
+  function quickStart() {
+    if (needsFairPlay()) {
+      fairPlayPendingRef.current = () => { void quickStartNow(); };
+      setFairPlayOpen(true);
+      return;
+    }
+    void quickStartNow();
+  }
+
+  async function quickStartNow() {
     setBusy(true); setActionError(null);
     try {
       const data = await apiFetch<{ gameId: string }>('/api/games', {
@@ -293,7 +332,16 @@ export function PlayScreen({ navigation, route }: Props) {
     } finally { setBusy(false); }
   }
 
-  async function publishSeek(targetHandle?: string, vegasTerms?: VegasTermsInput | null) {
+  function publishSeek(targetHandle?: string, vegasTerms?: VegasTermsInput | null) {
+    if (needsFairPlay()) {
+      fairPlayPendingRef.current = () => { void publishSeekNow(targetHandle, vegasTerms); };
+      setFairPlayOpen(true);
+      return;
+    }
+    void publishSeekNow(targetHandle, vegasTerms);
+  }
+
+  async function publishSeekNow(targetHandle?: string, vegasTerms?: VegasTermsInput | null) {
     if (!user) { setSeekSheetOpen(false); goAuth('Signup'); return; }
     setBusy(true); setSheetError(null);
     try {
@@ -511,6 +559,37 @@ export function PlayScreen({ navigation, route }: Props) {
             </View>
           </View>
 
+          {/* Hero (Chess.com home pattern: mascot art + one-line promise) */}
+          <View style={styles.heroCard}>
+            <BadgeArt badgeId="first_win" size={56} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={styles.heroTitle}>Play Scrabble. Have fun!</Text>
+              <Text style={styles.heroSub}>Quick matches, friends, bots and tournaments — one tap to a board.</Text>
+            </View>
+          </View>
+
+          {!patronBannerOff ? (
+            <View style={styles.patronBanner}>
+              <Pressable style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minWidth: 0 }} onPress={() => setPatronModalOpen(true)}>
+                <BadgeArt badgeId="patron_sponsor" size={38} />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text numberOfLines={1} style={styles.patronBannerTitle}>Koala Patron Drive</Text>
+                  <Text numberOfLines={2} style={styles.patronBannerSub}>Supporters keep Koala free and ad-free. See the tiers →</Text>
+                </View>
+              </Pressable>
+              <Pressable
+                onPress={() => {
+                  setPatronBannerOff(true);
+                  void SecureStore.setItemAsync('koala-patron-banner-dismissed-at', String(Date.now())).catch(() => {});
+                }}
+                hitSlop={8}
+                accessibilityLabel="Dismiss patron banner"
+              >
+                <XIcon size={14} color={colors.muted} />
+              </Pressable>
+            </View>
+          ) : null}
+
           {actionError ? (
             <View style={styles.errorBanner}>
               <Text style={styles.errorBannerText}>{actionError}</Text>
@@ -696,7 +775,9 @@ export function PlayScreen({ navigation, route }: Props) {
             </View>
             {orderedSeeks.length === 0 ? (
               <View style={styles.emptyPadLg}>
+                <BadgeArt badgeId="first_game" size={52} />
                 <Text style={styles.emptyTextLg}>No open tables right now.</Text>
+                <Text style={styles.emptySubText}>Someone will sit down soon — or start a table yourself below.</Text>
               </View>
             ) : (
               orderedSeeks.map((s, i) => {
@@ -824,6 +905,7 @@ export function PlayScreen({ navigation, route }: Props) {
                 >
                   {chat.length === 0 ? (
                     <View style={styles.chatEmptyBox}>
+                      <BadgeArt badgeId="first_win" size={44} />
                       <Text style={styles.chatEmptyText}>Clubroom chat is quiet — say hello to start a conversation.</Text>
                     </View>
                   ) : (
@@ -921,15 +1003,169 @@ export function PlayScreen({ navigation, route }: Props) {
         onPublish={(target, terms) => void publishSeek(target, terms)}
         onCreateInviteLink={() => void createInviteLink()}
       />
+
+      {/* Sticky primary CTA (Chess.com Home pattern: one big Play above the tab bar) */}
+      <View style={styles.stickyCtaWrap}>
+        <Pressable
+          style={({ pressed }) => [styles.stickyCta, (busy || seekSheetOpen) && styles.btnDisabled, pressed && styles.btnPressed2]}
+          onPress={() => quickStart()}
+          disabled={busy || seekSheetOpen}
+        >
+          {busy ? <ActivityIndicator color="#181715" /> : <Text style={styles.stickyCtaText}>Start game · {minutes} min</Text>}
+        </Pressable>
+      </View>
+
+      <Modal visible={fairPlayOpen} transparent animationType="fade" onRequestClose={() => setFairPlayOpen(false)}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalEmoji}>🤝</Text>
+            <Text style={styles.modalTitle}>Play Fair</Text>
+            <Text style={styles.modalSub}>Follow these rules to keep Scrabble fun…</Text>
+            <View style={{ gap: 12, marginTop: 14 }}>
+              {[
+                'Treat others how you want to be treated',
+                'No help from players, apps, or engines in live rated games',
+                'Finish every game — no quitting or stalling',
+              ].map((rule, i) => (
+                <View key={rule} style={styles.ruleRow}>
+                  <View style={styles.ruleNum}><Text style={styles.ruleNumText}>{i + 1}</Text></View>
+                  <Text style={styles.ruleText}>{rule}</Text>
+                </View>
+              ))}
+            </View>
+            <Text style={styles.modalFine}>
+              Breaking these rules can get an account labelled as a fair-play violator. By agreeing you accept Koala&apos;s Terms of Service.
+            </Text>
+            <Pressable
+              style={({ pressed }) => [styles.modalCta, pressed && styles.btnPressed2]}
+              onPress={() => {
+                setFairPlayAgreed(true);
+                setFairPlayLoaded(true);
+                void SecureStore.setItemAsync('koala-fairplay-agreed-v1', '1').catch(() => {});
+                setFairPlayOpen(false);
+                const pending = fairPlayPendingRef.current;
+                fairPlayPendingRef.current = null;
+                pending?.();
+              }}
+            >
+              <Text style={styles.modalCtaText}>I AGREE</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                fairPlayPendingRef.current = null;
+                setFairPlayOpen(false);
+              }}
+              hitSlop={8}
+              style={{ marginTop: 12, alignItems: 'center' }}
+            >
+              <Text style={styles.modalGhost}>I Do Not Agree</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal visible={patronModalOpen} transparent animationType="fade" onRequestClose={() => setPatronModalOpen(false)}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Become a Koala Patron</Text>
+            <Text style={styles.modalSub}>
+              Patrons get a badge and our thanks — nothing that changes the game. Gifts keep Koala running and free to play.
+            </Text>
+            <ScrollView style={{ maxHeight: 320, marginTop: 12 }} showsVerticalScrollIndicator={false}>
+              {PATRON_TIERS.map((tier) => (
+                <View key={tier.id} style={styles.patronTierRow}>
+                  <BadgeArt badgeId={tier.badgeId} size={36} />
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={styles.patronTierName}>{tier.animal} Tier · {tier.thresholdLabel}</Text>
+                    <Text style={styles.patronTierBlurb}>{tier.blurb}</Text>
+                  </View>
+                </View>
+              ))}
+            </ScrollView>
+            <Pressable
+              style={({ pressed }) => [styles.modalCta, pressed && styles.btnPressed2]}
+              onPress={() => {
+                setPatronModalOpen(false);
+                void Linking.openURL(`${API_BASE}/donate`).catch(() => {});
+              }}
+            >
+              <Text style={styles.modalCtaText}>BECOME A PATRON</Text>
+            </Pressable>
+            <Pressable onPress={() => setPatronModalOpen(false)} hitSlop={8} style={{ marginTop: 12, alignItems: 'center' }}>
+              <Text style={styles.modalGhost}>No Thanks</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
 
+const PATRON_TIERS: Array<{ id: string; badgeId: string; animal: string; thresholdLabel: string; blurb: string }> = [
+  { id: 'joey', badgeId: 'patron_joey', animal: 'Joey', thresholdLabel: '₦2,000+', blurb: 'A small, steady gift that helps keep the lights on and the board free.' },
+  { id: 'bilby', badgeId: 'patron_bilby', animal: 'Bilby', thresholdLabel: '₦10,000+', blurb: 'Covers a real slice of what it takes to keep Koala running every month.' },
+  { id: 'quokka', badgeId: 'patron_quokka', animal: 'Quokka', thresholdLabel: '₦25,000+', blurb: 'Backs the boring, essential parts: servers, dictionaries, and uptime.' },
+  { id: 'wombat', badgeId: 'patron_wombat', animal: 'Wombat', thresholdLabel: '₦50,000+', blurb: 'Puts meaningful weight behind a free, ad-free Scrabble club.' },
+  { id: 'guardian', badgeId: 'patron_guardian', animal: 'Guardian', thresholdLabel: '₦150,000+', blurb: 'A serious commitment to keeping Koala independent and open to everyone.' },
+  { id: 'sponsor', badgeId: 'patron_sponsor', animal: 'Sponsor', thresholdLabel: '₦500,000+', blurb: "Underwrites Koala's running costs so every player can keep playing for free." },
+];
+
 function makeStyles(colors: ThemeColors) {
   return StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  scrollContent: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 40 },
+  scrollContent: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 120 },
   column: { width: '100%', maxWidth: 640, alignSelf: 'center' },
+  heroCard: {
+    flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 12,
+    borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, padding: 16,
+  },
+  heroTitle: { color: colors.ink, fontSize: 20, fontFamily: fonts.extraBold, letterSpacing: -0.3 },
+  heroSub: { color: colors.muted, fontSize: 12.5, fontFamily: fonts.regular, lineHeight: 18, marginTop: 3 },
+  patronBanner: {
+    flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 16,
+    borderRadius: 14, borderWidth: 1, borderColor: 'rgba(245,184,0,0.4)',
+    backgroundColor: 'rgba(245,184,0,0.08)', paddingHorizontal: 14, paddingVertical: 12,
+  },
+  patronBannerTitle: { color: colors.ink, fontSize: 13.5, fontFamily: fonts.extraBold },
+  patronBannerSub: { color: colors.ink2, fontSize: 12, fontFamily: fonts.regular, marginTop: 2 },
+  stickyCtaWrap: {
+    position: 'absolute', left: 0, right: 0, bottom: 0,
+    paddingHorizontal: 20, paddingTop: 10, paddingBottom: 12,
+    backgroundColor: colors.bg, borderTopWidth: 1, borderTopColor: colors.line,
+    alignItems: 'center',
+  },
+  stickyCta: {
+    width: '100%', maxWidth: 640, minHeight: 56, borderRadius: 14, backgroundColor: colors.gold,
+    borderBottomWidth: 4, borderBottomColor: colors.goldEdge, alignItems: 'center', justifyContent: 'center',
+  },
+  stickyCtaText: { color: '#181715', fontSize: 16, fontFamily: fonts.extraBold, letterSpacing: 0.3 },
+  modalOverlay: {
+    flex: 1, backgroundColor: 'rgba(0,0,0,0.72)', justifyContent: 'center', padding: 24,
+  },
+  modalCard: {
+    width: '100%', maxWidth: 480, alignSelf: 'center', borderRadius: 18, borderWidth: 1,
+    borderColor: colors.lineStrong, backgroundColor: colors.surface, padding: 24,
+  },
+  modalEmoji: { fontSize: 44, textAlign: 'center' },
+  modalTitle: { color: colors.ink, fontSize: 24, fontFamily: fonts.extraBold, textAlign: 'center', marginTop: 8 },
+  modalSub: { color: colors.muted, fontSize: 13.5, fontFamily: fonts.regular, lineHeight: 20, textAlign: 'center', marginTop: 6 },
+  modalFine: { color: colors.muted2, fontSize: 11.5, fontFamily: fonts.regular, lineHeight: 17, textAlign: 'center', marginTop: 14 },
+  modalCta: {
+    marginTop: 18, minHeight: 52, borderRadius: 12, backgroundColor: colors.gold,
+    borderBottomWidth: 4, borderBottomColor: colors.goldEdge, alignItems: 'center', justifyContent: 'center',
+  },
+  modalCtaText: { color: '#181715', fontSize: 15, fontFamily: fonts.extraBold, letterSpacing: 0.5 },
+  modalGhost: { color: colors.muted, fontSize: 13, fontFamily: fonts.bold },
+  ruleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  ruleNum: {
+    width: 24, height: 24, borderRadius: 12, backgroundColor: colors.surface4,
+    alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: 1,
+  },
+  ruleNumText: { color: colors.ink, fontSize: 12, fontFamily: fonts.extraBold },
+  ruleText: { color: colors.ink2, fontSize: 14, fontFamily: fonts.regular, lineHeight: 20, flexShrink: 1 },
+  patronTierRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
+  patronTierName: { color: colors.ink, fontSize: 13.5, fontFamily: fonts.extraBold },
+  patronTierBlurb: { color: colors.muted, fontSize: 12, fontFamily: fonts.regular, lineHeight: 17, marginTop: 2 },
   btnDisabled: { opacity: 0.6 },
   btnPressed2: { transform: [{ translateY: 2 }], borderBottomWidth: 2 },
   btnPressed1: { transform: [{ translateY: 1 }], borderBottomWidth: 2 },
@@ -1067,7 +1303,8 @@ function makeStyles(colors: ThemeColors) {
   emptyPad: { paddingHorizontal: 20, paddingVertical: 16 },
   emptyText: { color: colors.muted, fontSize: 12.5, fontFamily: fonts.regular, lineHeight: 18 },
   emptyPadLg: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 40 },
-  emptyTextLg: { color: colors.muted, fontSize: 13, fontFamily: fonts.regular, lineHeight: 19, textAlign: 'center', maxWidth: 320 },
+  emptyTextLg: { color: colors.ink2, fontSize: 14, fontFamily: fonts.bold, lineHeight: 19, textAlign: 'center', maxWidth: 320, marginTop: 12 },
+  emptySubText: { color: colors.muted, fontSize: 12.5, fontFamily: fonts.regular, lineHeight: 18, textAlign: 'center', maxWidth: 320, marginTop: 4 },
 
   rowLast: { borderBottomWidth: 0 },
   gameRow: {
@@ -1158,7 +1395,7 @@ function makeStyles(colors: ThemeColors) {
 
   chatList: { maxHeight: 240 },
   chatListContent: { paddingBottom: 2 },
-  chatEmptyBox: { borderRadius: 14, backgroundColor: colors.surface2, paddingHorizontal: 16, paddingVertical: 20 },
+  chatEmptyBox: { borderRadius: 14, backgroundColor: colors.surface2, paddingHorizontal: 16, paddingVertical: 20, alignItems: 'center', gap: 8 },
   chatEmptyText: { color: colors.muted, fontSize: 12.5, fontFamily: fonts.regular, lineHeight: 19, textAlign: 'center' },
   chatMsg: {
     flexDirection: 'row', alignItems: 'flex-start', gap: 10,

@@ -36,6 +36,11 @@ export function AppHeader({ navigation }: { navigation: any }) {
       <View style={styles.brandRow}>
         <KoalaMark size={27} color="#173d2f" inner="#f7eed6" />
         <Text style={styles.brand}>Koala<Text style={{ color: colors.gold }}>.</Text></Text>
+        {user && (user.dailyBestStreak ?? 0) > 0 ? (
+          <View style={styles.streakChip} accessibilityLabel={`Daily streak ${user.dailyBestStreak}`}>
+            <Text style={styles.streakText}>🔥 {user.dailyBestStreak}</Text>
+          </View>
+        ) : null}
       </View>
 
       <View style={styles.actions}>
@@ -74,6 +79,12 @@ function makeStyles(colors: ThemeColors) {
   },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 },
   brand: { fontSize: 17, fontFamily: fonts.bold, color: colors.ink, letterSpacing: -0.5 },
+  streakChip: {
+    flexDirection: 'row', alignItems: 'center', marginLeft: 2,
+    borderRadius: 999, backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.line,
+    paddingHorizontal: 8, paddingVertical: 3,
+  },
+  streakText: { color: colors.ink, fontSize: 11, fontFamily: fonts.extraBold, fontVariant: ['tabular-nums'] },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   iconBtn: {
     width: 40,

@@ -36,11 +36,11 @@ type RanksResponse = {
 type CategoryKey = 'cswRapid' | 'cswRegular' | 'cswBlitz' | 'nwlRapid';
 
 // Mirrors RATING_BUCKETS from src/lib/gameFormat.ts (rankLabel + region).
-const CATEGORY_LABELS: Array<{ id: CategoryKey; label: string; short: string }> = [
-  { id: 'cswRapid', label: 'CSW Rapid', short: 'International' },
-  { id: 'cswRegular', label: 'CSW Regular', short: 'International' },
-  { id: 'cswBlitz', label: 'CSW Blitz', short: 'International' },
-  { id: 'nwlRapid', label: 'NWL Rapid', short: 'North America' },
+const CATEGORY_LABELS: Array<{ id: CategoryKey; label: string; short: string; icon: string }> = [
+  { id: 'cswRapid', label: 'CSW Rapid', short: 'International', icon: '⏱' },
+  { id: 'cswRegular', label: 'CSW Regular', short: 'International', icon: '♟' },
+  { id: 'cswBlitz', label: 'CSW Blitz', short: 'International', icon: '⚡' },
+  { id: 'nwlRapid', label: 'NWL Rapid', short: 'North America', icon: '🌎' },
 ];
 
 function makeStyles(colors: ThemeColors) {
@@ -235,7 +235,7 @@ export function RanksScreen({ navigation }: Props) {
                   onPress={() => setCategory(item.id)}
                   style={[styles.chip, active && styles.chipOn]}
                 >
-                  <Text style={[styles.chipText, active && styles.chipTextOn]}>{item.label}</Text>
+                  <Text style={[styles.chipText, active && styles.chipTextOn]}>{item.icon} {item.label}</Text>
                 </Pressable>
               );
             })}

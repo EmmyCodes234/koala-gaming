@@ -33,7 +33,6 @@ import { GameSetupScreen } from '@/screens/GameSetupScreen';
 import { GameScreen } from '@/screens/GameScreen';
 import { ResultScreen } from '@/screens/ResultScreen';
 import { AnalyzerScreen } from '@/screens/AnalyzerScreen';
-import { ArenaScreen } from '@/screens/ArenaScreen';
 import { ImportAnalyzeScreen } from '@/screens/ImportAnalyzeScreen';
 import { NavPlayIcon, NavWatchIcon, NavBotsIcon, NavClubsIcon } from '@/components/NavIcons';
 
@@ -76,7 +75,6 @@ export type RootStackParamList = {
   PublicProfile: { handle: string };
   Settings: undefined;
   Ranks: undefined;
-  Arena: undefined;
   ImportAnalyze: undefined;
 };
 
@@ -136,7 +134,6 @@ function tournamentScreens(StackNav: any) {
 function exploreScreens(StackNav: any) {
   return (
     <>
-      <StackNav.Screen name="Arena" component={ArenaScreen} options={{ animation: 'slide_from_right' }} />
       <StackNav.Screen name="ImportAnalyze" component={ImportAnalyzeScreen} options={{ animation: 'slide_from_right' }} />
     </>
   );
@@ -320,7 +317,6 @@ const linking: any = {
               PublicProfile: 'u/:handle',
               DirectorProfile: 'directors/:handle',
               Ranks: 'ranks',
-              Arena: 'arena',
               ImportAnalyze: 'analyze',
               Profile: 'profile',
               Settings: 'settings',

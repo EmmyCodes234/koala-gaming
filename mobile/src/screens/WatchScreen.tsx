@@ -12,6 +12,7 @@ import { MiniBoard } from '@/components/MiniBoard';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { CountryFlag } from '@/components/CountryFlag';
 import { EyeTileIcon, PlusTileIcon, KoalaIcon } from '@/components/TileIcons';
+import { BadgeArt } from '@/components/BadgeArt';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'WatchList'>;
 
@@ -24,7 +25,7 @@ type WatchCard = {
   board: Record<string, BoardTile>; lastWordKeys: string[];
 };
 
-type Filter = 'all' | 'human' | 'arena';
+type Filter = 'all' | 'human';
 
 export function WatchScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
@@ -57,14 +58,13 @@ export function WatchScreen({ navigation }: Props) {
     }, [load]),
   );
 
+  // Arena (Santa vs Dropbear) boards are no longer surfaced in Watch.
   const humanGames = games.filter((g) => g.mode !== 'arena');
-  const arenaGames = games.filter((g) => g.mode === 'arena');
-  const shown = filter === 'human' ? humanGames : filter === 'arena' ? arenaGames : games;
+  const shown = humanGames;
 
   const filters: Array<{ id: Filter; label: string; count: number }> = [
-    { id: 'all', label: 'All boards', count: games.length },
+    { id: 'all', label: 'All boards', count: humanGames.length },
     { id: 'human', label: 'Human tables', count: humanGames.length },
-    { id: 'arena', label: 'Arena bots', count: arenaGames.length },
   ];
 
   function goPlay() {
@@ -111,9 +111,6 @@ export function WatchScreen({ navigation }: Props) {
             <Text style={styles.pageTitle}>Watch live</Text>
             <Text style={styles.pageSub}>Open any board to follow every move in real time.</Text>
             <View style={styles.headerActions}>
-              <Pressable onPress={() => navigation.navigate('Arena')} hitSlop={8} style={styles.headerTextLink}>
-                <Text style={styles.headerTextLinkText}>Arena record</Text>
-              </Pressable>
               <Pressable onPress={() => navigation.navigate('ImportAnalyze')} hitSlop={8} style={styles.headerTextLink}>
                 <Text style={styles.headerTextLinkText}>Import .gcg</Text>
               </Pressable>
@@ -157,15 +154,9 @@ export function WatchScreen({ navigation }: Props) {
             </View>
           ) : shown.length === 0 ? (
             <View style={styles.emptyCard}>
-              <View style={styles.emptyIconBox}>
-                <EyeTileIcon size={24} color={colors.crimson} />
-              </View>
+              <BadgeArt badgeId="first_game" size={56} />
               <Text style={styles.emptyTitle}>
-                {filter === 'arena'
-                  ? 'Arena is resetting the next board'
-                  : filter === 'human'
-                    ? 'No human tables are live'
-                    : 'No live games right now'}
+                {filter === 'human' ? 'No human tables are live' : 'No live games right now'}
               </Text>
               <Text style={styles.emptySub}>
                 Start a match and this page will pick it up automatically — no refresh needed.
@@ -186,8 +177,7 @@ export function WatchScreen({ navigation }: Props) {
           ) : (
             <View style={styles.cardsStack}>
               {shown.map((g) => {
-                const isArena = g.mode === 'arena';
-                const badgeLabel = isArena && g.arenaSlot === 1 ? 'Championship' : 'Live';
+                const badgeLabel = 'Live';
                 return (
                   <Pressable
                     key={g.id}

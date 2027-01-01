@@ -82,11 +82,11 @@ type HistoryItem = {
   opponent: { name: string; handle: string; avatarUrl: string; countryCode: string; rating: number };
 };
 
-const RATING_BUCKETS: Array<{ key: 'cswRapid' | 'cswRegular' | 'cswBlitz' | 'nwlRapid'; title: string }> = [
-  { key: 'cswRapid', title: 'CSW24 (Rapid)' },
-  { key: 'cswRegular', title: 'CSW24 (Regular)' },
-  { key: 'cswBlitz', title: 'CSW24 (Blitz)' },
-  { key: 'nwlRapid', title: 'NWL23 (Rapid)' },
+const RATING_BUCKETS: Array<{ key: 'cswRapid' | 'cswRegular' | 'cswBlitz' | 'nwlRapid'; title: string; icon: string }> = [
+  { key: 'cswRapid', title: 'CSW24 (Rapid)', icon: '⏱' },
+  { key: 'cswRegular', title: 'CSW24 (Regular)', icon: '♟' },
+  { key: 'cswBlitz', title: 'CSW24 (Blitz)', icon: '⚡' },
+  { key: 'nwlRapid', title: 'NWL23 (Rapid)', icon: '🌎' },
 ];
 
 type ProfilePayload = {
@@ -325,7 +325,7 @@ export function PublicProfileScreen({ navigation, route }: Props) {
               return (
                 <View key={bucket.key} style={styles.ratingCard}>
                   <View style={styles.ratingHead}>
-                    <Text style={styles.ratingTitle}>{bucket.title}</Text>
+                    <Text style={styles.ratingTitle}>{bucket.icon} {bucket.title}</Text>
                   </View>
                   <View style={{ padding: 16 }}>
                     <Text style={styles.ratingValue}>{rating}</Text>
