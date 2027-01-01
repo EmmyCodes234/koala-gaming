@@ -409,6 +409,20 @@ export async function joinClub(slug: string, actor: PublicUser): Promise<{ ok: b
   await convexMutation(api.clubs.appendAudit, {
     entry: { id: uid("ca"), clubId: club.id, kind: status === "pending" ? "join_requested" : "member_joined", actorUserId: actor.id, actorHandle: actor.handle, createdAt: now },
   });
+  if (status === "pending") {
+    void import("./push")
+      .then(({ notifyClubJoinRequest }) =>
+        notifyClubJoinRequest({
+          clubId: club.id,
+          clubName: club.name,
+          slug: club.slug,
+          actorHandle: actor.handle,
+          actorName: actor.fullName || actor.handle,
+          actorUserId: actor.id,
+        }),
+      )
+      .catch((err) => console.error("[push] club join request failed", err));
+  }
   return { ok: true, status };
 }
 
@@ -477,9 +491,10 @@ export async function postClubMessage(slug: string, actor: PublicUser, body: str
   const text = cleanText(body, 800);
   if (!text) return { ok: false, error: "EMPTY" };
   const now = Date.now();
+  const messageId = uid("cm");
   await convexMutation(api.clubs.postMessage, {
     message: {
-      id: uid("cm"),
+      id: messageId,
       clubId: club.id,
       userId: actor.id,
       handle: actor.handle,
@@ -489,6 +504,21 @@ export async function postClubMessage(slug: string, actor: PublicUser, body: str
       createdAt: now,
     },
   });
+  if (text.includes("@")) {
+    void import("./push")
+      .then(({ notifyClubMentions }) =>
+        notifyClubMentions({
+          clubId: club.id,
+          clubName: club.name,
+          slug: club.slug,
+          messageId,
+          text,
+          actorUserId: actor.id,
+          actorHandle: actor.handle,
+        }),
+      )
+      .catch((err) => console.error("[push] club mention failed", err));
+  }
   return { ok: true };
 }
 
@@ -505,9 +535,10 @@ export async function postClubAnnouncement(
   const body = cleanText(input.body, 2000);
   if (!title || !body) return { ok: false, error: "INVALID" };
   const now = Date.now();
+  const announcementId = uid("can");
   await convexMutation(api.clubs.postAnnouncement, {
     announcement: {
-      id: uid("can"),
+      id: announcementId,
       clubId: club.id,
       authorUserId: actor.id,
       authorHandle: actor.handle,
@@ -519,6 +550,19 @@ export async function postClubAnnouncement(
       updatedAt: now,
     },
   });
+  void import("./push")
+    .then(({ notifyClubAnnouncement }) =>
+      notifyClubAnnouncement({
+        clubId: club.id,
+        clubName: club.name,
+        slug: club.slug,
+        announcementId,
+        title,
+        body,
+        actorUserId: actor.id,
+      }),
+    )
+    .catch((err) => console.error("[push] club announcement failed", err));
   return { ok: true };
 }
 

@@ -33,6 +33,24 @@ export interface KoalaPreferences {
   soundVolume: SoundVolume;
   emailNotifications: boolean;
 
+  // Push notifications & lock-screen updates
+  pushEnabled: boolean;
+  pushYourTurn: boolean;
+  pushMatches: boolean;
+  pushResults: boolean;
+  pushTournaments: boolean;
+  pushClubs: boolean;
+  pushClubAnnouncements: boolean;
+  pushMentions: boolean;
+  pushVegas: boolean;
+  pushPreviews: boolean;
+  liveActivitiesEnabled: boolean;
+  quietHoursEnabled: boolean;
+  quietHoursStart: string;
+  quietHoursEnd: string;
+  pushDigest: boolean;
+  notificationsPausedUntil: number;
+
   // Music (Spotify embed, opt-in; free accounts hear ads/shuffle)
   musicEnabled: boolean;
   /** Canonical `spotify:{playlist|album}:<id>` URI for the embed player. */
@@ -56,6 +74,22 @@ export const DEFAULT_PREFERENCES: KoalaPreferences = {
   soundEnabled: true,
   soundVolume: "medium",
   emailNotifications: true,
+  pushEnabled: true,
+  pushYourTurn: true,
+  pushMatches: true,
+  pushResults: true,
+  pushTournaments: true,
+  pushClubs: true,
+  pushClubAnnouncements: true,
+  pushMentions: true,
+  pushVegas: true,
+  pushPreviews: false,
+  liveActivitiesEnabled: true,
+  quietHoursEnabled: false,
+  quietHoursStart: "22:00",
+  quietHoursEnd: "07:00",
+  pushDigest: false,
+  notificationsPausedUntil: 0,
   musicEnabled: false,
   musicPlaylistUri: "spotify:playlist:37i9dQZF1DWWQRwui0ExPn",
 };
@@ -185,6 +219,21 @@ export function sanitizePreferences(raw: unknown): Partial<KoalaPreferences> {
   }
   if (typeof obj.emailNotifications === "boolean") {
     out.emailNotifications = obj.emailNotifications;
+  }
+  for (const key of [
+    "pushEnabled", "pushYourTurn", "pushMatches", "pushResults", "pushTournaments",
+    "pushClubs", "pushClubAnnouncements", "pushMentions", "pushVegas", "pushPreviews",
+    "liveActivitiesEnabled", "quietHoursEnabled", "pushDigest",
+  ] as const) {
+    if (typeof obj[key] === "boolean") out[key] = obj[key] as never;
+  }
+  for (const key of ["quietHoursStart", "quietHoursEnd"] as const) {
+    if (typeof obj[key] === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(obj[key] as string)) {
+      out[key] = obj[key] as never;
+    }
+  }
+  if (typeof obj.notificationsPausedUntil === "number" && Number.isFinite(obj.notificationsPausedUntil)) {
+    out.notificationsPausedUntil = Math.max(0, obj.notificationsPausedUntil);
   }
   if (typeof obj.musicEnabled === "boolean") out.musicEnabled = obj.musicEnabled;
   const musicUri = normalizeSpotifyUri(obj.musicPlaylistUri);

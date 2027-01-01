@@ -15,9 +15,12 @@ import {
 import Svg, { Path, G } from 'react-native-svg';
 import * as SecureStore from 'expo-secure-store';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/RootNavigator';
 import { API_BASE, apiFetch, getCachedApi } from '@/api/client';
+import { syncLiveGameActivity, clearLiveGameActivity, setActiveGamePresence } from '@/lib/pushNotifications';
+import { buildClientLiveSnapshot } from '@/lib/liveActivity';
 import { colors, fonts, boardTheme, tileColors } from '@/theme/tokens';
 import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import { StarIcon, CheckIcon, BackspaceIcon } from '@/components/UiIcons';
@@ -267,6 +270,25 @@ export function GameScreen({ navigation, route }: Props) {
   }, [prefs.musicPlaylistUri]);
   const [confirmArmed, setConfirmArmed] = useState(false);
   const [spotifyOpen, setSpotifyOpen] = useState(false);
+
+  // Lock-screen scoreboard: sync on meaningful state changes, end when leaving.
+  const liveDepsKey = game ? `${game.id}:${game.status}:${game.turnIndex}:${game.turnCount}:${game.updatedAt}` : '';
+  useEffect(() => {
+    if (!game || (game.status !== 'live' && game.status !== 'done')) return;
+    const snapshot = buildClientLiveSnapshot(game);
+    const t = setTimeout(() => { void syncLiveGameActivity(snapshot, 'playing'); }, 200);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [liveDepsKey]);
+  useFocusEffect(
+    useCallback(() => {
+      void setActiveGamePresence(gameId);
+      return () => {
+        void setActiveGamePresence(null);
+        void clearLiveGameActivity(gameId);
+      };
+    }, [gameId]),
+  );
 
   // Drag state (web rackDrag/draft drag) + measured geometry for hit-testing
   const [drag, setDrag] = useState<DragState | null>(null);

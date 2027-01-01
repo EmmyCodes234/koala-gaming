@@ -149,6 +149,20 @@ export async function createBout(
   if (res?.ok !== true || typeof res.id !== "string") {
     return { ok: false, error: "Could not create the bout. Try again in a moment.", status: 500 };
   }
+  if (invitedPlayerId && invitedPlayerId !== user.id) {
+    void import("./push")
+      .then(({ notifyVegasInvite }) =>
+        notifyVegasInvite({
+          boutId: String(res.id),
+          invitedUserId: invitedPlayerId!,
+          creatorHandle: user.handle,
+          creatorName: user.fullName || user.handle,
+          bestOf: conditions.formatBestOf,
+          inviteToken: playerTwoId ? undefined : inviteToken,
+        }),
+      )
+      .catch((err) => console.error("[push] vegas invite failed", err));
+  }
   return { ok: true, id: res.id as Id<"bouts">, inviteToken };
 }
 

@@ -5,7 +5,7 @@
     "version": "0.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "automatic",
     "scheme": "koala",
     "splash": {
       "image": "./assets/splash-icon.png",
@@ -14,14 +14,21 @@
     },
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "lol.koalas.app"
+      "bundleIdentifier": "lol.koalas.app",
+      "infoPlist": {
+        "NSSupportsLiveActivities": true
+      },
+      "entitlements": {
+        "com.apple.security.application-groups": ["group.lol.koalas.app"]
+      }
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#07271b"
       },
-      "package": "lol.koalas.app"
+      "package": "lol.koalas.app",
+      "googleServicesFile": "./google-services.json"
     },
     "plugins": [
       "expo-secure-store",
@@ -37,10 +44,11 @@
       [
         "expo-notifications",
         {
-          "icon": "./assets/icon.png",
+          "icon": "./assets/notification-icon.png",
           "color": "#f5b800"
         }
       ],
+      "@bacons/apple-targets",
       "expo-image"
     ]
   }

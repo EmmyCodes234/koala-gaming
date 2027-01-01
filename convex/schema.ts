@@ -388,4 +388,96 @@ export default defineSchema({
   })
     .index("by_public_id", ["id"])
     .index("by_clubId_and_createdAt", ["clubId", "createdAt"]),
+
+  /**
+   * Push notification & lock-screen activity infrastructure.
+   * Devices are keyed per install so users can have multiple phones/tablets.
+   */
+  pushDevices: defineTable({
+    userId: v.string(),
+    deviceId: v.string(),
+    platform: v.string(), // ios | android
+    pushToken: v.optional(v.string()),
+    pushEnvironment: v.optional(v.string()), // production | sandbox
+    liveActivityStartToken: v.optional(v.string()),
+    appVersion: v.optional(v.string()),
+    timezone: v.optional(v.string()),
+    locale: v.optional(v.string()),
+    notificationsEnabled: v.boolean(),
+    liveActivitiesEnabled: v.boolean(),
+    activeGameId: v.optional(v.string()),
+    lastSeenAt: v.number(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+    invalidatedAt: v.optional(v.number()),
+    tokenInvalidReason: v.optional(v.string()),
+  })
+    .index("by_deviceId", ["deviceId"])
+    .index("by_userId", ["userId"])
+    .index("by_userId_and_deviceId", ["userId", "deviceId"])
+    .index("by_pushToken", ["pushToken"]),
+
+  liveActivities: defineTable({
+    userId: v.string(),
+    deviceId: v.string(),
+    gameId: v.string(),
+    activityId: v.string(),
+    platform: v.string(), // ios | android
+    pushToken: v.optional(v.string()),
+    pushEnvironment: v.optional(v.string()),
+    viewingAs: v.optional(v.string()), // playing | watching
+    status: v.string(), // active | ended
+    lastSnapshotHash: v.optional(v.string()),
+    startedAt: v.number(),
+    updatedAt: v.number(),
+    endedAt: v.optional(v.number()),
+  })
+    .index("by_gameId", ["gameId"])
+    .index("by_userId", ["userId"])
+    .index("by_deviceId", ["deviceId"])
+    .index("by_activityId", ["activityId"])
+    .index("by_status_and_updatedAt", ["status", "updatedAt"]),
+
+  notificationJobs: defineTable({
+    userId: v.string(),
+    kind: v.string(),
+    category: v.string(),
+    title: v.string(),
+    body: v.string(),
+    url: v.optional(v.string()),
+    data: v.optional(v.any()),
+    collapseKey: v.optional(v.string()),
+    threadId: v.optional(v.string()),
+    priority: v.string(), // high | normal
+    sound: v.optional(v.string()),
+    channelId: v.optional(v.string()),
+    scheduledFor: v.number(),
+    expiresAt: v.optional(v.number()),
+    dedupeKey: v.optional(v.string()),
+    status: v.string(), // pending | sent | skipped | failed | cancelled
+    attempts: v.number(),
+    nextAttemptAt: v.number(),
+    lastError: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+    sentAt: v.optional(v.number()),
+  })
+    .index("by_status_and_nextAttemptAt", ["status", "nextAttemptAt"])
+    .index("by_dedupeKey", ["dedupeKey"])
+    .index("by_userId_and_status", ["userId", "status"]),
+
+  liveActivityUpdates: defineTable({
+    gameId: v.string(),
+    snapshot: v.any(),
+    snapshotHash: v.string(),
+    status: v.string(), // pending | sent | failed | skipped
+    attempts: v.number(),
+    nextAttemptAt: v.number(),
+    lastError: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_gameId", ["gameId"])
+    .index("by_status_and_nextAttemptAt", ["status", "nextAttemptAt"])
+    .index("by_status_and_updatedAt", ["status", "updatedAt"]),
 });

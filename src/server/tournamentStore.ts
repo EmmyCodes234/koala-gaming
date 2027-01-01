@@ -1331,6 +1331,19 @@ export async function finishTournament(
     target: updated.id,
   });
   void sendTournamentFinalEmails(updated);
+  const finalUserIds = (bundle?.entries ?? [])
+    .filter((e: any) => e && e.userId && e.status !== "withdrawn" && e.status !== "removed")
+    .map((e: any) => String(e.userId));
+  void import("./push")
+    .then(({ notifyTournamentFinished }) =>
+      notifyTournamentFinished({
+        tournamentId: updated.id,
+        slug: updated.slug,
+        name: updated.name,
+        userIds: finalUserIds,
+      }),
+    )
+    .catch((err) => console.error("[push] tournament final failed", err));
   return { ok: true, tournament: updated };
 }
 
@@ -2466,6 +2479,17 @@ export async function publishCustomRound(
     roundNumber: nextRoundNumber,
     tables: createdTables,
   });
+  void import("./push")
+    .then(({ notifyTournamentRoundPaired }) =>
+      notifyTournamentRoundPaired({
+        tournamentId: tournament.id,
+        slug: tournament.slug,
+        name: tournament.name,
+        roundNumber: nextRoundNumber,
+        tables: createdTables,
+      }),
+    )
+    .catch((err) => console.error("[push] tournament pairing failed", err));
 
   // Publishing Round 1 closes the door: entrants who registered but never
   // checked in (and were not paired) are marked no-show automatically.

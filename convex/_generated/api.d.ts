@@ -16,6 +16,8 @@ import type * as games from "../games.js";
 import type * as leagues from "../leagues.js";
 import type * as lib_guards from "../lib/guards.js";
 import type * as passwordResets from "../passwordResets.js";
+import type * as push from "../push.js";
+import type * as pushNode from "../pushNode.js";
 import type * as seeks from "../seeks.js";
 import type * as sessions from "../sessions.js";
 import type * as tournaments from "../tournaments.js";
@@ -37,6 +39,8 @@ declare const fullApi: ApiFromModules<{
   leagues: typeof leagues;
   "lib/guards": typeof lib_guards;
   passwordResets: typeof passwordResets;
+  push: typeof push;
+  pushNode: typeof pushNode;
   seeks: typeof seeks;
   sessions: typeof sessions;
   tournaments: typeof tournaments;

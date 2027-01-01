@@ -8,9 +8,14 @@ import { RootNavigator } from '@/navigation/RootNavigator';
 import { ThemeProvider, useKoalaAppearance } from '@/theme/ThemeContext';
 import { colors, fonts } from '@/theme/tokens';
 import { hydrateApiCache } from '@/api/cache';
+import { initPushNotifications } from '@/lib/pushNotifications';
+import '@/lib/liveGameTask';
 
 function Shell() {
   const { resolvedMode } = useKoalaAppearance();
+  useEffect(() => {
+    void initPushNotifications();
+  }, []);
   return (
     <>
       <StatusBar style={resolvedMode === 'light' ? 'dark' : 'light'} />

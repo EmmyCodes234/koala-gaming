@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
+import { View, Text, StyleSheet, Pressable, Linking } from 'react-native';
+import { NavigationContainer, DefaultTheme, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -87,6 +87,73 @@ type MainTabParamList = {
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<MainTabParamList>();
+
+export const navigationRef = createNavigationContainerRef<any>();
+let pendingNotificationTarget: { url?: string; data?: Record<string, any> } | null = null;
+
+function goToTab(tab: 'Play' | 'Watch' | 'Bots' | 'Clubs', screen: string, params?: Record<string, unknown>) {
+  (navigationRef as any).navigate('Main', {
+    screen: tab,
+    params: params ? { screen, params } : { screen },
+  });
+}
+
+function navigateNotificationNow(url: string, data: Record<string, any>) {
+  const clean = (url || '')
+    .replace(/^koala:\/\//, '')
+    .replace(/^https?:\/\/[^/]+\//, '')
+    .replace(/^\//, '')
+    .replace(/^#\//, '');
+  const [path, queryString] = clean.split('?');
+  const query = new URLSearchParams(queryString || '');
+  let match: RegExpMatchArray | null = null;
+  if ((match = path.match(/^game\/([^/?#]+)/))) {
+    goToTab('Play', 'Game', { gameId: decodeURIComponent(match[1]) });
+    return;
+  }
+  if (path === 'play' || path === '') {
+    const rawChallenge = data.challengeHandle || query.get('challenge');
+    const challenge = typeof rawChallenge === 'string' && rawChallenge.replace(/^@/, '');
+    goToTab('Play', 'PlayHub', challenge ? { challenge } : undefined);
+    return;
+  }
+  if ((match = path.match(/^tournaments\/([^/?#]+)\/table\/(\d+)/))) {
+    goToTab('Play', 'TournamentTable', { slug: decodeURIComponent(match[1]), tableNumber: Number(match[2]) });
+    return;
+  }
+  if ((match = path.match(/^tournaments\/([^/?#]+)\/report/))) {
+    goToTab('Play', 'TournamentReport', { slug: decodeURIComponent(match[1]) });
+    return;
+  }
+  if ((match = path.match(/^tournaments\/([^/?#]+)/))) {
+    goToTab('Play', 'TournamentDetail', { slug: decodeURIComponent(match[1]) });
+    return;
+  }
+  if ((match = path.match(/^clubs\/([^/?#]+)/))) {
+    goToTab('Clubs', 'ClubDetail', { slug: decodeURIComponent(match[1]) });
+    return;
+  }
+  if ((match = path.match(/^watch\/([^/?#]+)/))) {
+    goToTab('Watch', 'WatchGame', { gameId: decodeURIComponent(match[1]) });
+    return;
+  }
+  if ((match = path.match(/^u\/([^/?#]+)/))) {
+    goToTab('Play', 'PublicProfile', { handle: decodeURIComponent(match[1]) });
+    return;
+  }
+  if (clean) {
+    const target = /^https?:\/\//.test(url) ? url : `https://koalas.lol/${clean}`;
+    void Linking.openURL(target).catch(() => {});
+  }
+}
+
+export function navigateFromNotification(url?: string, data?: Record<string, any>) {
+  if (!navigationRef.isReady()) {
+    pendingNotificationTarget = { url, data };
+    return;
+  }
+  navigateNotificationNow(url || '', data || {});
+}
 
 
 function useScreenOptions() {
@@ -360,7 +427,18 @@ export function RootNavigator() {
     },
   }), [colors]);
   return (
-    <NavigationContainer theme={theme} linking={linking}>
+    <NavigationContainer
+      ref={navigationRef}
+      theme={theme}
+      linking={linking}
+      onReady={() => {
+        if (pendingNotificationTarget) {
+          const target = pendingNotificationTarget;
+          pendingNotificationTarget = null;
+          navigateNotificationNow(target.url || '', target.data || {});
+        }
+      }}
+    >
       <Stack.Navigator initialRouteName="Splash" screenOptions={screenOptions}>
         <Stack.Screen name="Splash" component={SplashScreen} />
         <Stack.Screen name="Onboarding" component={OnboardingScreen} />

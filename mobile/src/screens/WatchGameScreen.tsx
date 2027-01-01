@@ -3,9 +3,12 @@ import {
   View, Text, StyleSheet, Pressable, ScrollView, TextInput, Image, ActivityIndicator, useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/RootNavigator';
 import { API_BASE, apiFetch, getCachedApi } from '@/api/client';
+import { syncLiveGameActivity, clearLiveGameActivity, setActiveGamePresence } from '@/lib/pushNotifications';
+import { buildClientLiveSnapshot } from '@/lib/liveActivity';
 import { colors, fonts, boardTheme, tileColors } from '@/theme/tokens';
 import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import { StarIcon } from '@/components/UiIcons';
@@ -49,7 +52,7 @@ type GameState = {
   viewerCount: number; isBotThinking?: boolean; overtimeMaxSec?: number; incrementSec?: number;
   p1RatingAfter?: number; p2RatingAfter?: number; p1RatingDelta?: number; p2RatingDelta?: number;
   vegasScoring?: boolean; boutMeta?: unknown; tournamentMeta?: { slug: string } | null;
-  rematchGameId?: string; initialP1Rack?: string; initialP2Rack?: string;
+  rematchGameId?: string; initialP1Rack?: string; initialP2Rack?: string; updatedAt?: number;
 };
 
 const BONUS_MAP: Record<string, 'TW' | 'DW' | 'TL' | 'DL' | 'STAR'> = {};
@@ -111,6 +114,25 @@ export function WatchGameScreen({ navigation, route }: Props) {
   );
   const [game, setGame] = useState<GameState | null>(() => bootGame?.game ?? null);
   const [loading, setLoading] = useState(() => !bootGame);
+
+  // Lock-screen scoreboard for watched tables too.
+  const liveDepsKey = game ? `${game.id}:${game.status}:${game.turnIndex}:${game.turnCount}:${game.updatedAt}` : '';
+  useEffect(() => {
+    if (!game || (game.status !== 'live' && game.status !== 'done')) return;
+    const snapshot = buildClientLiveSnapshot(game);
+    const t = setTimeout(() => { void syncLiveGameActivity(snapshot, 'watching'); }, 200);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [liveDepsKey]);
+  useFocusEffect(
+    useCallback(() => {
+      void setActiveGamePresence(gameId);
+      return () => {
+        void setActiveGamePresence(null);
+        void clearLiveGameActivity(gameId);
+      };
+    }, [gameId]),
+  );
   const [tab, setTab] = useState<'crowd' | 'moves' | 'bag'>('crowd');
   const [detailedLog, setDetailedLog] = useState(true);
   const [unreadCrowd, setUnreadCrowd] = useState(false);

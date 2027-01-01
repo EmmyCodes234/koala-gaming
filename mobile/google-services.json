@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "842471594124",
+    "project_id": "koala-548c1",
+    "storage_bucket": "koala-548c1.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:842471594124:android:2aba1d6a815b98cea803a9",
+        "android_client_info": {
+          "package_name": "lol.koalas.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBO5h_4hQM4CdME6njJnw4TzLB9fTzY4WQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -107,6 +107,18 @@ export async function createOpenSeek(
   };
 
   await convexMutation(api.seeks.create, { seek });
+  if (options.targetUser) {
+    void import("./push")
+      .then(({ notifyDirectChallenge }) =>
+        notifyDirectChallenge({
+          seekId: seek.id,
+          creatorHandle: creator.handle,
+          creatorName: creator.fullName || creator.handle,
+          targetUserId: options.targetUser!.id,
+        }),
+      )
+      .catch((err) => console.error("[push] direct challenge failed", err));
+  }
   return seek;
 }
 
@@ -183,6 +195,16 @@ async function acceptOpenSeekInner(
       ...(seek.vegasTerms ? { vegasTerms: seek.vegasTerms } : {}),
     });
     await convexMutation(api.seeks.markMatched, { id: seek.id, gameId: game.id });
+    void import("./push")
+      .then(({ notifyMatchFound }) =>
+        notifyMatchFound({
+          gameId: game.id,
+          userId: acceptor.id,
+          opponentHandle: seek.hostHandle,
+          opponentName: seek.hostName,
+        }),
+      )
+      .catch((err) => console.error("[push] match found failed", err));
     return { ok: true, gameId: game.id };
   } catch (e) {
     // Never leave a claimed-but-gameless seek behind.

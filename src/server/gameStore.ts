@@ -644,6 +644,11 @@ export async function getPlayerActivitySnapshot(
 
 async function putGame(game: StoredGameRecord, expectedUpdatedAt?: number): Promise<void> {
   await convexMutation(api.games.put, { game, expectedUpdatedAt });
+  if (game.status === "live" || game.status === "done") {
+    void import("./push")
+      .then(({ notifyGameStateChanged }) => notifyGameStateChanged(game))
+      .catch((err) => console.error("[push] game notify failed", err));
+  }
   if (game.status === "done" && game.tournamentMeta) {
     // Filing (table slip + standings recompute) must not block the move
     // response: the finishing player's board settles from the game write

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState, useMemo } from 'react';
 import {
-  View, Text, StyleSheet, Pressable, ScrollView, TextInput, ActivityIndicator, Alert, KeyboardAvoidingView, Platform,
+  View, Text, StyleSheet, Pressable, ScrollView, TextInput, ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Linking,
 } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,10 +17,19 @@ import {
   type BoardTheme, type KoalaPreferences, type SoundVolume, type TileStyle,
 } from '@/lib/preferences';
 import { playSound, type SoundKind } from '@/lib/sounds';
+import {
+  getNotificationPermissionStatus,
+  requestNotificationPermission,
+  syncPushRegistration,
+  sendTestNotification,
+  setLiveActivitiesPreference,
+  clearLiveGameActivity,
+  isStoreClient,
+} from '@/lib/pushNotifications';
 import { useKoalaAppearance } from '@/theme/ThemeContext';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Settings'>;
-type SettingsTab = 'all' | 'appearance' | 'gameplay' | 'board' | 'spectator' | 'audio' | 'account';
+type SettingsTab = 'all' | 'appearance' | 'gameplay' | 'board' | 'spectator' | 'audio' | 'notifications' | 'account';
 
 const TABS: Array<{ id: SettingsTab; label: string }> = [
   { id: 'all', label: 'All settings' },
@@ -29,6 +38,7 @@ const TABS: Array<{ id: SettingsTab; label: string }> = [
   { id: 'board', label: 'Board & Tiles' },
   { id: 'spectator', label: 'Spectator & Privacy' },
   { id: 'audio', label: 'Audio' },
+  { id: 'notifications', label: 'Notifications' },
   { id: 'account', label: 'Account & Data' },
 ];
 
@@ -156,6 +166,9 @@ export function SettingsScreen({ navigation }: Props) {
   const [email, setEmail] = useState<string | undefined>(() => bootMe?.user?.email ?? user?.email);
   const [activeTab, setActiveTab] = useState<SettingsTab>('all');
   const [saveFeedback, setSaveFeedback] = useState<{ text: string; ok: boolean } | null>(null);
+  const [permission, setPermission] = useState<'granted' | 'denied' | 'undetermined'>('undetermined');
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushFeedback, setPushFeedback] = useState<string | null>(null);
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -280,6 +293,74 @@ export function SettingsScreen({ navigation }: Props) {
         },
       },
     ]);
+  }
+
+  useEffect(() => {
+    void getNotificationPermissionStatus().then(setPermission).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    setLiveActivitiesPreference(prefs.liveActivitiesEnabled);
+  }, [prefs.liveActivitiesEnabled]);
+
+  useEffect(() => {
+    if (user && permission === 'granted') void syncPushRegistration();
+  }, [user?.id, permission]);
+
+  async function handlePushToggle(next: boolean) {
+    if (!next) {
+      setPushFeedback('Push notifications are paused. You can turn them back on any time.');
+      await applyPatch({ pushEnabled: false });
+      return;
+    }
+    if (isStoreClient()) {
+      setPushFeedback('Push alerts need the installed Koala app build (not Expo Go).');
+      return;
+    }
+    setPushBusy(true);
+    setPushFeedback(null);
+    try {
+      let status = await getNotificationPermissionStatus();
+      if (status !== 'granted') {
+        const granted = await requestNotificationPermission();
+        status = await getNotificationPermissionStatus();
+        if (!granted && status !== 'granted') {
+          setPermission(status);
+          setPushFeedback(status === 'denied'
+            ? 'Notifications are blocked for Koala in system settings.'
+            : 'Allow notifications to receive turn alerts and score updates.');
+          return;
+        }
+      }
+      setPermission(status);
+      await applyPatch({ pushEnabled: true });
+      await syncPushRegistration();
+      setPushFeedback('Push notifications are on for this device.');
+    } finally {
+      setPushBusy(false);
+    }
+  }
+
+  async function handleLiveActivitiesToggle(next: boolean) {
+    await applyPatch({ liveActivitiesEnabled: next });
+    setLiveActivitiesPreference(next);
+    if (next) {
+      await syncPushRegistration();
+      setPushFeedback('Lock-screen scoreboard is on. Open a live game or Watch table to start it.');
+    } else {
+      await clearLiveGameActivity();
+      setPushFeedback('Lock-screen scoreboard is off.');
+    }
+  }
+
+  async function handleSendTestPush() {
+    setPushBusy(true);
+    try {
+      const ok = await sendTestNotification();
+      setPushFeedback(ok ? 'Test notification queued for your devices.' : 'Could not queue a test notification.');
+    } finally {
+      setPushBusy(false);
+    }
   }
 
   const showSection = (id: Exclude<SettingsTab, 'all'>) => activeTab === 'all' || activeTab === id;
@@ -723,6 +804,176 @@ export function SettingsScreen({ navigation }: Props) {
                 </SectionCard>
               ) : null}
 
+              {showSection('notifications') ? (
+                <SectionCard title="Notifications">
+                  {!user ? (
+                    <Text style={styles.sectionNote}>Sign in to choose which alerts and lock-screen updates reach this device.</Text>
+                  ) : (
+                    <View style={{ gap: 4 }}>
+                      <View style={styles.togglesStack}>
+                        <ToggleSwitch
+                          checked={prefs.pushEnabled}
+                          onChange={(next) => void handlePushToggle(next)}
+                          label="Push notifications"
+                          description={permission === 'granted'
+                            ? 'Turn alerts and lock-screen updates on or off.'
+                            : permission === 'denied'
+                              ? 'Blocked in system settings. Allow notifications for Koala to enable alerts.'
+                              : 'Allow notifications to get turn alerts, pairings and club mentions.'}
+                          disabled={pushBusy}
+                        />
+                      </View>
+                      {permission === 'denied' ? (
+                        <Pressable style={styles.notifyActionBtn} onPress={() => void Linking.openSettings()}>
+                          <Text style={styles.notifyActionText}>Open system settings</Text>
+                        </Pressable>
+                      ) : null}
+                      {pushFeedback ? <Text style={styles.notifyFeedback}>{pushFeedback}</Text> : null}
+
+                      <View style={[styles.togglesStack, { marginTop: 14 }]}>
+                        <ToggleSwitch
+                          checked={prefs.liveActivitiesEnabled}
+                          onChange={(next) => void handleLiveActivitiesToggle(next)}
+                          label="Lock-screen scoreboard"
+                          description="Live scores, whose turn and running clock on your lock screen and Dynamic Island. Works for your games and tables you watch."
+                        />
+                      </View>
+
+                      <Text style={[styles.fieldLabelBold, { marginTop: 22 }]}>Send me a push for</Text>
+                      <View style={styles.togglesStack}>
+                        <ToggleSwitch
+                          checked={prefs.pushYourTurn}
+                          onChange={(next) => void applyPatch({ pushYourTurn: next })}
+                          label="Your turn"
+                          description="When an opponent moves or a bot finishes its turn."
+                        />
+                        <ToggleSwitch
+                          checked={prefs.pushMatches}
+                          onChange={(next) => void applyPatch({ pushMatches: next })}
+                          label="Challenges & match found"
+                          description="Direct challenges, tables ready and match found."
+                        />
+                        <ToggleSwitch
+                          checked={prefs.pushResults}
+                          onChange={(next) => void applyPatch({ pushResults: next })}
+                          label="Finished games"
+                          description="Final score and result when a game ends."
+                        />
+                        <ToggleSwitch
+                          checked={prefs.pushTournaments}
+                          onChange={(next) => void applyPatch({ pushTournaments: next })}
+                          label="Tournaments"
+                          description="Pairings, waiting tables and final standings."
+                        />
+                        <ToggleSwitch
+                          checked={prefs.pushMentions}
+                          onChange={(next) => void applyPatch({ pushMentions: next })}
+                          label="Club mentions"
+                          description="When someone mentions you in club chat."
+                        />
+                        <ToggleSwitch
+                          checked={prefs.pushClubs}
+                          onChange={(next) => void applyPatch({ pushClubs: next })}
+                          label="Club join requests"
+                          description="Requests to join a club you direct."
+                        />
+                        <ToggleSwitch
+                          checked={prefs.pushClubAnnouncements}
+                          onChange={(next) => void applyPatch({ pushClubAnnouncements: next })}
+                          label="Club board notes"
+                          description="New announcements posted in your clubs."
+                        />
+                        <ToggleSwitch
+                          checked={prefs.pushVegas}
+                          onChange={(next) => void applyPatch({ pushVegas: next })}
+                          label="Vegas bouts"
+                          description="Bout invites and stakes you need to confirm."
+                        />
+                        <ToggleSwitch
+                          checked={prefs.pushPreviews}
+                          onChange={(next) => void applyPatch({ pushPreviews: next })}
+                          label="Message previews"
+                          description="Include a short snippet from club chat mentions on the lock screen."
+                        />
+                        <ToggleSwitch
+                          checked={prefs.pushDigest}
+                          onChange={(next) => void applyPatch({ pushDigest: next })}
+                          label="Weekly digest"
+                          description="A quiet weekly summary. Off by default."
+                        />
+                      </View>
+
+                      <Text style={[styles.fieldLabelBold, { marginTop: 22 }]}>Quiet hours</Text>
+                      <View style={[styles.togglesStack, { marginTop: 8 }]}>
+                        <ToggleSwitch
+                          checked={prefs.quietHoursEnabled}
+                          onChange={(next) => void applyPatch({ quietHoursEnabled: next })}
+                          label="Mute at night"
+                          description="Turn alerts silent during quiet hours. Your-turn alerts still arrive silently."
+                        />
+                      </View>
+                      {prefs.quietHoursEnabled ? (
+                        <View style={styles.notifyChipRow}>
+                          {[
+                            { label: '22:00 - 07:00', start: '22:00', end: '07:00' },
+                            { label: '23:00 - 08:00', start: '23:00', end: '08:00' },
+                            { label: '00:00 - 09:00', start: '00:00', end: '09:00' },
+                          ].map((preset) => {
+                            const active = prefs.quietHoursStart === preset.start && prefs.quietHoursEnd === preset.end;
+                            return (
+                              <Pressable
+                                key={preset.label}
+                                style={[styles.presetChip, active && styles.presetChipActive]}
+                                onPress={() => void applyPatch({ quietHoursStart: preset.start, quietHoursEnd: preset.end })}
+                              >
+                                <Text style={[styles.presetChipText, active && styles.presetChipTextActive]}>{preset.label}</Text>
+                              </Pressable>
+                            );
+                          })}
+                        </View>
+                      ) : null}
+
+                      <Text style={[styles.fieldLabelBold, { marginTop: 22 }]}>Pause & test</Text>
+                      <View style={styles.notifyChipRow}>
+                        {[
+                          { label: 'Pause 1 hour', ms: 60 * 60_000 },
+                          { label: 'Pause 8 hours', ms: 8 * 60 * 60_000 },
+                        ].map((item) => (
+                          <Pressable
+                            key={item.label}
+                            style={styles.presetChip}
+                            onPress={() => void applyPatch({ notificationsPausedUntil: Date.now() + item.ms })}
+                          >
+                            <Text style={styles.presetChipText}>{item.label}</Text>
+                          </Pressable>
+                        ))}
+                        {prefs.notificationsPausedUntil > Date.now() ? (
+                          <Pressable
+                            style={[styles.presetChip, styles.presetChipActive]}
+                            onPress={() => void applyPatch({ notificationsPausedUntil: 0 })}
+                          >
+                            <Text style={[styles.presetChipText, styles.presetChipTextActive]}>Resume now</Text>
+                          </Pressable>
+                        ) : null}
+                        <Pressable
+                          style={[styles.presetChip, pushBusy && styles.opacity40]}
+                          disabled={pushBusy}
+                          onPress={() => void handleSendTestPush()}
+                        >
+                          <Text style={styles.presetChipText}>Send test notification</Text>
+                        </Pressable>
+                      </View>
+                      <Text style={styles.sectionNote}>
+                        Lock-screen scoreboard works on iOS 16.2+ (Live Activities) and Android ongoing notifications.{" "}
+                        {prefs.notificationsPausedUntil > Date.now()
+                          ? 'Notifications are currently paused.'
+                          : 'You can pause alerts any time.'}
+                      </Text>
+                    </View>
+                  )}
+                </SectionCard>
+              ) : null}
+
               {showSection('account') ? (
                 <SectionCard
                   title="Account & notifications"
@@ -1004,5 +1255,12 @@ function makeStyles(colors: ThemeColors) {
     alignItems: 'center', justifyContent: 'center',
   },
   updatePwBtnText: { color: '#181715', fontSize: 12, fontFamily: fonts.extraBold },
+  notifyChipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
+  notifyActionBtn: {
+    alignSelf: 'flex-start', marginTop: 10, minHeight: 36, borderRadius: 10, backgroundColor: colors.surface3,
+    borderBottomWidth: 3, borderBottomColor: colors.surface4, paddingHorizontal: 14, justifyContent: 'center',
+  },
+  notifyActionText: { color: colors.ink, fontSize: 12, fontFamily: fonts.bold },
+  notifyFeedback: { color: colors.muted, fontSize: 12, fontFamily: fonts.medium, lineHeight: 17, marginTop: 10 },
   });
 }
