@@ -119,7 +119,7 @@ export function WatchScreen({ navigation }: Props) {
                 style={({ pressed }) => [styles.playGameBtn, pressed && styles.btnPressed2]}
                 onPress={goPlay}
               >
-                <PlusTileIcon size={14} color="#181715" />
+                <PlusTileIcon size={14} color={colors.ink} />
                 <Text style={styles.playGameBtnText}>Play a game</Text>
               </Pressable>
             </View>
@@ -239,11 +239,11 @@ function makeStyles(colors: ThemeColors) {
   headerTextLink: { minHeight: 42, justifyContent: 'center', marginRight: 16 },
   headerTextLinkText: { color: colors.muted, fontSize: 11.5, fontFamily: fonts.medium },
   playGameBtn: {
-    minHeight: 42, borderRadius: 10, backgroundColor: colors.gold,
-    borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.45)', borderBottomWidth: 4, borderBottomColor: colors.goldEdge,
+    minHeight: 42, borderRadius: 10, backgroundColor: colors.surface3,
+    borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.08)', borderBottomWidth: 3, borderBottomColor: colors.surface4,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 16,
   },
-  playGameBtnText: { color: '#181715', fontSize: 12, fontFamily: fonts.extraBold },
+  playGameBtnText: { color: colors.ink, fontSize: 12, fontFamily: fonts.bold },
 
   filterBar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 16 },
   segment: { flexDirection: 'row', alignItems: 'center', gap: 2, borderRadius: 10, backgroundColor: colors.rail, padding: 4 },

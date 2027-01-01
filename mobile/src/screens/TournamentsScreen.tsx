@@ -294,7 +294,7 @@ export function TournamentsScreen({ navigation, route }: Props) {
           </View>
 
           <View style={styles.startBtnWrap}>
-            <KoalaButton label="Start an event" onPress={openCreate} />
+            <KoalaButton label="Start an event" variant="secondary" onPress={openCreate} />
           </View>
 
           {nextUp ? (

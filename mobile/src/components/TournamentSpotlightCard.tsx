@@ -114,13 +114,13 @@ export function TournamentSpotlightCard({
 
           <View style={styles.ctaOuter}>
             <LinearGradient
-              colors={['#FFD83D', '#F5B800'] as const}
+              colors={['#3A372F', '#2E2B26'] as const}
               start={{ x: 0, y: 0 }}
               end={{ x: 0, y: 1 }}
               style={styles.ctaFace}
             >
               <Text style={styles.ctaText}>{item.ctaLabel}</Text>
-              <ArrowRightIcon size={15} color="#181715" />
+              <ArrowRightIcon size={15} color={colors.goldInk} />
             </LinearGradient>
           </View>
         </LinearGradient>
@@ -171,11 +171,11 @@ function makeStyles(colors: ThemeColors) {
     textCol: { flex: 1, minWidth: 0 },
     title: { color: colors.ink, fontSize: 17, fontFamily: fonts.extraBold, letterSpacing: -0.2, lineHeight: 22 },
     detail: { color: colors.muted, fontSize: 12.5, fontFamily: fonts.medium, lineHeight: 18, marginTop: 4 },
-    ctaOuter: { borderRadius: 12, backgroundColor: colors.goldEdge, paddingBottom: 4 },
+    ctaOuter: { borderRadius: 12, backgroundColor: '#1B1915', paddingBottom: 4 },
     ctaFace: {
       minHeight: 46, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
       paddingHorizontal: 18,
     },
-    ctaText: { color: '#181715', fontSize: 14, fontFamily: fonts.extraBold, letterSpacing: 0.2 },
+    ctaText: { color: colors.ink, fontSize: 14, fontFamily: fonts.extraBold, letterSpacing: 0.2 },
   });
 }

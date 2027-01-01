@@ -457,11 +457,11 @@ function makeStyles(colors: ThemeColors) {
   pageSub: { color: colors.muted, fontSize: 14, fontFamily: fonts.regular, lineHeight: 21, marginTop: 12, maxWidth: 620 },
   headerBlock: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16 },
   createClubBtn: {
-    minHeight: 42, borderRadius: 12, backgroundColor: colors.gold, paddingHorizontal: 16,
-    borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.45)', borderBottomWidth: 4, borderBottomColor: colors.goldEdge,
+    minHeight: 42, borderRadius: 12, backgroundColor: colors.surface3, paddingHorizontal: 16,
+    borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.08)', borderBottomWidth: 3, borderBottomColor: colors.surface4,
     alignItems: 'center', justifyContent: 'center',
   },
-  createClubBtnText: { color: '#181715', fontSize: 13, fontFamily: fonts.extraBold },
+  createClubBtnText: { color: colors.ink, fontSize: 13, fontFamily: fonts.bold },
 
   section: { marginTop: 32 },
   sectionTitle: { color: colors.muted2, fontSize: 13, fontFamily: fonts.extraBold, letterSpacing: 0.9, textTransform: 'uppercase' },

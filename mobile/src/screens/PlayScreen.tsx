@@ -1013,17 +1013,6 @@ export function PlayScreen({ navigation, route }: Props) {
         onCreateInviteLink={() => void createInviteLink()}
       />
 
-      {/* Sticky primary CTA (Chess.com Home pattern: one big Play above the tab bar) */}
-      <View style={styles.stickyCtaWrap}>
-        <KoalaButton
-          label={`Start game · ${minutes} min`}
-          onPress={() => quickStart()}
-          loading={busy}
-          disabled={seekSheetOpen}
-          style={{ width: '100%', maxWidth: 640, alignSelf: 'center' }}
-        />
-      </View>
-
       <Modal visible={fairPlayOpen} transparent animationType="fade" onRequestClose={() => setFairPlayOpen(false)}>
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
@@ -1122,7 +1111,7 @@ const PATRON_TIERS: Array<{ id: string; badgeId: string; animal: string; thresho
 function makeStyles(colors: ThemeColors) {
   return StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  scrollContent: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 120 },
+  scrollContent: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 40 },
   column: { width: '100%', maxWidth: 640, alignSelf: 'center' },
   heroCard: {
     flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 12,
@@ -1189,11 +1178,11 @@ function makeStyles(colors: ThemeColors) {
   accountHandle: { color: colors.muted, fontSize: 11, fontFamily: fonts.medium, marginTop: 2 },
   readyText: { color: colors.ink, fontSize: 14, fontFamily: fonts.bold },
   createAcctBtn: {
-    minHeight: 38, borderRadius: 10, backgroundColor: colors.gold,
-    borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.45)', borderBottomWidth: 4, borderBottomColor: colors.goldEdge,
+    minHeight: 38, borderRadius: 10, backgroundColor: colors.surface3,
+    borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.08)', borderBottomWidth: 3, borderBottomColor: colors.surface4,
     paddingHorizontal: 14, paddingVertical: 6, justifyContent: 'center',
   },
-  createAcctText: { color: '#181715', fontSize: 12, fontFamily: fonts.extraBold },
+  createAcctText: { color: colors.ink, fontSize: 12, fontFamily: fonts.bold },
   topLinks: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   topLinkBtn: { minHeight: 38, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 4 },
   topLinkText: { color: colors.muted, fontSize: 12, fontFamily: fonts.bold },
@@ -1474,11 +1463,11 @@ function makeStyles(colors: ThemeColors) {
   },
   chatSignInSlateText: { color: colors.ink, fontSize: 11, fontFamily: fonts.bold },
   chatSignInAmber: {
-    minHeight: 32, borderRadius: 8, backgroundColor: colors.gold,
-    borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.45)', borderBottomWidth: 4, borderBottomColor: colors.goldEdge,
+    minHeight: 32, borderRadius: 8, backgroundColor: colors.surface3,
+    borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.08)', borderBottomWidth: 3, borderBottomColor: colors.surface4,
     paddingHorizontal: 10, paddingVertical: 4, justifyContent: 'center',
   },
-  chatSignInAmberText: { color: '#181715', fontSize: 11, fontFamily: fonts.extraBold },
+  chatSignInAmberText: { color: colors.ink, fontSize: 11, fontFamily: fonts.bold },
 
   santaCard: {
     marginBottom: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.line,
