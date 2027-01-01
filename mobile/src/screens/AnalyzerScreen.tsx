@@ -299,12 +299,15 @@ export function AnalyzerScreen({ navigation, route }: Props) {
       arr.findIndex((x) => x.cand.coord === e.cand.coord && x.cand.word.toUpperCase() === e.cand.word.toUpperCase() && x.cand.score === e.cand.score) === i,
     );
 
-  const boardW = Math.min(winW - 24, 540);
-  const widthCell = Math.max(12, Math.floor((boardW - 12 - 13) / 15));
-  // Fixed layout budget: header + steps + rack + tabs stay put; the board
-  // shrinks on short screens so the panel below always has room.
-  const fitCell = Math.floor((winH - insets.top - 252) / 15);
+  const boardW = Math.min(winW - 32, 540);
+  // Board frame: 1px border + 6px padding each side, 12px row coords, 2px gap,
+  // 1px grid border. Exact fractional cells keep the grid flush with the room.
+  const widthCell = (boardW - 30) / 15;
+  // Fixed layout budget: header + score bar + controls + rack + tabs stay put;
+  // the board shrinks on short screens so the panel below always has room.
+  const fitCell = Math.floor((winH - insets.top - 432) / 15);
   const cellPx = Math.max(11, Math.min(widthCell, fitCell > 0 ? fitCell : widthCell));
+  const boardFrameW = cellPx * 15 + 30;
   const cols = Array.from({ length: 15 }, (_, i) => String.fromCharCode(65 + i));
 
   const renderCell = (r: number, c: number) => {
@@ -395,6 +398,10 @@ export function AnalyzerScreen({ navigation, route }: Props) {
   }
 
   const activeName = replay ? (replay.activeSeat === 0 ? game.playerOne.name : game.playerTwo.name) : '';
+  const p1Label = game.playerOne.handle ? `@${game.playerOne.handle}` : game.playerOne.name;
+  const p2Label = game.playerTwo.handle ? `@${game.playerTwo.handle}` : game.playerTwo.name;
+  const p1ShownScore = replay ? replay.p1Score : game.playerOne.score;
+  const p2ShownScore = replay ? replay.p2Score : game.playerTwo.score;
 
   return (
     <View style={[styles.container, { paddingTop: insets.top + 8 }]}>
@@ -408,11 +415,23 @@ export function AnalyzerScreen({ navigation, route }: Props) {
           <Text style={styles.headerPly}>Turn {ply ?? totalMoves} of {totalMoves}</Text>
         </View>
 
+        {/* Player score bar: handles truncate cleanly instead of wrapping */}
+        <View style={styles.scoreBar}>
+          <View style={[styles.scoreCard, styles.scoreCardP1]}>
+            <Text numberOfLines={1} ellipsizeMode="tail" style={styles.scoreHandle}>{p1Label}</Text>
+            <Text style={[styles.scoreNumber, { color: colors.emeraldInk }]}>{p1ShownScore}</Text>
+          </View>
+          <View style={[styles.scoreCard, styles.scoreCardP2]}>
+            <Text style={[styles.scoreNumber, { color: colors.skyInk }]}>{p2ShownScore}</Text>
+            <Text numberOfLines={1} ellipsizeMode="tail" style={[styles.scoreHandle, { textAlign: 'right' }]}>{p2Label}</Text>
+          </View>
+        </View>
+
         {/* Board */}
-        <View style={[styles.boardFrame, { backgroundColor: theme.frameBg }]}>
+        <View style={[styles.boardFrame, { backgroundColor: theme.frameBg, width: boardFrameW }]}>
           {prefs.showBoardCoords ? (
             <View style={styles.coordRow}>
-              <View style={{ width: 13 }} />
+              <View style={{ width: 14 }} />
               {cols.map((c) => (
                 <Text key={c} style={[styles.coordLabel, { width: cellPx }]}>{c}</Text>
               ))}
@@ -436,25 +455,18 @@ export function AnalyzerScreen({ navigation, route }: Props) {
           </View>
         </View>
 
-        {/* Step controls + rack at ply */}
+        {/* Step controls */}
         <View style={styles.stepRow}>
-          <Pressable style={styles.stepBtn} onPress={() => setPly(0)} accessibilityLabel="First move"><Text style={styles.stepBtnText}>«</Text></Pressable>
-          <Pressable style={styles.stepBtn} onPress={() => setPly((p) => Math.max(0, (p ?? totalMoves) - 1))} accessibilityLabel="Previous move"><Text style={styles.stepBtnText}>‹</Text></Pressable>
-          <View style={{ flex: 1, alignItems: 'center' }}>
-            {replay ? (
-              <Text style={styles.stepScores}>
-                {game.playerOne.name} {replay.p1Score} · {replay.p2Score} {game.playerTwo.name}
-              </Text>
-            ) : null}
-          </View>
-          <Pressable style={styles.stepBtn} onPress={() => setPly((p) => Math.min(totalMoves, (p ?? totalMoves) + 1))} accessibilityLabel="Next move"><Text style={styles.stepBtnText}>›</Text></Pressable>
-          <Pressable style={styles.stepBtn} onPress={() => setPly(totalMoves)} accessibilityLabel="Last move"><Text style={styles.stepBtnText}>»</Text></Pressable>
+          <Pressable style={({ pressed }) => [styles.stepBtn, pressed && styles.stepBtnPressed]} onPress={() => setPly(0)} accessibilityLabel="First move"><Text style={styles.stepBtnText}>«</Text></Pressable>
+          <Pressable style={({ pressed }) => [styles.stepBtn, pressed && styles.stepBtnPressed]} onPress={() => setPly((p) => Math.max(0, (p ?? totalMoves) - 1))} accessibilityLabel="Previous move"><Text style={styles.stepBtnText}>‹</Text></Pressable>
+          <Pressable style={({ pressed }) => [styles.stepBtn, pressed && styles.stepBtnPressed]} onPress={() => setPly((p) => Math.min(totalMoves, (p ?? totalMoves) + 1))} accessibilityLabel="Next move"><Text style={styles.stepBtnText}>›</Text></Pressable>
+          <Pressable style={({ pressed }) => [styles.stepBtn, pressed && styles.stepBtnPressed]} onPress={() => setPly(totalMoves)} accessibilityLabel="Last move"><Text style={styles.stepBtnText}>»</Text></Pressable>
         </View>
 
         <View style={styles.rackLine}>
-          <Text style={styles.rackLineLabel} numberOfLines={1}>{activeName}&rsquo;s rack</Text>
+          <Text style={styles.rackLineLabel} numberOfLines={1}>{activeName ? `${activeName}'s rack` : 'Rack'}</Text>
           <View style={styles.rackRow}>
-            {replay?.rackTiles.map((t) => (
+            {replay && replay.rackTiles.length > 0 ? replay.rackTiles.map((t) => (
               <GameTile
                 key={t.id}
                 tileStyle={prefs.tileStyle}
@@ -465,7 +477,7 @@ export function AnalyzerScreen({ navigation, route }: Props) {
                 letterSize={14}
                 pointsSize={7}
               />
-            ))}
+            )) : <Text style={styles.rackEmpty}>–</Text>}
           </View>
         </View>
 
@@ -656,7 +668,7 @@ export function AnalyzerScreen({ navigation, route }: Props) {
 
 function makeStyles(colors: ThemeColors) {
   return StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: 12, paddingBottom: 12 },
+  container: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: 16, paddingBottom: 12 },
   column: { flex: 1, width: '100%', maxWidth: 540, alignSelf: 'center' },
   center: { flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', gap: 12 },
   muted: { color: colors.muted, fontSize: 14, fontFamily: fonts.regular },
@@ -672,14 +684,25 @@ function makeStyles(colors: ThemeColors) {
   headerTitle: { flex: 1, color: colors.ink, fontSize: 20, fontFamily: fonts.extraBold, letterSpacing: -0.3 },
   headerPly: { color: colors.muted, fontSize: 12, fontFamily: fonts.bold },
 
+  scoreBar: { flexDirection: 'row', gap: 8, marginBottom: 10 },
+  scoreCard: {
+    flex: 1, minWidth: 0, minHeight: 42, borderRadius: 12, borderWidth: 1,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8,
+    paddingHorizontal: 12, paddingVertical: 8,
+  },
+  scoreCardP1: { backgroundColor: 'rgba(34,153,104,0.10)', borderColor: 'rgba(34,153,104,0.35)' },
+  scoreCardP2: { backgroundColor: 'rgba(59,120,168,0.10)', borderColor: 'rgba(59,120,168,0.35)' },
+  scoreHandle: { flex: 1, minWidth: 0, color: colors.ink2, fontSize: 12, fontFamily: fonts.bold },
+  scoreNumber: { color: colors.ink, fontSize: 16, fontFamily: fonts.extraBold, fontVariant: ['tabular-nums'] },
+
   boardFrame: {
     backgroundColor: boardTheme.frameBg, borderRadius: 12, borderWidth: 1, borderColor: colors.line,
-    padding: 6, marginBottom: 6, alignSelf: 'center',
+    padding: 6, marginBottom: 8, alignSelf: 'center',
   },
   coordRow: { flexDirection: 'row', marginBottom: 2 },
   coordLabel: { textAlign: 'center', fontSize: 8, fontFamily: fonts.bold, color: 'rgba(255,255,255,0.45)' },
-  boardBodyRow: { flexDirection: 'row' },
-  rowCoordCol: { width: 13 },
+  boardBodyRow: { flexDirection: 'row', gap: 2 },
+  rowCoordCol: { width: 12 },
   rowCoord: { textAlign: 'right', fontSize: 7.5, fontFamily: fonts.bold, color: 'rgba(255,255,255,0.45)', paddingRight: 2 },
   grid: {
     backgroundColor: boardTheme.gridBg, borderRadius: 8, overflow: 'hidden',
@@ -710,17 +733,18 @@ function makeStyles(colors: ThemeColors) {
   },
   conflictBadgeText: { color: '#fff', fontSize: 7, fontFamily: fonts.extraBold, lineHeight: 8 },
 
-  stepRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
+  stepRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 8 },
   stepBtn: {
-    width: 40, height: 34, borderRadius: 9, backgroundColor: colors.surface3,
+    width: 44, height: 36, borderRadius: 9, backgroundColor: colors.surface3,
     borderBottomWidth: 3, borderBottomColor: colors.surface4, alignItems: 'center', justifyContent: 'center',
   },
+  stepBtnPressed: { transform: [{ translateY: 2 }], borderBottomWidth: 1 },
   stepBtnText: { color: colors.ink, fontSize: 18, fontFamily: fonts.extraBold, lineHeight: 20 },
-  stepScores: { color: colors.muted, fontSize: 11.5, fontFamily: fonts.bold },
 
   rackLine: { flexDirection: 'column', alignItems: 'center', marginTop: 8 },
   rackLineLabel: { color: colors.muted, fontSize: 11, fontFamily: fonts.bold, textAlign: 'center', marginBottom: 6 },
-  rackRow: { flexDirection: 'row', gap: 4, justifyContent: 'center' },
+  rackRow: { flexDirection: 'row', alignItems: 'center', gap: 4, justifyContent: 'center', minHeight: 32 },
+  rackEmpty: { color: colors.muted2, fontSize: 12, fontFamily: fonts.bold },
   miniTile: {
     width: 30, height: 30, borderRadius: 8, backgroundColor: tileColors.ivoryBg,
     borderWidth: 1, borderColor: tileColors.ivoryBorder, borderBottomWidth: 2, borderBottomColor: tileColors.ivoryEdge,
@@ -736,7 +760,7 @@ function makeStyles(colors: ThemeColors) {
   tabTextActive: { color: colors.ink },
 
   panel: {
-    flex: 1, minHeight: 150, marginTop: 8, borderRadius: 16, borderWidth: 1, borderColor: colors.line,
+    flex: 1, minHeight: 120, marginTop: 8, borderRadius: 16, borderWidth: 1, borderColor: colors.line,
     backgroundColor: colors.surface, overflow: 'hidden',
   },
   panelFill: { flex: 1 },
