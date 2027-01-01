@@ -562,8 +562,8 @@ export function PlayScreen({ navigation, route }: Props) {
               <Text style={styles.pageTitle}>Play</Text>
               <Text style={styles.pageSub}>
                 {user
-                  ? `${timeGreeting}, ${firstName || user.handle}. Set your pace and take a seat.`
-                  : 'Welcome to Koala. Pick a seat and start a game.'}
+                  ? `${timeGreeting}, ${firstName || user.handle}. Pick a game and set your pace.`
+                  : 'Welcome to Koala. Pick a game and start.'}
               </Text>
               {user ? (
                 <Text numberOfLines={1} style={styles.metaLine}>
@@ -684,10 +684,10 @@ export function PlayScreen({ navigation, route }: Props) {
             </LinearGradient>
           </View>
 
-          {/* Choose your seat — feature + tile bento in our card language */}
+          {/* Ways to play — feature + tile bento in our card language */}
           <View style={styles.sectionBlock}>
             <View style={styles.sectionHead}>
-              <Text style={styles.sectionTitle}>Choose your seat</Text>
+              <Text style={styles.sectionTitle}>Ways to play</Text>
             </View>
 
             <View style={styles.seatStack}>
