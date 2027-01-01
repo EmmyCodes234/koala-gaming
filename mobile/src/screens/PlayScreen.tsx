@@ -19,7 +19,8 @@ import { PlayerFlair } from '@/components/PlayerFlair';
 import { BadgeArt } from '@/components/BadgeArt';
 import { HandshakeArt } from '@/components/UiIcons';
 import { KoalaButton } from '@/components/KoalaButton';
-import { TrophyTileIcon, ClockTileIcon, XIcon } from '@/components/TileIcons';
+import { TrophyTileIcon, ClockTileIcon, XIcon, ArrowRightIcon } from '@/components/TileIcons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { SeekSheet, type SeekAudience, type VegasTermsInput } from '@/components/SeekSheet';
 import {
   formatChallengeRuleShort, getEloDelta, DEFAULT_RATING, CHALLENGE_RULES, type ChallengeRuleId,
@@ -50,6 +51,7 @@ type Player = {
   achievements?: Array<{ badgeId: string; earnedAt: number; detail?: string }>;
 };
 type NextUpItem = {
+  tournamentId?: string; slug?: string; tournamentName?: string;
   eyebrow?: string; line: string; href: string; ctaLabel: string; urgency: number; moreCount: number;
 };
 
@@ -629,31 +631,90 @@ export function PlayScreen({ navigation, route }: Props) {
           ) : null}
 
           {user && nextUp ? (
-            <View style={styles.nextUpCard}>
-              <View style={styles.nextUpRow}>
-                <View style={styles.nextUpLeft}>
-                  <View style={styles.nextUpIconBox}>
-                    <TrophyTileIcon size={18} color="#f5c642" />
-                  </View>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <View style={styles.nextUpEyebrowRow}>
-                      <View style={[styles.nextUpDot, { backgroundColor: nextUp.urgency >= 90 ? '#4ee2a4' : '#f5c642' }]} />
-                      <Text style={styles.nextUpEyebrow}>{nextUpEyebrow}</Text>
-                    </View>
-                    <Text style={styles.nextUpLine}>{nextUp.line}</Text>
-                    {nextUp.moreCount > 0 ? (
-                      <Pressable onPress={() => navigation.navigate('Tournaments')} hitSlop={6}>
-                        <Text style={styles.nextUpMore}>
-                          {nextUp.moreCount} more event{nextUp.moreCount === 1 ? '' : 's'}
-                        </Text>
-                      </Pressable>
-                    ) : null}
-                  </View>
-                </View>
-                <Pressable style={({ pressed }) => [styles.nextUpCta, pressed && styles.btnPressed2]} onPress={openNextUp}>
-                  <Text style={styles.nextUpCtaText}>{nextUp.ctaLabel}</Text>
+            <View style={styles.nextUpSection}>
+              <View style={styles.nextUpSectionHead}>
+                <Text style={styles.nextUpSectionTitle}>Tournaments</Text>
+                <Pressable onPress={() => navigation.navigate('Tournaments')} hitSlop={8} style={styles.nextUpAllLink}>
+                  <Text style={styles.nextUpAllText}>All events</Text>
+                  <ArrowRightIcon size={13} color={colors.muted} />
                 </Pressable>
               </View>
+              <Pressable
+                onPress={openNextUp}
+                style={({ pressed }) => [styles.nextUpCard, pressed && styles.nextUpCardPressed]}
+                accessibilityRole="button"
+                accessibilityLabel={`${nextUpEyebrow}: ${nextUp.tournamentName || nextUp.line}. ${nextUp.ctaLabel}`}
+              >
+                <LinearGradient
+                  colors={[colors.surface2, colors.surface] as unknown as [string, string]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.nextUpGradient}
+                >
+                  <View style={styles.nextUpTopRow}>
+                    <View style={[
+                      styles.nextUpPill,
+                      nextUp.urgency >= 90 ? styles.nextUpPillLive : nextUp.urgency >= 40 ? styles.nextUpPillWarm : styles.nextUpPillMuted,
+                    ]}>
+                      <View style={[
+                        styles.nextUpPillDot,
+                        { backgroundColor: nextUp.urgency >= 90 ? colors.emeraldInk : nextUp.urgency >= 40 ? colors.goldInk : colors.muted },
+                      ]} />
+                      <Text style={[
+                        styles.nextUpPillText,
+                        { color: nextUp.urgency >= 90 ? colors.emeraldInk : nextUp.urgency >= 40 ? colors.goldInk : colors.ink2 },
+                      ]}>
+                        {nextUpEyebrow}
+                      </Text>
+                    </View>
+                    {nextUp.moreCount > 0 ? (
+                      <Text style={styles.nextUpMoreTag}>
+                        +{nextUp.moreCount} more
+                      </Text>
+                    ) : null}
+                  </View>
+
+                  <View style={styles.nextUpMainRow}>
+                    <View style={styles.nextUpEmblem}>
+                      <LinearGradient
+                        colors={['#2f604d', '#18392d'] as const}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 1 }}
+                        style={styles.nextUpEmblemFill}
+                      >
+                        <View style={styles.nextUpEmblemHighlight} />
+                        <TrophyTileIcon size={28} color="#f5c642" />
+                      </LinearGradient>
+                    </View>
+                    <View style={styles.nextUpTextCol}>
+                      <Text numberOfLines={2} style={styles.nextUpTitle}>
+                        {nextUp.tournamentName || nextUp.line.split(' · ')[0]}
+                      </Text>
+                      {(() => {
+                        const name = nextUp.tournamentName || nextUp.line.split(' · ')[0];
+                        const detail = nextUp.line.startsWith(name)
+                          ? nextUp.line.slice(name.length).replace(/^\s*·\s*/, '').trim()
+                          : nextUp.line;
+                        return detail ? (
+                          <Text numberOfLines={2} style={styles.nextUpDetail}>{detail}</Text>
+                        ) : null;
+                      })()}
+                    </View>
+                  </View>
+
+                  <View style={styles.nextUpCtaOuter}>
+                    <LinearGradient
+                      colors={['#FFD83D', '#F5B800'] as const}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 0, y: 1 }}
+                      style={styles.nextUpCtaFace}
+                    >
+                      <Text style={styles.nextUpCtaText}>{nextUp.ctaLabel}</Text>
+                      <ArrowRightIcon size={15} color="#181715" />
+                    </LinearGradient>
+                  </View>
+                </LinearGradient>
+              </Pressable>
             </View>
           ) : null}
 
@@ -1237,27 +1298,52 @@ function makeStyles(colors: ThemeColors) {
   },
   errorBannerText: { flex: 1, color: colors.crimsonInk, fontSize: 13, fontFamily: fonts.medium, lineHeight: 19 },
 
+  nextUpSection: { marginBottom: 18 },
+  nextUpSectionHead: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    marginBottom: 10, paddingHorizontal: 2,
+  },
+  nextUpSectionTitle: { color: colors.ink, fontSize: 18, fontFamily: fonts.bold, letterSpacing: -0.3 },
+  nextUpAllLink: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  nextUpAllText: { color: colors.muted, fontSize: 12.5, fontFamily: fonts.medium },
   nextUpCard: {
-    marginBottom: 16, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)',
-    backgroundColor: '#12352b', padding: 16, overflow: 'hidden',
+    borderRadius: 18, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface,
+    overflow: 'hidden',
+    shadowColor: '#000000', shadowOpacity: 0.3, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 5,
   },
-  nextUpRow: { flexDirection: 'column', gap: 12 },
-  nextUpLeft: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  nextUpIconBox: {
-    width: 40, height: 40, borderRadius: 11, backgroundColor: 'rgba(245,184,0,0.15)',
-    alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+  nextUpCardPressed: { transform: [{ translateY: 1 }], opacity: 0.96 },
+  nextUpGradient: { padding: 16, gap: 14 },
+  nextUpTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  nextUpPill: {
+    flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, borderWidth: 1,
+    paddingHorizontal: 9, paddingVertical: 4,
   },
-  nextUpEyebrowRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  nextUpDot: { width: 6, height: 6, borderRadius: 3 },
-  nextUpEyebrow: { color: '#f5c642', fontSize: 11, fontFamily: fonts.bold },
-  nextUpLine: { color: '#f5f3ee', fontSize: 14.5, fontFamily: fonts.bold, marginTop: 2, lineHeight: 20 },
-  nextUpMore: { color: 'rgba(216,211,200,0.75)', fontSize: 11.5, fontFamily: fonts.medium, marginTop: 2, textDecorationLine: 'underline' },
-  nextUpCta: {
-    alignSelf: 'flex-start', minHeight: 44, borderRadius: 10, backgroundColor: colors.gold,
-    borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.45)', borderBottomWidth: 4, borderBottomColor: colors.goldEdge,
-    paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center',
+  nextUpPillLive: { backgroundColor: 'rgba(34,153,104,0.14)', borderColor: 'rgba(34,153,104,0.38)' },
+  nextUpPillWarm: { backgroundColor: 'rgba(245,184,0,0.11)', borderColor: 'rgba(245,184,0,0.34)' },
+  nextUpPillMuted: { backgroundColor: colors.wash, borderColor: colors.line },
+  nextUpPillDot: { width: 6, height: 6, borderRadius: 3 },
+  nextUpPillText: { fontSize: 11, fontFamily: fonts.extraBold, letterSpacing: 0.2 },
+  nextUpMoreTag: { color: colors.muted2, fontSize: 11.5, fontFamily: fonts.medium, fontVariant: ['tabular-nums'] },
+  nextUpMainRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  nextUpEmblem: {
+    width: 56, height: 56, borderRadius: 16, overflow: 'hidden', flexShrink: 0,
+    borderWidth: 1, borderColor: 'rgba(245,198,66,0.22)', backgroundColor: '#12352b',
+    shadowColor: '#000000', shadowOpacity: 0.25, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 3,
   },
-  nextUpCtaText: { color: '#181715', fontSize: 13, fontFamily: fonts.extraBold },
+  nextUpEmblemFill: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  nextUpEmblemHighlight: {
+    position: 'absolute', left: 0, right: 0, top: 0, height: 1,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+  },
+  nextUpTextCol: { flex: 1, minWidth: 0 },
+  nextUpTitle: { color: colors.ink, fontSize: 17, fontFamily: fonts.extraBold, letterSpacing: -0.2, lineHeight: 22 },
+  nextUpDetail: { color: colors.muted, fontSize: 12.5, fontFamily: fonts.medium, lineHeight: 18, marginTop: 4 },
+  nextUpCtaOuter: { borderRadius: 12, backgroundColor: colors.goldEdge, paddingBottom: 4 },
+  nextUpCtaFace: {
+    minHeight: 46, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    paddingHorizontal: 18,
+  },
+  nextUpCtaText: { color: '#181715', fontSize: 14, fontFamily: fonts.extraBold, letterSpacing: 0.2 },
 
   seekNotice: {
     flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12,
