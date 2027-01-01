@@ -701,8 +701,8 @@ export function PlayScreen({ navigation, route }: Props) {
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={styles.featureSeatTitle}>Tournaments</Text>
                   <Text numberOfLines={1} style={styles.featureSeatSub}>
-                    {nextUp?.tournamentName
-                      ? `${nextUpConcluded ? (nextUp.eyebrow ?? 'Final standings') : 'Next up'} · ${nextUp.tournamentName}`
+                    {nextUp?.tournamentName && !nextUpConcluded
+                      ? `Next up · ${nextUp.tournamentName}`
                       : 'Club nights, Swiss events & live rooms'}
                   </Text>
                 </View>
