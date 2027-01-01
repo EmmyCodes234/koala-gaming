@@ -12,6 +12,11 @@ import { colors, fonts } from '@/theme/tokens';
 import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 import { AppHeader } from '@/components/AppHeader';
 import { TrophyTileIcon, ArrowRightIcon, XIcon } from '@/components/TileIcons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { BadgeArt } from '@/components/BadgeArt';
+import { KoalaButton } from '@/components/KoalaButton';
+import { TournamentSpotlightCard } from '@/components/TournamentSpotlightCard';
+import { openTournamentHref } from '@/lib/tournamentLinks';
 import { playSound } from '@/lib/sounds';
 import { saveAndShareTextFile } from '@/lib/shareFile';
 import {
@@ -168,57 +173,93 @@ export function TournamentsScreen({ navigation, route }: Props) {
     const pct = hasCap ? Math.min(100, Math.round((playerCount / t.capacity) * 100)) : 0;
     const summary = formatTournamentSummaryLine(t);
     const pool = t.prizes ? prizePoolForPlayers(t.prizes, playerCount) : null;
+    const emblemColors: readonly [string, string] = isLive
+      ? ['#2f604d', '#18392d']
+      : isOpen
+        ? ['#4a3a17', '#2f2510']
+        : ['#31353d', '#22252b'];
     return (
       <Pressable
         key={t.id}
         style={({ pressed }) => [styles.eventCard, pressed && styles.eventCardPressed]}
         onPress={() => navigation.navigate('TournamentDetail', { slug: t.slug })}
       >
-        <View style={styles.eventTopRow}>
-          <View style={[
-            styles.statePill,
-            isLive ? styles.statePillLive : isOpen ? styles.statePillOpen : styles.statePillMuted,
-          ]}>
-            {isLive ? <View style={styles.stateDot} /> : null}
-            <Text style={[
-              styles.statePillText,
-              isLive ? styles.statePillTextLive : isOpen ? styles.statePillTextOpen : styles.statePillTextMuted,
+        <LinearGradient
+          colors={[colors.surface2, colors.surface] as unknown as [string, string]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.eventCardInner}
+        >
+          <View style={styles.eventTopRow}>
+            <View style={[
+              styles.statePill,
+              isLive ? styles.statePillLive : isOpen ? styles.statePillOpen : styles.statePillMuted,
             ]}>
-              {stateWord}
-            </Text>
-          </View>
-          <View style={styles.lexBadge}>
-            <Text style={styles.lexBadgeText}>{t.rules.dictionary === 'NWL23' ? 'NWL23' : 'CSW24'}</Text>
-          </View>
-          <View style={{ flex: 1 }} />
-          <ArrowRightIcon size={15} color={colors.muted2} />
-        </View>
-        <Text numberOfLines={2} style={styles.eventName}>{t.name}</Text>
-        <Text numberOfLines={1} style={styles.eventSub}>
-          {relativeStartLabel(t.startsAt, t.status)} · {summary}
-        </Text>
-        <View style={styles.eventBottomRow}>
-          <View style={styles.capacityRow}>
-            {hasCap ? (
-              <View style={styles.capacityTrack}>
-                <View style={[styles.capacityFill, { width: `${pct}%`, backgroundColor: full ? colors.emerald : colors.gold }]} />
-              </View>
-            ) : null}
-            <Text style={styles.capacityText}>
-              {hasCap ? `${playerCount}/${t.capacity}${full ? ' · Full' : ' players'}` : `${playerCount} player${playerCount === 1 ? '' : 's'}`}
-            </Text>
-          </View>
-          {t.rules.vegasScoring ? (
-            <View style={styles.vegasPill}><Text style={styles.vegasPillText}>VEGAS SCORING</Text></View>
-          ) : null}
-          {pool !== null && t.prizes ? (
-            <View style={styles.prizePill}>
-              <Text style={styles.prizePillText}>
-                {fmtNgn(pool)}{t.prizes.perPlayerAmountNgn > 0 && playerCount < t.capacity ? '+' : ''} prize pool
+              {isLive ? <View style={styles.stateDot} /> : null}
+              <Text style={[
+                styles.statePillText,
+                isLive ? styles.statePillTextLive : isOpen ? styles.statePillTextOpen : styles.statePillTextMuted,
+              ]}>
+                {stateWord}
               </Text>
             </View>
-          ) : null}
-        </View>
+            <View style={styles.eventTopRight}>
+              <View style={styles.lexBadge}>
+                <Text style={styles.lexBadgeText}>{t.rules.dictionary === 'NWL23' ? 'NWL23' : 'CSW24'}</Text>
+              </View>
+              <View style={styles.eventArrowCircle}>
+                <ArrowRightIcon size={14} color={colors.ink2} />
+              </View>
+            </View>
+          </View>
+
+          <View style={styles.eventMainRow}>
+            <View style={styles.eventEmblem}>
+              <LinearGradient
+                colors={emblemColors}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.eventEmblemFill}
+              >
+                <View style={styles.eventEmblemHighlight} />
+                <TrophyTileIcon
+                  size={22}
+                  color={isLive ? colors.emeraldInk : isOpen ? '#f5c642' : colors.ink3}
+                />
+              </LinearGradient>
+            </View>
+            <View style={styles.eventTextCol}>
+              <Text numberOfLines={2} style={styles.eventName}>{t.name}</Text>
+              <Text numberOfLines={2} style={styles.eventSub}>
+                <Text style={styles.eventStart}>{relativeStartLabel(t.startsAt, t.status)}</Text>
+                {' · '}{summary}
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.eventBottomRow}>
+            <View style={styles.capacityRow}>
+              {hasCap ? (
+                <View style={styles.capacityTrack}>
+                  <View style={[styles.capacityFill, { width: `${pct}%`, backgroundColor: full ? colors.emerald : colors.gold }]} />
+                </View>
+              ) : null}
+              <Text style={styles.capacityText}>
+                {hasCap ? `${playerCount}/${t.capacity}${full ? ' · Full' : ' players'}` : `${playerCount} player${playerCount === 1 ? '' : 's'}`}
+              </Text>
+            </View>
+            {t.rules.vegasScoring ? (
+              <View style={styles.vegasPill}><Text style={styles.vegasPillText}>VEGAS SCORING</Text></View>
+            ) : null}
+            {pool !== null && t.prizes ? (
+              <View style={styles.prizePill}>
+                <Text style={styles.prizePillText}>
+                  {fmtNgn(pool)}{t.prizes.perPlayerAmountNgn > 0 && playerCount < t.capacity ? '+' : ''} prize pool
+                </Text>
+              </View>
+            ) : null}
+          </View>
+        </LinearGradient>
       </Pressable>
     );
   };
@@ -232,48 +273,38 @@ export function TournamentsScreen({ navigation, route }: Props) {
             <Text style={styles.backLink}>← Back</Text>
           </Pressable>
 
-          <View style={styles.headerBlock}>
+          <View style={styles.heroRow}>
+            <View style={styles.heroEmblem}>
+              <LinearGradient
+                colors={['#2f604d', '#18392d'] as const}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.heroEmblemFill}
+              >
+                <View style={styles.heroEmblemHighlight} />
+                <TrophyTileIcon size={26} color="#f5c642" />
+              </LinearGradient>
+            </View>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <View style={styles.heroPill}><Text style={styles.heroPillText}>Clubroom tournaments</Text></View>
-              <Text style={styles.pageTitle}>Find your next game.</Text>
+              <Text style={styles.pageTitle}>Tournaments</Text>
               <Text style={styles.pageSub}>
-                Rated Swiss nights, weekend arenas and live rooms. Pick one, check in, take your seat.
+                Discover club nights, Swiss events, and live rooms. Pick one, check in, take your seat.
               </Text>
             </View>
-            <Pressable
-              style={({ pressed }) => [styles.startEventBtn, pressed && styles.btnPressed2]}
-              onPress={openCreate}
-            >
-              <Text style={styles.startEventBtnText}>Start an event</Text>
-            </Pressable>
+          </View>
+
+          <View style={styles.startBtnWrap}>
+            <KoalaButton label="Start an event" onPress={openCreate} />
           </View>
 
           {nextUp ? (
-            <Pressable
-              style={styles.nextUpCard}
+            <TournamentSpotlightCard
+              item={nextUp}
               onPress={() => {
-                const m = /\/tournaments\/([^/?#]+)/.exec(nextUp.href);
-                if (m) navigation.navigate('TournamentDetail', { slug: decodeURIComponent(m[1]) });
-                else if (clubPrefill) setCreateOpen(true);
+                if (!openTournamentHref(navigation as any, nextUp.href) && clubPrefill) setCreateOpen(true);
               }}
-            >
-              <View style={styles.nextUpIconBox}>
-                <TrophyTileIcon size={18} color="#f5c642" />
-              </View>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <View style={styles.nextUpEyebrowRow}>
-                  <View style={[styles.nextUpDot, { backgroundColor: nextUp.urgency >= 90 ? '#4ee2a4' : '#f5c642' }]} />
-                  <Text style={styles.nextUpEyebrow}>
-                    {nextUp.eyebrow ?? (nextUp.urgency >= 95 ? 'Live now' : nextUp.urgency >= 90 ? 'Your move' : nextUp.urgency >= 70 ? 'Result filed' : nextUp.urgency >= 60 ? 'Round in progress' : nextUp.urgency >= 40 ? "You're entered" : 'Update')}
-                  </Text>
-                </View>
-                <Text style={styles.nextUpLine}>{nextUp.line}</Text>
-                {nextUp.moreCount > 0 ? (
-                  <Text style={styles.nextUpMore}>{nextUp.moreCount} more event{nextUp.moreCount === 1 ? '' : 's'}</Text>
-                ) : null}
-              </View>
-              <View style={styles.nextUpCta}><Text style={styles.nextUpCtaText}>{nextUp.ctaLabel}</Text></View>
-            </Pressable>
+              style={{ marginBottom: 20 }}
+            />
           ) : null}
 
           {createOpen ? (
@@ -305,14 +336,33 @@ export function TournamentsScreen({ navigation, route }: Props) {
           </View>
 
           {loading && !data ? (
-            <View style={styles.loadingPanel}><Text style={styles.loadingText}>Loading noticeboard…</Text></View>
+            <View style={{ gap: 12, marginBottom: 24 }}>
+              {[0, 1, 2].map((i) => (
+                <View key={i} style={styles.skeletonCard}>
+                  <View style={styles.skeletonTopRow}>
+                    <View style={styles.skeletonPill} />
+                    <View style={styles.skeletonPillSmall} />
+                  </View>
+                  <View style={styles.skeletonMainRow}>
+                    <View style={styles.skeletonEmblem} />
+                    <View style={{ flex: 1, gap: 8 }}>
+                      <View style={styles.skeletonTitle} />
+                      <View style={styles.skeletonLine} />
+                    </View>
+                  </View>
+                  <View style={styles.skeletonFooter} />
+                </View>
+              ))}
+            </View>
           ) : (
             <View style={styles.sectionsStack}>
               {data && data.yourEvents.length > 0 ? (
                 <View>
                   <View style={styles.sectionHead}>
                     <Text style={styles.sectionTitle}>Your events</Text>
-                    <Text style={styles.sectionCount}>{data.yourEvents.length}</Text>
+                    <View style={styles.sectionCountPill}>
+                      <Text style={styles.sectionCount}>{data.yourEvents.length}</Text>
+                    </View>
                   </View>
                   <View style={{ gap: 12 }}>
                     {data.yourEvents.map(eventCard)}
@@ -322,8 +372,9 @@ export function TournamentsScreen({ navigation, route }: Props) {
 
               {sections.length === 0 ? (
                 <View style={styles.emptyPanel}>
+                  <BadgeArt badgeId="first_win" size={72} />
                   <Text style={styles.emptyTitle}>Nothing matches those filters.</Text>
-                  <Text style={styles.emptySub}>Try a wider view, or start your own event.</Text>
+                  <Text style={styles.emptySub}>Try a wider view, or start your own event for your club night.</Text>
                   <View style={styles.emptyBtns}>
                     <Pressable
                       style={styles.clearFiltersBtn}
@@ -344,7 +395,9 @@ export function TournamentsScreen({ navigation, route }: Props) {
                   <View key={section.title}>
                     <View style={styles.sectionHead}>
                       <Text style={styles.sectionTitle}>{section.title}</Text>
-                      <Text style={styles.sectionCount}>{section.items.length}</Text>
+                      <View style={styles.sectionCountPill}>
+                        <Text style={styles.sectionCount}>{section.items.length}</Text>
+                      </View>
                     </View>
                     <View style={{ gap: 12 }}>
                       {section.items.map(eventCard)}
@@ -358,10 +411,24 @@ export function TournamentsScreen({ navigation, route }: Props) {
           {/* Sidebar blocks (stacked on mobile like web below lg) */}
           <View style={styles.sideStack}>
             <View style={styles.hostCard}>
-              <Text style={styles.hostTitle}>Host a club night</Text>
-              <Text style={styles.hostSub}>
-                Swiss or round-robin, online or in person. Live wait rooms, director tools and TSH/TOU exports come with it.
-              </Text>
+              <View style={styles.hostHead}>
+                <View style={styles.hostEmblem}>
+                  <LinearGradient
+                    colors={['#2f604d', '#18392d'] as const}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.hostEmblemFill}
+                  >
+                    <TrophyTileIcon size={22} color="#f5c642" />
+                  </LinearGradient>
+                </View>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={styles.hostTitle}>Host a club night</Text>
+                  <Text style={styles.hostSub}>
+                    Swiss or round-robin, online or in person. Live wait rooms, director tools and TSH/TOU exports come with it.
+                  </Text>
+                </View>
+              </View>
               <Pressable
                 style={({ pressed }) => [styles.hostBtn, pressed && styles.btnPressed2]}
                 onPress={() => {
@@ -922,15 +989,21 @@ function makeStyles(colors: ThemeColors) {
   btnPressed2: { transform: [{ translateY: 2 }], borderBottomWidth: 2 },
   btnBusy: { opacity: 0.5 },
 
-  backRow: { alignSelf: 'flex-start', marginBottom: 8, minHeight: 32, justifyContent: 'center' },
-  backLink: { color: colors.muted, fontSize: 12, fontFamily: fonts.bold },
-  headerBlock: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, marginBottom: 24 },
-  heroPill: { alignSelf: 'flex-start', borderRadius: 999, backgroundColor: colors.gold, paddingHorizontal: 12, paddingVertical: 4 },
-  heroPillText: { color: '#201806', fontSize: 11, fontFamily: fonts.extraBold, letterSpacing: 0.9, textTransform: 'uppercase' },
-  pageTitle: { color: colors.ink, fontSize: 32, fontFamily: fonts.extraBold, letterSpacing: -0.6, lineHeight: 34, marginTop: 12 },
-  pageSub: { color: colors.muted, fontSize: 14, fontFamily: fonts.regular, lineHeight: 21, marginTop: 8, maxWidth: 520 },
+  backRow: { alignSelf: 'flex-start', marginBottom: 10, minHeight: 32, justifyContent: 'center' },
+  backLink: { color: colors.muted, fontSize: 13, fontFamily: fonts.bold },
+  heroRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 },
+  heroEmblem: {
+    width: 52, height: 52, borderRadius: 15, overflow: 'hidden', flexShrink: 0,
+    borderWidth: 1, borderColor: 'rgba(245,198,66,0.22)', backgroundColor: '#12352b',
+    shadowColor: '#000000', shadowOpacity: 0.25, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 3,
+  },
+  heroEmblemFill: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  heroEmblemHighlight: { position: 'absolute', left: 0, right: 0, top: 0, height: 1, backgroundColor: 'rgba(255,255,255,0.18)' },
+  pageTitle: { color: colors.ink, fontSize: 30, fontFamily: fonts.extraBold, letterSpacing: -0.7, lineHeight: 34 },
+  pageSub: { color: colors.muted, fontSize: 13, fontFamily: fonts.regular, lineHeight: 19, marginTop: 3, maxWidth: 520 },
+  startBtnWrap: { marginBottom: 20 },
   startEventBtn: {
-    minHeight: 44, borderRadius: 12, backgroundColor: colors.gold, paddingHorizontal: 20,
+    width: '100%', minHeight: 46, borderRadius: 12, backgroundColor: colors.gold, paddingHorizontal: 20,
     borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.45)', borderBottomWidth: 4, borderBottomColor: colors.goldEdge,
     alignItems: 'center', justifyContent: 'center',
   },
@@ -957,87 +1030,132 @@ function makeStyles(colors: ThemeColors) {
   nextUpCtaText: { color: '#181715', fontSize: 13, fontFamily: fonts.extraBold },
 
   filtersCard: {
-    flexDirection: 'row', flexWrap: 'wrap', gap: 8, borderRadius: 14, borderWidth: 1, borderColor: colors.line,
-    backgroundColor: colors.surface, padding: 8, marginBottom: 20,
+    flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginBottom: 20,
   },
-  segGroup: { flexDirection: 'row', borderRadius: 11, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.rail, padding: 4 },
-  segCell: { minHeight: 40, borderRadius: 8, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
-  segCellActive: { backgroundColor: colors.wash },
-  segText: { fontSize: 12.5, fontFamily: fonts.bold },
+  segGroup: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  segCell: {
+    minHeight: 36, borderRadius: 999, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.rail,
+    paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center',
+  },
+  segCellActive: { backgroundColor: colors.surface3, borderColor: colors.lineStrong },
+  segText: { fontSize: 12, fontFamily: fonts.bold },
   segTextActive: { color: colors.ink },
   segTextMuted: { color: colors.muted },
-  openNowBtn: { minHeight: 40, borderRadius: 11, borderWidth: 1, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
-  openNowBtnActive: { borderColor: 'transparent', backgroundColor: colors.wash },
+  openNowBtn: { minHeight: 36, borderRadius: 999, borderWidth: 1, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
+  openNowBtnActive: { borderColor: colors.lineStrong, backgroundColor: colors.surface3 },
   openNowBtnIdle: { borderColor: colors.line, backgroundColor: colors.rail },
-  openNowText: { fontSize: 12.5, fontFamily: fonts.bold },
+  openNowText: { fontSize: 12, fontFamily: fonts.bold },
   openNowTextActive: { color: colors.ink },
   openNowTextMuted: { color: colors.muted },
 
-  loadingPanel: { borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, padding: 24 },
+  loadingPanel: { borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, padding: 24 },
   loadingText: { color: colors.muted, fontSize: 13, fontFamily: fonts.regular },
-  sectionsStack: { gap: 24 },
-  sectionHead: { flexDirection: 'row', alignItems: 'baseline', gap: 8, marginBottom: 10 },
-  sectionTitle: { color: colors.ink, fontSize: 13, fontFamily: fonts.bold },
-  sectionCount: { color: colors.muted2, fontSize: 11, fontFamily: fonts.medium, fontVariant: ['tabular-nums'] },
-  emptyPanel: { borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, padding: 32, alignItems: 'center' },
-  emptyTitle: { color: colors.ink, fontSize: 14, fontFamily: fonts.bold, textAlign: 'center' },
-  emptySub: { color: colors.muted, fontSize: 12.5, fontFamily: fonts.regular, marginTop: 4, textAlign: 'center' },
-  emptyBtns: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 16 },
+  skeletonCard: {
+    borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, padding: 16, gap: 14,
+  },
+  skeletonTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  skeletonPill: { width: 86, height: 22, borderRadius: 999, backgroundColor: colors.surface3 },
+  skeletonPillSmall: { width: 50, height: 22, borderRadius: 7, backgroundColor: colors.rail },
+  skeletonMainRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  skeletonEmblem: { width: 46, height: 46, borderRadius: 13, backgroundColor: colors.surface3 },
+  skeletonTitle: { width: '62%', height: 14, borderRadius: 6, backgroundColor: colors.surface3 },
+  skeletonLine: { width: '84%', height: 11, borderRadius: 6, backgroundColor: colors.rail },
+  skeletonFooter: { width: '100%', height: 8, borderRadius: 4, backgroundColor: colors.rail },
+
+  sectionsStack: { gap: 26 },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, paddingHorizontal: 2 },
+  sectionTitle: { color: colors.ink, fontSize: 18, fontFamily: fonts.bold, letterSpacing: -0.3 },
+  sectionCountPill: { borderRadius: 999, backgroundColor: colors.wash, paddingHorizontal: 8, paddingVertical: 2 },
+  sectionCount: { color: colors.muted2, fontSize: 11, fontFamily: fonts.bold, fontVariant: ['tabular-nums'] },
+  emptyPanel: { borderRadius: 18, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface, padding: 28, alignItems: 'center' },
+  emptyTitle: { color: colors.ink, fontSize: 16, fontFamily: fonts.extraBold, textAlign: 'center', marginTop: 14 },
+  emptySub: { color: colors.muted, fontSize: 12.5, fontFamily: fonts.regular, lineHeight: 18, marginTop: 6, textAlign: 'center', maxWidth: 300 },
+  emptyBtns: { width: '100%', gap: 8, marginTop: 18 },
   clearFiltersBtn: {
-    minHeight: 44, borderRadius: 10, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface,
-    paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center',
+    width: '100%', minHeight: 44, borderRadius: 12, backgroundColor: colors.surface3,
+    borderBottomWidth: 3, borderBottomColor: colors.surface4, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center',
   },
   clearFiltersText: { color: colors.ink, fontSize: 13, fontFamily: fonts.bold },
 
   eventCard: {
-    borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, padding: 16,
+    borderRadius: 18, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface, overflow: 'hidden',
+    shadowColor: '#000000', shadowOpacity: 0.24, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 4,
   },
-  eventCardPressed: { borderColor: 'rgba(245,184,0,0.6)' },
-  eventTopRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  statePill: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
-  statePillLive: { backgroundColor: 'rgba(34,153,104,0.15)' },
-  statePillOpen: { backgroundColor: 'rgba(245,184,0,0.15)' },
-  statePillMuted: { backgroundColor: colors.wash },
+  eventCardPressed: { transform: [{ translateY: 1 }], opacity: 0.96 },
+  eventCardInner: { padding: 16, gap: 14 },
+  eventTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  eventTopRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  eventArrowCircle: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.wash, alignItems: 'center', justifyContent: 'center' },
+  statePill: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, borderWidth: 1, paddingHorizontal: 9, paddingVertical: 4 },
+  statePillLive: { backgroundColor: 'rgba(34,153,104,0.14)', borderColor: 'rgba(34,153,104,0.36)' },
+  statePillOpen: { backgroundColor: 'rgba(245,184,0,0.11)', borderColor: 'rgba(245,184,0,0.32)' },
+  statePillMuted: { backgroundColor: colors.wash, borderColor: colors.line },
   stateDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.emerald },
-  statePillText: { fontSize: 11, fontFamily: fonts.extraBold },
+  statePillText: { fontSize: 11, fontFamily: fonts.extraBold, letterSpacing: 0.2 },
   statePillTextLive: { color: colors.emeraldInk },
   statePillTextOpen: { color: colors.goldInk },
   statePillTextMuted: { color: colors.muted },
-  lexBadge: { borderRadius: 5, backgroundColor: colors.wash, paddingHorizontal: 6, paddingVertical: 2 },
+  lexBadge: { borderRadius: 6, backgroundColor: colors.wash, paddingHorizontal: 7, paddingVertical: 3 },
   lexBadgeText: { color: colors.ink3, fontSize: 10.5, fontFamily: fonts.bold },
-  eventName: { color: colors.ink, fontSize: 17, fontFamily: fonts.extraBold, lineHeight: 23, marginTop: 10 },
-  eventSub: { color: colors.muted, fontSize: 12.5, fontFamily: fonts.regular, marginTop: 4 },
-  eventBottomRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 14 },
-  capacityRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minWidth: 150 },
-  capacityTrack: { width: 96, height: 6, borderRadius: 3, backgroundColor: colors.rail, overflow: 'hidden' },
+  eventMainRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  eventEmblem: {
+    width: 46, height: 46, borderRadius: 13, overflow: 'hidden', flexShrink: 0,
+    borderWidth: 1, borderColor: colors.line, backgroundColor: '#22252b',
+  },
+  eventEmblemFill: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  eventEmblemHighlight: { position: 'absolute', left: 0, right: 0, top: 0, height: 1, backgroundColor: 'rgba(255,255,255,0.16)' },
+  eventTextCol: { flex: 1, minWidth: 0 },
+  eventName: { color: colors.ink, fontSize: 16, fontFamily: fonts.extraBold, lineHeight: 21, letterSpacing: -0.2 },
+  eventSub: { color: colors.muted, fontSize: 12, fontFamily: fonts.medium, lineHeight: 17, marginTop: 4 },
+  eventStart: { color: colors.ink2, fontFamily: fonts.bold },
+  eventBottomRow: {
+    flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8,
+    borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 12,
+  },
+  capacityRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minWidth: 140 },
+  capacityTrack: { width: 82, height: 6, borderRadius: 3, backgroundColor: colors.rail, overflow: 'hidden' },
   capacityFill: { height: '100%', borderRadius: 3 },
   capacityText: { color: colors.muted, fontSize: 11.5, fontFamily: fonts.medium, fontVariant: ['tabular-nums'] },
-  vegasPill: { borderRadius: 999, backgroundColor: '#F1D100', paddingHorizontal: 10, paddingVertical: 4 },
-  vegasPillText: { color: '#000000', fontSize: 11, fontFamily: fonts.extraBold },
+  vegasPill: {
+    borderRadius: 999, borderWidth: 1, borderColor: 'rgba(241,209,0,0.35)',
+    backgroundColor: 'rgba(241,209,0,0.12)', paddingHorizontal: 9, paddingVertical: 4,
+  },
+  vegasPillText: { color: colors.goldInk, fontSize: 10.5, fontFamily: fonts.extraBold },
   prizePill: {
-    borderRadius: 999, borderWidth: 1, borderColor: 'rgba(245,184,0,0.5)',
-    backgroundColor: 'rgba(245,184,0,0.1)', paddingHorizontal: 10, paddingVertical: 4,
+    borderRadius: 999, borderWidth: 1, borderColor: 'rgba(245,184,0,0.45)',
+    backgroundColor: 'rgba(245,184,0,0.1)', paddingHorizontal: 9, paddingVertical: 4,
   },
-  prizePillText: { color: colors.goldInk, fontSize: 11.5, fontFamily: fonts.extraBold, fontVariant: ['tabular-nums'] },
+  prizePillText: { color: colors.goldInk, fontSize: 11, fontFamily: fonts.extraBold, fontVariant: ['tabular-nums'] },
 
-  sideStack: { gap: 16, marginTop: 24 },
-  hostCard: { borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', backgroundColor: '#12352b', padding: 20, overflow: 'hidden' },
-  hostTitle: { color: '#f5f3ee', fontSize: 22, fontFamily: fonts.bold, letterSpacing: -0.4, lineHeight: 26 },
-  hostSub: { color: 'rgba(216,211,200,0.85)', fontSize: 12.5, fontFamily: fonts.regular, lineHeight: 19, marginTop: 8 },
+  sideStack: { gap: 16, marginTop: 26 },
+  hostCard: {
+    borderRadius: 18, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface, padding: 16,
+    shadowColor: '#000000', shadowOpacity: 0.22, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 4,
+  },
+  hostHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  hostEmblem: {
+    width: 44, height: 44, borderRadius: 12, overflow: 'hidden', flexShrink: 0,
+    borderWidth: 1, borderColor: 'rgba(245,198,66,0.22)', backgroundColor: '#12352b',
+  },
+  hostEmblemFill: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  hostTitle: { color: colors.ink, fontSize: 17, fontFamily: fonts.extraBold, letterSpacing: -0.2, lineHeight: 22 },
+  hostSub: { color: colors.muted, fontSize: 12.5, fontFamily: fonts.regular, lineHeight: 18, marginTop: 3 },
   hostBtn: {
-    marginTop: 16, minHeight: 44, width: '100%', borderRadius: 10, backgroundColor: colors.gold,
-    borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.45)', borderBottomWidth: 4, borderBottomColor: colors.goldEdge,
-    alignItems: 'center', justifyContent: 'center', paddingVertical: 10,
+    marginTop: 14, minHeight: 44, width: '100%', borderRadius: 12, backgroundColor: colors.surface3,
+    borderBottomWidth: 4, borderBottomColor: colors.surface4, alignItems: 'center', justifyContent: 'center', paddingVertical: 10,
   },
-  hostBtnText: { color: '#181715', fontSize: 13, fontFamily: fonts.extraBold },
-  recordsPanel: { borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, padding: 16 },
-  recordsTitle: { color: colors.ink, fontSize: 12.5, fontFamily: fonts.bold },
-  recordsSub: { color: colors.muted, fontSize: 12, fontFamily: fonts.regular, lineHeight: 17, marginTop: 4 },
+  hostBtnText: { color: colors.ink, fontSize: 13.5, fontFamily: fonts.bold },
+  recordsPanel: {
+    borderRadius: 18, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface, padding: 16,
+    shadowColor: '#000000', shadowOpacity: 0.18, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 3,
+  },
+  recordsTitle: { color: colors.ink, fontSize: 15, fontFamily: fonts.extraBold },
+  recordsSub: { color: colors.muted, fontSize: 12.5, fontFamily: fonts.regular, lineHeight: 18, marginTop: 4 },
   recordsBtn: {
-    marginTop: 12, alignSelf: 'flex-start', minHeight: 36, borderRadius: 9, backgroundColor: colors.wash,
-    paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center',
+    marginTop: 12, minHeight: 40, borderRadius: 10, backgroundColor: colors.surface3, borderBottomWidth: 3, borderBottomColor: colors.surface4,
+    paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center',
   },
-  recordsBtnText: { color: colors.ink, fontSize: 12, fontFamily: fonts.bold },
+  recordsBtnText: { color: colors.ink, fontSize: 12.5, fontFamily: fonts.bold },
 
   // Create sheet
   sheetCard: { marginBottom: 28, borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, overflow: 'hidden' },

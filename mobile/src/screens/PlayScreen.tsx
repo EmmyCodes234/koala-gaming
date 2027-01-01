@@ -19,8 +19,9 @@ import { PlayerFlair } from '@/components/PlayerFlair';
 import { BadgeArt } from '@/components/BadgeArt';
 import { HandshakeArt } from '@/components/UiIcons';
 import { KoalaButton } from '@/components/KoalaButton';
-import { TrophyTileIcon, ClockTileIcon, XIcon, ArrowRightIcon } from '@/components/TileIcons';
-import { LinearGradient } from 'expo-linear-gradient';
+import { TrophyTileIcon, ClockTileIcon, XIcon } from '@/components/TileIcons';
+import { TournamentSpotlightCard } from '@/components/TournamentSpotlightCard';
+import { openTournamentHref } from '@/lib/tournamentLinks';
 import { SeekSheet, type SeekAudience, type VegasTermsInput } from '@/components/SeekSheet';
 import {
   formatChallengeRuleShort, getEloDelta, DEFAULT_RATING, CHALLENGE_RULES, type ChallengeRuleId,
@@ -476,21 +477,9 @@ export function PlayScreen({ navigation, route }: Props) {
     return extraPlayers.filter((p) => !ids.has(p.id));
   }, [extraPlayers, players]);
 
-  const nextUpEyebrow = nextUp
-    ? (nextUp.eyebrow ?? (nextUp.urgency >= 95 ? 'Live now'
-      : nextUp.urgency >= 90 ? 'Your move'
-      : nextUp.urgency >= 70 ? 'Result filed'
-      : nextUp.urgency >= 60 ? 'Round in progress'
-      : nextUp.urgency >= 40 ? "You're entered" : 'Update'))
-    : '';
-
   function openNextUp() {
     if (!nextUp) return;
-    const t = /\/tournaments\/([^/?#]+)/.exec(nextUp.href);
-    if (t) { navigation.navigate('TournamentDetail', { slug: decodeURIComponent(t[1]) }); return; }
-    const g = /\/game\/([^/?#]+)/.exec(nextUp.href);
-    if (g) { navigation.navigate('Game', { gameId: decodeURIComponent(g[1]) }); return; }
-    navigation.navigate('Tournaments');
+    if (!openTournamentHref(navigation as any, nextUp.href)) navigation.navigate('Tournaments');
   }
 
   const rosterRow = (p: Player) => {
@@ -631,91 +620,13 @@ export function PlayScreen({ navigation, route }: Props) {
           ) : null}
 
           {user && nextUp ? (
-            <View style={styles.nextUpSection}>
-              <View style={styles.nextUpSectionHead}>
-                <Text style={styles.nextUpSectionTitle}>Tournaments</Text>
-                <Pressable onPress={() => navigation.navigate('Tournaments')} hitSlop={8} style={styles.nextUpAllLink}>
-                  <Text style={styles.nextUpAllText}>All events</Text>
-                  <ArrowRightIcon size={13} color={colors.muted} />
-                </Pressable>
-              </View>
-              <Pressable
-                onPress={openNextUp}
-                style={({ pressed }) => [styles.nextUpCard, pressed && styles.nextUpCardPressed]}
-                accessibilityRole="button"
-                accessibilityLabel={`${nextUpEyebrow}: ${nextUp.tournamentName || nextUp.line}. ${nextUp.ctaLabel}`}
-              >
-                <LinearGradient
-                  colors={[colors.surface2, colors.surface] as unknown as [string, string]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={styles.nextUpGradient}
-                >
-                  <View style={styles.nextUpTopRow}>
-                    <View style={[
-                      styles.nextUpPill,
-                      nextUp.urgency >= 90 ? styles.nextUpPillLive : nextUp.urgency >= 40 ? styles.nextUpPillWarm : styles.nextUpPillMuted,
-                    ]}>
-                      <View style={[
-                        styles.nextUpPillDot,
-                        { backgroundColor: nextUp.urgency >= 90 ? colors.emeraldInk : nextUp.urgency >= 40 ? colors.goldInk : colors.muted },
-                      ]} />
-                      <Text style={[
-                        styles.nextUpPillText,
-                        { color: nextUp.urgency >= 90 ? colors.emeraldInk : nextUp.urgency >= 40 ? colors.goldInk : colors.ink2 },
-                      ]}>
-                        {nextUpEyebrow}
-                      </Text>
-                    </View>
-                    {nextUp.moreCount > 0 ? (
-                      <Text style={styles.nextUpMoreTag}>
-                        +{nextUp.moreCount} more
-                      </Text>
-                    ) : null}
-                  </View>
-
-                  <View style={styles.nextUpMainRow}>
-                    <View style={styles.nextUpEmblem}>
-                      <LinearGradient
-                        colors={['#2f604d', '#18392d'] as const}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 1 }}
-                        style={styles.nextUpEmblemFill}
-                      >
-                        <View style={styles.nextUpEmblemHighlight} />
-                        <TrophyTileIcon size={28} color="#f5c642" />
-                      </LinearGradient>
-                    </View>
-                    <View style={styles.nextUpTextCol}>
-                      <Text numberOfLines={2} style={styles.nextUpTitle}>
-                        {nextUp.tournamentName || nextUp.line.split(' · ')[0]}
-                      </Text>
-                      {(() => {
-                        const name = nextUp.tournamentName || nextUp.line.split(' · ')[0];
-                        const detail = nextUp.line.startsWith(name)
-                          ? nextUp.line.slice(name.length).replace(/^\s*·\s*/, '').trim()
-                          : nextUp.line;
-                        return detail ? (
-                          <Text numberOfLines={2} style={styles.nextUpDetail}>{detail}</Text>
-                        ) : null;
-                      })()}
-                    </View>
-                  </View>
-
-                  <View style={styles.nextUpCtaOuter}>
-                    <LinearGradient
-                      colors={['#FFD83D', '#F5B800'] as const}
-                      start={{ x: 0, y: 0 }}
-                      end={{ x: 0, y: 1 }}
-                      style={styles.nextUpCtaFace}
-                    >
-                      <Text style={styles.nextUpCtaText}>{nextUp.ctaLabel}</Text>
-                      <ArrowRightIcon size={15} color="#181715" />
-                    </LinearGradient>
-                  </View>
-                </LinearGradient>
-              </Pressable>
-            </View>
+            <TournamentSpotlightCard
+              item={nextUp}
+              onPress={openNextUp}
+              sectionTitle="Tournaments"
+              sectionRightLabel="All events"
+              onSectionRight={() => navigation.navigate('Tournaments')}
+            />
           ) : null}
 
           <SantaStrip navigation={navigation} />
