@@ -431,13 +431,19 @@ export function PlayScreen({ navigation, route }: Props) {
 
   const rosterRow = (p: Player) => {
     const isSelf = user?.id === p.id;
+    const openProfile = () => {
+      if (isSelf) navigation.navigate('Profile');
+      else navigation.navigate('PublicProfile', { handle: p.handle });
+    };
     return (
       <View key={p.id} style={styles.rosterRow}>
         <View style={styles.rosterLeft}>
-          <PlayerAvatar src={p.avatarUrl} name={p.fullName} size={32} statusDot={p.online ? 'online' : null} />
+          <PlayerAvatar src={p.avatarUrl} name={p.fullName} size={32} statusDot={p.online ? 'online' : null} onPress={openProfile} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <View style={styles.rosterNameRow}>
-              <Text numberOfLines={1} style={styles.rosterHandle}>{isSelf ? 'You' : `@${p.handle}`}</Text>
+              <Pressable onPress={openProfile} hitSlop={6}>
+                <Text numberOfLines={1} style={styles.rosterHandle}>{isSelf ? 'You' : `@${p.handle}`}</Text>
+              </Pressable>
               {!isSelf ? <CountryFlag code={p.countryCode} size={13} /> : null}
               <Flair player={p} size={16} />
             </View>
@@ -700,10 +706,12 @@ export function PlayScreen({ navigation, route }: Props) {
                 return (
                   <View key={s.id} style={[styles.seekRow, i === orderedSeeks.length - 1 && styles.rowLast]}>
                     <View style={styles.seekLeft}>
-                      <PlayerAvatar src={s.avatarUrl} name={s.hostName} size={34} />
+                      <PlayerAvatar src={s.avatarUrl} name={s.hostName} size={34} onPress={() => navigation.navigate('PublicProfile', { handle: s.hostHandle })} />
                       <View style={{ flex: 1, minWidth: 0 }}>
                         <View style={styles.seekNameRow}>
-                          <Text numberOfLines={1} style={styles.seekHandle}>@{s.hostHandle}</Text>
+                          <Pressable onPress={() => navigation.navigate('PublicProfile', { handle: s.hostHandle })} hitSlop={6}>
+                            <Text numberOfLines={1} style={styles.seekHandle}>@{s.hostHandle}</Text>
+                          </Pressable>
                           <CountryFlag code={s.countryCode} size={12} />
                           <Text style={styles.seekRating}>· {s.rating}</Text>
                           {s.vegasScoring ? (
@@ -828,12 +836,14 @@ export function PlayScreen({ navigation, route }: Props) {
                           {grouped ? (
                             <View style={{ width: 30 }} />
                           ) : (
-                            <PlayerAvatar src={m.avatarUrl} name={m.sender} size={30} />
+                            <PlayerAvatar src={m.avatarUrl} name={m.sender} size={30} onPress={() => navigation.navigate('PublicProfile', { handle: m.handle })} />
                           )}
                           <View style={{ flex: 1, minWidth: 0 }}>
                             {!grouped ? (
                               <View style={styles.chatMetaRow}>
-                                <Text numberOfLines={2} style={styles.chatSender}>@{m.handle}</Text>
+                                <Pressable onPress={() => navigation.navigate('PublicProfile', { handle: m.handle })} hitSlop={6}>
+                                  <Text numberOfLines={2} style={styles.chatSender}>@{m.handle}</Text>
+                                </Pressable>
                                 <CountryFlag code={m.countryCode} size={12} />
                                 <Flair player={m} size={15} />
                                 <Text style={styles.chatTime}>{m.time}</Text>

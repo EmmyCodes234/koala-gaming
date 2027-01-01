@@ -301,9 +301,11 @@ export function WatchGameScreen({ navigation, route }: Props) {
             return (
               <View key={seat} style={[styles.hudCard, isTurn ? styles.hudActive : styles.hudIdle]}>
                 <View style={styles.hudIdent}>
-                  {avatar ? <Image source={{ uri: avatar }} style={styles.hudAvatar} /> : <View style={[styles.hudAvatar, styles.hudAvatarFallback]}><Text style={styles.hudAvatarText}>{pl.name.slice(0, 1)}</Text></View>}
+                  <Pressable onPress={pl.botId ? undefined : () => navigation.navigate('PublicProfile', { handle: pl.handle })} disabled={!!pl.botId}>
+                    {avatar ? <Image source={{ uri: avatar }} style={styles.hudAvatar} /> : <View style={[styles.hudAvatar, styles.hudAvatarFallback]}><Text style={styles.hudAvatarText}>{pl.name.slice(0, 1)}</Text></View>}
+                  </Pressable>
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text numberOfLines={1} style={styles.hudName}>{pl.name}</Text>
+                    <Text numberOfLines={1} style={styles.hudName} onPress={pl.botId ? undefined : () => navigation.navigate('PublicProfile', { handle: pl.handle })}>{pl.name}</Text>
                     <Text style={styles.hudSub}>{label} · {pl.rating}{isTurn && pl.botId ? ' · thinking…' : ''}</Text>
                   </View>
                 </View>
@@ -369,7 +371,7 @@ export function WatchGameScreen({ navigation, route }: Props) {
           const canShowRacks = game.status === 'done' || prefs.showArenaRacks;
           return (
             <View key={pl.handle} style={styles.rackLine}>
-              <Text style={styles.rackLabel} numberOfLines={1}>{pl.name}</Text>
+              <Text style={styles.rackLabel} numberOfLines={1} onPress={pl.botId ? undefined : () => navigation.navigate('PublicProfile', { handle: pl.handle })}>{pl.name}</Text>
               <View style={styles.rackRow}>
                 {canShowRacks ? (
                   <>
@@ -427,7 +429,9 @@ export function WatchGameScreen({ navigation, route }: Props) {
                   const avatar = resolveAvatar(m.avatarUrl);
                   return (
                     <View key={`${m.turn}-${m.kind}-${idx}`} style={styles.moveRow}>
-                      {avatar ? <Image source={{ uri: avatar }} style={styles.moveAvatar} /> : <View style={[styles.moveAvatar, styles.moveAvatarFallback]}><Text style={styles.moveAvatarText}>{(m.playerName || '?').slice(0, 1)}</Text></View>}
+                      <Pressable onPress={() => { const h = seats[m.playerIndex]?.player.handle; if (h && !seats[m.playerIndex]?.player.botId) navigation.navigate('PublicProfile', { handle: h }); }}>
+                        {avatar ? <Image source={{ uri: avatar }} style={styles.moveAvatar} /> : <View style={[styles.moveAvatar, styles.moveAvatarFallback]}><Text style={styles.moveAvatarText}>{(m.playerName || '?').slice(0, 1)}</Text></View>}
+                      </Pressable>
                       <View style={styles.moveCoord}>
                         {m.kind === 'overtime' ? (
                           <Text style={[styles.moveCoordTop, { color: colors.crimsonInk }]}>{formatClock(m.clockSecAfter, game.overtimeMaxSec)}</Text>
@@ -474,12 +478,12 @@ export function WatchGameScreen({ navigation, route }: Props) {
                         {grouped ? (
                           <View style={{ width: 30 }} />
                         ) : (
-                          <PlayerAvatar src={c.avatarUrl} name={c.sender} size={30} />
+                          <PlayerAvatar src={c.avatarUrl} name={c.sender} size={30} onPress={() => navigation.navigate('PublicProfile', { handle: c.handle })} />
                         )}
                         <View style={{ flex: 1, minWidth: 0 }}>
                           {!grouped ? (
                             <View style={styles.chatHead}>
-                              <Text numberOfLines={1} style={styles.chatSender}>{c.sender}</Text>
+                              <Text numberOfLines={1} style={styles.chatSender} onPress={() => navigation.navigate('PublicProfile', { handle: c.handle })}>{c.sender}</Text>
                               <Text style={styles.chatTime}>{c.time}</Text>
                             </View>
                           ) : null}

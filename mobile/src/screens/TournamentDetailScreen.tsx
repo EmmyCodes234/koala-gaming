@@ -1352,10 +1352,10 @@ export function TournamentDetailScreen({ navigation, route }: Props) {
                                   : colors.muted2;
                             return (
                               <View key={e.id} style={styles.playerRow}>
-                                <PlayerAvatar src={e.avatarUrl} name={e.name} size={32} />
+                                <PlayerAvatar src={e.avatarUrl} name={e.name} size={32} onPress={e.userId && !e.userId.startsWith('walkin_') ? () => navigation.navigate('PublicProfile', { handle: e.handle }) : undefined} />
                                 <View style={{ flex: 1, minWidth: 0 }}>
                                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                                    <Text numberOfLines={2} style={styles.playerHandle}>{wrapHandle(`@${e.handle}`)}</Text>
+                                    <Text numberOfLines={2} style={styles.playerHandle} onPress={e.userId && !e.userId.startsWith('walkin_') ? () => navigation.navigate('PublicProfile', { handle: e.handle }) : undefined}>{wrapHandle(`@${e.handle}`)}</Text>
                                     {e.countryCode ? <CountryFlag code={e.countryCode} size={10} /> : null}
                                   </View>
                                   <Text style={styles.playerRating}>
@@ -1382,6 +1382,7 @@ export function TournamentDetailScreen({ navigation, route }: Props) {
                     canModerate={room.myRole === 'host' || room.myRole === 'director'}
                     onChanged={() => void load(true)}
                     onUnreadChange={setChatMentionCount}
+                    onOpenProfile={(handle) => navigation.navigate('PublicProfile', { handle })}
                   />
                 </View>
               ) : (

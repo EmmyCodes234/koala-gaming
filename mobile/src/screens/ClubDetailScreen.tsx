@@ -790,7 +790,7 @@ export function ClubDetailScreen({ navigation, route }: Props) {
                                 ) : null}
                                 <Text style={styles.annTitle}>{ann.title}</Text>
                               </View>
-                              <Text style={styles.annMeta}>@{ann.authorHandle} · {fmtDate(ann.createdAt)}</Text>
+                              <Text style={styles.annMeta} onPress={() => navigation.navigate('PublicProfile', { handle: ann.authorHandle })}>@{ann.authorHandle} · {fmtDate(ann.createdAt)}</Text>
                             </View>
                             {isDirector ? (
                               <View style={styles.annActions}>
@@ -851,9 +851,9 @@ export function ClubDetailScreen({ navigation, route }: Props) {
                     ) : (
                       messages.map((m) => (
                         <View key={m.id} style={styles.chatRow}>
-                          <PlayerAvatar src={m.avatarUrl} name={m.name} size={32} />
+                          <PlayerAvatar src={m.avatarUrl} name={m.name} size={32} onPress={() => navigation.navigate('PublicProfile', { handle: m.handle })} />
                           <View style={{ flex: 1, minWidth: 0 }}>
-                            <Text style={styles.chatSender}>
+                            <Text style={styles.chatSender} onPress={() => navigation.navigate('PublicProfile', { handle: m.handle })}>
                               @{m.handle} <Text style={styles.chatTime}>· {fmtTime(m.createdAt)}</Text>
                             </Text>
                             <Text style={styles.chatBody}>{m.body}</Text>
@@ -898,7 +898,7 @@ export function ClubDetailScreen({ navigation, route }: Props) {
                   ) : (
                     <View style={{ gap: 8, marginTop: 16 }}>
                       {activeMembers.map((m) => (
-                        <MemberRow key={m.id} member={m} canManage={isDirector} isOwner={isOwner} slug={slug} onDone={load} />
+                        <MemberRow key={m.id} member={m} canManage={isDirector} isOwner={isOwner} slug={slug} onDone={load} onOpenProfile={(h) => navigation.navigate('PublicProfile', { handle: h })} />
                       ))}
                     </View>
                   )}
@@ -910,7 +910,7 @@ export function ClubDetailScreen({ navigation, route }: Props) {
                       <Text style={styles.pendingHead}>Pending requests</Text>
                       <View style={{ gap: 8, marginTop: 12 }}>
                         {pendingMembers.map((m) => (
-                          <MemberRow key={m.id} member={m} canManage={isDirector} isOwner={isOwner} slug={slug} onDone={load} />
+                          <MemberRow key={m.id} member={m} canManage={isDirector} isOwner={isOwner} slug={slug} onDone={load} onOpenProfile={(h) => navigation.navigate('PublicProfile', { handle: h })} />
                         ))}
                       </View>
                     </View>
@@ -950,7 +950,7 @@ export function ClubDetailScreen({ navigation, route }: Props) {
   );
 }
 
-function MemberRow({ member, canManage, isOwner, slug, onDone }: { member: Member; canManage: boolean; isOwner: boolean; slug: string; onDone: () => Promise<void> }) {
+function MemberRow({ member, canManage, isOwner, slug, onDone, onOpenProfile }: { member: Member; canManage: boolean; isOwner: boolean; slug: string; onDone: () => Promise<void>; onOpenProfile?: (handle: string) => void }) {
   const colors = useKoalaColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [busy, setBusy] = useState(false);
@@ -972,9 +972,9 @@ function MemberRow({ member, canManage, isOwner, slug, onDone }: { member: Membe
 
   return (
     <View style={styles.memberRow}>
-      <PlayerAvatar src={member.avatarUrl} name={member.name} size={32} />
+      <PlayerAvatar src={member.avatarUrl} name={member.name} size={32} onPress={onOpenProfile ? () => onOpenProfile(member.handle) : undefined} />
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text numberOfLines={1} style={styles.memberHandle}>@{member.handle}</Text>
+        <Text numberOfLines={1} style={styles.memberHandle} onPress={onOpenProfile ? () => onOpenProfile(member.handle) : undefined}>@{member.handle}</Text>
         <Text style={styles.memberRole}>
           {member.role === 'owner' ? 'Owner' : member.role === 'director' ? 'Director' : 'Member'}
           {member.status === 'pending' ? ' · pending' : ''}

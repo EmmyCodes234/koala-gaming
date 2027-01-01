@@ -124,7 +124,7 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
 }
 
 export function TournamentChat({
-  slug, messages, isCrew = false, canModerate = false, onChanged, onUnreadChange,
+  slug, messages, isCrew = false, canModerate = false, onChanged, onUnreadChange, onOpenProfile,
 }: {
   slug: string;
   messages: TournamentChatItem[];
@@ -132,6 +132,7 @@ export function TournamentChat({
   canModerate?: boolean;
   onChanged: () => void;
   onUnreadChange?: (mentionCount: number) => void;
+  onOpenProfile?: (handle: string) => void;
 }) {
   const colors = useKoalaColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -405,7 +406,7 @@ export function TournamentChat({
                   <View style={styles.avatarCol}>
                     {!grouped ? (
                       m.userId ? (
-                        <PlayerAvatar src={m.avatarUrl} name={m.name || m.handle} size={32} />
+                        <PlayerAvatar src={m.avatarUrl} name={m.name || m.handle} size={32} onPress={onOpenProfile ? () => onOpenProfile(m.handle) : undefined} />
                       ) : (
                         <View style={styles.avatarFallback}><Text style={styles.avatarFallbackText}>{m.handle.slice(0, 1).toUpperCase()}</Text></View>
                       )
@@ -414,7 +415,7 @@ export function TournamentChat({
                   <View style={{ flex: 1, minWidth: 0 }}>
                     {!grouped ? (
                       <View style={styles.msgHead}>
-                        <Text numberOfLines={2} style={[styles.msgHandle, m.isCrew && { color: colors.goldInk }]}>{wrapHandle(`@${m.handle}`)}</Text>
+                        <Text numberOfLines={2} style={[styles.msgHandle, m.isCrew && { color: colors.goldInk }]} onPress={onOpenProfile ? () => onOpenProfile(m.handle) : undefined}>{wrapHandle(`@${m.handle}`)}</Text>
                         {m.isCrew ? <Text style={styles.crewBadge}>Director</Text> : null}
                         {m.countryCode ? <CountryFlag code={m.countryCode} size={10} /> : null}
                         <Text style={styles.msgTime}>{formatRelativeAge(m.createdAt)}</Text>

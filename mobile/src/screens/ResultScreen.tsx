@@ -11,7 +11,7 @@ import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
 type Props = NativeStackScreenProps<RootStackParamList, 'Result'>;
 
 type Seat = {
-  userId?: string; botId?: string | null; name: string; score: number;
+  userId?: string; botId?: string | null; name: string; handle?: string; score: number;
   rack: Array<{ id: string; letter: string; points: number }>;
 };
 type GameState = {
@@ -92,12 +92,24 @@ export function ResultScreen({ navigation, route }: Props) {
 
         <View style={styles.scoreBox}>
           <View style={styles.scoreSide}>
-            <Text style={styles.name} numberOfLines={1}>{game.playerOne.name}</Text>
+            <Text
+              style={styles.name}
+              numberOfLines={1}
+              onPress={game.playerOne.handle && !game.playerOne.botId ? () => navigation.navigate('PublicProfile', { handle: game.playerOne.handle! }) : undefined}
+            >
+              {game.playerOne.name}
+            </Text>
             <Text style={[styles.score, game.winnerIndex === 0 && styles.scoreWin]}>{game.playerOne.score}</Text>
           </View>
           <Text style={styles.dash}>–</Text>
           <View style={styles.scoreSide}>
-            <Text style={styles.name} numberOfLines={1}>{game.playerTwo.name}</Text>
+            <Text
+              style={styles.name}
+              numberOfLines={1}
+              onPress={game.playerTwo.handle && !game.playerTwo.botId ? () => navigation.navigate('PublicProfile', { handle: game.playerTwo.handle! }) : undefined}
+            >
+              {game.playerTwo.name}
+            </Text>
             <Text style={[styles.score, game.winnerIndex === 1 && styles.scoreWin]}>{game.playerTwo.score}</Text>
           </View>
         </View>

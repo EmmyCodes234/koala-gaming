@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { View, Text, StyleSheet, Image } from 'react-native';
+import { View, Text, StyleSheet, Image, Pressable } from 'react-native';
 import { API_BASE } from '@/api/client';
 import { colors, fonts } from '@/theme/tokens';
 import { useKoalaColors, type ThemeColors } from '@/theme/ThemeContext';
@@ -12,11 +12,13 @@ export function PlayerAvatar({
   name,
   size = 36,
   statusDot,
+  onPress,
 }: {
   src?: string | null;
   name: string;
   size?: number;
   statusDot?: 'online' | 'playing' | 'watching' | null;
+  onPress?: () => void;
 }) {
   const colors = useKoalaColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -30,7 +32,7 @@ export function PlayerAvatar({
     ? toPng(src.startsWith('/') ? `${API_BASE}${src}` : src)
     : `https://api.dicebear.com/9.x/thumbs/png?seed=${encodeURIComponent(name.trim() || 'koala')}&backgroundColor=f5b800,229968,3b78a8,e03e52`;
 
-  return (
+  const inner = (
     <View style={{ width: size, height: size }}>
       <View
         style={[
@@ -60,6 +62,13 @@ export function PlayerAvatar({
         />
       ) : null}
     </View>
+  );
+
+  if (!onPress) return inner;
+  return (
+    <Pressable onPress={onPress} hitSlop={6} accessibilityRole="button">
+      {inner}
+    </Pressable>
   );
 }
 

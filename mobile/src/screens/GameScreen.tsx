@@ -1326,13 +1326,21 @@ export function GameScreen({ navigation, route }: Props) {
                 <View key={`hud-${seat}`} style={[styles.hudCard, isTurn ? activeBorder : styles.hudIdle]}>
                   <View style={styles.hudTop}>
                     <View style={styles.hudIdent}>
-                      {avatar ? (
-                        <Image source={{ uri: avatar }} style={styles.hudAvatar} />
-                      ) : (
-                        <View style={[styles.hudAvatar, styles.hudAvatarFallback]}><Text style={styles.hudAvatarText}>{(pl.name || '?').slice(0, 1)}</Text></View>
-                      )}
+                      <Pressable onPress={isSelf ? undefined : () => navigation.navigate('PublicProfile', { handle: pl.handle })} disabled={isSelf}>
+                        {avatar ? (
+                          <Image source={{ uri: avatar }} style={styles.hudAvatar} />
+                        ) : (
+                          <View style={[styles.hudAvatar, styles.hudAvatarFallback]}><Text style={styles.hudAvatarText}>{(pl.name || '?').slice(0, 1)}</Text></View>
+                        )}
+                      </Pressable>
                       <View style={{ minWidth: 0, flexShrink: 1 }}>
-                        <Text numberOfLines={1} style={styles.hudName}>{pl.name}</Text>
+                        <Text
+                          numberOfLines={1}
+                          style={styles.hudName}
+                          onPress={isSelf ? undefined : () => navigation.navigate('PublicProfile', { handle: pl.handle })}
+                        >
+                          {pl.name}
+                        </Text>
                         <View style={styles.hudSubRow}>
                           {isTurn && !isSelf && game.isBotThinking ? (
                             <>
