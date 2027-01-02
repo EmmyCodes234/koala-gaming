@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { ArrowTileIcon, KoalaIcon } from "../ScrabbleIcons";
 
-export type MarketingSection = "tournaments" | "blog" | "team" | "donate";
+export type MarketingSection = "tournaments" | "blog" | "team" | "donate" | "download";
 
 const NAV: { href: string; label: string; section: MarketingSection; compact?: boolean }[] = [
   { href: "/tournaments", label: "Tournaments", section: "tournaments" },
   { href: "/blog", label: "Blog", section: "blog" },
   { href: "/team", label: "Team", section: "team" },
   { href: "/donate", label: "Donate", section: "donate" },
+  { href: "/download", label: "Download", section: "download" },
 ];
 
 export function MarketingHeader({ active }: { active?: MarketingSection }) {
