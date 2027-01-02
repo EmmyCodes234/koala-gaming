@@ -1726,8 +1726,22 @@ async function createGameRecordInner(input: CreateGameRecordInput): Promise<Stor
       p2Seat = { ...botSeatBase, rack: d2.drawn };
     }
   } else if (input.opponentUser) {
-    p1Seat = { ...makePlayerSeatFromUser(input.creator, mins, dict), rack: d1.drawn };
-    p2Seat = { ...makePlayerSeatFromUser(input.opponentUser, mins, dict), rack: d2.drawn };
+    const creatorSeat: SeatPlayer = { ...makePlayerSeatFromUser(input.creator, mins, dict), rack: d1.drawn };
+    const opponentSeat: SeatPlayer = { ...makePlayerSeatFromUser(input.opponentUser, mins, dict), rack: d2.drawn };
+    // Seek/friend first games: coin flip who moves first (seat 0) so the
+    // creator/seeker does not get the first-move edge in every game.
+    // Excluded: Vegas bouts (starter alternates by bout design), tournaments
+    // (balanced-firsts pairing owns seat 0), series/rematch games
+    // (alternation is decided at join time), and swapSeatsOnJoin rematches.
+    const flipFirstMove =
+      !input.boutMeta &&
+      !input.seriesId &&
+      !input.rematchTargetUserId &&
+      !input.swapSeatsOnJoin &&
+      (input.mode === "seek" || input.mode === "friend") &&
+      crypto.randomInt(2) === 1;
+    p1Seat = flipFirstMove ? opponentSeat : creatorSeat;
+    p2Seat = flipFirstMove ? creatorSeat : opponentSeat;
   } else {
     status = "waiting";
     p1Seat = { ...makePlayerSeatFromUser(input.creator, mins, dict), rack: d1.drawn };
@@ -1994,8 +2008,22 @@ export async function joinWaitingGame(
       rack: g.playerTwo.rack,
     };
     const swapped = Boolean(g.swapSeatsOnJoin);
-    const nextP1 = swapped ? joinedSeat : g.playerOne;
-    const nextP2 = swapped ? g.playerOne : joinedSeat;
+    let nextP1 = swapped ? joinedSeat : g.playerOne;
+    let nextP2 = swapped ? g.playerOne : joinedSeat;
+    // First-game friend invites: coin flip who moves first so the creator
+    // does not always start. Skipped for rematch/series lobbies, where
+    // alternation is already guaranteed (swapSeatsOnJoin, or the creator
+    // being the previous seat-1 player). Whole seat objects swap, so each
+    // player keeps the rack dealt to them (initial racks recomputed below).
+    if (
+      !swapped &&
+      !g.boutMeta &&
+      !g.rematchTargetUserId &&
+      !g.seriesId &&
+      crypto.randomInt(2) === 1
+    ) {
+      [nextP1, nextP2] = [nextP2, nextP1];
+    }
     const updated: StoredGameRecord = {
       ...g,
       status: "live",
