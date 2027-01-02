@@ -7,11 +7,6 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "scheme": "koala",
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#07271b"
-    },
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "lol.koalas.app",
@@ -32,6 +27,14 @@
     },
     "plugins": [
       "expo-secure-store",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#07271b"
+        }
+      ],
       "expo-font",
       "expo-audio",
       "expo-sharing",
