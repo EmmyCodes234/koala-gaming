@@ -323,6 +323,11 @@ export function GameScreen({ navigation, route }: Props) {
   const localRackRef = useRef(localRack);
   localRackRef.current = localRack;
   const serverMyRackRef = useRef<RackTile[]>([]);
+  // Pre-move tiles displaced by an opponent play, kept so they can be restored
+  // if that play is later challenged off the board (web parity).
+  const premoveBackupRef = useRef<Record<string, DraftedTile>>({});
+  const prevBoardRef = useRef<BoardMap>({});
+  const premoveGameIdRef = useRef<string>('');
 
   const mySeat: 0 | 1 | null = game && game.viewerSeat !== 'spectator' ? game.viewerSeat : null;
   const analyzer = useInlineAnalyzer({
@@ -442,30 +447,67 @@ export function GameScreen({ navigation, route }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game?.id, serverRackKey]);
 
-  // Pre-move conflict cleanup: a drafted tile whose square was taken (e.g. by
-  // the bot's move) goes back to its rack slot, like the web room.
+  // Pre-move conflict cleanup (web parity): if the opponent occupies a square
+  // we pre-drafted on, return that tile to its rack slot and snapshot it so it
+  // can be restored if the square clears again (e.g. successful challenge).
   useEffect(() => {
-    if (!game || game.status !== 'live') return;
-    const drafts = draftedRef.current;
-    if (drafts.length === 0) return;
-    const restorable = drafts.filter((d) => Boolean(game.board[`${d.r},${d.c}`]));
-    if (restorable.length === 0) return;
+    if (!game) return;
+    // New game in a reused screen (rematch replace): drop stale premove state.
+    // Tile ids repeat across games (e.g. "p1-3"), so a leftover backup could
+    // otherwise spuriously "restore" into the new game.
+    if (premoveGameIdRef.current !== game.id) {
+      premoveGameIdRef.current = game.id;
+      premoveBackupRef.current = {};
+      prevBoardRef.current = game.board;
+    }
+    if (game.status !== 'live') return;
+    const board = game.board;
+    const prevBoard = prevBoardRef.current;
+    prevBoardRef.current = board;
+    const currentDrafted = draftedRef.current;
     const tileFor = (d: DraftedTile): RackTile => ({
       id: d.tileId,
       letter: d.isBlank ? '?' : d.letter,
       points: d.points,
     });
-    setLocalRack((prev) => {
-      if (!prev) return prev;
-      let slots = buildRackSlots(prev, drafts);
-      for (const d of restorable) slots = fillRackSlot(slots, d.slot, tileFor(d));
-      return compactRack(slots);
-    });
-    const ids = new Set(restorable.map((d) => `${d.r},${d.c}`));
-    setDrafted((prev) => prev.filter((d) => !ids.has(`${d.r},${d.c}`)));
-    setNotice('Pre-move restored after the challenge.');
+
+    const removed = currentDrafted.filter((d) => Boolean(board[`${d.r},${d.c}`]));
+    if (removed.length > 0) {
+      const nextBackup = { ...premoveBackupRef.current };
+      for (const d of removed) nextBackup[`${d.r},${d.c}`] = d;
+      premoveBackupRef.current = nextBackup;
+      setLocalRack((prev) => {
+        if (!prev) return prev;
+        let slots = buildRackSlots(prev, currentDrafted);
+        for (const d of removed) slots = fillRackSlot(slots, d.slot, tileFor(d));
+        return compactRack(slots);
+      });
+      const ids = new Set(removed.map((d) => `${d.r},${d.c}`));
+      setDrafted((prev) => prev.filter((d) => !ids.has(`${d.r},${d.c}`)));
+    }
+
+    // Restore a queued pre-move when the contested square clears again.
+    const rackIds = new Set((localRackRef.current ?? []).map((t) => t.id));
+    const restorable: DraftedTile[] = [];
+    const nextBackup = { ...premoveBackupRef.current };
+    for (const [key, d] of Object.entries(nextBackup)) {
+      if (prevBoard[key] && !board[key] && rackIds.has(d.tileId)) {
+        restorable.push(d);
+        delete nextBackup[key];
+      }
+    }
+    if (restorable.length > 0) {
+      premoveBackupRef.current = nextBackup;
+      const restoreIds = new Set(restorable.map((d) => d.tileId));
+      setLocalRack((prev) => (prev ? prev.filter((t) => !restoreIds.has(t.id)) : prev));
+      setDrafted((prev) => [...prev, ...restorable]);
+      setNotice('Pre-move restored after the challenge.');
+    }
+    // Include `drafted` so a collision is cleaned up even if the board object
+    // identity is preserved by the API cache/clock ticks; the guards above
+    // (occupied squares / cleared squares) keep this from looping.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [game?.board, game?.updatedAt, game?.id]);
+  }, [game, drafted]);
 
   // Bot turn: fire bot_tick once the server's think deadline passes (web timing).
   const botThinkUntil = game?.botThinkUntil ?? null;
@@ -657,9 +699,15 @@ export function GameScreen({ navigation, route }: Props) {
   const rackTileSize = Math.min(44, Math.max(16, Math.floor(rackColW || 28)));
   const draftedByKey = useMemo(() => {
     const m = new Map<string, DraftedTile>();
-    for (const d of drafted) m.set(`${d.r},${d.c}`, d);
+    for (const d of drafted) {
+      const key = `${d.r},${d.c}`;
+      // Never overlay/act on a premove tile over a committed square; the
+      // cleanup effect returns those tiles to the rack.
+      if (game?.board?.[key]) continue;
+      m.set(key, d);
+    }
     return m;
-  }, [drafted]);
+  }, [drafted, game?.board]);
   const lastSet = useMemo(
     () => new Set(replay ? replay.lastWordKeys : game?.lastWordKeys ?? []),
     [replay, game?.lastWordKeys],
@@ -1303,7 +1351,7 @@ export function GameScreen({ navigation, route }: Props) {
     const key = `${r},${c}`;
     const committed = activeBoard[key];
     const ghost = analyzer.analyzing ? analyzerGhostByKey.get(key) : undefined;
-    const draft = analyzer.analyzing ? undefined : draftedByKey.get(key);
+    const draft = analyzer.analyzing || committed ? undefined : draftedByKey.get(key);
     const bonus = BONUS_MAP[key];
     const isGhostOnly = !committed && !draft && Boolean(ghost);
     const showTile = draft ?? committed ?? (ghost ? {
