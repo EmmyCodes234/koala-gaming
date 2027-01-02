@@ -11,23 +11,51 @@ Direct APNs + FCM pipeline with Convex as the durable queue and scheduler.
   - Android ongoing scoreboard notification with a native chronometer, updated through FCM data messages handled by an Expo TaskManager headless task.
 - Settings > Notifications: permission soft-ask, category toggles, lock-screen scoreboard toggle, quiet hours, pause 1h/8h, message previews, test push.
 
-## Server environment (Convex)
+## Server environment (self-hosted Convex)
 
-Run these against the Convex deployment (`npx convex env set ...`):
+Koala runs a **self-hosted** Convex backend at `https://convex.koalas.lol`
+(site actions at `https://convex-site.koalas.lol`). Deploy and set env vars
+with the self-hosted CLI variables — do not use a Convex Cloud deployment
+slug. The admin key is never committed.
 
-- `APNS_KEY_P8` — full contents of the Apple APNs Auth Key `.p8`
-- `APNS_KEY_ID` — APNs Key ID
-- `APNS_TEAM_ID` — Apple Developer Team ID
-- `APNS_BUNDLE_ID` — optional, defaults to `lol.koalas.app`
-- `FCM_SERVICE_ACCOUNT_JSON` — full Firebase service account JSON (Firebase Console > Project settings > Service accounts > Generate new private key). Base64 is also accepted.
-
-Deploy schema + functions:
+Generate an admin key on the server next to the Convex docker compose file:
 
 ```bash
-npx convex deploy   # or npx convex dev for a dev deployment
+docker compose exec backend ./generate_admin_key.sh
 ```
 
-Existing Next.js server env also needs `KOALA_SERVER_KEY` (already required).
+Put the URL and key in the repo's gitignored `.env.local`:
+
+```dotenv
+CONVEX_SELF_HOSTED_URL=https://convex.koalas.lol
+CONVEX_SELF_HOSTED_ADMIN_KEY=convex-self-hosted|<generated-key>
+```
+
+Deploy schema + functions from the repo root:
+
+```powershell
+npx convex deploy
+```
+
+Then set the push secrets on the deployment (pipe file contents via stdin so
+they stay out of shell history):
+
+```powershell
+Get-Content "$HOME\Downloads\koala-548c1-firebase-adminsdk-fbsvc-*.json" -Raw | npx convex env set FCM_SERVICE_ACCOUNT_JSON
+Get-Content "$HOME\Downloads\AuthKey_XXXXXXXXXX.p8" -Raw | npx convex env set APNS_KEY_P8
+npx convex env set APNS_KEY_ID
+npx convex env set APNS_TEAM_ID
+npx convex env set APNS_BUNDLE_ID lol.koalas.app
+```
+
+Verify the names only (prints no values):
+
+```powershell
+npx convex env list --names-only
+```
+
+Existing Next.js server env also needs `KOALA_SERVER_KEY` (already required),
+and the Convex deployment env must keep the same `KOALA_SERVER_KEY` value.
 
 ## Apple Developer / Firebase setup
 
