@@ -37,6 +37,15 @@ Deploy schema + functions from the repo root:
 npx convex deploy
 ```
 
+The established server-side flow stages code under `/opt/koala-convex/app`,
+builds `/opt/koala-convex/server.env` from `/opt/koala-convex/admin-key.txt`
+(localhost URL `http://127.0.0.1:3210`), then runs
+`npx -y convex@latest deploy --env-file /opt/koala-convex/server.env` over SSH
+(`ubuntu@13.48.220.211`, key in `C:\koala-backup\koala-convex-eu-north-1.pem`).
+When SSH/22 is unreachable, the equivalent local deploy works with the backup
+admin key (`C:\koala-backup\convex-admin-key.txt`) against
+`https://convex.koalas.lol` via a temp `--env-file`.
+
 Then set the push secrets on the deployment (pipe file contents via stdin so
 they stay out of shell history):
 
