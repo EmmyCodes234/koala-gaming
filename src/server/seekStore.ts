@@ -196,14 +196,22 @@ async function acceptOpenSeekInner(
     });
     await convexMutation(api.seeks.markMatched, { id: seek.id, gameId: game.id });
     void import("./push")
-      .then(({ notifyMatchFound }) =>
-        notifyMatchFound({
+      .then(async ({ notifyMatchFound }) => {
+        await notifyMatchFound({
           gameId: game.id,
           userId: acceptor.id,
           opponentHandle: seek.hostHandle,
           opponentName: seek.hostName,
-        }),
-      )
+        });
+        if (seek.creatorUserId && seek.creatorUserId !== acceptor.id) {
+          await notifyMatchFound({
+            gameId: game.id,
+            userId: seek.creatorUserId,
+            opponentHandle: acceptor.handle,
+            opponentName: acceptor.fullName || acceptor.handle,
+          });
+        }
+      })
       .catch((err) => console.error("[push] match found failed", err));
     return { ok: true, gameId: game.id };
   } catch (e) {
