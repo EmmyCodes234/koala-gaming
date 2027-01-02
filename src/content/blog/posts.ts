@@ -7,6 +7,7 @@ import SantaPost, { meta as santaMeta } from "./santa-twelve-doors";
 import MuminPost, { meta as muminMeta } from "./mumin-joins-koala";
 import ChristmasTourneyPost, { meta as christmasTourneyMeta } from "./christmas-tourney-bullets-everywhere";
 import YearEndPost, { meta as yearEndMeta } from "./two-things-before-year-end";
+import FairPlayPost, { meta as fairPlayMeta } from "./the-tiles-are-not-rigged";
 
 const REGISTRY: BlogPost[] = [
   { meta: hooksMeta, Content: Post },
@@ -17,6 +18,7 @@ const REGISTRY: BlogPost[] = [
   { meta: muminMeta, Content: MuminPost },
   { meta: christmasTourneyMeta, Content: ChristmasTourneyPost },
   { meta: yearEndMeta, Content: YearEndPost },
+  { meta: fairPlayMeta, Content: FairPlayPost },
 ];
 
 /** Newest first. Add a post by importing it here, everything else is derived. */
