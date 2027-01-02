@@ -7,6 +7,15 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "scheme": "koala",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "enabled": true,
+      "url": "https://u.expo.dev/71c9bf72-41f4-455f-97bc-39105527b200",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 30000
+    },
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "lol.koalas.app",
@@ -14,7 +23,9 @@
         "NSSupportsLiveActivities": true
       },
       "entitlements": {
-        "com.apple.security.application-groups": ["group.lol.koalas.app"]
+        "com.apple.security.application-groups": [
+          "group.lol.koalas.app"
+        ]
       }
     },
     "android": {
@@ -23,10 +34,18 @@
         "backgroundColor": "#07271b"
       },
       "package": "lol.koalas.app",
-      "googleServicesFile": "./google-services.json"
+      "googleServicesFile": "./google-services.json",
+      "permissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+        "android.permission.CAMERA"
+      ]
     },
     "plugins": [
       "expo-secure-store",
+      "expo-updates",
       [
         "expo-splash-screen",
         {
@@ -53,6 +72,24 @@
       ],
       "@bacons/apple-targets",
       "expo-image"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "build": {
+          "experimental": {
+            "ios": {
+              "appExtensions": [
+                {
+                  "bundleIdentifier": "lol.koalas.app.liveactivity",
+                  "targetName": "KoalaLiveGameWidget"
+                }
+              ]
+            }
+          }
+        },
+        "projectId": "71c9bf72-41f4-455f-97bc-39105527b200"
+      }
+    },
+    "owner": "immanuelenyi"
   }
 }

@@ -9,12 +9,15 @@ import { ThemeProvider, useKoalaAppearance } from '@/theme/ThemeContext';
 import { colors, fonts } from '@/theme/tokens';
 import { hydrateApiCache } from '@/api/cache';
 import { initPushNotifications } from '@/lib/pushNotifications';
+import { checkForAppUpdate } from '@/lib/updates';
 import '@/lib/liveGameTask';
 
 function Shell() {
   const { resolvedMode } = useKoalaAppearance();
   useEffect(() => {
     void initPushNotifications();
+    // Silent OTA check at launch (before any game state exists).
+    void checkForAppUpdate();
   }, []);
   return (
     <>

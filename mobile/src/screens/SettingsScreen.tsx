@@ -26,6 +26,7 @@ import {
   clearLiveGameActivity,
   isStoreClient,
 } from '@/lib/pushNotifications';
+import { checkForAppUpdate } from '@/lib/updates';
 import { useKoalaAppearance } from '@/theme/ThemeContext';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Settings'>;
@@ -961,6 +962,28 @@ export function SettingsScreen({ navigation }: Props) {
                           onPress={() => void handleSendTestPush()}
                         >
                           <Text style={styles.presetChipText}>Send test notification</Text>
+                        </Pressable>
+                        <Pressable
+                          style={[styles.presetChip, pushBusy && styles.opacity40]}
+                          disabled={pushBusy}
+                          onPress={() => {
+                            setPushBusy(true);
+                            void checkForAppUpdate()
+                              .then((result) => {
+                                setPushFeedback(
+                                  result.status === 'ready'
+                                    ? 'Update downloaded. Restarting…'
+                                    : result.status === 'none'
+                                      ? 'You are on the latest version.'
+                                      : result.status === 'disabled'
+                                        ? 'Updates are not available in this build.'
+                                        : 'Could not check for updates right now.',
+                                );
+                              })
+                              .finally(() => setPushBusy(false));
+                          }}
+                        >
+                          <Text style={styles.presetChipText}>Check for app updates</Text>
                         </Pressable>
                       </View>
                       <Text style={styles.sectionNote}>
